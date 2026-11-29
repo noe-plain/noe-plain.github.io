@@ -117,6 +117,15 @@ const jxlWorkerHash = createHash("sha256")
   );
 if (jxlClient !== nextJxlClient) await writeFile(jxlClientFile, nextJxlClient);
 
+// The Wiki reuses the exact local tool icon sprite without loading the editor.
+const lessonGameFile = new URL("hilfe/bezier-game.js", root),
+  lessonGame = await readFile(lessonGameFile, "utf8"),
+  nextLessonGame = lessonGame.replace(
+    /const lessonIconSprite = "[^"]+";/,
+    `const lessonIconSprite = "../static/icons/material-symbols.svg?v=${spriteHash}";`,
+  );
+if (lessonGame !== nextLessonGame)
+  await writeFile(lessonGameFile, nextLessonGame);
 // The optional practice shares pure path rules, not the editor or project state.
 const bezierFiles = [
     "static/path-model.js",

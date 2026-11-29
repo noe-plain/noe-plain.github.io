@@ -106,11 +106,27 @@ const assert = require("node:assert/strict"),
       "No special game action buttons",
     );
     await key("c");
-    assert.equal(await game.locator("[data-tool-select]").inputValue(), "edit");
+    assert.equal(
+      await game.locator("[data-tool-choice]:checked").inputValue(),
+      "edit",
+    );
     await key("v");
-    assert.equal(await game.locator("[data-tool-select]").inputValue(), "edit");
+    assert.equal(
+      await game.locator("[data-tool-choice]:checked").inputValue(),
+      "select",
+    );
     await key("p");
-    assert.equal(await game.locator("[data-tool-select]").inputValue(), "draw");
+    assert.equal(
+      await game.locator("[data-tool-choice]:checked").inputValue(),
+      "draw",
+    );
+    await game.locator('[data-tool-choice][value="edit"]').check();
+    await game.locator('[data-tool-choice][value="draw"]').check();
+    assert.equal(await game.locator(".bezier-tool svg use").count(), 3);
+    assert.equal(
+      await game.evaluate((el) => getComputedStyle(el).fontFamily),
+      '"MKW UI", Arial, sans-serif',
+    );
     await clickPoint(100, 270, true);
     assert.match(await game.locator("[data-count]").textContent(), /^1 Punkte/);
     await clickPoint(490, 300);

@@ -1,5 +1,7 @@
 (function (root) {
   "use strict";
+  const lessonIconSprite =
+    "../static/icons/material-symbols.svg?v=30485216e062";
   function mount(host) {
     const M = root.MKWBezierLessonModel,
       Path = root.MKWPath;
@@ -10,7 +12,16 @@
     host.innerHTML = `
 <div class="bezier-heading">
   <label>Übung<select data-lesson></select></label>
-  <label>Werkzeug<select data-tool-select><option value="draw">Pfad · P</option><option value="edit">Kurven · C</option></select></label>
+  <fieldset class="bezier-tool-picker"><legend>Werkzeug</legend><div class="bezier-tool-pill">${[
+    ["select", "arrow_selector_tool", "Auswählen · V"],
+    ["draw", "polyline", "Pfad zeichnen · P"],
+    ["edit", "gesture", "Kurven bearbeiten · C"],
+  ]
+    .map(
+      ([value, icon, title]) =>
+        `<label class="bezier-tool" title="${title}"><input type="radio" name="bezier-tool" value="${value}" data-tool-choice aria-label="${title}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use width="24" height="24" href="${lessonIconSprite}#${icon}"></use></svg></label>`,
+    )
+    .join("")}</div></fieldset>
 </div>
 <p data-goal id="bezierTask"></p>
 <p class="bezier-legend">Zeichne entlang der gestrichelten Linie im getönten Bereich.</p>
@@ -122,7 +133,7 @@
 </p>
 `;
     const $ = (selector) => host.querySelector(selector),
-      svg = $("svg"),
+      svg = $(".bezier-stage"),
       feedback = $("[data-feedback]");
     $(".bezier-numbers").before(
       feedback,
@@ -239,7 +250,8 @@
       $("[data-tip]").textContent = lesson.tip;
       $("[data-count]").textContent =
         `${state.paths.reduce((sum, p) => sum + p.points.length, 0)} Punkte · ${lesson.target.reduce((sum, p) => sum + p.points.length, 0) || "keine"} Zielpunkte`;
-      $("[data-tool-select]").value = state.tool;
+      for (const input of host.querySelectorAll("[data-tool-choice]"))
+        input.checked = input.value === state.tool;
       const options = state.paths
         .flatMap((p, pi) =>
           p.points.map(
@@ -377,9 +389,16 @@
     function setTool(tool) {
       state.tool = tool;
       render();
-      announce(tool === "draw" ? "Pfadwerkzeug · P" : "Kurvenbearbeitung · C");
+      announce(
+        tool === "draw"
+          ? "Pfadwerkzeug · P"
+          : tool === "edit"
+            ? "Kurvenbearbeitung · C"
+            : "Auswählen · V",
+      );
     }
-    $("[data-tool-select]").onchange = (event) => setTool(event.target.value);
+    for (const input of host.querySelectorAll("[data-tool-choice]"))
+      input.onchange = (event) => setTool(event.target.value);
     function completeFeedback(message) {
       if (
         state.draft === null &&
@@ -539,7 +558,13 @@
         ["p", "c", "v"].includes(e.key.toLowerCase())
       ) {
         e.preventDefault();
-        setTool(e.key.toLowerCase() === "p" ? "draw" : "edit");
+        setTool(
+          e.key.toLowerCase() === "p"
+            ? "draw"
+            : e.key.toLowerCase() === "c"
+              ? "edit"
+              : "select",
+        );
         return;
       }
       if (e.key === "Escape" && (drag || state.draft !== null)) {
