@@ -1,13 +1,13 @@
 (function (root) {
   "use strict";
-  const lessonIconSprite =
-    "../static/icons/material-symbols.svg?v=30485216e062";
+  const lessonIconSprite = "../static/icons/material-symbols.svg?v=30485216e062";
   function mount(host) {
     const M = root.MKWBezierLessonModel,
       Path = root.MKWPath;
     let state = M.create(),
       drag = null,
       frame = 0,
+      advanceTimer = 0,
       hints = false;
     host.innerHTML = `
 <div class="bezier-heading">
@@ -27,7 +27,7 @@
 <p class="bezier-legend">Zeichne entlang der gestrichelten Linie im getönten Bereich.</p>
 <svg
   class="bezier-stage"
-  viewBox="0 0 600 360"
+  viewBox="0 -70 600 560"
   role="group"
   aria-label="Zeichenübung. Tab führt zu Punkten und Griffen; Pfeiltasten verschieben sie."
   tabindex="0"
@@ -135,16 +135,60 @@
     const $ = (selector) => host.querySelector(selector),
       svg = $(".bezier-stage"),
       feedback = $("[data-feedback]");
-    $(".bezier-numbers").before(
-      feedback,
-      $(".bezier-key-hint"),
+    const icon = (name) =>
+        `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use width="24" height="24" href="${lessonIconSprite}#${name}"></use></svg>`,
+      exercise = document.createElement("div");
+    exercise.className = "bezier-frame";
+    exercise.innerHTML = `<div class="bezier-frame-heading"><div><span data-progress></span><h3 data-title></h3></div><button type="button" data-info-toggle aria-label="Übungshilfen" aria-controls="bezierInfo" aria-expanded="false" title="Übungshilfen">${icon("info")}</button></div><div class="bezier-board"><button type="button" data-previous aria-label="Vorherige Aufgabe" title="Vorherige Aufgabe">${icon("chevron_left")}</button><button type="button" data-next aria-label="Nächste Aufgabe / überspringen" title="Nächste Aufgabe / überspringen">${icon("chevron_right")}</button></div><div class="bezier-frame-footer"></div><aside id="bezierInfo" class="bezier-info" aria-label="Übungshilfen" tabindex="-1" hidden></aside>`;
+    host.append(exercise);
+    const info = exercise.querySelector(".bezier-info"),
+      infoToggle = exercise.querySelector("[data-info-toggle]"),
+      tools = $(".bezier-tool-picker");
+    exercise.querySelector(".bezier-board").append(svg);
+    exercise.querySelector(".bezier-frame-footer").append(tools, feedback);
+    info.append(
+      $("[data-lesson]").closest("label"),
+      $("[data-goal]"),
       $(".bezier-view-options"),
       $(".bezier-help"),
+      $(".bezier-numbers"),
+    );
+    $(".bezier-help").append($(".bezier-legend"), $(".bezier-key-hint"));
+    $(".bezier-heading").remove();
+    function showInfo(open, returnFocus = false) {
+      info.hidden = !open;
+      infoToggle.setAttribute("aria-expanded", String(open));
+      if (open) info.focus({ preventScroll: true });
+      else if (returnFocus) infoToggle.focus({ preventScroll: true });
+    }
+    infoToggle.onclick = () => showInfo(info.hidden, !info.hidden);
+    exercise.querySelector("[data-previous]").onclick = () =>
+      switchLesson(state.lesson - 1);
+    exercise.querySelector("[data-next]").onclick = () =>
+      switchLesson(state.lesson + 1);
+    host.addEventListener(
+      "pointerdown",
+      (event) => {
+        if (
+          !info.hidden &&
+          !info.contains(event.target) &&
+          !infoToggle.contains(event.target)
+        )
+          showInfo(false);
+      },
+      { capture: true },
     );
 
     for (const [i, l] of M.lessons.entries())
       $("[data-lesson]").add(new Option(`${i + 1} · ${l.name}`, i));
+    function cancelAdvance() {
+      clearTimeout(advanceTimer);
+      advanceTimer = 0;
+    }
+    host.addEventListener("pointerdown", cancelAdvance, { capture: true });
+    host.addEventListener("input", cancelAdvance);
     function announce(message) {
+      cancelAdvance();
       feedback.textContent = message;
       feedback.dataset.result = "";
     }
@@ -158,10 +202,7 @@
       const focus = svg.contains(document.activeElement)
         ? document.activeElement.dataset.hit
         : null;
-      const radius = Math.max(
-        14,
-        (22 * 600) / (svg.getBoundingClientRect().width || 600),
-      );
+      const radius = Math.max(14, 22 / (svg.getScreenCTM()?.a || 1));
       $("[data-corridor]").innerHTML = M.lessons[state.lesson].target
         .map(
           (p) =>
@@ -246,6 +287,13 @@
       const lesson = M.lessons[state.lesson],
         n = node(),
         p = state.paths[state.selected?.path];
+      $("[data-title]").textContent = lesson.name;
+      $("[data-progress]").textContent =
+        state.lesson === M.lessons.length - 1
+          ? "Freies Üben"
+          : `Aufgabe ${state.lesson + 1} von ${M.lessons.length - 1}`;
+      $("[data-previous]").disabled = state.lesson === 0;
+      $("[data-next]").disabled = state.lesson === M.lessons.length - 1;
       $("[data-goal]").textContent = lesson.goal;
       $("[data-tip]").textContent = lesson.tip;
       $("[data-count]").textContent =
@@ -303,6 +351,7 @@
       render();
     }
     function switchLesson(index) {
+      showInfo(false);
       if (drag) cancelDrag();
       state = M.create(index);
       hints = false;
@@ -312,8 +361,11 @@
       $("[data-hints]").checked = false;
       $("[data-lesson]").value = index;
       render();
+      svg.focus({ preventScroll: true });
       announce(
-        `Übung ${index + 1}: ${M.lessons[index].name}. ${M.lessons[index].goal}`,
+        index === M.lessons.length - 1
+          ? "Freies Üben."
+          : `Aufgabe ${index + 1}: ${M.lessons[index].name}.`,
       );
     }
     $("[data-lesson]").onchange = (e) => switchLesson(+e.target.value);
@@ -406,8 +458,26 @@
         state.lesson !== M.lessons.length - 1
       ) {
         const result = M.check(state);
-        announce(result.message);
+        const next = state.lesson + 1,
+          hasNextTask = !!M.lessons[next]?.target.length;
+        announce(
+          result.ok
+            ? hasNextTask
+              ? "Geschafft! Gleich geht es zur nächsten Aufgabe."
+              : "Letzte Aufgabe geschafft. Frei üben findest du unter Info."
+            : result.message,
+        );
         feedback.dataset.result = result.ok ? "success" : "retry";
+        if (result.ok && hasNextTask) {
+          const completed = state;
+          advanceTimer = setTimeout(() => {
+            advanceTimer = 0;
+            if (state !== completed || drag || !M.check(state).ok) return;
+            const focusOnStage = svg.contains(document.activeElement);
+            switchLesson(next);
+            if (focusOnStage) svg.focus({ preventScroll: true });
+          }, 1200);
+        }
       } else announce(message);
     }
     function useEndpoint(pi, ni) {
@@ -430,16 +500,12 @@
       return true;
     }
     function position(e) {
-      const rect = svg.getBoundingClientRect();
+      const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(
+        svg.getScreenCTM().inverse(),
+      );
       return {
-        x: Math.max(
-          0,
-          Math.min(600, ((e.clientX - rect.left) * 600) / rect.width),
-        ),
-        y: Math.max(
-          0,
-          Math.min(360, ((e.clientY - rect.top) * 360) / rect.height),
-        ),
+        x: Math.max(0, Math.min(600, point.x)),
+        y: Math.max(0, Math.min(360, point.y)),
       };
     }
     function cancelDrag() {
@@ -455,9 +521,22 @@
       if (e.button !== 0 || drag) return;
       e.preventDefault();
       svg.focus({ preventScroll: true });
-      const target = e.target.closest("[data-hit]"),
-        pt = position(e),
+      const pt = position(e),
         before = M.snapshot(state);
+      let target = e.target.closest("[data-hit]");
+      if (target) {
+        let nearest = Infinity;
+        for (const candidate of svg.querySelectorAll("[data-hit]")) {
+          const [pi, ni, key] = candidate.dataset.hit.split(":"),
+            n = state.paths[+pi].points[+ni],
+            point = key === "node" ? n : n[key],
+            distance = (point.x - pt.x) ** 2 + (point.y - pt.y) ** 2;
+          if (distance < nearest) {
+            nearest = distance;
+            target = candidate;
+          }
+        }
+      }
       let kind = "new";
       if (target) {
         const [pi, ni, key] = target.dataset.hit.split(":");
@@ -549,6 +628,14 @@
         cancelDrag();
     });
     host.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !info.hidden) {
+        e.preventDefault();
+        e.stopPropagation();
+        showInfo(false, true);
+        return;
+      }
+      if (!["Tab", "Shift", "Control", "Meta", "Alt"].includes(e.key))
+        cancelAdvance();
       const input = e.target.matches("input,select,textarea");
       if (input) return;
       if (
@@ -659,6 +746,7 @@
     render();
     return {
       close() {
+        cancelAdvance();
         if (drag) cancelDrag();
         resize.disconnect();
         if (frame) cancelAnimationFrame(frame);

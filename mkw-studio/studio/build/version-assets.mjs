@@ -121,7 +121,7 @@ if (jxlClient !== nextJxlClient) await writeFile(jxlClientFile, nextJxlClient);
 const lessonGameFile = new URL("hilfe/bezier-game.js", root),
   lessonGame = await readFile(lessonGameFile, "utf8"),
   nextLessonGame = lessonGame.replace(
-    /const lessonIconSprite = "[^"]+";/,
+    /const\s+lessonIconSprite\s*=\s*"[^"]+";/,
     `const lessonIconSprite = "../static/icons/material-symbols.svg?v=${spriteHash}";`,
   );
 if (lessonGame !== nextLessonGame)

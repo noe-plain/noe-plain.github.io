@@ -116,6 +116,28 @@ const assert = require("node:assert/strict"),
       );
     }
     await page.setViewportSize({ width: 1500, height: 1100 });
+    for (const query of [
+      "Wie kann ich ein Bild zuschneiden",
+      "Textgrösse",
+      "Safezone",
+    ]) {
+      await help.locator("#helpSearch").fill(query);
+      const matches = help.locator("#helpQuickResults a");
+      assert((await matches.count()) > 0, "Task and synonym search: " + query);
+      assert((await matches.count()) <= 6);
+    }
+    const target = await help
+      .locator("#helpQuickResults a")
+      .first()
+      .getAttribute("href");
+    await help.locator("#helpSearch").press("Enter");
+    assert(
+      await help
+        .locator(target)
+        .evaluate((el) => document.activeElement === el),
+    );
+    await help.locator("#helpSearchClear").click();
+    assert(await help.locator("#helpQuickResults").isHidden());
     await help.locator("#helpSearch").fill("Rahmenpunkte");
     await help.locator('#carousels a[href="#advanced-typografie"]').click();
     await help.locator('nav a[href="#texte"][aria-current]').waitFor();

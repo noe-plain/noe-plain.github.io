@@ -8,7 +8,7 @@
     typeof module !== "undefined"
       ? require("./bezier-corridor.js")
       : root.MKWBezierCorridor;
-  const corridorRadius = 32,
+  const corridorRadius = 20,
     corridorCache = new Map();
   function withinCorridor(s) {
     const target = lessons[s.lesson].target;
@@ -46,7 +46,7 @@
     {
       name: "Eine Kurve zeichnen",
       goal: "Zeichne den Bogen mit zwei Punkten nach. Ziehe am ersten Punkt nach oben, am zweiten nach unten.",
-      tip: "Die Griffe folgen deiner Ziehrichtung. Du kannst sie danach mit «Punkte bearbeiten» oder den Zahlenfeldern korrigieren.",
+      tip: "Die Griffe folgen deiner Ziehrichtung. Du kannst sie danach mit dem Kurvenwerkzeug C oder den Zahlenfeldern korrigieren.",
       target: [path([bend(110, 230, 0, -110), bend(490, 230, 0, 110)])],
       initial: [],
     },
@@ -57,7 +57,9 @@
       target: [
         path([{ x: 90, y: 250 }, bend(300, 180, 70, -70), { x: 510, y: 110 }]),
       ],
-      initial: [path([{ x: 90, y: 250 }, bend(300, 180), { x: 510, y: 110 }])],
+      initial: [
+        path([{ x: 90, y: 250 }, bend(300, 180, 65, -35), { x: 510, y: 110 }]),
+      ],
       edit: true,
     },
     {
@@ -71,7 +73,7 @@
     {
       name: "Linien verbinden",
       goal: "Klicke mit «Pfad zeichnen» auf das rechte Ende der unteren Linie. Klicke danach auf den Anfang der oberen Linie, um beide zu verbinden.",
-      tip: "Ein offenes Ende setzt einen Pfad fort. Ein Ende eines anderen Pfads verbindet die Linien. Ohne Ziehen geht es über die Punktliste, «Hier weiterzeichnen» und «Verbinden».",
+      tip: "Ein offenes Ende setzt einen Pfad fort. Ein Ende eines anderen Pfads verbindet die Linien. Mit der Tastatur: P wählen, ein offenes Ende mit Tab fokussieren und Enter drücken; danach das andere Ende fokussieren und Enter drücken.",
       target: [
         path([
           { x: 90, y: 260 },
@@ -109,14 +111,82 @@
       initial: [],
     },
     {
+      name: "Einen Kreis zeichnen",
+      goal: "Zeichne den Kreis mit vier Kurvenpunkten. Ziehe die Griffe jeweils entlang der waagrechten oder senkrechten Tangente.",
+      tip: "Setze Punkte oben, rechts, unten und links. Gleich lange, spiegelnde Griffe ergeben gleichmässige Viertelbögen. Schliesse am ersten Punkt.",
+      target: [
+        path(
+          [
+            bend(300, 60, 66.27417, 0),
+            bend(420, 180, 0, 66.27417),
+            bend(300, 300, -66.27417, 0),
+            bend(180, 180, 0, -66.27417),
+          ],
+          true,
+        ),
+      ],
+      initial: [],
+    },
+    {
+      name: "Ein Auto zeichnen",
+      goal: "Zeichne die Autokontur mit gerader Unterkante, runden Rädern und fliessender Dachkurve.",
+      tip: "Beginne hinten unten. Nach einer geraden Kante ziehst du mit Alt/Option nur den Ausgangsgriff auf. Soll eine Rundung in eine gerade Kante übergehen: C wählen, den Ausgangsgriff mit Alt/Option zum Punkt zurückziehen, dann mit P weiterzeichnen. Die Zielpunkte zeigen Anfang, Ende und Griffpositionen.",
+      target: [
+        path(
+          [
+            { x: 100, y: 235 },
+            { x: 100, y: 190, out: { x: 100, y: 160 } },
+            bend(200, 105, 40, 0),
+            bend(340, 105, 40, 0),
+            { x: 395, y: 165, out: { x: 455, y: 165 } },
+            { x: 500, y: 235, in: { x: 500, y: 195 } },
+            { x: 455, y: 235, out: { x: 455, y: 254.329966 } },
+            bend(420, 270, -19.329966, 0),
+            { x: 385, y: 235, in: { x: 385, y: 254.329966 } },
+            { x: 235, y: 235, out: { x: 235, y: 254.329966 } },
+            bend(200, 270, -19.329966, 0),
+            { x: 165, y: 235, in: { x: 165, y: 254.329966 } },
+          ],
+          true,
+        ),
+      ],
+      initial: [],
+    },
+    {
+      name: "Einen Flieger zeichnen",
+      goal: "Zeichne die Seitenansicht: klare Ecken für Flügel und Leitwerk, eine gleichmässige Rundung für den Bug.",
+      tip: "Beginne hinten unten. Die geraden Kanten brauchen nur ihre Eckpunkte. Am Bug ziehst du die Griffe waagrecht, senkrecht und wieder waagrecht auf. Verbundene Tangenten halten die Nase rund.",
+      target: [
+        path(
+          [
+            { x: 95, y: 250 },
+            { x: 65, y: 165 },
+            { x: 105, y: 165 },
+            { x: 155, y: 215 },
+            { x: 240, y: 215 },
+            { x: 190, y: 85 },
+            { x: 235, y: 85 },
+            { x: 340, y: 205 },
+            bend(465, 205, 27.6142375, 0),
+            bend(515, 235, 0, 16.5685425),
+            bend(465, 265, -27.6142375, 0),
+            bend(145, 265, -30, 0),
+          ],
+          true,
+        ),
+      ],
+      initial: [],
+    },
+    {
       name: "Frei üben",
       goal: "Zeichne ohne Zielvorgabe. Probiere Ecken, Rundungen, offene Enden und verschiedene Griffkopplungen aus.",
-      tip: "Die Übung ist unabhängig von deinem Projekt. Sie wird nicht gespeichert. «Schritt zurück» und «Neu beginnen» betreffen nur diese Fläche.",
+      tip: "Die Übung ist unabhängig von deinem Projekt. Sie wird nicht gespeichert. Cmd/Ctrl + Z nimmt nur Übungsschritte zurück. Über die Übungsauswahl wechselst du die Aufgabe.",
       target: [],
       initial: [],
     },
   ];
   lessons[3].target[0].points[1].out.x = 430;
+  lessons[3].initial[0].points[1].out.x = 400;
   function create(index = 0) {
     const lesson = lessons[index] || lessons[0];
     return {
@@ -148,8 +218,7 @@
       Object.assign(s, copy(before));
       return {
         accepted: false,
-        message:
-          "Ausserhalb des Toleranzbereichs: Der letzte Schritt wurde zurückgenommen. Versuche diesen Schritt erneut. Deine bisherigen Punkte bleiben erhalten.",
+        message: "Ausserhalb des Bereichs: letzter Schritt zurückgenommen.",
       };
     }
     s.past.push(before);
@@ -319,6 +388,28 @@
         ok: false,
         message: "Beende zuerst deine Linie oder schliesse die Form.",
       };
+    if (s.lesson === 2) {
+      const n = s.paths[0].points[1],
+        t = target[0].points[1];
+      const aligned = ["in", "out"].every((key) => {
+        if (!n?.[key]) return false;
+        const ax = n[key].x - n.x,
+          ay = n[key].y - n.y,
+          bx = t[key].x - t.x,
+          by = t[key].y - t.y;
+        return (
+          ax * bx + ay * by > 0 &&
+          Math.abs(ax * by - ay * bx) <=
+            Math.sin(Math.PI / 36) * Math.hypot(ax, ay) * Math.hypot(bx, by)
+        );
+      });
+      if (!aligned)
+        return {
+          ok: false,
+          message:
+            "Richte beide Griffe diagonal zur Zielkontur aus. Shift hilft bei 45°-Schritten.",
+        };
+    }
     if (s.lesson === 3) {
       const n = s.paths[0].points[1],
         t = target[0].points[1];

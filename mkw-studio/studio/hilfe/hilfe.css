@@ -104,7 +104,7 @@ header span {
   gap: 24px;
   padding: 24px;
 }
-aside {
+.layout > aside {
   position: sticky;
   top: 24px;
   padding: 20px 12px 12px;
@@ -114,7 +114,7 @@ aside {
   background: var(--md-sys-color-surface);
   border-radius: 16px;
 }
-aside label {
+.layout > aside label {
   display: block;
   font-size: 14px;
   line-height: 20px;
@@ -365,7 +365,7 @@ html[data-theme="dark"] header img {
   padding: 20px;
   gap: 20px;
 }
-.help-embedded aside {
+.help-embedded .layout > aside {
   top: 20px;
   max-height: calc(100dvh - 40px);
 }
@@ -376,8 +376,8 @@ html[data-theme="dark"] header img {
     gap: 16px;
     padding: 16px;
   }
-  aside,
-  .help-embedded aside {
+  .layout > aside,
+  .help-embedded .layout > aside {
     position: static;
     max-height: none;
   }
@@ -445,7 +445,7 @@ html[data-theme="dark"] header img {
 @media print {
   header,
   .intro,
-  aside,
+  .layout > aside,
   #helpResults,
   .skip-link {
     display: none;
@@ -768,10 +768,6 @@ html[data-theme="dark"] header img {
     sans-serif;
   margin-top: 16px;
   min-width: 0;
-  padding: 16px;
-  border-radius: 20px;
-  border: 1px solid var(--md-sys-color-outline-variant);
-  background: var(--md-sys-color-surface-container-low);
 }
 .bezier-controls {
   display: flex;
@@ -779,14 +775,6 @@ html[data-theme="dark"] header img {
   flex-wrap: wrap;
   gap: 12px;
   margin-block: 12px;
-}
-/* The lesson keeps its canvas primary; secondary help stays collapsed. */
-.bezier-heading {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 12px;
-  margin-block: 0 12px;
 }
 .bezier-game label {
   display: grid;
@@ -909,12 +897,6 @@ html[data-theme="dark"] header img {
 @media (max-width: 640px) {
   .wiki-three-examples {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .bezier-game {
-    padding: 12px;
-  }
-  .bezier-heading label {
-    width: 100%;
   }
 }
 .bezier-comb {
@@ -1107,15 +1089,6 @@ li.shortcut-entry {
   font-size: 14px;
   color: var(--md-sys-color-on-surface-variant);
 }
-@media (max-width: 480px) {
-  .bezier-heading {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .bezier-view-options [data-count] {
-    flex-basis: 100%;
-    margin-left: 0;
-  }
-}
 
 .bezier-tool-picker {
   padding: 0;
@@ -1191,5 +1164,207 @@ li.shortcut-entry {
 @media (prefers-reduced-motion: reduce) {
   .bezier-tool {
     transition: none;
+  }
+}
+
+.bezier-frame {
+  position: relative;
+  height: clamp(420px, 62vh, 620px);
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 20px;
+  background: var(--md-sys-color-surface);
+}
+.bezier-frame-heading {
+  position: absolute;
+  inset: 16px 16px auto;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+}
+.bezier-frame-heading h3 {
+  font:
+    700 18px/24px "MKW UI",
+    Arial,
+    sans-serif;
+  margin: 2px 0 0;
+}
+.bezier-frame-heading [data-progress] {
+  font-size: 12px;
+  color: var(--md-sys-color-on-surface-variant);
+}
+.bezier-frame button {
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border: 0;
+  border-radius: 999px;
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface-variant);
+  cursor: pointer;
+}
+.bezier-frame button svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+  pointer-events: none;
+}
+.bezier-frame button:hover {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+.bezier-frame button:disabled {
+  opacity: 0.38;
+  cursor: default;
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface-variant);
+}
+.bezier-frame button[aria-expanded="true"] {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+.bezier-board {
+  position: absolute;
+  inset: 0;
+}
+.bezier-board .bezier-stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+}
+.bezier-board .bezier-stage:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 3px var(--md-sys-color-primary);
+}
+.bezier-board [data-previous],
+.bezier-board [data-next] {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+}
+.bezier-board [data-previous] {
+  left: 12px;
+}
+.bezier-board [data-next] {
+  right: 12px;
+}
+.bezier-frame-footer {
+  position: absolute;
+  z-index: 2;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.bezier-frame-footer legend {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.bezier-frame-footer .bezier-feedback {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+.bezier-info {
+  font-family: "MKW UI", Arial, sans-serif;
+  font-weight: 400;
+  position: absolute;
+  z-index: 5;
+  top: 68px;
+  right: 12px;
+  width: min(340px, calc(100% - 24px));
+  max-height: calc(100% - 84px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 16px;
+  box-shadow: 0 4px 16px #0002;
+  background: var(--md-sys-color-surface);
+}
+.bezier-info .wiki-reference {
+  margin: 12px 0 0;
+  padding: 12px;
+}
+.bezier-info .bezier-view-options {
+  align-items: start;
+  flex-direction: column;
+  gap: 0;
+}
+.bezier-info [data-count] {
+  margin-left: 0;
+}
+@media (max-width: 480px) {
+}
+
+.wiki-quick-results {
+  margin-block: 24px;
+}
+.wiki-quick-results h2 {
+  font-size: 22px;
+}
+.wiki-quick-results ol {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+}
+.wiki-quick-results li {
+  min-width: 0;
+}
+.wiki-quick-results a {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  padding: 16px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 16px;
+  background: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.wiki-quick-results a:hover {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+.wiki-quick-results strong {
+  font-family: Replica, Arial, sans-serif;
+  line-height: 1.4;
+}
+.wiki-quick-results .wiki-search-context {
+  font-size: 12px;
+  color: var(--md-sys-color-on-surface-variant);
+}
+.wiki-quick-results a > span:last-child {
+  font-size: 14px;
+}
+@media (max-width: 640px) {
+  .wiki-quick-results ol {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

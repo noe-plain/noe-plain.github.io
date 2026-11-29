@@ -251,7 +251,7 @@ const { launch, artifact } = require("./browser.cjs");
       await help.locator("#helpSearch").fill("keinpassendeskapitel123");
       assert.match(
         await help.locator("#helpResults").textContent(),
-        /Keine passenden/,
+        /Keine Treffer/,
       );
       await help.locator("#helpSearchClear").click();
       await page.screenshot({

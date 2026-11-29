@@ -13,8 +13,8 @@
       href="../static/ui-theme-tokens.css?v=b86a421a3a48"
     />
     <link rel="stylesheet" href="../static/ui-theme.css?v=b86a421a3a48" />
-    <link rel="stylesheet" href="hilfe.css?v=f4cf9aebe9a0" />
-    <script src="hilfe.js?v=c9c2e631f465" defer></script>
+    <link rel="stylesheet" href="hilfe.css?v=7e444a368083" />
+    <script src="hilfe.js?v=76d19656e3f4" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#helpContent">Zum Inhalt springen</a>
@@ -58,7 +58,7 @@
           </button>
         </div>
         <p class="search-ready" hidden id="searchHint">
-          Suche in allen Anleitungen
+          Enter öffnet die passendste Anleitung
         </p>
         <nav aria-label="Themen">
           <a href="#schnellstart">Erste Schritte</a
@@ -96,6 +96,15 @@
           </p>
         </div>
         <p id="helpResults" role="status" aria-live="polite" hidden></p>
+        <div
+          id="helpQuickResults"
+          class="wiki-quick-results"
+          aria-label="Passende Anleitungen"
+          hidden
+        >
+          <h2>Passende Anleitungen</h2>
+          <ol></ol>
+        </div>
         <section id="schnellstart">
           <h2>Deinen ersten Post erstellen</h2>
           <figure class="wiki-figure" id="grafik-ablauf">
@@ -2070,8 +2079,11 @@
           <p>
             Eine <strong>Bézier-Kurve</strong> ist eine Linie, deren Biegung du
             mit Punkten und Griffen steuerst. Die kurzen Übungen führen dich von
-            einer Ecke zu einer verbundenen, geschlossenen Form. Kein Zeitdruck:
-            Hinweise, Schritt zurück und freies Üben sind immer möglich.
+            einer Ecke über Kreis, Auto und Flieger zu eigenen Konturen. Die
+            Pfeile im Rahmen wechseln die Aufgabe; das Info-Symbol öffnet alle
+            Hilfen. Nach Erfolg folgt automatisch die nächste Aufgabe. Kein
+            Zeitdruck: Hinweise, Schritt zurück und freies Üben sind immer
+            möglich.
           </p>
           <p>
             Der getönte Bereich um die Zielkontur ist dein

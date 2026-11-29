@@ -40,14 +40,14 @@ test("shared handle rules preserve Shift angles, Control length, Alt freedom and
   assert(!end.in);
 });
 test("every guided lesson rejects its initial state and accepts its actual target", () => {
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < M.lessons.length - 1; i++) {
     const s = M.create(i);
     assert.equal(M.check(s).ok, false, `initial lesson ${i}`);
     s.paths = M.copy(M.lessons[i].target);
     s.draft = null;
     assert.equal(M.check(s).ok, true, `target lesson ${i}`);
   }
-  assert(M.check(M.create(6)).free);
+  assert(M.check(M.create(M.lessons.length - 1)).free);
 });
 test("changing one lesson never mutates another session or the target fixtures", () => {
   const a = M.create(2),
@@ -93,7 +93,7 @@ test("continuing and joining work from either end and retain curve handles", () 
   assert.deepEqual(q.paths, before);
 });
 test("cancel after many drawing steps restores the source, with bounded history and point count", () => {
-  const s = M.create(6);
+  const s = M.create(M.lessons.length - 1);
   s.paths = M.copy(M.lessons[4].initial);
   const before = M.copy(s.paths);
   M.change(s, () => M.resume(s, 0, 1));
@@ -189,8 +189,44 @@ test("control handles may be outside the band, but an escaping curve is rejected
   assert.deepEqual(M.snapshot(s), before);
 });
 test("all seeded exercises start within the corridor; free practice is unrestricted", () => {
-  for (let i = 0; i < 6; i++) assert(M.withinCorridor(M.create(i)));
-  const s = M.create(6);
+  for (let i = 0; i < M.lessons.length - 1; i++)
+    assert(M.withinCorridor(M.create(i)));
+  const s = M.create(M.lessons.length - 1);
   assert(M.change(s, () => M.add(s, 10, 10)).accepted);
   assert(M.change(s, () => M.add(s, 590, 350)).accepted);
+});
+
+test("narrower 40-unit corridor rejects offsets previously accepted by the 64-unit corridor", () => {
+  assert.equal(M.corridorRadius, 20);
+  const s = M.create(0);
+  assert(M.change(s, () => M.add(s, 100, 270)).accepted);
+  assert(M.change(s, () => M.add(s, 114, 200)).accepted);
+  const before = M.snapshot(s);
+  assert(!M.change(s, () => M.add(s, 125, 150)).accepted);
+  assert.deepEqual(M.snapshot(s), before);
+});
+
+test("refined motifs keep a round circle, a straight car underside and smooth nose tangents", () => {
+  const circle = M.lessons[6].target[0].points;
+  for (let i = 0; i < 4; i++)
+    for (let t = 0; t <= 1; t += 0.025) {
+      const p = Path.pointAt(circle[i], circle[(i + 1) % 4], t);
+      assert(Math.abs(Math.hypot(p.x - 300, p.y - 180) - 120) < 0.04);
+    }
+  const car = M.lessons[7].target[0].points;
+  for (const [a, b] of [
+    [5, 6],
+    [8, 9],
+    [11, 0],
+  ])
+    for (const t of [0, 0.25, 0.5, 0.75, 1])
+      assert.equal(Path.pointAt(car[a], car[b], t).y, 235);
+  const plane = M.lessons[8].target[0].points;
+  for (const index of [8, 9, 10]) {
+    const p = plane[index],
+      a = { x: p.x - p.in.x, y: p.y - p.in.y },
+      b = { x: p.out.x - p.x, y: p.out.y - p.y };
+    assert(Math.abs(a.x * b.y - a.y * b.x) < 1e-7);
+    assert(a.x * b.x + a.y * b.y > 0);
+  }
 });
