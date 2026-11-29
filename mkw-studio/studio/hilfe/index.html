@@ -13,8 +13,8 @@
       href="../static/ui-theme-tokens.css?v=b86a421a3a48"
     />
     <link rel="stylesheet" href="../static/ui-theme.css?v=b86a421a3a48" />
-    <link rel="stylesheet" href="hilfe.css?v=5a78fb47130c" />
-    <script src="hilfe.js?v=a93eae241719" defer></script>
+    <link rel="stylesheet" href="hilfe.css?v=82e8f325f3ee" />
+    <script src="hilfe.js?v=2f6c30811e7d" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#helpContent">Zum Inhalt springen</a>
@@ -2073,6 +2073,17 @@
             einer Ecke zu einer verbundenen, geschlossenen Form. Kein Zeitdruck:
             Hinweise, Schritt zurück und freies Üben sind immer möglich.
           </p>
+          <p>
+            Der getönte Bereich um die Zielkontur ist dein
+            <strong>Toleranzbereich</strong>. Nach jedem abgeschlossenen
+            Zeichenschritt wird geprüft, ob deine Linie darin bleibt. Liegt sie
+            ausserhalb, nimmt die Übung genau diesen Schritt zurück; die
+            vorherigen gültigen Punkte bleiben erhalten. Versuche den Schritt
+            erneut. Griffe sind Steuerhilfen und dürfen ausserhalb liegen. Bei
+            der <strong>automatischen Ergebnisprüfung</strong> zählen zusätzlich
+            die vollständige Kontur und die richtigen Verbindungen. Im freien
+            Üben gibt es keinen vorgegebenen Bereich.
+          </p>
           <div class="bezier-launcher">
             <button
               type="button"
@@ -3357,78 +3368,1348 @@
           </p>
         </section>
         <section id="tastatur">
-          <h2>Tastenkürzel</h2>
+          <h2>Tastenkürzel nachschlagen</h2>
           <p>
-            Cmd ist die Befehlstaste auf dem Mac. Unter Windows und Linux
-            verwendest du Ctrl. Werkzeugkürzel gelten, wenn du gerade nicht in
-            ein Textfeld schreibst.
+            Suche nach einer Taste, einem Werkzeug oder einer Aufgabe. Die
+            Situation steht bei jedem Eintrag: Auf der Fläche, im Text und in
+            einer Seitenliste kann dieselbe Taste etwas anderes tun.
           </p>
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Taste</th>
-                <th scope="col">Funktion</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><kbd>Cmd/Ctrl</kbd> + <kbd>S</kbd></td>
-                <td>Projekt speichern</td>
-              </tr>
-              <tr>
-                <td><kbd>Cmd/Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd></td>
-                <td>Speichern unter</td>
-              </tr>
-              <tr>
-                <td><kbd>Cmd/Ctrl</kbd> + <kbd>Z</kbd></td>
-                <td>Letzte Änderung rückgängig machen</td>
-              </tr>
-              <tr>
-                <td><kbd>Cmd/Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd></td>
-                <td>Rückgängig gemachte Änderung wiederholen</td>
-              </tr>
-              <tr>
-                <td><kbd>Cmd/Ctrl</kbd> + <kbd>0</kbd></td>
-                <td>Gestaltung ins Fenster einpassen</td>
-              </tr>
-              <tr>
-                <td><kbd>Cmd/Ctrl</kbd> + <kbd>1</kbd></td>
-                <td>Smartphone-Vorschau (100 %, Referenzbreite 390 px)</td>
-              </tr>
-              <tr>
-                <td>
-                  <kbd>Cmd</kbd> + Scrollen (Mac) / <kbd>Ctrl</kbd> + Scrollen
-                  (Windows)
-                </td>
-                <td>Arbeitsfläche seitlich verschieben</td>
-              </tr>
-              <tr>
-                <td><kbd>Alt/Option</kbd> + Scrollen</td>
-                <td>Ansicht vergrössern oder verkleinern</td>
-              </tr>
-              <tr>
-                <td><kbd>Leertaste</kbd> halten und ziehen</td>
-                <td>Arbeitsfläche verschieben</td>
-              </tr>
-              <tr>
-                <td><kbd>Shift</kbd> + <kbd>W</kbd></td>
-                <td>Raster und Schutzzonen ein- oder ausblenden</td>
-              </tr>
-              <tr>
-                <td><kbd>Shift</kbd> während des Ziehens</td>
-                <td>Bewegung auf gerade 45°-Richtungen beschränken</td>
-              </tr>
-              <tr>
-                <td><kbd>Escape</kbd></td>
-                <td>Aktuelle Bearbeitung oder geöffnetes Fenster verlassen</td>
-              </tr>
-            </tbody>
-          </table>
-          <h3>Zeichenwerkzeuge im Designer</h3>
           <p>
-            <kbd>P</kbd>: Pfad · <kbd>M</kbd>: Rechteck · <kbd>L</kbd>: Ellipse
-            · <kbd>Shift</kbd> + <kbd>C</kbd>: Kurvenwerkzeug. Die Bedienung ist
-            unter <a href="#carousels">Im Designer gestalten</a> erklärt.
+            Mit <strong>Cmd/Ctrl</strong> ist auf dem Mac ⌘ Cmd gemeint, unter
+            Windows/Linux Ctrl (Strg).
+            <strong>Control bei Kurvengriffen</strong> meint auch auf dem Mac
+            die Control-Taste. Werkzeugbuchstaben gelten ausserhalb von
+            Texteingaben und geöffneten Dialogen.
+          </p>
+          <div id="shortcutFilters" class="shortcut-filters" hidden>
+            <label
+              >Taste, Werkzeug oder Aufgabe<input
+                type="search"
+                id="shortcutSearch"
+                placeholder="Zum Beispiel Pfad, T oder Einfügen"
+                aria-controls="shortcutGroups"
+                autocomplete="off"
+            /></label>
+            <label
+              >Bereich<select id="shortcutScope">
+                <option value="all">Alle Bereiche</option>
+                <option value="shortcuts-projekt">Projekt &amp; Ansicht</option>
+                <option value="shortcuts-werkzeuge">
+                  Werkzeuge · FD-Kampagnen &amp; Designer
+                </option>
+                <option value="shortcuts-objekte">
+                  Objekte, Ebenen &amp; Bewegung
+                </option>
+                <option value="shortcuts-text">Text &amp; Absatz</option>
+                <option value="shortcuts-pfade">
+                  Pfade, Griffe &amp; Formen
+                </option>
+                <option value="shortcuts-seiten">Seiten &amp; Artboards</option>
+                <option value="shortcuts-bedienung">
+                  Panels, Menüs &amp; Vorschauen
+                </option>
+                <option value="shortcuts-farbe">
+                  Farbwahl &amp; Verlaufspunkte
+                </option>
+                <option value="shortcuts-spiel">Bézier-Lernspiel</option>
+                <option value="shortcuts-backup">
+                  FD-Backup · bisheriger Editor
+                </option>
+              </select></label
+            ><button type="button" id="shortcutReset">
+              Filter zurücksetzen
+            </button>
+          </div>
+          <p id="shortcutCount" role="status" aria-live="polite" hidden></p>
+          <p id="shortcutEmpty" hidden>
+            Keine passenden Kürzel. Versuche einen anderen Begriff oder setze
+            die Filter zurück.
+          </p>
+          <div id="shortcutGroups">
+            <div
+              class="shortcut-group"
+              id="shortcuts-projekt"
+              data-shortcut-group
+            >
+              <h3>Projekt &amp; Ansicht</h3>
+              <ul class="shortcut-list">
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Cmd/Ctrl</kbd> + <kbd>S</kbd></span
+                  >
+                  <div>
+                    <strong>Projekt speichern</strong>
+                    <p>
+                      Bei verknüpfter Datei aktualisieren; sonst
+                      Speichernfenster.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Cmd/Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd></span
+                  >
+                  <div>
+                    <strong>Speichern unter</strong>
+                    <p>Eine eigene MKW-Kopie anlegen.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Cmd/Ctrl</kbd> + <kbd>Z</kbd></span
+                  >
+                  <div>
+                    <strong>Rückgängig</strong>
+                    <p>Ausserhalb der Texteingabe: letzte Projektänderung.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Cmd/Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd></span
+                  >
+                  <div>
+                    <strong>Wiederholen</strong>
+                    <p>
+                      Abgeschlossene Projektänderungen; Text hat einen eigenen
+                      Verlauf.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Cmd/Ctrl</kbd> + <kbd>0</kbd></span
+                  >
+                  <div>
+                    <strong>Ansicht einpassen</strong>
+                    <p>Designer und FD-Kampagnen; kein geöffneter Dialog.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Cmd/Ctrl</kbd> + <kbd>1</kbd></span
+                  >
+                  <div>
+                    <strong>Smartphone-Vorschau (100 %)</strong>
+                    <p>Referenzbreite 390 px; ändert keine Exportmasse.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Cmd (Mac) / Ctrl (Windows)</kbd> +
+                    <kbd>Scrollen</kbd></span
+                  >
+                  <div>
+                    <strong>Seitlich scrollen</strong>
+                    <p>Maus über der Arbeitsfläche.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Shift</kbd> + <kbd>Scrollen</kbd></span
+                  >
+                  <div>
+                    <strong>Seitlich scrollen</strong>
+                    <p>
+                      Mausrad ohne eigene horizontale Bewegung, über der
+                      Arbeitsfläche.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Alt/Option</kbd> + <kbd>Scrollen</kbd></span
+                  >
+                  <div>
+                    <strong>Zoomen</strong>
+                    <p>Maus über der Arbeitsfläche.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Leertaste</kbd> + <kbd>Ziehen</kbd></span
+                  >
+                  <div>
+                    <strong>Arbeitsfläche verschieben</strong>
+                    <p>Leertaste halten; ausserhalb von Textfeldern.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Shift</kbd> + <kbd>W</kbd></span
+                  >
+                  <div>
+                    <strong>Raster und Schutzzonen umschalten</strong>
+                    <p>Ansichtshilfe; kein Exportinhalt.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Shift</kbd> + <kbd>I</kbd></span
+                  >
+                  <div>
+                    <strong>Instagram-Überlagerung umschalten</strong>
+                    <p>
+                      Aktueller FD-Modus und Designer; passende 9:16- oder
+                      1:1-Ausgabe wählen.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"><kbd>Escape</kbd></span>
+                  <div>
+                    <strong>Bearbeitung oder Dialog beenden</strong>
+                    <p>
+                      Je nach Kontext: Zeichnen abbrechen, Textbearbeitung
+                      beenden oder Fenster schliessen.
+                    </p>
+                  </div>
+                </li>
+              </ul>
+            </div>
+            <div
+              class="shortcut-group"
+              id="shortcuts-werkzeuge"
+              data-shortcut-group
+            >
+              <h3>Werkzeuge · FD-Kampagnen &amp; Designer</h3>
+              <ul class="shortcut-list">
+                <li class="shortcut-entry" data-tool-key="v">
+                  <span class="shortcut-keys"><kbd>V</kbd></span>
+                  <div>
+                    <strong>Auswählen &amp; verschieben</strong>
+                    <p>Objekte und Rahmen auswählen.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry" data-tool-key="a">
+                  <span class="shortcut-keys"><kbd>A</kbd></span>
+                  <div>
+                    <strong>Bildausschnitt</strong>
+                    <p>Den Inhalt im Bildrahmen bearbeiten.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry" data-tool-key="t">
+                  <span class="shortcut-keys"><kbd>T</kbd></span>
+                  <div>
+                    <strong>Text</strong>
+                    <p>Ein Textfeld aufziehen.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry" data-tool-key="f">
+                  <span class="shortcut-keys"><kbd>F</kbd></span>
+                  <div>
+                    <strong>Bildrahmen</strong>
+                    <p>Einen neuen Bildplatz aufziehen.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry" data-tool-key="g">
+                  <span class="shortcut-keys"><kbd>G</kbd></span>
+                  <div>
+                    <strong>Verlauf</strong>
+                    <p>Einen Verlauf aufziehen.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry" data-tool-key="w">
+                  <span class="shortcut-keys"><kbd>W</kbd></span>
+                  <div>
+                    <strong>Bildwinkel</strong>
+                    <p>Einen Bildwinkel aufziehen.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry" data-tool-key="p">
+                  <span class="shortcut-keys"><kbd>P</kbd></span>
+                  <div>
+                    <strong>Pfad zeichnen</strong>
+                    <p>
+                      Punkte setzen, offene Enden fortsetzen oder verbinden.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry" data-tool-key="c">
+                  <span class="shortcut-keys"><kbd>C</kbd></span>
+                  <div>
+                    <strong>Kurven bearbeiten</strong>
+                    <p>Auch Shift + C wählt dieses Werkzeug.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry" data-tool-key="r">
+                  <span class="shortcut-keys"><kbd>R</kbd></span>
+                  <div>
+                    <strong>Form zeichnen</strong>
+                    <p>Die zuletzt gewählte Form verwenden.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry" data-tool-key="m">
+                  <span class="shortcut-keys"><kbd>M</kbd></span>
+                  <div>
+                    <strong>Rechteck</strong>
+                    <p>Formwerkzeug mit Rechteck wählen.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry" data-tool-key="l">
+                  <span class="shortcut-keys"><kbd>L</kbd></span>
+                  <div>
+                    <strong>Ellipse</strong>
+                    <p>Formwerkzeug mit Ellipse wählen.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry" data-tool-key="b">
+                  <span class="shortcut-keys"><kbd>B</kbd></span>
+                  <div>
+                    <strong>Formkonstrukteur</strong>
+                    <p>Sich berührende Formen verbinden oder abziehen.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry" data-tool-key="h">
+                  <span class="shortcut-keys"><kbd>H</kbd></span>
+                  <div>
+                    <strong>Arbeitsfläche verschieben</strong>
+                    <p>Handwerkzeug.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry" data-tool-key="z">
+                  <span class="shortcut-keys"><kbd>Z</kbd></span>
+                  <div>
+                    <strong>Zoom</strong>
+                    <p>Zoomwerkzeug.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Klick / Alt/Option + Klick</kbd></span
+                  >
+                  <div>
+                    <strong>Vergrössern / verkleinern</strong>
+                    <p>Mit dem Zoomwerkzeug auf der Arbeitsfläche.</p>
+                  </div>
+                </li>
+              </ul>
+            </div>
+            <div
+              class="shortcut-group"
+              id="shortcuts-objekte"
+              data-shortcut-group
+            >
+              <h3>Objekte, Ebenen &amp; Bewegung</h3>
+              <ul class="shortcut-list">
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Cmd/Ctrl</kbd> + <kbd>A</kbd></span
+                  >
+                  <div>
+                    <strong>Objekte der aktuellen Reihe auswählen</strong>
+                    <p>
+                      Sichtbare, nicht gesperrte Objekte; nicht in einem
+                      Textfeld.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Cmd/Ctrl</kbd> + <kbd>D</kbd></span
+                  >
+                  <div>
+                    <strong>Auswahl duplizieren</strong>
+                    <p>Designer und aktueller FD-Modus.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Cmd/Ctrl</kbd> + <kbd>C</kbd></span
+                  >
+                  <div>
+                    <strong>Ausgewählte Objekte kopieren</strong>
+                    <p>Ohne Textcursor; sonst wird Text kopiert.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Cmd/Ctrl</kbd> + <kbd>V</kbd></span
+                  >
+                  <div>
+                    <strong>Kopierte Objekte einfügen</strong>
+                    <p>Ohne Textcursor; sonst wird Text eingefügt.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Delete / Rücktaste</kbd></span
+                  >
+                  <div>
+                    <strong>Auswahl löschen</strong>
+                    <p>
+                      Bei aktiver Seitenauswahl: Seite; bei Punktbearbeitung:
+                      Pfadpunkt.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"><kbd>Pfeiltasten</kbd></span>
+                  <div>
+                    <strong>Auswahl um 1 px verschieben</strong>
+                    <p>Nicht gesperrte Objekte.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Shift</kbd> + <kbd>Pfeiltasten</kbd></span
+                  >
+                  <div>
+                    <strong>Auswahl um 10 px verschieben</strong>
+                    <p>Nicht während der Texteingabe.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Shift</kbd> + <kbd>Ziehen</kbd></span
+                  >
+                  <div>
+                    <strong>Bewegung auf 45°-Richtungen beschränken</strong>
+                    <p>Magnetische Hilfslinien bleiben verfügbar.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"><kbd>[ / ]</kbd></span>
+                  <div>
+                    <strong>Eine Ebene nach hinten / vorne</strong>
+                    <p>Ausgewählte Objekte; Tastaturlayout beachten.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Shift</kbd> + <kbd>[ / Shift</kbd> +
+                    <kbd>]</kbd></span
+                  >
+                  <div>
+                    <strong>Ganz nach hinten / vorne</strong>
+                    <p>
+                      Auf Tastaturen mit { / } werden auch diese Zeichen
+                      erkannt.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Alt/Option</kbd> + <kbd>Ziehen</kbd></span
+                  >
+                  <div>
+                    <strong>Bereiche abziehen</strong>
+                    <p>
+                      Nur mit dem Formkonstrukteur; mit dem Auswahlwerkzeug wird
+                      stattdessen dupliziert.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"><kbd>Shift + Klick</kbd></span>
+                  <div>
+                    <strong>Objekte zur Auswahl hinzufügen / entfernen</strong>
+                    <p>Mit dem Auswahlwerkzeug auf der Arbeitsfläche.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Alt/Option + Ziehen</kbd></span
+                  >
+                  <div>
+                    <strong>Objekte beim Verschieben duplizieren</strong>
+                    <p>
+                      Mit dem Auswahlwerkzeug; nicht beim Bearbeiten des
+                      Bildausschnitts.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Shift + Grössengriff ziehen</kbd></span
+                  >
+                  <div>
+                    <strong>Proportionen beim Skalieren erhalten</strong>
+                    <p>
+                      Text wird dabei mit skaliert; Winkel und Logos behalten
+                      ihre Proportionen ohnehin.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Alt/Option + Grössengriff ziehen</kbd></span
+                  >
+                  <div>
+                    <strong>Aus der Mitte skalieren</strong>
+                    <p>Am Rahmen oder an der sichtbaren Bildinhalt-Auswahl.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Shift + Drehgriff ziehen</kbd></span
+                  >
+                  <div>
+                    <strong>In 15°-Schritten drehen</strong>
+                    <p>Am Drehgriff ausgewählter Objekte.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Cmd/Ctrl + Ziehen</kbd></span
+                  >
+                  <div>
+                    <strong>Einrasten vorübergehend aussetzen</strong>
+                    <p>
+                      Beim Aufziehen, Verschieben oder Skalieren von Rahmen. Am
+                      Kurvengriff hat Control eine andere Funktion.
+                    </p>
+                  </div>
+                </li>
+              </ul>
+            </div>
+            <div class="shortcut-group" id="shortcuts-text" data-shortcut-group>
+              <h3>Text &amp; Absatz</h3>
+              <ul class="shortcut-list">
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"><kbd>Enter</kbd></span>
+                  <div>
+                    <strong>Neuer Absatz</strong>
+                    <p>Während der Texteingabe.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Shift</kbd> + <kbd>Enter</kbd></span
+                  >
+                  <div>
+                    <strong>Weicher Zeilenumbruch</strong>
+                    <p>
+                      Neue Zeile im selben Absatz, auch im Vorlagen-Textfeld.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Cmd/Ctrl</kbd> + <kbd>A</kbd></span
+                  >
+                  <div>
+                    <strong>Gesamten Text auswählen</strong>
+                    <p>Im fokussierten Textfeld.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Cmd/Ctrl</kbd> + <kbd>C</kbd></span
+                  >
+                  <div>
+                    <strong
+                      >Text mit unterstützter Formatierung kopieren</strong
+                    >
+                    <p>
+                      Text markieren; fehlende Schriften werden nicht
+                      mitinstalliert.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Cmd/Ctrl</kbd> + <kbd>X</kbd></span
+                  >
+                  <div>
+                    <strong>Markierten Text ausschneiden</strong>
+                    <p>Im Textfeld; kein Objekt-Ausschneiden-Kürzel.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Cmd/Ctrl</kbd> + <kbd>V</kbd></span
+                  >
+                  <div>
+                    <strong
+                      >Text mit unterstützter Formatierung einfügen</strong
+                    >
+                    <p>Direkte Textbearbeitung auf der Fläche.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Cmd/Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>V</kbd></span
+                  >
+                  <div>
+                    <strong>Nur Text einfügen</strong>
+                    <p>Verwendet die Formatierung der Einfügestelle.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Cmd/Ctrl</kbd> + <kbd>Z</kbd></span
+                  >
+                  <div>
+                    <strong>Texteingabe rückgängig</strong>
+                    <p>Eigener Textverlauf während der Bearbeitung.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Cmd/Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd></span
+                  >
+                  <div>
+                    <strong>Texteingabe wiederholen</strong>
+                    <p>Direkte Textbearbeitung auf der Fläche.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Cmd/Ctrl</kbd> + <kbd>Y</kbd></span
+                  >
+                  <div>
+                    <strong>Vorlagen-Textänderung wiederholen</strong>
+                    <p>
+                      Zusätzliche Variante im Vorlagen-Eingabefeld; kein
+                      allgemeines Projektkürzel.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"><kbd>Escape</kbd></span>
+                  <div>
+                    <strong>Texteingabe beenden</strong>
+                    <p>
+                      Der eingegebene Text bleibt erhalten; das ist kein
+                      Rückgängig.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Doppelklick / Dreifachklick</kbd></span
+                  >
+                  <div>
+                    <strong>Wort / Absatz auswählen</strong>
+                    <p>Auf der Fläche während der Textbearbeitung.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Shift</kbd> + <kbd>Klick</kbd></span
+                  >
+                  <div>
+                    <strong>Bereich von Absätzen oder Zeilen wählen</strong>
+                    <p>Kästchen in der Formatierungs-Seitenleiste.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Shift</kbd> + <kbd>Ziehen</kbd></span
+                  >
+                  <div>
+                    <strong>Text proportional skalieren</strong>
+                    <p>
+                      Am Grössengriff des Textfelds; Rahmen ändern und Schrift
+                      skalieren sind unterschiedliche Aktionen.
+                    </p>
+                  </div>
+                </li>
+              </ul>
+            </div>
+            <div
+              class="shortcut-group"
+              id="shortcuts-pfade"
+              data-shortcut-group
+            >
+              <h3>Pfade, Griffe &amp; Formen</h3>
+              <ul class="shortcut-list">
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"><kbd>Klick / Ziehen</kbd></span>
+                  <div>
+                    <strong>Eckpunkt / Kurvenpunkt setzen</strong>
+                    <p>Mit dem Pfadwerkzeug.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Enter / Doppelklick</kbd></span
+                  >
+                  <div>
+                    <strong>Offenen Pfad beenden</strong>
+                    <p>Beim Zeichnen. Schliessen erfordert den ersten Punkt.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"><kbd>Escape</kbd></span>
+                  <div>
+                    <strong>Pfadentwurf abbrechen</strong>
+                    <p>
+                      Eine noch nicht abgeschlossene Fortsetzung lässt den
+                      vorherigen Pfad erhalten.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Rücktaste / Delete / Cmd/Ctrl</kbd> +
+                    <kbd>Z</kbd></span
+                  >
+                  <div>
+                    <strong>Letzten Zeichenschritt zurücknehmen</strong>
+                    <p>
+                      Im laufenden Pfadentwurf. Wiederholen gilt hier nicht wie
+                      beim fertigen Projekt.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Shift</kbd> + <kbd>Ziehen</kbd></span
+                  >
+                  <div>
+                    <strong>Griff auf 45°-Schritte ausrichten</strong>
+                    <p>Beim Ziehen eines Kurvengriffs.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Control</kbd> + <kbd>Ziehen</kbd></span
+                  >
+                  <div>
+                    <strong>Andere Grifflänge erhalten</strong>
+                    <p>
+                      Auch auf dem Mac ist Control gemeint, nicht Cmd. Die
+                      Richtung bleibt verbunden.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Alt/Option</kbd> + <kbd>Ziehen</kbd></span
+                  >
+                  <div>
+                    <strong>Griffrichtung unabhängig verändern</strong>
+                    <p>Am Kurvengriff.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Alt/Option</kbd> + <kbd>Klick</kbd></span
+                  >
+                  <div>
+                    <strong>Pfadpunkt entfernen</strong>
+                    <p>Mit dem Pfadwerkzeug auf einen bestehenden Punkt.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Shift</kbd> + <kbd>Klick</kbd></span
+                  >
+                  <div>
+                    <strong>Mehrere Pfadpunkte wählen</strong>
+                    <p>Bei aktiver Punktbearbeitung.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"><kbd>Enter / Escape</kbd></span>
+                  <div>
+                    <strong>Punktbearbeitung verlassen</strong>
+                    <p>Bei einem bestehenden ausgewählten Pfad.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Rücktaste / Delete</kbd></span
+                  >
+                  <div>
+                    <strong>Ausgewählte Pfadpunkte löschen</strong>
+                    <p>
+                      Bei aktiver Punktbearbeitung; sonst löscht die Taste das
+                      Objekt.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Shift</kbd> + <kbd>Aufziehen</kbd></span
+                  >
+                  <div>
+                    <strong>Gleiche Seiten / Kreis</strong>
+                    <p>Rechteck- oder Ellipsenwerkzeug.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"><kbd>Escape</kbd></span>
+                  <div>
+                    <strong>Neue Form verwerfen</strong>
+                    <p>Während des Aufziehens.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"><kbd>Shift + Klick</kbd></span>
+                  <div>
+                    <strong>Nächsten Pfadpunkt auf 45°-Richtung setzen</strong>
+                    <p>
+                      Beim Zeichnen, ausgehend vom letzten gesetzten Punkt. Bei
+                      der Punktbearbeitung erweitert Shift die Auswahl.
+                    </p>
+                  </div>
+                </li>
+              </ul>
+            </div>
+            <div
+              class="shortcut-group"
+              id="shortcuts-seiten"
+              data-shortcut-group
+            >
+              <h3>Seiten &amp; Artboards</h3>
+              <ul class="shortcut-list">
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Cmd/Ctrl</kbd> + <kbd>Alt/Option</kbd> +
+                    <kbd>N</kbd></span
+                  >
+                  <div>
+                    <strong>Neuen Druckbogen anlegen</strong>
+                    <p>Designer; ausserhalb von Texteingaben.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Shift</kbd> + <kbd>Klick</kbd></span
+                  >
+                  <div>
+                    <strong>Seitenbereich auswählen</strong>
+                    <p>Im Seitenpanel.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Cmd/Ctrl</kbd> + <kbd>Klick</kbd></span
+                  >
+                  <div>
+                    <strong>Weitere Seiten einzeln auswählen</strong>
+                    <p>Im Seitenpanel.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Cmd/Ctrl</kbd> + <kbd>A</kbd></span
+                  >
+                  <div>
+                    <strong>Alle Seiten auswählen</strong>
+                    <p>Wenn die Seitenliste fokussiert ist.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Pfeil hoch / runter</kbd></span
+                  >
+                  <div>
+                    <strong>Vorherigen / nächsten Eintrag wählen</strong>
+                    <p>Seitenliste; Fokus bleibt in der Liste.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"><kbd>Pos1 / Ende</kbd></span>
+                  <div>
+                    <strong>Ersten / letzten Eintrag wählen</strong>
+                    <p>Seitenliste.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Pfeil links / rechts</kbd></span
+                  >
+                  <div>
+                    <strong>Artboard aus- / einklappen</strong>
+                    <p>Seitenliste; rechts führt auch zur ersten Seite.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Leertaste → Pfeil hoch / runter → Enter</kbd></span
+                  >
+                  <div>
+                    <strong>Seiten mit Tastatur verschieben</strong>
+                    <p>
+                      Leertaste beginnt, Pfeile wählen das Ziel, Enter
+                      bestätigt.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"><kbd>Escape</kbd></span>
+                  <div>
+                    <strong>Seitenverschiebung abbrechen</strong>
+                    <p>Während der Tastaturverschiebung.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"><kbd>Enter</kbd></span>
+                  <div>
+                    <strong>Seite öffnen / Artboard aufklappen</strong>
+                    <p>Ohne laufende Verschiebung.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"><kbd>F2</kbd></span>
+                  <div>
+                    <strong>Seite oder Artboard umbenennen</strong>
+                    <p>Wenn der Eintrag in der Seitenliste fokussiert ist.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Alt/Option</kbd> + <kbd>Ziehen</kbd></span
+                  >
+                  <div>
+                    <strong>Seite duplizieren</strong>
+                    <p>Beim Drag-and-drop in der Seitenübersicht.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Cmd/Ctrl</kbd> + <kbd>Shift</kbd> +
+                    <kbd>Ziehen</kbd></span
+                  >
+                  <div>
+                    <strong>Seite aus dem Bogen lösen</strong>
+                    <p>Seitenübersicht; die Einfügeanzeige nennt die Aktion.</p>
+                  </div>
+                </li>
+              </ul>
+            </div>
+            <div
+              class="shortcut-group"
+              id="shortcuts-bedienung"
+              data-shortcut-group
+            >
+              <h3>Panels, Menüs &amp; Vorschauen</h3>
+              <ul class="shortcut-list">
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Tab / Shift</kbd> + <kbd>Tab</kbd></span
+                  >
+                  <div>
+                    <strong>Nächstes / vorheriges Bedienelement</strong>
+                    <p>Sichtbarer Fokus zeigt die Position.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Enter / Leertaste</kbd></span
+                  >
+                  <div>
+                    <strong>Button oder Kästchen betätigen</strong>
+                    <p>Je nach nativem Bedienelement.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Pfeil hoch / runter</kbd></span
+                  >
+                  <div>
+                    <strong>Aktionsmenü öffnen</strong>
+                    <p>
+                      Wenn der Menübutton fokussiert ist: hoch beginnt beim
+                      letzten, runter beim ersten Eintrag.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Pfeil hoch / runter · Pos1 / Ende</kbd></span
+                  >
+                  <div>
+                    <strong>Menüeintrag wählen</strong>
+                    <p>
+                      Geöffnetes Aktionsmenü; Buchstaben suchen nach dem
+                      Eintragsanfang.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"><kbd>Escape</kbd></span>
+                  <div>
+                    <strong>Menü oder Popup schliessen</strong>
+                    <p>Fokus kehrt zur auslösenden Aktion zurück.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Pfeiltasten · Pos1 / Ende</kbd></span
+                  >
+                  <div>
+                    <strong>Einstellungskategorie wählen</strong>
+                    <p>Fokus auf einer Kategorie in den Einstellungen.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"><kbd>Enter / Escape</kbd></span>
+                  <div>
+                    <strong>Einstellungssuche öffnen / leeren</strong>
+                    <p>
+                      Im Suchfeld: Enter nimmt den ersten Treffer; Escape leert
+                      die Suche.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Pfeil links / rechts</kbd></span
+                  >
+                  <div>
+                    <strong>Vorheriges / nächstes Vorschaubild</strong>
+                    <p>
+                      Exportvorschau oder Vorlagen-Slider; nicht in Textfeldern.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Cmd/Ctrl</kbd> + <kbd>Enter</kbd></span
+                  >
+                  <div>
+                    <strong>Bildkommentar speichern</strong>
+                    <p>Im Kommentar-Eingabefeld.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"><kbd>Escape</kbd></span>
+                  <div>
+                    <strong>Kommentaränderung verwerfen</strong>
+                    <p>
+                      Während der Kommentar-Eingabe, bevor die Vorschau
+                      geschlossen wird.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Pfeil links / rechts · Shift</kbd></span
+                  >
+                  <div>
+                    <strong>Seitenleiste breiter / schmaler</strong>
+                    <p>
+                      Am Breiten-Griff: 5 px, mit Shift 20 px. Links
+                      verbreitert.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Pfeil hoch / runter · Shift</kbd></span
+                  >
+                  <div>
+                    <strong>Eigenschaften-/Ebenenhöhe verteilen</strong>
+                    <p>Am Höhen-Griff: 2 Prozentpunkte, mit Shift 10.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"><kbd>Pos1 / Ende / 0</kbd></span>
+                  <div>
+                    <strong>Panel-Grenze / Standard wählen</strong>
+                    <p>
+                      Am fokussierten Breiten- oder Höhengriff. Escape bricht
+                      Ziehen ab.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Pfeiltasten · Pos1 / Ende</kbd></span
+                  >
+                  <div>
+                    <strong>Arbeitsfläche über Scrollgriff verschieben</strong>
+                    <p>
+                      Am fokussierten horizontalen oder vertikalen Scrollgriff.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Bild hoch / Bild runter</kbd></span
+                  >
+                  <div>
+                    <strong>Arbeitsfläche seitenweise verschieben</strong>
+                    <p>Am Scrollgriff: ungefähr 85 % der sichtbaren Strecke.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Alt/Option</kbd> +
+                    <kbd>Pfeil hoch / runter</kbd></span
+                  >
+                  <div>
+                    <strong>Sponsorlogo sortieren</strong>
+                    <p>Fokussierte Logozeile in den Einstellungen.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Alt/Option</kbd> +
+                    <kbd>Pfeil links / rechts</kbd></span
+                  >
+                  <div>
+                    <strong>Sponsorlogo in Nachbargruppe verschieben</strong>
+                    <p>Fokussierte Logozeile in den Einstellungen.</p>
+                  </div>
+                </li>
+              </ul>
+            </div>
+            <div
+              class="shortcut-group"
+              id="shortcuts-farbe"
+              data-shortcut-group
+            >
+              <h3>Farbwahl &amp; Verlaufspunkte</h3>
+              <ul class="shortcut-list">
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Pfeil links / rechts</kbd></span
+                  >
+                  <div>
+                    <strong>Fläche oder Kontur wählen</strong>
+                    <p>
+                      Auf der fokussierten Farbwahl-Pille im aktuellen FD-Modus.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"><kbd>Tab → Enter</kbd></span>
+                  <div>
+                    <strong>Fläche-/Konturfarbwahl öffnen</strong>
+                    <p>Überlappende Farbfelder mit der Tastatur erreichen.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Pfeil hoch / runter · Shift</kbd></span
+                  >
+                  <div>
+                    <strong>Farbton oder Deckkraft ändern</strong>
+                    <p>
+                      Fokussierter vertikaler Regler; mit Shift grössere
+                      Schritte.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"><kbd>Pos1 / Ende</kbd></span>
+                  <div>
+                    <strong>Farbton-/Deckkraft-Grenzen wählen</strong>
+                    <p>Deckkraft: Pos1 = 100 %, Ende = 0 %.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Pfeil links / rechts</kbd></span
+                  >
+                  <div>
+                    <strong>Sättigung ändern</strong>
+                    <p>Im fokussierten Farbrechteck: 1 %, mit Shift 10 %.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Pfeil hoch / runter</kbd></span
+                  >
+                  <div>
+                    <strong>Helligkeit ändern</strong>
+                    <p>Im Farbrechteck: 1 %, mit Shift 10 %.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Pfeil links / rechts · Shift</kbd></span
+                  >
+                  <div>
+                    <strong>Verlaufsfarbpunkt verschieben</strong>
+                    <p>Am fokussierten Farbpunkt: 1 %, mit Shift 10 %.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Enter / Leertaste</kbd></span
+                  >
+                  <div>
+                    <strong>Verlaufsfarbe bearbeiten</strong>
+                    <p>Farbpunkt wählen und zur HEX-Eingabe wechseln.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Rücktaste / Delete</kbd></span
+                  >
+                  <div>
+                    <strong>Verlaufsfarbpunkt entfernen</strong>
+                    <p>
+                      Am fokussierten Farbpunkt; erforderliche Mindestpunkte
+                      bleiben erhalten.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Pfeil links / rechts</kbd></span
+                  >
+                  <div>
+                    <strong>Verlaufsmitte verschieben</strong>
+                    <p>An der fokussierten Raute: 1 %-Schritte.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"><kbd>Escape</kbd></span>
+                  <div>
+                    <strong>Farbwahl schliessen</strong>
+                    <p>Die bereits übernommenen Änderungen bleiben erhalten.</p>
+                  </div>
+                </li>
+              </ul>
+            </div>
+            <div
+              class="shortcut-group"
+              id="shortcuts-spiel"
+              data-shortcut-group
+            >
+              <h3>Bézier-Lernspiel</h3>
+              <ul class="shortcut-list">
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"><kbd>Enter</kbd></span>
+                  <div>
+                    <strong>Offene Linie beenden</strong>
+                    <p>Nach dem Zeichnen auf der fokussierten Übungsfläche.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"><kbd>Rücktaste</kbd></span>
+                  <div>
+                    <strong>Letzten Zeichenschritt zurücknehmen</strong>
+                    <p>
+                      Auch Delete; im laufenden Übungspfad, nicht in
+                      Zahlenfeldern.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Cmd/Ctrl</kbd> + <kbd>Z / Cmd/Ctrl</kbd> +
+                    <kbd>Shift</kbd> + <kbd>Z</kbd></span
+                  >
+                  <div>
+                    <strong>Übungsschritt zurück / vor</strong>
+                    <p>Betrifft ausschliesslich die Übung.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"><kbd>Escape</kbd></span>
+                  <div>
+                    <strong>Ziehen oder Pfadentwurf abbrechen</strong>
+                    <p>
+                      Auf der Übungsfläche. Ohne laufenden Entwurf schliesst
+                      Escape das Wiki.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Tab → Pfeiltasten</kbd></span
+                  >
+                  <div>
+                    <strong>Punkt oder Griff bearbeiten</strong>
+                    <p>
+                      Punkt/Griff fokussieren, mit Pfeilen um 1 Einheit bewegen;
+                      Shift macht 10.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Enter / Leertaste</kbd></span
+                  >
+                  <div>
+                    <strong>Punkt für Zahlenbearbeitung wählen</strong>
+                    <p>
+                      Mit C/V auf einem fokussierten Punkt. Mit P bedient Enter
+                      stattdessen das offene Ende oder schliesst am
+                      Anfangspunkt.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Shift / Control / Alt/Option</kbd> +
+                    <kbd>Ziehen</kbd></span
+                  >
+                  <div>
+                    <strong>Griffregeln wie im Studio</strong>
+                    <p>
+                      Sichtbare Auswahlfelder bieten dieselben Optionen ohne
+                      Tastenkombination.
+                    </p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"><kbd>P / C / V</kbd></span>
+                  <div>
+                    <strong>Pfad / Kurven / Auswahl wählen</strong>
+                    <p>
+                      Im Lernspiel: P zeichnet, C oder V bearbeitet vorhandene
+                      Punkte. Die Übung prüft automatisch; es gibt keine
+                      zusätzlichen Aktionsbuttons.
+                    </p>
+                  </div>
+                </li>
+              </ul>
+            </div>
+            <div
+              class="shortcut-group"
+              id="shortcuts-backup"
+              data-shortcut-group
+            >
+              <h3>FD-Backup · bisheriger Editor</h3>
+              <ul class="shortcut-list">
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"><kbd>H / V</kbd></span>
+                  <div>
+                    <strong>Hand umschalten / Hand verlassen</strong>
+                    <p>Im Backup-Editor ausserhalb von Eingabefeldern.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Leertaste</kbd> + <kbd>Ziehen</kbd></span
+                  >
+                  <div>
+                    <strong>Arbeitsfläche verschieben</strong>
+                    <p>Leertaste halten.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Pfeil hoch / runter · Shift</kbd></span
+                  >
+                  <div>
+                    <strong>Titelabstand verändern</strong>
+                    <p>Am Textstapel-Abstandsgriff: 1 px, mit Shift 10 px.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"
+                    ><kbd>Pos1 / Ende / Enter</kbd></span
+                  >
+                  <div>
+                    <strong>Minimal-/Maximalabstand / Text bearbeiten</strong>
+                    <p>Am fokussierten Textstapel-Abstandsgriff.</p>
+                  </div>
+                </li>
+                <li class="shortcut-entry">
+                  <span class="shortcut-keys"><kbd>Escape</kbd></span>
+                  <div>
+                    <strong>Abstandsziehen abbrechen</strong>
+                    <p>Während des Ziehens im alten Textstapel.</p>
+                  </div>
+                </li>
+              </ul>
+            </div>
+          </div>
+          <p>
+            Bei Tastaturen mit anderer Belegung können Sonderzeichen wie [ und ]
+            anders eingegeben werden. Dieselben Ebenenaktionen findest du im
+            Aktionsmenü. Nicht aufgeführte Browser- oder Betriebssystem-Kürzel
+            werden vom Studio nicht als eigene Befehle bereitgestellt.
           </p>
         </section>
         <section id="fragen">

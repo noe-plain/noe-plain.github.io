@@ -93,8 +93,9 @@ test("continuing and joining work from either end and retain curve handles", () 
   assert.deepEqual(q.paths, before);
 });
 test("cancel after many drawing steps restores the source, with bounded history and point count", () => {
-  const s = M.create(4),
-    before = M.copy(s.paths);
+  const s = M.create(6);
+  s.paths = M.copy(M.lessons[4].initial);
+  const before = M.copy(s.paths);
   M.change(s, () => M.resume(s, 0, 1));
   for (let i = 0; i < 100; i++) M.change(s, () => M.add(s, 250 + i, 200));
   assert.equal(
@@ -134,4 +135,62 @@ test("curvature teaching uses the same finite signed samples as the studio", () 
     samples.every((s) => [s.x, s.y, s.nx, s.ny, s.k].every(Number.isFinite)),
   );
   assert(samples.every((s) => s.k < 0));
+});
+test("corridor rejects an outside step atomically and retains valid points, history and redo", () => {
+  const s = M.create(0);
+  let r = M.change(s, () => M.add(s, 10, 10));
+  assert.equal(r.accepted, false);
+  assert.deepEqual(s.paths, []);
+  assert.equal(s.past.length, 0);
+  for (const [x, y] of [
+    [100, 270],
+    [100, 90],
+  ])
+    assert(M.change(s, () => M.add(s, x, y)).accepted);
+  const before = M.snapshot(s),
+    count = s.past.length;
+  r = M.change(s, () => M.add(s, 480, 270));
+  assert.equal(r.accepted, false);
+  assert.deepEqual(M.snapshot(s), before);
+  assert.equal(s.past.length, count);
+  M.undo(s);
+  const redo = M.copy(s.future);
+  assert(!M.change(s, () => M.add(s, 480, 270)).accepted);
+  assert.deepEqual(s.future, redo);
+});
+test("corridor checks the entire segment, so valid endpoints cannot cut across a corner", () => {
+  const s = M.create(0);
+  M.change(s, () => M.add(s, 100, 270));
+  assert.equal(M.change(s, () => M.add(s, 480, 90)).accepted, false);
+  assert.equal(s.paths[0].points.length, 1);
+});
+test("control handles may be outside the band, but an escaping curve is rejected", () => {
+  const s = M.create(1);
+  M.change(s, () => M.add(s, 110, 230));
+  assert(
+    M.change(s, () => {
+      s.paths[0].points[0].out = { x: 110, y: 120 };
+    }).accepted,
+  );
+  assert(!M.change(s, () => M.add(s, 490, 230)).accepted); // Must complete the second gesture with its incoming handle.
+  assert(
+    M.change(s, () => {
+      M.add(s, 490, 230);
+      s.paths[0].points[1].in = { x: 490, y: 120 };
+      s.paths[0].points[1].out = { x: 490, y: 340 };
+    }).accepted,
+  );
+  const before = M.snapshot(s);
+  assert(
+    !M.change(s, () => {
+      s.paths[0].points[0].out = { x: 1000, y: -1000 };
+    }).accepted,
+  );
+  assert.deepEqual(M.snapshot(s), before);
+});
+test("all seeded exercises start within the corridor; free practice is unrestricted", () => {
+  for (let i = 0; i < 6; i++) assert(M.withinCorridor(M.create(i)));
+  const s = M.create(6);
+  assert(M.change(s, () => M.add(s, 10, 10)).accepted);
+  assert(M.change(s, () => M.add(s, 590, 350)).accepted);
 });

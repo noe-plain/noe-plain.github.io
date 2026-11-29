@@ -134,14 +134,14 @@ window.addEventListener(
       else carouselDelete();
       return;
     }
-    if (key === "[" || key === "]") {
+    if (["[", "]", "{", "}"].includes(key)) {
       ev.preventDefault();
       carouselLayerOrder(
-        key === "]"
-          ? ev.shiftKey
+        key === "]" || key === "}"
+          ? ev.shiftKey || key === "}"
             ? "front"
             : "up"
-          : ev.shiftKey
+          : ev.shiftKey || key === "{"
             ? "back"
             : "down",
       );

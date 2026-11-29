@@ -31,7 +31,7 @@ const assert = require("node:assert/strict"),
       JSON.stringify({ document: snapshot(), undo: history, redo: future }),
     );
 
-    assert(!requests.some((u) => /bezier-(model|game)\.js/.test(u)));
+    assert(!requests.some((u) => /bezier-(model|game|corridor)\.js/.test(u)));
     await page.route("**/hilfe/bezier-game.js*", (route) => route.abort());
     await help.locator("#startBezier").click();
     await page.waitForTimeout(100);
@@ -75,29 +75,66 @@ const assert = require("node:assert/strict"),
       await page.mouse.up();
       if (key) await page.keyboard.up(key);
     }
-    async function check(ok = true) {
-      await game.locator("[data-action=check]").click();
-      assert.equal(
-        await feedback.getAttribute("data-result"),
-        ok ? "success" : "retry",
-        await feedback.textContent(),
+    async function key(value) {
+      await stage.focus();
+      await page.keyboard.press(value);
+      await stage.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          ),
       );
     }
+    async function check(ok = true) {
+      assert.equal(
+        (await feedback.getAttribute("data-result")) === "success",
+        ok,
+        (await feedback.textContent()) +
+          " · " +
+          (await game.locator("[data-count]").textContent()) +
+          " · " +
+          JSON.stringify(
+            await game
+              .locator("[data-lines] path")
+              .evaluateAll((xs) => xs.map((x) => x.getAttribute("d"))),
+          ),
+      );
+    }
+    assert.equal(
+      await game.locator("button").count(),
+      0,
+      "No special game action buttons",
+    );
+    await key("c");
+    assert.equal(await game.locator("[data-tool-select]").inputValue(), "edit");
+    await key("v");
+    assert.equal(await game.locator("[data-tool-select]").inputValue(), "edit");
+    await key("p");
+    assert.equal(await game.locator("[data-tool-select]").inputValue(), "draw");
     await clickPoint(100, 270, true);
+    assert.match(await game.locator("[data-count]").textContent(), /^1 Punkte/);
+    await clickPoint(490, 300);
+    assert.equal(await feedback.getAttribute("data-result"), "rollback");
+    assert.match(await game.locator("[data-count]").textContent(), /^1 Punkte/);
     await clickPoint(100, 90);
+    assert.match(await game.locator("[data-count]").textContent(), /^2 Punkte/);
     await clickPoint(480, 90);
+    assert.match(await game.locator("[data-count]").textContent(), /^3 Punkte/);
     await check(false);
     await stage.focus();
     await page.keyboard.press("Enter");
     await check();
-    await game.locator("[data-action=undo]").click();
+    await key("Control+z");
     await check(false);
-    await game.locator("[data-action=redo]").click();
+    await key("Control+Shift+z");
+    await check();
+    await key("Control+z");
+    await game.locator('[data-hit="0:2:node"]').dblclick();
     await check();
     await game.locator("[data-lesson]").selectOption("1");
     await dragPoint([110, 230], [110, 120]);
     await dragPoint([490, 230], [490, 340]);
-    await game.locator("[data-action=finish]").click();
+    await key("Enter");
     await check();
     await game.locator("[data-lesson]").selectOption("2");
     await dragPoint([365, 180], [370, 110], "Shift");
@@ -110,12 +147,67 @@ const assert = require("node:assert/strict"),
     await dragPoint([365, 180], [430, 180], "Control");
     await check();
     assert.equal(await game.locator('[data-value="in.x"]').inputValue(), "235");
+    // A delayed capture-loss event from another pointer must not cancel this drag.
+    await stage.evaluate((el) =>
+      el.addEventListener(
+        "pointerdown",
+        (event) => (el.dataset.testPointer = event.pointerId),
+        { capture: true, once: true },
+      ),
+    );
+    await stage.scrollIntoViewIfNeeded();
+    const captureBox = await stage.boundingBox();
+    await page.keyboard.down("Control");
+    await page.mouse.move(
+      captureBox.x + (430 * captureBox.width) / 600,
+      captureBox.y + (180 * captureBox.height) / 360,
+    );
+    await page.mouse.down();
+    assert(
+      await stage.evaluate((el) =>
+        el.hasPointerCapture(+el.dataset.testPointer),
+      ),
+    );
+    await stage.evaluate((el) => {
+      el.dispatchEvent(
+        new PointerEvent("lostpointercapture", {
+          pointerId: +el.dataset.testPointer + 100,
+          bubbles: true,
+        }),
+      );
+      el.dispatchEvent(
+        new PointerEvent("lostpointercapture", {
+          pointerId: +el.dataset.testPointer,
+          bubbles: true,
+        }),
+      );
+    });
+    await page.mouse.move(
+      captureBox.x + (435 * captureBox.width) / 600,
+      captureBox.y + (180 * captureBox.height) / 360,
+    );
+    await page.mouse.up();
+    await page.keyboard.up("Control");
+    assert(
+      Math.abs(
+        Number(await game.locator('[data-value="out.x"]').inputValue()) - 435,
+      ) < 1,
+    );
+    await key("Control+z");
+    await check();
     await game.locator(".bezier-numbers > summary").click();
+    await game.locator('[data-value="out.x"]').fill("1800");
+    await game.locator('[data-value="out.x"]').press("Tab");
+    assert.equal(await feedback.getAttribute("data-result"), "rollback");
+    assert.equal(
+      await game.locator('[data-value="out.x"]').inputValue(),
+      "430",
+    );
     await game.locator("[data-link]").selectOption("direction");
     await game.locator('[data-value="out.x"]').fill("450");
     await game.locator('[data-value="out.x"]').press("Tab");
     assert.equal(await game.locator('[data-value="in.x"]').inputValue(), "235");
-    await game.locator("[data-action=undo]").click();
+    await key("Control+z");
     await check();
     // A true pointer cancellation leaves the path unchanged.
     const lineBefore = await game.locator("[data-lines]").innerHTML();
@@ -136,13 +228,13 @@ const assert = require("node:assert/strict"),
     assert.equal(await game.locator("[data-lines]").innerHTML(), lineBefore);
     assert(await page.locator("#studioHelpDialog").isVisible());
     await game.locator("[data-lesson]").selectOption("4");
-    await game.locator("[data-point]").selectOption("0:1");
-    await game.locator("[data-action=resume]").press("Enter");
-    await game.locator("[data-join]").selectOption("1:0");
-    await game.locator("[data-action=join]").press("Enter");
+    await game.locator('[data-hit="0:1:node"]').focus();
+    await page.keyboard.press("Enter");
+    await game.locator('[data-hit="1:0:node"]').focus();
+    await page.keyboard.press("Enter");
     await check();
-    await game.locator("[data-action=undo]").click();
-    await game.locator("[data-action=undo]").click();
+    await key("Control+z");
+    await key("Control+z");
     await clickPoint(240, 260);
     await clickPoint(360, 100);
     await check();
@@ -158,7 +250,8 @@ const assert = require("node:assert/strict"),
       await game.locator("[data-add] input[name=y]").press("Enter");
     }
     await check(false);
-    await game.locator("[data-action=close]").press("Enter");
+    await game.locator('[data-hit="0:0:node"]').focus();
+    await page.keyboard.press("Enter");
     await check();
     // Focusable SVG controls offer a real arrow-key alternative for fine correction.
     await stage.scrollIntoViewIfNeeded();
@@ -166,7 +259,7 @@ const assert = require("node:assert/strict"),
     await page.keyboard.press("ArrowRight");
     await page.waitForTimeout(50);
     assert.equal(await game.locator("[data-value=x]").inputValue(), "301");
-    await game.locator("[data-action=undo]").click();
+    await key("Control+z");
     await check();
     const frame = page.frames().find((f) => f.name() === "mkwHelp");
     await frame.addScriptTag({ content: require("axe-core").source });
@@ -210,11 +303,11 @@ const assert = require("node:assert/strict"),
     await help.locator("#closeBezier").click();
     assert(await help.locator("#bezierHost").isHidden());
     const loaded = requests.filter((u) =>
-      /bezier-(model|game)\.js/.test(u),
+      /bezier-(model|game|corridor)\.js/.test(u),
     ).length;
     await help.locator("#startBezier").click();
     assert.equal(
-      requests.filter((u) => /bezier-(model|game)\.js/.test(u)).length,
+      requests.filter((u) => /bezier-(model|game|corridor)\.js/.test(u)).length,
       loaded,
     );
     await help.locator("#closeBezier").click();

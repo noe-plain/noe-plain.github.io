@@ -4,6 +4,23 @@
     typeof module !== "undefined"
       ? require("../static/path-model.js")
       : root.MKWPath;
+  const Corridor =
+    typeof module !== "undefined"
+      ? require("./bezier-corridor.js")
+      : root.MKWBezierCorridor;
+  const corridorRadius = 32,
+    corridorCache = new Map();
+  function withinCorridor(s) {
+    const target = lessons[s.lesson].target;
+    if (!target.length) return true;
+    if (!corridorCache.has(s.lesson))
+      corridorCache.set(s.lesson, Corridor.build(target));
+    return Corridor.contains(
+      corridorCache.get(s.lesson),
+      s.paths,
+      corridorRadius,
+    );
+  }
   const copy = (value) => JSON.parse(JSON.stringify(value));
   const path = (points, closed = false) => ({ points, closed });
   const bend = (x, y, dx = 65, dy = 0) => ({
@@ -15,7 +32,7 @@
   const lessons = [
     {
       name: "Ecken setzen",
-      goal: "Zeichne die gestrichelte Treppe mit drei Klicks nach. Beende die offene Linie mit Enter oder «Linie beenden».",
+      goal: "Zeichne die gestrichelte Treppe mit drei Klicks nach. Beende die offene Linie mit Enter.",
       tip: "Klicken setzt einen Eckpunkt. Ziehen erzeugt Griffe. Für diese Treppe brauchst du keine Griffe.",
       target: [
         path([
@@ -76,8 +93,8 @@
     },
     {
       name: "Eine Form schliessen",
-      goal: "Zeichne die Raute. Klicke zum Schliessen ausdrücklich auf deinen ersten Punkt oder wähle «Pfad schliessen».",
-      tip: "Nähe allein schliesst die Form nicht. Für eine offene Linie verwendest du «Linie beenden». Geschlossen und offen sind unterschiedliche Ergebnisse.",
+      goal: "Zeichne die Raute. Klicke zum Schliessen ausdrücklich auf deinen ersten Punkt.",
+      tip: "Nähe allein schliesst die Form nicht. Für eine offene Linie drückst du Enter. Geschlossen und offen sind unterschiedliche Ergebnisse.",
       target: [
         path(
           [
@@ -122,7 +139,19 @@
       draftBase: s.draftBase,
     });
   function remember(s, before) {
-    if (JSON.stringify(before) === JSON.stringify(snapshot(s))) return;
+    if (JSON.stringify(before) === JSON.stringify(snapshot(s)))
+      return { accepted: true };
+    if (
+      JSON.stringify(before.paths) !== JSON.stringify(s.paths) &&
+      !withinCorridor(s)
+    ) {
+      Object.assign(s, copy(before));
+      return {
+        accepted: false,
+        message:
+          "Ausserhalb des Toleranzbereichs: Der letzte Schritt wurde zurückgenommen. Versuche diesen Schritt erneut. Deine bisherigen Punkte bleiben erhalten.",
+      };
+    }
     s.past.push(before);
     if (s.past.length > 60) {
       s.past.shift();
@@ -131,11 +160,12 @@
           item.draftBase.history = Math.max(0, item.draftBase.history - 1);
     }
     s.future = [];
+    return { accepted: true };
   }
   function change(s, fn) {
     const before = snapshot(s);
     fn();
-    remember(s, before);
+    return remember(s, before);
   }
   function undo(s, redo = false) {
     const from = redo ? s.future : s.past,
@@ -325,6 +355,8 @@
   }
   const api = Object.freeze({
     lessons,
+    corridorRadius,
+    withinCorridor,
     create,
     copy,
     snapshot,

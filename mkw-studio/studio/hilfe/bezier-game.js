@@ -9,41 +9,24 @@
       hints = false;
     host.innerHTML = `
 <div class="bezier-heading">
-  <label>Übung<select data-lesson></select></label><span data-count></span>
+  <label>Übung<select data-lesson></select></label>
+  <label>Werkzeug<select data-tool-select><option value="draw">Pfad · P</option><option value="edit">Kurven · C</option></select></label>
 </div>
-<h3 data-title></h3>
-<p data-goal></p>
-<div class="bezier-controls" role="group" aria-label="Zeichenwerkzeug">
-  <button type="button" data-tool="draw" aria-pressed="true">
-    Pfad zeichnen</button
-  ><button type="button" data-tool="edit" aria-pressed="false">
-    Punkte bearbeiten</button
-  ><label><input type="checkbox" data-hints />Zielpunkte zeigen</label><label><input type="checkbox" data-energy />Kurvenenergie</label>
-</div>
-<p class="bezier-legend">
-  Gestrichelt: Zielkontur. Durchgezogen: deine Linie. Wähle einen Punkt oder
-  Griff und verschiebe ihn mit den Pfeiltasten; Shift + Pfeil macht grössere
-  Schritte.
-</p>
+<p data-goal id="bezierTask"></p>
+<p class="bezier-legend">Zeichne entlang der gestrichelten Linie im getönten Bereich.</p>
 <svg
   class="bezier-stage"
   viewBox="0 0 600 360"
   role="group"
   aria-label="Zeichenübung. Tab führt zu Punkten und Griffen; Pfeiltasten verschieben sie."
   tabindex="0"
+  aria-describedby="bezierTask"
 >
+  <g data-corridor aria-hidden="true"></g>
   <g data-target aria-hidden="true"></g>
   <g data-lines aria-hidden="true"></g>
   <g data-comb aria-hidden="true"></g><g data-nodes></g>
 </svg>
-<div class="bezier-controls" role="group" aria-label="Pfadaktionen">
-  <button type="button" data-action="finish">Linie beenden</button
-  ><button type="button" data-action="close">Pfad schliessen</button
-  ><button type="button" data-action="resume">Hier weiterzeichnen</button
-  ><button type="button" data-action="undo">Schritt zurück</button
-  ><button type="button" data-action="redo">Schritt vor</button
-  ><button type="button" data-action="cancel">Zeichnen abbrechen</button><button type="button" data-action="reset">Neu beginnen</button>
-</div>
 <details class="wiki-reference bezier-numbers">
   <summary>Punkte und Griffe ohne Ziehen bearbeiten</summary>
   <label
@@ -120,30 +103,32 @@
         min="0"
         max="360"
         required /></label
-    ><button type="submit">Punkt setzen</button>
+    >
+    <p>Enter setzt den Punkt. Auf der Fläche beendet Enter die offene Linie.</p>
   </form>
-  <div class="bezier-controls">
-    <label>Mit offenem Ende verbinden<select data-join></select></label
-    ><button type="button" data-action="join">Verbinden</button>
-  </div>
 </details>
-<p class="wiki-tip" data-tip></p>
-<div class="bezier-controls">
-  <button type="button" class="bezier-primary" data-action="check">
-    Ergebnis prüfen</button
-  ><button type="button" data-action="next">Nächste Übung</button>
+<div class="bezier-controls bezier-view-options" role="group" aria-label="Ansicht">
+  <label><input type="checkbox" data-hints />Zielpunkte</label><label><input type="checkbox" data-energy />Kurvenenergie</label><span data-count></span>
 </div>
+<details class="wiki-reference bezier-help">
+  <summary>Zeichnen &amp; Tastenkürzel</summary>
+  <p data-tip></p>
+  <p>Gestrichelt ist die Zielkontur, durchgezogen deine Linie. Ausserhalb liegende Zeichenschritte werden beim Loslassen zurückgenommen. Deine bisherigen Punkte bleiben erhalten; Griffe dürfen ausserhalb liegen.</p>
+  <p>Offene Enden anklicken: fortsetzen oder verbinden. Den ersten Punkt anklicken: schliessen. Escape bricht den Entwurf ab. Cmd/Ctrl + Shift + Z stellt einen zurückgenommenen Schritt wieder her.</p>
+</details>
+<p class="bezier-key-hint"><kbd>P</kbd> Pfad · <kbd>C</kbd> Kurven · <kbd>Enter</kbd> Linie beenden · <kbd>Cmd/Ctrl + Z</kbd> zurück</p>
 <p class="bezier-feedback" role="status" aria-live="polite" data-feedback>
-  Dein Projekt bleibt unverändert. Diese Übung wird nicht gespeichert.
+  Setze den ersten Punkt auf die gestrichelte Linie.
 </p>
 `;
     const $ = (selector) => host.querySelector(selector),
       svg = $("svg"),
       feedback = $("[data-feedback]");
-    $("[data-goal]").after($("[data-tip]"));
     $(".bezier-numbers").before(
-      $(".bezier-primary").closest(".bezier-controls"),
       feedback,
+      $(".bezier-key-hint"),
+      $(".bezier-view-options"),
+      $(".bezier-help"),
     );
 
     for (const [i, l] of M.lessons.entries())
@@ -166,6 +151,12 @@
         14,
         (22 * 600) / (svg.getBoundingClientRect().width || 600),
       );
+      $("[data-corridor]").innerHTML = M.lessons[state.lesson].target
+        .map(
+          (p) =>
+            `<path class="bezier-corridor" style="stroke-width:${2 * M.corridorRadius}" d="${M.d(p)}"/>`,
+        )
+        .join("");
       $("[data-target]").innerHTML = M.lessons[state.lesson].target
         .map(
           (p) =>
@@ -240,17 +231,15 @@
     function schedule() {
       if (!frame) frame = requestAnimationFrame(renderStage);
     }
-    function render() {
+    function render(forceValues = false) {
       const lesson = M.lessons[state.lesson],
         n = node(),
         p = state.paths[state.selected?.path];
-      $("[data-title]").textContent = lesson.name;
       $("[data-goal]").textContent = lesson.goal;
       $("[data-tip]").textContent = lesson.tip;
       $("[data-count]").textContent =
         `${state.paths.reduce((sum, p) => sum + p.points.length, 0)} Punkte · ${lesson.target.reduce((sum, p) => sum + p.points.length, 0) || "keine"} Zielpunkte`;
-      for (const b of host.querySelectorAll("[data-tool]"))
-        b.setAttribute("aria-pressed", String(b.dataset.tool === state.tool));
+      $("[data-tool-select]").value = state.tool;
       const options = state.paths
         .flatMap((p, pi) =>
           p.points.map(
@@ -266,41 +255,13 @@
         const [key, axis] = input.dataset.value.split("."),
           value = axis ? n?.[key]?.[axis] : n?.[key];
         input.disabled = value === undefined;
-        if (document.activeElement !== input)
+        if (forceValues || document.activeElement !== input)
           input.value =
             value === undefined ? "" : Math.round(value * 100) / 100;
       }
       $("[data-kind]").disabled = !n;
       $("[data-kind]").value = n && (n.in || n.out) ? "curve" : "corner";
       $("[data-handle-fields]").hidden = !n || !(n.in || n.out);
-      $("[data-action=cancel]").disabled = state.draft === null;
-      $("[data-action=undo]").disabled = !state.past.length;
-      $("[data-action=redo]").disabled = !state.future.length;
-      $("[data-action=resume]").disabled =
-        !p ||
-        p.closed ||
-        ![0, p.points.length - 1].includes(state.selected?.node);
-      $("[data-action=close]").disabled = !p || p.closed || p.points.length < 3;
-      $("[data-action=finish]").disabled =
-        state.draft === null || !p || p.points.length < 2;
-      const join = $("[data-join]");
-      join.innerHTML = state.paths
-        .flatMap((p, i) =>
-          !p.closed && i !== state.selected?.path
-            ? [
-                `<option value="${i}:0">Pfad ${i + 1} · Anfang</option>`,
-                `<option value="${i}:${p.points.length - 1}">Pfad ${i + 1} · Ende</option>`,
-              ]
-            : [],
-        )
-        .join("");
-      join.disabled = !join.options.length;
-      $("[data-action=join]").disabled =
-        join.disabled ||
-        !p ||
-        p.closed ||
-        ![0, p.points.length - 1].includes(state.selected?.node);
-      $("[data-action=next]").disabled = state.lesson === M.lessons.length - 1;
       schedule();
     }
     function modifiers(event = {}) {
@@ -312,9 +273,18 @@
       };
     }
     function change(fn, message) {
-      M.change(state, fn);
-      render();
-      if (message) announce(message);
+      const result = M.change(state, fn);
+      render(!result.accepted);
+      if (!result.accepted) {
+        announce(result.message);
+        feedback.dataset.result = "rollback";
+        return false;
+      }
+      completeFeedback(
+        message ||
+          "Punkt gesetzt. Zeichne weiter oder beende die Linie mit Enter.",
+      );
+      return true;
     }
     function select(pi, ni) {
       state.selected = { path: pi, node: ni };
@@ -387,64 +357,59 @@
       const form = e.currentTarget;
       if (!form.reportValidity()) return;
       let ok;
-      change(() => {
+      const accepted = change(() => {
         state.tool = "draw";
         ok = M.add(state, +form.elements.x.value, +form.elements.y.value);
       }, null);
+      if (!accepted) return;
       announce(
         ok
           ? "Punkt gesetzt. Beende die Linie oder setze weitere Punkte."
           : "Maximal 80 Punkte und acht Pfade pro Übung.",
       );
     };
-    host.addEventListener("click", (e) => {
-      const tool = e.target.closest("[data-tool]");
-      if (tool) {
-        state.tool = tool.dataset.tool;
-        render();
-        return;
+    $("[data-add]").addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        event.currentTarget.requestSubmit();
       }
-      const action = e.target.closest("[data-action]")?.dataset.action;
-      if (!action) return;
-      if (action === "undo" || action === "redo") {
-        M.undo(state, action === "redo");
-        render();
-        announce(
-          action === "undo"
-            ? "Schritt zurückgenommen."
-            : "Schritt wiederhergestellt.",
-        );
-      }
-      if (action === "cancel") {
-        M.cancel(state);
-        render();
-        announce("Zeichnen abgebrochen. Vorhandene Linien bleiben erhalten.");
-      }
-      if (action === "reset") switchLesson(state.lesson);
-      if (action === "next") switchLesson(state.lesson + 1);
-      if (action === "check") {
+    });
+    function setTool(tool) {
+      state.tool = tool;
+      render();
+      announce(tool === "draw" ? "Pfadwerkzeug · P" : "Kurvenbearbeitung · C");
+    }
+    $("[data-tool-select]").onchange = (event) => setTool(event.target.value);
+    function completeFeedback(message) {
+      if (
+        state.draft === null &&
+        state.paths.length &&
+        state.lesson !== M.lessons.length - 1
+      ) {
         const result = M.check(state);
         announce(result.message);
         feedback.dataset.result = result.ok ? "success" : "retry";
-      }
-      if (action === "finish" || action === "close")
+      } else announce(message);
+    }
+    function useEndpoint(pi, ni) {
+      const p = state.paths[pi];
+      if (state.tool !== "draw" || p.closed) return false;
+      if (state.draft === pi && ni === 0 && p.points.length >= 3)
+        change(() => M.finish(state, true), "Pfad geschlossen.");
+      else if (
+        state.draft !== null &&
+        state.draft !== pi &&
+        [0, p.points.length - 1].includes(ni)
+      )
+        change(() => M.connect(state, pi, ni), "Linien verbunden.");
+      else if (state.draft === null && [0, p.points.length - 1].includes(ni))
         change(
-          () => M.finish(state, action === "close"),
-          action === "close" ? "Pfad geschlossen." : "Offene Linie beendet.",
+          () => M.resume(state, pi, ni),
+          "Offenes Ende gewählt. Zeichne weiter.",
         );
-      if (action === "resume")
-        change(
-          () => M.resume(state, state.selected.path, state.selected.node),
-          "Offenes Ende gewählt. Zeichne weiter; Escape verwirft die Fortsetzung.",
-        );
-      if (action === "join")
-        change(() => {
-          if (state.draft === null)
-            M.resume(state, state.selected.path, state.selected.node);
-          const [pi, ni] = $("[data-join]").value.split(":").map(Number);
-          M.connect(state, pi, ni);
-        }, "Linien verbunden.");
-    });
+      else return false;
+      return true;
+    }
     function position(e) {
       const rect = svg.getBoundingClientRect();
       return {
@@ -460,13 +425,15 @@
     }
     function cancelDrag() {
       if (!drag) return;
+      const id = drag.id;
       Object.assign(state, drag.before);
       drag = null;
+      if (svg.hasPointerCapture(id)) svg.releasePointerCapture(id);
       render();
       announce("Ziehen abgebrochen. Der vorherige Stand bleibt erhalten.");
     }
     svg.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 || drag) return;
       e.preventDefault();
       svg.focus({ preventScroll: true });
       const target = e.target.closest("[data-hit]"),
@@ -476,35 +443,27 @@
       if (target) {
         const [pi, ni, key] = target.dataset.hit.split(":");
         const p = state.paths[+pi];
-        if (key === "node" && state.tool === "draw") {
-          if (state.draft === +pi && +ni === 0 && p.points.length >= 3) {
-            change(() => M.finish(state, true), "Pfad geschlossen.");
-            return;
-          }
-          if (
-            state.draft !== null &&
-            state.draft !== +pi &&
-            [0, p.points.length - 1].includes(+ni) &&
-            !p.closed
-          ) {
-            change(() => M.connect(state, +pi, +ni), "Linien verbunden.");
-            return;
-          }
-          if (
-            state.draft === null &&
-            [0, p.points.length - 1].includes(+ni) &&
-            !p.closed
-          ) {
-            M.resume(state, +pi, +ni);
-            M.remember(state, before);
-            render();
-            announce("Offenes Ende gewählt. Zeichne weiter.");
-            return;
-          }
+        if (key === "node" && useEndpoint(+pi, +ni)) return;
+        if (
+          e.detail > 1 &&
+          state.tool === "draw" &&
+          state.draft !== null &&
+          state.paths[state.draft].points.length >= 2
+        ) {
+          change(() => M.finish(state), "Offene Linie beendet.");
+          return;
         }
         state.selected = { path: +pi, node: +ni };
         kind = key;
       } else if (state.tool === "draw") {
+        if (
+          e.detail > 1 &&
+          state.draft !== null &&
+          state.paths[state.draft].points.length >= 2
+        ) {
+          change(() => M.finish(state), "Offene Linie beendet.");
+          return;
+        }
         if (!M.add(state, pt.x, pt.y)) {
           announce("Maximal 80 Punkte und acht Pfade pro Übung.");
           return;
@@ -538,19 +497,51 @@
       if (!drag || e.pointerId !== drag.id) return;
       const before = drag.before;
       drag = null;
-      M.remember(state, before);
+      const result = M.remember(state, before);
       render();
-      announce(
-        "Punkt oder Griff gesetzt. Prüfe die Zielkontur oder zeichne weiter.",
-      );
+      if (result.accepted)
+        completeFeedback(
+          "Punkt oder Griff gesetzt. Zeichne weiter oder beende die Linie mit Enter.",
+        );
+      else {
+        announce(result.message);
+        feedback.dataset.result = "rollback";
+      }
     });
-    svg.addEventListener("pointercancel", cancelDrag);
-    svg.addEventListener("lostpointercapture", () => {
-      if (drag) cancelDrag();
+    svg.addEventListener("dblclick", (event) => {
+      if (
+        state.tool === "draw" &&
+        state.draft !== null &&
+        state.paths[state.draft].points.length >= 2
+      ) {
+        event.preventDefault();
+        change(() => M.finish(state), "Offene Linie beendet.");
+      }
+    });
+    svg.addEventListener("pointercancel", (event) => {
+      if (drag && event.pointerId === drag.id) cancelDrag();
+    });
+    svg.addEventListener("lostpointercapture", (event) => {
+      if (
+        drag &&
+        event.pointerId === drag.id &&
+        !svg.hasPointerCapture(event.pointerId)
+      )
+        cancelDrag();
     });
     host.addEventListener("keydown", (e) => {
       const input = e.target.matches("input,select,textarea");
       if (input) return;
+      if (
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        ["p", "c", "v"].includes(e.key.toLowerCase())
+      ) {
+        e.preventDefault();
+        setTool(e.key.toLowerCase() === "p" ? "draw" : "edit");
+        return;
+      }
       if (e.key === "Escape" && (drag || state.draft !== null)) {
         e.preventDefault();
         e.stopPropagation();
@@ -565,8 +556,12 @@
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
         e.stopPropagation();
+        if (drag) cancelDrag();
         M.undo(state, e.shiftKey);
         render();
+        completeFeedback(
+          e.shiftKey ? "Schritt wiederhergestellt." : "Schritt zurückgenommen.",
+        );
         return;
       }
       if (e.target === svg && e.key === "Enter" && state.draft !== null) {
@@ -580,7 +575,7 @@
           );
         return;
       }
-      if (e.key === "Backspace" && state.draft !== null) {
+      if (["Backspace", "Delete"].includes(e.key) && state.draft !== null) {
         e.preventDefault();
         e.stopPropagation();
         M.undo(state);
@@ -594,6 +589,7 @@
       state.selected = { path: +pi, node: +ni };
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
+        if (key === "node" && useEndpoint(+pi, +ni)) return;
         select(+pi, +ni);
         announce(
           "Punkt gewählt. Nutze die Zahlenfelder oder Pfeiltasten zum Bearbeiten.",

@@ -1,8 +1,16 @@
 # MKW Studio – verbindlicher Masterplan
 
-Stand: **28. November 2026**. Dies ist die einzige aktive Aufgaben- und Prioritätenliste. Sie vereinigt die lokalen Pläne, die bestätigten Präzisierungen dieses Chats und die Planungsdateien des aktuellen öffentlichen GitHub-Stands. Bisherige Plandateien dienen nur noch als Verweise oder gekennzeichnete historische Nachweise.
+Stand: **29. November 2026**. Dies ist die einzige aktive Aufgaben- und Prioritätenliste. Sie vereinigt die lokalen Pläne, die bestätigten Präzisierungen dieses Chats und die Planungsdateien des aktuellen öffentlichen GitHub-Stands. Bisherige Plandateien dienen nur noch als Verweise oder gekennzeichnete historische Nachweise.
 
 **Historischer Konsolidierungsauftrag vom 17. November:** nur planen. **Ausdrücklicher Umsetzungsauftrag vom 18. November:** Bildkommentare abschliessen, Winkel-Plan umsetzen und bei verfügbarem Guthaben die durchgehenden Artboards prüfen/herstellen. Die tatsächlichen Ergebnisse stehen unter D29–D31; offene Aufgaben bleiben davon getrennt.
+
+## Auftrag vom 29. November · Wiki-Nachschlagen und Kurvenlernen
+
+| ID | Element / Problem | Priorität, Änderung und Prüfkriterium | Status |
+| --- | --- | --- | --- |
+| U50 | Bézier-Spiel: vorher nur abschliessendes Ergebnisfeedback; voriger GitHub-Firefox-Lauf scheitert im ersten Touch-/Maus-Ablauf | P1. Keine zusätzlichen Spiel-Aktionsbuttons; P/C/V, Endpunkte und bekannte Zeichentasten, automatische Ergebnisprüfung. Breiter sichtbarer Toleranzstreifen; nach abgeschlossenem Schritt ganze Kurve prüfen. Fehler nimmt nur den Schritt zurück, frühere Punkte und Redo bleiben erhalten. Griffe dürfen ausserhalb liegen. Fremde/verzögerte Pointer-Abbruchsignale dürfen gültiges Ziehen nicht beenden. Sechs Lektionen, Touch/Maus/Zahlen/Tastatur und unverändertes Projekt prüfen. | umgesetzt, lokale Abnahme D46; neue Firefox-CI separat bestätigen |
+| U51 | Wiki-Navigation folgt bisher nur angeklickten Links | P2. Tatsächlich sichtbares Kapitel mit `aria-current` markieren; eine bewegte Markierung, reduzierte Bewegung beachten. Suche, Direktlinks, 390/700/1500 px und Fokus dürfen nicht gestört werden. | umgesetzt, lokale Abnahme D46 |
+| U52 | Kürzel fehlen oder vermischen Kontexte | P2. Vollständiger quellgeprüfter Katalog einschliesslich Werkzeugen, Text, Pfaden, Seiten, Farbe, Panels, Übung und Backup. Lokale Suche, Bereichsfilter, 127 Einträge; Tooltasten automatisch gegen Implementierung abgleichen. Tatsächliche Shift-Klammerzeichen für Ebenenreihenfolge reparieren. | umgesetzt, lokale Abnahme D46 |
 
 ## Auftrag vom 27. November · Abschluss und neue Planung
 
@@ -371,3 +379,5 @@ Alle folgenden Einträge haben genau diesen Status. Ein noch leeres Abschlusskä
 | D44 | Vorherigen GitHub-Fehler nachstellen: zugänglicher Exportbutton und veraltete UI-Testannahmen | **Erledigt – nochmals prüfen für Abschluss.** «Auswahl anzeigen» enthält die sichtbare Beschriftung; keine Axe-Regel unterdrückt. Exporttest prüft jetzt die vier konkreten Bildformate inklusive JPG+, Migrationstest den aktuellen Downloadhinweis plus Hauptaktion. Neue Wiki-Schulung auch in expliziter Firefox-Matrix. [Befund und Nachweise](WIKI-TRAINING-REVIEW-2026-11-28.md). | [x] 237 Modelltests und sechs Chromium-Suiten; GitHub nach Push gesondert prüfen |
 
 | D45 | U49: eigenständiges Bézier-Lernspiel; Kontrastverläufe, zusätzliche Grafiken, Wiki-Fachprüfung und höhere Exportvorschau | **Erledigt – nochmals prüfen für Abschluss.** Sechs geführte Lektionen und freies Üben, gemeinsame Studio-Geometrie, numerische/Tastatur-Alternativen, begrenzter lokaler Undo und Lazy Loading mit Retry. 13 statische Grafiken; Kontrastbeispiel verwendet euren abdunkelnden Verlauf. Veraltete Wiki-Aussagen und Sponsors-Help-Testannahmen korrigiert. Exportbildhöhe im Vergleich 447 → 515 px. [Personas, Sachprüfung und Grenzen](BEZIER-WIKI-REVIEW-2026-11-28.md). | [x] 246 Modelltests; 16 betroffene Chromium-Suiten inkl. erneutem Wiki-/Export-Endlauf; GitHub separat prüfen |
+
+| D46 | U50–U52: Toleranzband mit schrittweiser Rücknahme, mitlesende Wiki-Navigation und vollständiger Kürzelkatalog | **Erledigt – nochmals prüfen für Abschluss.** 127 kontextbezogene Einträge mit allen 14 Werkzeugtasten. Geometrische Ganzsegmentprüfung, begrenzte Kurvenunterteilung, atomare Ablehnung; Maus/Touch/Numerik/Tastatur und verzögerte Capture-Signale. Navigation, Suche, reduzierte Bewegung und schmale Fenster geprüft. [Personas, Befunde, tatsächliche Prüfungen und Grenzen](WIKI-CORRIDOR-SHORTCUTS-REVIEW-2026-11-29.md). | [x] lokal; neue GitHub-Ergebnisse gesondert erfassen |

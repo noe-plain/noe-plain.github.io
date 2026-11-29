@@ -182,6 +182,19 @@ const { launch, artifact } = require("./browser.cjs");
         ),
       );
       await help.locator('nav a[href="#carousels"]').click();
+      await help
+        .locator('nav a[href="#carousels"][aria-current=location]')
+        .waitFor();
+      await help.locator("#carousels").evaluate(
+        (el) =>
+          new Promise((resolve) => {
+            const wait = () =>
+              Math.abs(el.getBoundingClientRect().top - 24) < 2
+                ? resolve()
+                : requestAnimationFrame(wait);
+            wait();
+          }),
+      );
       for (const selector of [
         ".intro p",
         "nav [aria-current]",

@@ -70,12 +70,84 @@ function markSection(hash = location.hash || "#schnellstart") {
     reference = reference.parentElement.closest("details");
   }
   if (target && (wasHidden || expanded)) target.scrollIntoView();
+  activateChapter(section);
+  scheduleReadingChapter();
+}
+const helpNav = document.querySelector("nav"),
+  helpAside = document.querySelector("aside"),
+  readingIndicator = document.createElement("span"),
+  reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let readingFrame = 0,
+  activeChapter = null;
+readingIndicator.className = "wiki-nav-indicator";
+readingIndicator.setAttribute("aria-hidden", "true");
+helpNav.classList.add("has-reading-indicator");
+helpNav.prepend(readingIndicator);
+function placeReadingIndicator() {
+  const link = chapterLinks.get(activeChapter);
+  readingIndicator.hidden = !link || link.hidden;
+  if (!link || link.hidden) return;
+  readingIndicator.style.transform = `translate(${link.offsetLeft}px, ${link.offsetTop}px)`;
+  readingIndicator.style.width = link.offsetWidth + "px";
+  readingIndicator.style.height = link.offsetHeight + "px";
+}
+function activateChapter(section) {
+  const id = section?.id;
+  if (!id) return;
+  const changed = activeChapter !== id;
+  activeChapter = id;
   for (const link of links) {
-    if (link.hash === "#" + section?.id)
-      link.setAttribute("aria-current", "location");
+    if (link.hash === "#" + id) link.setAttribute("aria-current", "location");
     else link.removeAttribute("aria-current");
   }
+  placeReadingIndicator();
+  if (
+    changed &&
+    helpAside.scrollHeight > helpAside.clientHeight &&
+    !helpAside.contains(document.activeElement)
+  ) {
+    const link = chapterLinks.get(id),
+      r = link.getBoundingClientRect(),
+      a = helpAside.getBoundingClientRect();
+    const delta =
+      r.top < a.top + 16
+        ? r.top - a.top - 16
+        : r.bottom > a.bottom - 16
+          ? r.bottom - a.bottom + 16
+          : 0;
+    if (delta)
+      helpAside.scrollTo({
+        top: helpAside.scrollTop + delta,
+        behavior: reducedMotion.matches ? "auto" : "smooth",
+      });
+  }
 }
+function scheduleReadingChapter() {
+  if (readingFrame) return;
+  readingFrame = requestAnimationFrame(() => {
+    readingFrame = 0;
+    const visible = sections.filter((section) => !section.hidden),
+      line = Math.min(160, innerHeight * 0.24);
+    let current = visible[0];
+    for (const section of visible)
+      if (section.getBoundingClientRect().top <= line) current = section;
+      else break;
+    if (scrollY + innerHeight >= document.documentElement.scrollHeight - 2)
+      current = visible.at(-1);
+    if (current) activateChapter(current);
+  });
+}
+window.addEventListener("scroll", scheduleReadingChapter, { passive: true });
+window.addEventListener("resize", scheduleReadingChapter, { passive: true });
+document.addEventListener("toggle", scheduleReadingChapter, true);
+const readingResize = new ResizeObserver(() => {
+  placeReadingIndicator();
+  scheduleReadingChapter();
+});
+readingResize.observe(helpNav);
+readingResize.observe(document.getElementById("helpContent"));
+search.addEventListener("input", scheduleReadingChapter);
+
 document.addEventListener("click", (event) => {
   const link = event.target.closest?.('a[href^="#"]');
   if (
@@ -92,9 +164,10 @@ window.addEventListener("hashchange", () => markSection());
 markSection();
 
 const bezierResources = [
-  "../static/path-model.js?v=89e214c51293",
-  "bezier-model.js?v=89e214c51293",
-  "bezier-game.js?v=89e214c51293",
+  "../static/path-model.js?v=ed5c95844946",
+  "bezier-corridor.js?v=ed5c95844946",
+  "bezier-model.js?v=ed5c95844946",
+  "bezier-game.js?v=ed5c95844946",
 ];
 const startBezier = document.getElementById("startBezier"),
   closeBezier = document.getElementById("closeBezier"),
@@ -156,3 +229,92 @@ if (startBezier) {
     startBezier.focus({ preventScroll: true });
   });
 }
+
+const shortcutGroups = [...document.querySelectorAll("[data-shortcut-group]")],
+  shortcutRows = shortcutGroups.flatMap((group) => [
+    ...group.querySelectorAll(".shortcut-entry"),
+  ]),
+  shortcutSearch = document.getElementById("shortcutSearch"),
+  shortcutScope = document.getElementById("shortcutScope"),
+  shortcutCount = document.getElementById("shortcutCount");
+const shortcutNormalize = (value) =>
+  normalize(
+    value
+      .replaceAll("⌘", " cmd ")
+      .replaceAll("⌥", " alt ")
+      .replaceAll("⇧", " shift "),
+  )
+    .replace(/\bstrg\b/g, "ctrl")
+    .replace(/\bcontrol\b/g, "ctrl")
+    .replace(/\bcommand\b/g, "cmd")
+    .replace(/\boption\b/g, "alt")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+const shortcutIndex = new Map(
+  shortcutRows.map((row) => [
+    row,
+    {
+      text: shortcutNormalize(row.textContent),
+      keys: new Set(
+        shortcutNormalize(
+          row.querySelector(".shortcut-keys").textContent,
+        ).split(/\s+/),
+      ),
+    },
+  ]),
+);
+function filterShortcuts() {
+  const words = shortcutNormalize(shortcutSearch.value)
+      .split(/\s+/)
+      .filter(Boolean),
+    scope = shortcutScope.value;
+  let count = 0;
+  for (const group of shortcutGroups) {
+    let matches = 0;
+    for (const row of group.querySelectorAll(".shortcut-entry")) {
+      row.hidden =
+        (scope !== "all" && scope !== group.id) ||
+        !words.every((word) =>
+          word.length === 1
+            ? shortcutIndex.get(row).keys.has(word)
+            : shortcutIndex.get(row).text.includes(word),
+        );
+      if (!row.hidden) matches++;
+    }
+    group.hidden = !matches;
+    count += matches;
+  }
+  shortcutCount.hidden = false;
+  shortcutCount.textContent = `${count} von ${shortcutRows.length} Einträgen`;
+  document.getElementById("shortcutEmpty").hidden = count !== 0;
+  scheduleReadingChapter();
+}
+if (shortcutSearch) {
+  document.getElementById("shortcutFilters").hidden = false;
+  shortcutSearch.addEventListener("input", filterShortcuts);
+  shortcutScope.addEventListener("change", filterShortcuts);
+  document.getElementById("shortcutReset").onclick = () => {
+    shortcutSearch.value = "";
+    shortcutScope.value = "all";
+    filterShortcuts();
+    shortcutSearch.focus({ preventScroll: true });
+  };
+  shortcutSearch.addEventListener("keydown", (event) => {
+    if (
+      event.key === "Escape" &&
+      (shortcutSearch.value || shortcutScope.value !== "all")
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      document.getElementById("shortcutReset").click();
+    }
+  });
+  filterShortcuts();
+}
+search.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && search.value) {
+    event.preventDefault();
+    event.stopPropagation();
+    clear.click();
+  }
+});

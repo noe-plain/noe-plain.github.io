@@ -733,8 +733,7 @@ html[data-theme="dark"] header img {
 .wiki-three-examples {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.bezier-launcher button,
-.bezier-game button {
+.bezier-launcher button {
   min-height: 44px;
   padding: 10px 16px;
   border-radius: 999px;
@@ -747,24 +746,8 @@ html[data-theme="dark"] header img {
     sans-serif;
   cursor: pointer;
 }
-.bezier-launcher button:hover,
-.bezier-game button:hover {
+.bezier-launcher button:hover {
   background: var(--md-sys-color-surface-container-high);
-}
-.bezier-game button[aria-pressed="true"] {
-  color: var(--md-sys-color-on-secondary-container);
-  background: var(--md-sys-color-secondary-container);
-}
-.bezier-game .bezier-primary {
-  color: var(--md-sys-color-on-primary);
-  background: var(--md-sys-color-primary);
-  border-color: transparent;
-}
-.bezier-game button:disabled {
-  cursor: default;
-  color: var(--md-sys-color-on-surface-variant);
-  background: var(--md-sys-color-surface-container);
-  opacity: 0.6;
 }
 .bezier-game {
   margin-top: 16px;
@@ -774,16 +757,20 @@ html[data-theme="dark"] header img {
   border: 1px solid var(--md-sys-color-outline-variant);
   background: var(--md-sys-color-surface-container-low);
 }
-.bezier-game h3 {
-  margin-block: 20px 8px;
-}
-.bezier-heading,
 .bezier-controls {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
   margin-block: 12px;
+}
+/* The lesson keeps its canvas primary; secondary help stays collapsed. */
+.bezier-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 12px;
+  margin-block: 0 12px;
 }
 .bezier-game label {
   display: grid;
@@ -910,16 +897,9 @@ html[data-theme="dark"] header img {
   .bezier-game {
     padding: 12px;
   }
-  .bezier-controls button {
-    flex: 1 1 130px;
-  }
   .bezier-heading label {
     width: 100%;
   }
-}
-.bezier-game .bezier-primary:hover {
-  background: var(--md-sys-color-primary);
-  box-shadow: 0 2px 6px #0002;
 }
 .bezier-comb {
   fill: none;
@@ -935,4 +915,188 @@ html[data-theme="dark"] header img {
 .bezier-stage {
   max-width: 600px;
   margin-inline: auto;
+}
+.bezier-corridor {
+  fill: none;
+  stroke: var(--md-sys-color-secondary-container);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.bezier-feedback[data-result="rollback"] {
+  border-color: var(--md-sys-color-error);
+  color: var(--md-sys-color-error);
+}
+nav.has-reading-indicator {
+  position: relative;
+  isolation: isolate;
+}
+nav.has-reading-indicator a {
+  position: relative;
+  z-index: 1;
+  padding-inline-start: 32px;
+}
+nav.has-reading-indicator a[aria-current="location"] {
+  background: transparent;
+}
+nav.has-reading-indicator a[aria-current="location"]::before {
+  display: none;
+}
+.wiki-nav-indicator {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: var(--studio-shape-full);
+  background: var(--md-sys-color-secondary-container);
+  transition:
+    transform 220ms cubic-bezier(0.2, 0, 0, 1),
+    width 220ms cubic-bezier(0.2, 0, 0, 1),
+    height 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+.wiki-nav-indicator::before {
+  content: "";
+  position: absolute;
+  left: 16px;
+  top: calc(50% - 10px);
+  width: 4px;
+  height: 20px;
+  border-radius: 2px;
+  background: var(--md-sys-color-on-secondary-container);
+}
+.studio-theme-changing .wiki-nav-indicator {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wiki-nav-indicator {
+    transition: none;
+  }
+}
+.shortcut-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 16px;
+  margin-block: 24px 12px;
+}
+.shortcut-filters label {
+  display: grid;
+  flex: 1 1 180px;
+  gap: 8px;
+  min-width: 0;
+  font-family: Replica, sans-serif;
+  font-size: 14px;
+}
+.shortcut-filters :is(input, select) {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px;
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: 8px;
+  background: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+  font:
+    16px/24px ReplicaRegular,
+    sans-serif;
+}
+.shortcut-filters input:focus-visible {
+  outline: 3px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+.shortcut-filters button {
+  min-height: 48px;
+  padding: 12px 20px;
+  border-radius: 999px;
+  border: 1px solid var(--md-sys-color-outline);
+  color: var(--md-sys-color-primary);
+  background: var(--md-sys-color-surface);
+  cursor: pointer;
+}
+.shortcut-filters button:hover {
+  background: var(--md-sys-color-surface-container-high);
+}
+.shortcut-group {
+  margin-block: 24px;
+  padding: 20px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 16px;
+  background: var(--md-sys-color-surface-container-low);
+}
+.shortcut-group h3 {
+  margin: 0 0 12px;
+}
+ul.shortcut-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+li.shortcut-entry {
+  display: grid;
+  grid-template-columns: minmax(130px, 0.85fr) minmax(0, 1.4fr);
+  gap: 8px 24px;
+  padding: 16px 0;
+  margin: 0;
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+.shortcut-entry:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.shortcut-entry strong {
+  font-family: Replica, sans-serif;
+  font-size: 15px;
+}
+.shortcut-entry p {
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+.shortcut-entry kbd {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.shortcut-keys {
+  min-width: 0;
+  align-self: start;
+}
+@media (max-width: 640px) {
+  .shortcut-group {
+    padding: 16px;
+  }
+  li.shortcut-entry {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Guides are not input targets: touch capture must stay on the stable SVG. */
+.bezier-stage
+  :is(
+    [data-target],
+    [data-corridor],
+    [data-lines],
+    [data-comb],
+    .bezier-guide
+  ) {
+  pointer-events: none;
+}
+
+.bezier-view-options [data-count] {
+  margin-left: auto;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 14px;
+}
+.bezier-key-hint {
+  font-size: 14px;
+  line-height: 1.8;
+}
+.bezier-game .bezier-legend {
+  font-size: 14px;
+  color: var(--md-sys-color-on-surface-variant);
+}
+@media (max-width: 480px) {
+  .bezier-heading {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bezier-view-options [data-count] {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
 }
