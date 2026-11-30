@@ -46,7 +46,7 @@ const { launch, artifact } = require("./browser.cjs");
     await help.locator("#helpSearch").fill("xyznonexistent");
     assert.match(
       await help.locator("#helpResults").textContent(),
-      /Keine passenden/,
+      /^Keine Treffer\./,
     );
     await help.locator("#helpSearch").fill("Rahmenpunkte");
     assert(await help.locator("#einzelposts").isHidden());
