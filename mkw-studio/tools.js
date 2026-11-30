@@ -21,11 +21,13 @@ window.MKW_TOOLS = [
     features: ["JPG & PNG", "Bildausschnitt", "Mehrere Bilder"],
   },
   {
-    id: "pdf-editor",
-    name: "PDF-Editor",
-    description: "Ein eigener Arbeitsbereich für PDF-Dokumente ist geplant.",
-    icon: "note_add",
-    status: "planned",
-    note: "Geplant",
+    id: "signaturgenerator",
+    name: "Signaturengenerator",
+    description:
+      "Deine E-Mail-Signatur mit Kontaktdaten und aktuellem Konzertbanner für Outlook vorbereiten.",
+    icon: "text_fields",
+    path: "./signaturgenerator/",
+    status: "available",
+    features: ["Konzertbanner", "Outlook", "HTML-Export"],
   },
 ];

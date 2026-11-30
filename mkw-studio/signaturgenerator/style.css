@@ -1,0 +1,389 @@
+.signature-page {
+  font:
+    14px/1.5 "MKW UI",
+    Arial,
+    sans-serif;
+}
+.signature-main {
+  padding-top: 0;
+}
+.signature-intro {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 8px 0 28px;
+}
+.signature-intro h1 {
+  min-width: 0;
+  font:
+    700 clamp(28px, 3vw, 40px) / 1.15 "MKW UI",
+    Arial,
+    sans-serif;
+  letter-spacing: -0.025em;
+  margin: 0;
+}
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.back-link {
+  text-decoration: none;
+  color: var(--md-sys-color-on-surface-variant);
+  padding: 12px;
+  border-radius: 999px;
+}
+.back-link:hover {
+  background: var(--md-sys-color-surface-container-high);
+}
+.signature-layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.95fr) minmax(480px, 1.15fr);
+  gap: 24px;
+  align-items: start;
+}
+.signature-settings {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.signature-panel {
+  background: var(--md-sys-color-surface);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 24px;
+  padding: 24px;
+  min-width: 0;
+}
+.signature-panel h2 {
+  font-size: 20px;
+  line-height: 28px;
+}
+.signature-panel > summary {
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  min-height: 32px;
+  padding: 4px 0;
+}
+.signature-panel > summary::marker {
+  color: var(--md-sys-color-primary);
+}
+#personSummary {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--md-sys-color-on-surface-variant);
+  margin-left: 18px;
+  overflow-wrap: anywhere;
+}
+.panel-content {
+  padding-top: 8px;
+}
+.signature-page label:not(.upload-zone) {
+  display: block;
+  font-weight: 700;
+  margin: 18px 0 6px;
+}
+.signature-page input:not([type="file"]),
+.signature-page select {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: 8px;
+  font: inherit;
+  color: var(--md-sys-color-on-surface);
+  background: var(--md-sys-color-surface);
+}
+.signature-page input:focus,
+.signature-page select:focus {
+  border-color: var(--md-sys-color-primary);
+}
+.signature-page input[aria-invalid="true"] {
+  border-color: var(--md-sys-color-error);
+}
+.optional {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--md-sys-color-on-surface-variant);
+}
+.field-hint {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--md-sys-color-on-surface-variant);
+  margin: 8px 0 12px;
+}
+.field-error {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--md-sys-color-error);
+  margin: 6px 0 0;
+}
+.upload-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px 16px;
+  margin-top: 18px;
+  border: 1px dashed var(--md-sys-color-outline);
+  border-radius: 16px;
+  text-align: center;
+  background: var(--md-sys-color-surface-container-low);
+  cursor: pointer;
+}
+.upload-zone > svg {
+  width: 32px;
+  height: 32px;
+  color: var(--md-sys-color-primary);
+}
+.upload-zone.over,
+.upload-zone:hover {
+  background: var(--md-sys-color-secondary-container);
+  border-color: var(--md-sys-color-primary);
+}
+.upload-zone:focus-within {
+  outline: 3px solid var(--md-sys-color-primary);
+  outline-offset: 3px;
+}
+.signature-page input[type="file"] {
+  font: inherit;
+  max-width: 100%;
+  padding: 4px 0;
+  color: var(--md-sys-color-on-surface-variant);
+}
+.signature-page input[type="file"]::file-selector-button {
+  font: inherit;
+  font-weight: 700;
+  padding: 10px 14px;
+  margin-right: 8px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+.phoneRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: 12px;
+}
+.phoneRow.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+[hidden] {
+  display: none !important;
+}
+.signature-output {
+  position: sticky;
+  top: 24px;
+}
+.panel-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.size-label {
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 12px;
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface-variant);
+}
+.preview-surface {
+  background: #fff;
+  padding: 20px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 12px;
+  overflow: auto;
+  max-height: 60vh;
+}
+#preview {
+  display: block;
+  border: 0;
+  width: 420px;
+  min-height: 180px;
+  margin: auto;
+  background: #fff;
+  color-scheme: light;
+}
+.signature-actions {
+  display: grid;
+  gap: 12px;
+  margin-top: 24px;
+}
+.signature-page button:not(#themeToggle) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 12px 20px;
+  border-radius: 999px;
+  font:
+    700 14px/20px "MKW UI",
+    Arial,
+    sans-serif;
+  cursor: pointer;
+  transition:
+    background-color 150ms,
+    box-shadow 150ms;
+}
+.primary-button {
+  border: 1px solid transparent;
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+.primary-button:hover {
+  box-shadow: 0 2px 8px #0002;
+}
+.outlined-button {
+  border: 1px solid var(--md-sys-color-outline);
+  color: var(--md-sys-color-primary);
+  background: transparent;
+}
+.text-button {
+  border: 1px solid transparent;
+  color: var(--md-sys-color-primary);
+  background: transparent;
+}
+.outlined-button:hover,
+.text-button:hover {
+  background: var(--md-sys-color-secondary-container);
+}
+.signature-page button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  box-shadow: none;
+}
+.secondary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.secondary-actions button {
+  flex: 1 1 auto;
+}
+.signature-page .icon-button {
+  flex: none;
+  padding: 12px !important;
+  width: 48px;
+  border: 0;
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface-variant);
+}
+.signature-page .icon-button:hover {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+#status {
+  margin: 12px 0 0;
+  min-height: 24px;
+  overflow-wrap: anywhere;
+}
+#status:empty {
+  margin: 0;
+  min-height: 0;
+}
+#status[data-error="true"] {
+  color: var(--md-sys-color-error);
+}
+#helpDialog {
+  width: min(680px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  overflow: auto;
+  padding: 28px;
+  border: 0;
+  border-radius: 28px;
+  color: var(--md-sys-color-on-surface);
+  background: var(--md-sys-color-surface);
+  box-shadow: 0 16px 48px #0003;
+}
+#helpDialog::backdrop {
+  background: #0005;
+}
+.dialog-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+#helpDialog h3 {
+  font-size: 16px;
+  margin: 24px 0 8px;
+}
+#helpDialog ol {
+  padding-left: 24px;
+}
+#helpDialog li + li {
+  margin-top: 12px;
+}
+#helpDialog p {
+  color: var(--md-sys-color-on-surface-variant);
+}
+[aria-busy="true"] {
+  cursor: progress;
+}
+.upload-zone[aria-busy="true"] > svg {
+  animation: signature-pulse 1s ease-in-out infinite alternate;
+}
+@keyframes signature-pulse {
+  to {
+    opacity: 0.35;
+    transform: translateY(-3px);
+  }
+}
+@media (max-width: 1000px) {
+  .signature-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .signature-output {
+    position: static;
+  }
+}
+@media (max-width: 600px) {
+  .signature-page .hub-header {
+    padding: 20px 16px;
+    gap: 8px;
+  }
+  .signature-page main {
+    padding: 0 16px 24px;
+  }
+  .signature-page .hub-brand img {
+    width: 125px;
+  }
+  .signature-page .hub-brand span {
+    display: none;
+  }
+  .header-actions {
+    gap: 4px;
+  }
+  .back-link {
+    font-size: 12px;
+    padding: 8px;
+  }
+  .signature-panel {
+    padding: 20px 16px;
+    border-radius: 20px;
+  }
+  .preview-surface {
+    padding: 16px;
+  }
+  .phoneRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signature-page button {
+    transition: none !important;
+  }
+  .upload-zone[aria-busy="true"] > svg {
+    animation: none;
+  }
+}

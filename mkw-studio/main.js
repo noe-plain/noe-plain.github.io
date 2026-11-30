@@ -1,69 +1,16 @@
 (() => {
   "use strict";
-  const root = document.documentElement,
-    iconPath = "studio/static/icons/material-symbols.svg#",
-    icons = new Set(["shapes", "image", "note_add"]),
-    button = document.getElementById("themeToggle");
-  let theme = "light";
+  const iconPath = "studio/static/icons/material-symbols.svg#",
+    icons = new Set(["shapes", "image", "note_add", "text_fields"]);
   const symbol = (name) => {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"),
-      use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+      use = document.createElementNS(svg.namespaceURI, "use");
     svg.setAttribute("viewBox", "0 0 24 24");
     svg.setAttribute("aria-hidden", "true");
     use.setAttribute("href", iconPath + name);
     svg.append(use);
     return svg;
   };
-  function appearance() {
-    let preferences = {};
-    try {
-      preferences = JSON.parse(
-        localStorage.getItem("mkw-studio-preferences") || "{}",
-      );
-      theme =
-        localStorage.getItem("mkw-studio-theme") === "dark" ? "dark" : "light";
-    } catch {}
-    const palette = MKWUIColor.palette(
-      preferences?.primaryColour,
-      theme,
-      preferences?.colourMode,
-    );
-    for (const [key, value] of Object.entries(palette))
-      root.style.setProperty("--md-sys-color-" + key, value);
-    root.dataset.theme = theme;
-    root.style.colorScheme = theme;
-    document.getElementById("hubLogo").src =
-      `studio/mkw-logo-bold-${theme === "dark" ? "neg" : "pos"}.svg`;
-    document.querySelector('meta[name="theme-color"]').content =
-      palette.surface;
-    button.replaceChildren(
-      symbol(theme === "dark" ? "light_mode" : "dark_mode"),
-    );
-    button.setAttribute(
-      "aria-label",
-      theme === "dark"
-        ? "Helle Darstellung verwenden"
-        : "Dunkle Darstellung verwenden",
-    );
-  }
-  button.onclick = () => {
-    try {
-      localStorage.setItem(
-        "mkw-studio-theme",
-        theme === "dark" ? "light" : "dark",
-      );
-      document.getElementById("hubStatus").textContent = "";
-      appearance();
-    } catch {
-      document.getElementById("hubStatus").textContent =
-        "Die Darstellung konnte in diesem Browser nicht gespeichert werden.";
-    }
-  };
-  window.addEventListener("storage", (event) => {
-    if (["mkw-studio-theme", "mkw-studio-preferences"].includes(event.key))
-      appearance();
-  });
-  appearance();
   const tools = (
       Array.isArray(window.MKW_TOOLS) ? window.MKW_TOOLS : []
     ).filter(
@@ -75,8 +22,9 @@
     ),
     available = tools.filter((tool) => tool.status !== "planned").length,
     planned = tools.length - available;
-  document.getElementById("toolAvailability").textContent =
-    `${available} verfügbar · ${planned} geplant`;
+  document.getElementById("toolAvailability").textContent = planned
+    ? `${available} verfügbar · ${planned} geplant`
+    : `${available} verfügbar`;
   const card = (tool) => {
     const article = document.createElement("article"),
       visual = document.createElement("div"),
@@ -110,7 +58,11 @@
       link.href = tool.path;
       link.className = "tool-open";
       link.textContent =
-        tool.id === "studio" ? "Studio öffnen" : "Konverter öffnen";
+        tool.id === "studio"
+          ? "Studio öffnen"
+          : tool.id === "signaturgenerator"
+            ? "Signatur erstellen"
+            : "Konverter öffnen";
       link.setAttribute("aria-label", tool.name + " öffnen");
       link.append(symbol("chevron_right"));
       article.append(link);

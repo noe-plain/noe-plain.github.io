@@ -315,15 +315,16 @@ const {
     hub.on("pageerror", (e) => errors.push(e.message));
     await hub.goto(`http://127.0.0.1:${server.address().port}/`);
     assert.equal(await hub.locator(".tool-card").count(), 3);
+    assert.equal(await hub.locator('[data-tool="pdf-editor"]').count(), 0);
     assert.equal(
       await hub
-        .locator('[data-tool="pdf-editor"] a, [data-tool="pdf-editor"] button')
-        .count(),
-      0,
+        .locator('[data-tool="signaturgenerator"] a')
+        .getAttribute("href"),
+      "./signaturgenerator/",
     );
     assert.match(
-      await hub.locator('[data-tool="pdf-editor"]').textContent(),
-      /Geplant/,
+      await hub.locator("#toolAvailability").textContent(),
+      /3 verfügbar/,
     );
     assert.match(
       await hub.locator('[data-tool="webp-konverter"]').textContent(),

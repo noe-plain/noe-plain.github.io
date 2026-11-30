@@ -1,0 +1,80 @@
+{
+  "source": "User-provided MKW-Signaturgenerator-v3.html, original output before UI redesign",
+  "cases": [
+    {
+      "name": "default",
+      "values": {
+        "url": "https://www.musikkollegium.ch/programm/meet-milena-marena-26-12-12-9426",
+        "personName": "Noé Plain",
+        "position": "Marketing & Kommunikation",
+        "season": "Saison 2026/27",
+        "greetingName": "Noé",
+        "phoneCount": "1",
+        "label0": "Office",
+        "phone0": "+41 52 268 15 63",
+        "label1": "Mobile",
+        "phone1": "",
+        "label2": "Direkt",
+        "phone2": "",
+        "hosted": "",
+        "logoUrl": "",
+        "s0": "https://www.musikkollegium.ch/ueber-uns/newsletter",
+        "s1": "https://www.instagram.com/explore/search/keyword/?q=musikkollegiumwinterthur",
+        "s2": "https://www.facebook.com/Musikkollegium/",
+        "s3": "https://www.youtube.com/channel/UCRopbvsfTrS5iDAdm_oYh9A",
+        "s4": "https://open.spotify.com/search/Musikkollegium%20Winterthur"
+      },
+      "htmlSha256": "48075dce8989b8a4fea48cc2e81f260750c0dd812ac6b89e86a131db2f7f2627"
+    },
+    {
+      "name": "three-phones",
+      "values": {
+        "url": "https://www.musikkollegium.ch/programm/meet-milena-marena-26-12-12-9426",
+        "personName": "Anna Beispiel",
+        "position": "Kommunikation",
+        "season": "Saison 2027/28",
+        "greetingName": "Anna",
+        "phoneCount": "3",
+        "label0": "Office",
+        "phone0": "+41 52 111 22 33",
+        "label1": "Mobile",
+        "phone1": "+41 79 444 55 66",
+        "label2": "Direkt",
+        "phone2": "+41 52 777 88 99",
+        "hosted": "",
+        "logoUrl": "",
+        "s0": "https://www.musikkollegium.ch/ueber-uns/newsletter",
+        "s1": "https://www.instagram.com/explore/search/keyword/?q=musikkollegiumwinterthur",
+        "s2": "https://www.facebook.com/Musikkollegium/",
+        "s3": "https://www.youtube.com/channel/UCRopbvsfTrS5iDAdm_oYh9A",
+        "s4": "https://open.spotify.com/search/Musikkollegium%20Winterthur"
+      },
+      "htmlSha256": "61b31f96bec2d790d2414b8b2b0e543af311c04939b13fee5c597538b3a87632"
+    },
+    {
+      "name": "escaped-and-hosted",
+      "values": {
+        "url": "https://example.org/konzert?x=1&y=2",
+        "personName": "A & B <Beispiel>",
+        "position": "Marketing & Kommunikation",
+        "season": "",
+        "greetingName": "",
+        "phoneCount": "1",
+        "label0": "Office",
+        "phone0": "+41 (0)52 268 15 63",
+        "label1": "Mobile",
+        "phone1": "",
+        "label2": "Direkt",
+        "phone2": "",
+        "hosted": "https://example.org/banner.jpg?x=1&y=2",
+        "logoUrl": "https://example.org/logo.png",
+        "s0": "https://example.org/newsletter",
+        "s1": "https://example.org/instagram",
+        "s2": "https://example.org/facebook",
+        "s3": "https://example.org/youtube",
+        "s4": "https://example.org/spotify"
+      },
+      "htmlSha256": "79b4872459422244aeac652cbc7555296c931fdee6da2613117a40690a961ee8"
+    }
+  ]
+}

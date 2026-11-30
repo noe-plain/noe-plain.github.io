@@ -1,0 +1,368 @@
+const assert = require("node:assert/strict"),
+  fs = require("node:fs/promises"),
+  path = require("node:path"),
+  http = require("node:http"),
+  crypto = require("node:crypto"),
+  { launch, artifact } = require("./browser.cjs"),
+  contract = require("./fixtures/signature-contract.json");
+(async () => {
+  const root = path.resolve(__dirname, "../../.."),
+    types = {
+      ".html": "text/html; charset=utf-8",
+      ".css": "text/css",
+      ".js": "text/javascript",
+      ".svg": "image/svg+xml",
+      ".otf": "font/otf",
+    },
+    server = http.createServer(async (req, res) => {
+      try {
+        const url = new URL(req.url, "http://localhost"),
+          file = path.resolve(
+            root,
+            "." +
+              decodeURIComponent(url.pathname) +
+              (url.pathname.endsWith("/") ? "index.html" : ""),
+          );
+        assert(file.startsWith(root + path.sep));
+        res.setHeader(
+          "Content-Type",
+          types[path.extname(file)] || "application/octet-stream",
+        );
+        res.end(await fs.readFile(file));
+      } catch {
+        res.writeHead(404);
+        res.end("Not found");
+      }
+    });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const browser = await launch();
+  try {
+    const context = await browser.newContext({
+        viewport: { width: 1440, height: 1050 },
+      }),
+      page = await context.newPage(),
+      errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const requests = [];
+    page.on("request", (request) => requests.push(request.url()));
+    await page.route("https://example.org/**", (route) =>
+      route.fulfill({
+        contentType: "image/png",
+        body: Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lT8AAAAASUVORK5CYII=",
+          "base64",
+        ),
+      }),
+    );
+    const base = `http://127.0.0.1:${server.address().port}/mkw-studio/`;
+    await page.goto(base);
+    assert.equal(await page.locator('[data-tool="pdf-editor"]').count(), 0);
+    assert.equal(await page.locator(".tool-card").count(), 3);
+    assert(
+      !requests.some((url) => url.includes("/signaturgenerator/")),
+      "Hub does not load generator or embedded assets before navigation",
+    );
+    await page.locator('[data-tool="signaturgenerator"] a').click();
+    const preview = page.frameLocator("#preview");
+    await preview.locator("#signature > table").waitFor();
+    async function html() {
+      const event = page.waitForEvent("download");
+      await page.locator("#save").click();
+      const download = await event;
+      assert.equal(download.suggestedFilename(), "MKW-Signatur.html");
+      const stream = await download.createReadStream(),
+        chunks = [];
+      for await (const chunk of stream) chunks.push(chunk);
+      return Buffer.concat(chunks);
+    }
+    async function checkContract(c) {
+      await page.evaluate((values) => {
+        for (const [id, value] of Object.entries(values)) {
+          const e = document.getElementById(id);
+          e.value = value;
+          e.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      }, c.values);
+      const bytes = await html();
+      assert.equal(
+        crypto.createHash("sha256").update(bytes).digest("hex"),
+        c.htmlSha256,
+        c.name + ": exact original signature HTML",
+      );
+      assert.equal(
+        await preview.locator("table").first().getAttribute("width"),
+        "420",
+      );
+    }
+    for (const c of contract.cases) await checkContract(c);
+    await checkContract(contract.cases[0]);
+    await preview
+      .locator("#signature > table")
+      .screenshot({ path: artifact("signature-original-design.png") });
+    await page.locator("#personSettings > summary").click();
+    await page.locator("#personName").fill("Mia Muster");
+    assert.match(await preview.locator("#signature").innerText(), /Mia Muster/);
+    await page.reload();
+    await preview.locator("#signature > table").waitFor();
+    assert.equal(await page.locator("#personName").inputValue(), "Mia Muster");
+    await page.locator("#personSettings > summary").click();
+    await page.locator("#phoneCount").selectOption("2");
+    await page.locator("#phone1").fill("+41 79 123 45 67");
+    await page.locator("#label1").fill("Mobile");
+    assert.match(await preview.locator("#signature").innerText(), /Mobile/);
+    await page.locator("#phoneCount").selectOption("1");
+    assert(await page.locator("#phoneLabel0").isHidden());
+    await page.locator("#url").fill("http://example.org/konzert");
+    assert(await page.locator("#copy").isDisabled());
+    assert.equal(
+      await page.locator("#url").getAttribute("aria-invalid"),
+      "true",
+    );
+    assert(await page.locator("#urlError").isVisible());
+    await page.locator("#url").fill(contract.cases[0].values.url);
+    assert(await page.locator("#copy").isEnabled());
+    await page.locator("#personSettings > summary").click();
+    for (const theme of ["light", "dark"]) {
+      if ((await page.locator("html").getAttribute("data-theme")) !== theme)
+        await page.locator("#themeToggle").click();
+      const colour = await preview
+        .locator("table")
+        .first()
+        .evaluate((e) => ({
+          bg: getComputedStyle(e).backgroundColor,
+          fg: getComputedStyle(e).color,
+          font: getComputedStyle(e).fontFamily,
+          width: e.getBoundingClientRect().width,
+        }));
+      assert.equal(colour.bg, "rgb(255, 255, 255)");
+      assert.equal(colour.fg, "rgb(17, 17, 17)");
+      assert.equal(colour.font, "Arial, Helvetica, sans-serif");
+      assert.equal(colour.width, 420);
+      await page.waitForFunction(
+        () =>
+          !document.documentElement.classList.contains("studio-theme-changing"),
+      );
+      await page.screenshot({
+        path: artifact("signature-before-audit-" + theme + ".png"),
+      });
+      await page.addScriptTag({ content: require("axe-core").source });
+      const violations = await page.evaluate(async () =>
+        (
+          await axe.run(document, {
+            runOnly: {
+              type: "tag",
+              values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"],
+            },
+          })
+        ).violations.map((v) => ({
+          id: v.id,
+          nodes: v.nodes.map((n) => ({
+            target: n.target,
+            summary: n.failureSummary,
+          })),
+        })),
+      );
+      assert.deepEqual(violations, []);
+      await preview
+        .locator("#signature > table")
+        .screenshot({ path: artifact("signature-child-" + theme + ".png") });
+      await page.screenshot({
+        path: artifact("signature-" + theme + ".png"),
+        fullPage: true,
+      });
+    }
+    const beforePalette = await html();
+    await page.evaluate(() => {
+      localStorage.setItem(
+        "mkw-studio-preferences",
+        JSON.stringify({ primaryColour: "#a42966", colourMode: "triadic" }),
+      );
+      dispatchEvent(
+        new StorageEvent("storage", { key: "mkw-studio-preferences" }),
+      );
+    });
+    await page.waitForFunction(
+      () =>
+        !document.documentElement.classList.contains("studio-theme-changing"),
+    );
+    assert.equal(
+      await page
+        .locator("html")
+        .evaluate((e) => e.style.getPropertyValue("--md-sys-color-primary")),
+      await page.evaluate(
+        () =>
+          MKWUIColor.palette(
+            "#a42966",
+            document.documentElement.dataset.theme,
+            "triadic",
+          ).primary,
+      ),
+    );
+    assert.deepEqual(
+      await html(),
+      beforePalette,
+      "Studio colour mode leaves signature output byte-identical",
+    );
+    await page.locator("#openHelp").click();
+    await page.locator("#helpDialog").waitFor();
+    await page.keyboard.press("Escape");
+    assert(await page.locator("#helpDialog").isHidden());
+    assert(
+      await page
+        .locator("#openHelp")
+        .evaluate((e) => e === document.activeElement),
+    );
+    const data = await page.evaluate(() => {
+      const c = document.createElement("canvas");
+      c.width = 1200;
+      c.height = 400;
+      const x = c.getContext("2d");
+      x.fillStyle = "#456789";
+      x.fillRect(0, 0, 1200, 400);
+      return c.toDataURL("image/png").split(",")[1];
+    });
+    await page
+      .locator("#file")
+      .setInputFiles({
+        name: "concert.png",
+        mimeType: "image/png",
+        buffer: Buffer.from(data, "base64"),
+      });
+    await page
+      .locator("#status")
+      .filter({ hasText: "Bild übernommen" })
+      .waitFor();
+    assert.match(await page.locator("#info").textContent(), /840 × 280/);
+    const banner = preview.locator('img[width="420"]');
+    await banner.evaluate((e) => e.decode());
+    assert.equal(
+      await banner.evaluate((e) => e.getBoundingClientRect().height),
+      140,
+    );
+    const src = await banner.getAttribute("src");
+    await page
+      .locator("#file")
+      .setInputFiles({
+        name: "invalid.txt",
+        mimeType: "text/plain",
+        buffer: Buffer.from("invalid"),
+      });
+    await page.locator("#status").filter({ hasText: "Bitte PNG" }).waitFor();
+    assert.equal(await banner.getAttribute("src"), src);
+    assert(await page.locator("#copy").isEnabled());
+    await page.locator("#linkSettings > summary").click();
+    await page
+      .locator("#logoFile")
+      .setInputFiles({
+        name: "logo.png",
+        mimeType: "image/png",
+        buffer: Buffer.from(data, "base64"),
+      });
+    await page
+      .locator("#status")
+      .filter({ hasText: "Bild übernommen" })
+      .waitFor();
+    assert.match(
+      await preview.locator('img[width="160"]').getAttribute("src"),
+      /^data:image\/png/,
+    );
+    await page.locator("#linkSettings > summary").click();
+    if ((process.env.MKW_TEST_BROWSER || "chromium") === "chromium") {
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      await page.locator("#copy").click();
+      await page
+        .locator("#status")
+        .filter({ hasText: "Signatur kopiert" })
+        .waitFor();
+      assert.notEqual(
+        await page.locator("#status").getAttribute("data-error"),
+        "true",
+      );
+      const clipboard = await page.evaluate(async () => {
+        const items = await navigator.clipboard.read();
+        return await items[0].getType("text/html").then((b) => b.text());
+      });
+      assert.match(clipboard, /Mia Muster/);
+      assert.match(clipboard, /width="420"/);
+    }
+    await page.locator("#manual").click();
+    assert.match(
+      await preview.locator("body").evaluate(() => getSelection().toString()),
+      /Mia Muster/,
+    );
+    // Clipboard denial keeps a visible, keyboard-copyable signature.
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          write: async () => {
+            throw Error("denied");
+          },
+        },
+      });
+      document.getElementById("preview").contentDocument.execCommand = () =>
+        false;
+    });
+    await page.locator("#copy").click();
+    await page
+      .locator("#status")
+      .filter({ hasText: "Signatur markiert" })
+      .waitFor();
+    assert.match(
+      await preview.locator("body").evaluate(() => getSelection().toString()),
+      /Mia Muster/,
+    );
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 1000 });
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        "No horizontal page overflow at " + width,
+      );
+      assert.equal(
+        await preview.locator("table").first().getAttribute("width"),
+        "420",
+      );
+      if (width === 320)
+        await page.screenshot({
+          path: artifact("signature-narrow.png"),
+          fullPage: true,
+        });
+    }
+    const previousTheme = await page.locator("html").getAttribute("data-theme");
+    await page.evaluate(() => {
+      Storage.prototype.setItem = function () {
+        throw new Error("Storage unavailable");
+      };
+    });
+    await page.locator("#themeToggle").click();
+    assert.notEqual(
+      await page.locator("html").getAttribute("data-theme"),
+      previousTheme,
+    );
+    assert.match(
+      await page.locator("#hubStatus").textContent(),
+      /nur für dieses Fenster/,
+    );
+    const noJS = await browser.newContext({ javaScriptEnabled: false });
+    const fallback = await noJS.newPage();
+    await fallback.goto(base);
+    assert(
+      await fallback
+        .locator('noscript a[href="./signaturgenerator/"]')
+        .isVisible(),
+    );
+    await noJS.close();
+    assert.deepEqual(errors, []);
+    console.log(
+      "PASS signature hub integration, exact original HTML contracts, theme-isolated 420px preview, phones/storage, validation, image uploads/failure, HTML download, clipboard/manual fallback, help focus, axe and responsive layout",
+    );
+  } finally {
+    await browser.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+})().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
