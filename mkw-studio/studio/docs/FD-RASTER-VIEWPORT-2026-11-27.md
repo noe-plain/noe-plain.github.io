@@ -20,3 +20,8 @@ Das sichtbare Raster behält seinen Ursprung und Inhalt, bis der neue Ausschnitt
 | Destruktiver Fehlersucher | Eine absichtlich wartende Vorschau bleibt korrekt verankert. Wiederholte identische Anforderungen verwerfen die Zeichnung nicht. |
 
 Messumfang ist lokales Chromium mit einem realen FD-Projekt und synthetischen Designer-Lastfällen. FD-Backup bleibt bis zur vollständigen Ablösefreigabe verfügbar. Die Plattformfreigabe wird getrennt nach tatsächlichem Ergebnis dokumentiert.
+
+
+## Freigabe am 30. November
+
+Code-Endstand `132a3b2` integriert die Korrekturen auf `c7529e9`. 254 Modell-/Dateitests, sechs lokale Browserprüfungen sowie erneut 14/14 pixelgleiche Ausgaben nach Umwandlung und Wiederöffnung. Chromium und Windows bestanden. Firefox meldet nur einen Fehler im separaten, unveränderten Bézier-Übungstest. Die Veröffentlichung folgt der ausdrücklichen Chromium-Freigabe. HTML, JavaScript und CSS waren bytegleich. Drei Live-Prüfungen für Reihenleistung, Zoom und Alt-Bildwinkel bestanden. [Chromium-Prüflauf](https://github.com/noe-plain/noe-plain.github.io/actions/runs/46380652314) · [GitHub Pages](https://github.com/noe-plain/noe-plain.github.io/actions/runs/46383293532)
