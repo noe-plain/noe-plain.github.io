@@ -92,6 +92,22 @@ function carouselPanel() {
     `<label>${label}<select data-prop="${key}">${options(values, o[key])}</select></label>`;
   const section = (title, body) =>
     `<section class="carousel-property-section"><h4>${title}</h4>${body}</section>`;
+  const rowField = (object) => {
+    const structure = c.pageStructure;
+    if (
+      p.campaign ||
+      object.pageFragment ||
+      !structure ||
+      structure.groups.length < 2
+    )
+      return "";
+    const owner = MKWCarouselPolicy.assignmentPage(
+      c,
+      object,
+      carouselObjectBounds(object),
+    );
+    return `<label>Reihe<select data-object-row ${carouselObjectLocked(object) ? "disabled" : ""}>${structure.groups.map((ids, i) => `<option value="${esc(ids[0])}" ${ids.includes(owner?.id) ? "selected" : ""}>${esc(structure.artboardInfo[i]?.name || `Reihe ${i + 1}`)}</option>`).join("")}</select></label>`;
+  };
   if (
     !items.length &&
     carouselUI.tool === "shape" &&
@@ -118,7 +134,7 @@ function carouselPanel() {
     $("#carouselDuplicate").onclick = carouselDuplicate;
     $("#carouselDelete").onclick = carouselDelete;
   } else if (o) {
-    panel.innerHTML = `<div class="carousel-section-heading"><h3>${esc(o.name)}</h3><span>${carouselObjectLocked(o) ? "Gesperrt" : carouselUI.content ? "Bildinhalt" : "Eigenschaften"}</span></div>${carouselHasImage(o) ? '<button id="carouselReplace" class="primary carousel-place-image">Bild platzieren / ersetzen</button>' : ""}${section("Position & Grösse", `<div class="carousel-fields">${number("x", "X", -100000)}${number("y", "Y", -100000)}${number("w", "Breite", 1)}${number("h", "Höhe", 1)}</div>`)}
+    panel.innerHTML = `<div class="carousel-section-heading"><h3>${esc(o.name)}</h3><span>${carouselObjectLocked(o) ? "Gesperrt" : carouselUI.content ? "Bildinhalt" : "Eigenschaften"}</span></div>${carouselHasImage(o) ? '<button id="carouselReplace" class="primary carousel-place-image">Bild platzieren / ersetzen</button>' : ""}${section("Position & Grösse", `<div class="carousel-fields">${number("x", "X", -100000)}${number("y", "Y", -100000)}${number("w", "Breite", 1)}${number("h", "Höhe", 1)}</div>${rowField(o)}`)}
  ${section(
    "Gestaltung",
    `<div class="carousel-fields carousel-appearance">${select(
@@ -211,6 +227,9 @@ function carouselPanel() {
       primary.classList.add("carousel-place-image");
       panel.querySelector(".carousel-section-heading").after(primary);
     }
+    const rowPicker = panel.querySelector("[data-object-row]");
+    if (rowPicker)
+      rowPicker.onchange = () => carouselMoveObjectToRow(o, rowPicker.value);
     panel.querySelectorAll("[data-prop]").forEach((input) => {
       input.disabled = carouselObjectLocked(o) || input.disabled;
       input.onfocus = () => {

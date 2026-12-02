@@ -2,15 +2,20 @@
 <html lang="de-CH" data-theme="light">
   <head>
     <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'self'"
+    />
+    <meta name="referrer" content="no-referrer" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#fcfcfd" />
     <title>Signaturengenerator · MKW Studio</title>
     <link rel="stylesheet" href="../studio/static/ui-theme-tokens.css" />
-    <link rel="stylesheet" href="../style.css?v=20261130" />
-    <link rel="stylesheet" href="style.css?v=20261130" />
+    <link rel="stylesheet" href="../style.css?v=20261202" />
+    <link rel="stylesheet" href="style.css?v=20261202" />
     <script src="../studio/static/ui-colour-model.js" defer></script>
     <script src="../appearance.js?v=20261130" defer></script>
-    <script src="editor.js?v=20261130" defer></script>
+    <script src="editor.js?v=20261202" defer></script>
   </head>
   <body class="signature-page">
     <a class="skip-link" href="#signatureTitle">Zum Signaturengenerator</a>
@@ -106,11 +111,19 @@
                 <option value="3">3 Telefonnummern</option>
               </select>
               <div id="phoneFields"></div>
-              <button id="resetPerson" type="button" class="text-button">
-                Angaben zurücksetzen
-              </button>
             </div>
           </details>
+          <div class="privacy-controls">
+            <p
+              id="privacyStatus"
+              class="field-hint"
+              role="status"
+              aria-live="polite"
+            ></p>
+            <button id="resetPerson" type="button" class="outlined-button">
+              Gespeicherte Daten löschen
+            </button>
+          </div>
           <details id="linkSettings" class="signature-panel">
             <summary>Bilder &amp; Links</summary>
             <div class="panel-content">
@@ -136,6 +149,10 @@
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
               />
+              <p id="remotePreviewNotice" class="field-hint" hidden>
+                Externe Bilder werden erst in der fertigen Signatur geladen. Die
+                Vorschau nutzt die lokalen Bilder.
+              </p>
               <div id="social"></div>
             </div>
           </details>
@@ -228,8 +245,12 @@
       </p>
       <p>
         Bei einer Telefonnummer entfällt die Beschriftung; ab zwei Nummern
-        erhält jede eine eigene Bezeichnung. Instagram und Spotify sind als
-        Suchlinks vorbelegt und können durch eure Profiladressen ersetzt werden.
+        erhält jede eine eigene Bezeichnung. Die Social-Links können durch eure
+        Profiladressen ersetzt werden. Persönliche Angaben werden
+        ausschliesslich in diesem Browser gespeichert. «Gespeicherte Daten
+        löschen» entfernt sie und leert die persönlichen Felder. Externe
+        Bildadressen bleiben für die fertige Signatur erhalten; die Vorschau
+        lädt sie nicht nach.
       </p>
     </dialog>
   </body>

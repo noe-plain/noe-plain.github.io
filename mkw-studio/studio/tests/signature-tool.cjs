@@ -65,6 +65,17 @@ const assert = require("node:assert/strict"),
     await page.locator('[data-tool="signaturgenerator"] a').click();
     const preview = page.frameLocator("#preview");
     await preview.locator("#signature > table").waitFor();
+    assert.equal(
+      await page.locator("#s1").inputValue(),
+      "https://instagram.com",
+    );
+    assert.equal(
+      await preview
+        .getByRole("link", { name: "Instagram", exact: true })
+        .getAttribute("href"),
+      "https://instagram.com",
+    );
+    assert.equal(await page.locator("#personName").inputValue(), "");
     async function html() {
       const event = page.waitForEvent("download");
       await page.locator("#save").click();
@@ -145,7 +156,7 @@ const assert = require("node:assert/strict"),
       await page.screenshot({
         path: artifact("signature-before-audit-" + theme + ".png"),
       });
-      await page.addScriptTag({ content: require("axe-core").source });
+      await page.evaluate(require("axe-core").source);
       const violations = await page.evaluate(async () =>
         (
           await axe.run(document, {
@@ -221,13 +232,11 @@ const assert = require("node:assert/strict"),
       x.fillRect(0, 0, 1200, 400);
       return c.toDataURL("image/png").split(",")[1];
     });
-    await page
-      .locator("#file")
-      .setInputFiles({
-        name: "concert.png",
-        mimeType: "image/png",
-        buffer: Buffer.from(data, "base64"),
-      });
+    await page.locator("#file").setInputFiles({
+      name: "concert.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(data, "base64"),
+    });
     await page
       .locator("#status")
       .filter({ hasText: "Bild übernommen" })
@@ -240,24 +249,20 @@ const assert = require("node:assert/strict"),
       140,
     );
     const src = await banner.getAttribute("src");
-    await page
-      .locator("#file")
-      .setInputFiles({
-        name: "invalid.txt",
-        mimeType: "text/plain",
-        buffer: Buffer.from("invalid"),
-      });
+    await page.locator("#file").setInputFiles({
+      name: "invalid.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("invalid"),
+    });
     await page.locator("#status").filter({ hasText: "Bitte PNG" }).waitFor();
     assert.equal(await banner.getAttribute("src"), src);
     assert(await page.locator("#copy").isEnabled());
     await page.locator("#linkSettings > summary").click();
-    await page
-      .locator("#logoFile")
-      .setInputFiles({
-        name: "logo.png",
-        mimeType: "image/png",
-        buffer: Buffer.from(data, "base64"),
-      });
+    await page.locator("#logoFile").setInputFiles({
+      name: "logo.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(data, "base64"),
+    });
     await page
       .locator("#status")
       .filter({ hasText: "Bild übernommen" })
@@ -266,6 +271,7 @@ const assert = require("node:assert/strict"),
       await preview.locator('img[width="160"]').getAttribute("src"),
       /^data:image\/png/,
     );
+    await page.locator("#s1").fill("https://instagram.com");
     await page.locator("#linkSettings > summary").click();
     if ((process.env.MKW_TEST_BROWSER || "chromium") === "chromium") {
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -284,12 +290,48 @@ const assert = require("node:assert/strict"),
       });
       assert.match(clipboard, /Mia Muster/);
       assert.match(clipboard, /width="420"/);
+      assert(
+        /href="https:\/\/instagram\.com\/?"/.test(clipboard),
+        "Instagram link in actual HTML clipboard",
+      );
+      assert.match(
+        await page.evaluate(() => navigator.clipboard.readText()),
+        /Instagram: https:\/\/instagram\.com/,
+      );
     }
     await page.locator("#manual").click();
     assert.match(
       await preview.locator("body").evaluate(() => getSelection().toString()),
       /Mia Muster/,
     );
+    await page.evaluate(() => {
+      window.signatureNativeCopy = null;
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          write: async () => {
+            throw Error("API denied");
+          },
+        },
+      });
+      window.addEventListener(
+        "copy",
+        (event) => {
+          window.signatureNativeCopy = {
+            trusted: event.isTrusted,
+            html: event.clipboardData.getData("text/html"),
+            text: event.clipboardData.getData("text/plain"),
+          };
+        },
+        { once: true },
+      );
+    });
+    await page.locator("#copy").click();
+    await page.waitForFunction(() => window.signatureNativeCopy !== null);
+    const nativeCopy = await page.evaluate(() => window.signatureNativeCopy);
+    assert(nativeCopy.trusted, "The fallback uses a native copy event");
+    assert(nativeCopy.html.includes('href="https://instagram.com"'));
+    assert(nativeCopy.text.includes("Instagram: https://instagram.com"));
     // Clipboard denial keeps a visible, keyboard-copyable signature.
     await page.evaluate(() => {
       Object.defineProperty(navigator, "clipboard", {
@@ -300,8 +342,7 @@ const assert = require("node:assert/strict"),
           },
         },
       });
-      document.getElementById("preview").contentDocument.execCommand = () =>
-        false;
+      document.execCommand = () => false;
     });
     await page.locator("#copy").click();
     await page
@@ -354,9 +395,17 @@ const assert = require("node:assert/strict"),
         .isVisible(),
     );
     await noJS.close();
+    await require("./signature-privacy-check.cjs")(browser, base);
+    assert(
+      !requests.some(
+        (url) =>
+          /^https?:/.test(url) && new URL(url).origin !== new URL(base).origin,
+      ),
+      "Signature page only requests same-origin resources",
+    );
     assert.deepEqual(errors, []);
     console.log(
-      "PASS signature hub integration, exact original HTML contracts, theme-isolated 420px preview, phones/storage, validation, image uploads/failure, HTML download, clipboard/manual fallback, help focus, axe and responsive layout",
+      "PASS signature hub integration, exact original HTML contracts, theme-isolated 420px preview, phones/privacy/deletion/CSP/XSS/Instagram, validation, image uploads/failure, HTML download, clipboard/manual fallback, help focus, axe and responsive layout",
     );
   } finally {
     await browser.close();

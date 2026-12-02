@@ -208,6 +208,20 @@
       h: Math.max(...members.map((a) => a.y + a.h)) - y,
     };
   }
+  function pageAtPoint(c, point) {
+    return frames(c).find(
+      (a) =>
+        point.x >= a.x &&
+        point.x < a.x + a.w &&
+        point.y >= a.y &&
+        point.y < a.y + a.h,
+    );
+  }
+  function assignmentPage(c, object, bounds = object) {
+    return (
+      frames(c).find((a) => a.id === object.pageId) || sourcePage(c, bounds)
+    );
+  }
   function sourcePage(c, object) {
     const all = frames(c);
     const index = all.findIndex(
@@ -322,6 +336,8 @@
     safeRect,
     contentFrame,
     sourcePage,
+    pageAtPoint,
+    assignmentPage,
     slideInfo,
     grid,
   });

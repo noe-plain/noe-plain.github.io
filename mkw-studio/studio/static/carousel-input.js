@@ -226,6 +226,9 @@ function carouselPointer(ev) {
 }
 
 function carouselCreateDrag(ev, type, start) {
+  const page =
+    p.carousel.pageStructure &&
+    (MKWCarouselPolicy.pageAtPoint(p.carousel, start) || carouselRow()?.page);
   const anchor = carouselSnap(
     start.x,
     start.y,
@@ -285,7 +288,9 @@ function carouselCreateDrag(ev, type, start) {
       carouselUI.snapLines = [...anchor.guides, ...rect.guides];
       carouselDrawSnap();
       if (preview) {
-        preview.draw(drawable() ? { type, ...shape, ...rect } : null);
+        preview.draw(
+          drawable() ? { type, ...shape, ...rect, pageId: page?.id } : null,
+        );
         return;
       }
       Object.assign(sketch.style, {
@@ -310,6 +315,7 @@ function carouselCreateDrag(ev, type, start) {
       const o = carouselObject(type, {
         ...shape,
         ...inherited,
+        ...(page ? { pageId: page.id } : {}),
         ...(type === "angle" ? { direction: rect.direction } : {}),
         x: rect.x,
         y: rect.y,
@@ -528,7 +534,10 @@ function carouselDrawSnap() {
 function carouselMove(ev) {
   let objects = carouselSelected().filter((o) => !carouselObjectLocked(o));
   if (!objects.length) return;
-  const start = carouselPoint(ev),
+  const project = p,
+    selectedBefore = new Set(carouselUI.ids),
+    selectionBefore = carouselSelection,
+    start = carouselPoint(ev),
     content =
       carouselUI.content &&
       objects.length === 1 &&
@@ -537,11 +546,68 @@ function carouselMove(ev) {
     rejected = false,
     original,
     bounds,
-    anchors;
+    anchors,
+    historyBefore,
+    futureBefore;
+  let dropHint = null,
+    dropPage = null;
+  const clearDrop = () => {
+    dropHint?.remove();
+    dropHint = null;
+    dropPage = null;
+  };
+  const targetAt = (event) => {
+    if (
+      content ||
+      p.campaign ||
+      !p.carousel.pageStructure ||
+      objects.some((o) => o.pageFragment)
+    )
+      return null;
+    const page = MKWCarouselPolicy.pageAtPoint(
+      p.carousel,
+      carouselPoint(event),
+    );
+    if (
+      !page ||
+      objects.every((o) =>
+        p.carousel.pageStructure?.groups.some(
+          (ids) => ids.includes(o.pageId) && ids.includes(page.id),
+        ),
+      )
+    )
+      return null;
+    return page;
+  };
+  const showDrop = (event) => {
+    const page = targetAt(event);
+    if (page?.id === dropPage?.id) return;
+    clearDrop();
+    if (!page) return;
+    dropPage = page;
+    const frame = MKWCarouselPolicy.contentFrame(p.carousel, {
+      pageId: page.id,
+      artboardScoped: true,
+    });
+    if (!frame) return;
+    dropHint = document.createElement("div");
+    dropHint.className = "carousel-row-drop-hint";
+    dropHint.setAttribute("aria-hidden", "true");
+    const label = document.createElement("span");
+    label.textContent = "Hierher verschieben";
+    dropHint.append(label);
+    Object.assign(dropHint.style, {
+      left: frame.x * carouselZoom + "px",
+      top: frame.y * carouselZoom + "px",
+      width: frame.w * carouselZoom + "px",
+      height: frame.h * carouselZoom + "px",
+    });
+    $("#carouselSelectionOverlay").append(dropHint);
+  };
   carouselListen(
     ev,
     (e) => {
-      if (rejected) return;
+      if (rejected || p !== project) return;
       const pt = carouselPoint(e);
       let dx = pt.x - start.x,
         dy = pt.y - start.y;
@@ -551,6 +617,8 @@ function carouselMove(ev) {
           rejected = true;
           return;
         }
+        historyBefore = history.slice();
+        futureBefore = future;
         checkpoint();
         if (ev.altKey && !content) {
           const originals = objects;
@@ -612,16 +680,55 @@ function carouselMove(ev) {
           o.y = original[i].y + snap.y - bounds.y;
         });
       }
+      showDrop(e);
       carouselRefreshMove();
       carouselCoordinates(objects);
     },
-    () => {
+    (event) => {
+      const target =
+        p === project && begun && event.type === "pointerup"
+          ? targetAt(event)
+          : null;
+      clearDrop();
+      if (p !== project) return;
       if (begun) {
-        for (const o of objects) carouselAssignArtboard(o);
+        for (const o of objects) {
+          if (
+            target &&
+            !p.carousel.pageStructure.groups.some(
+              (ids) => ids.includes(o.pageId) && ids.includes(target.id),
+            )
+          )
+            o.pageId = target.id;
+          carouselAssignArtboard(o);
+        }
         changed(false);
+        if (target) status("Auswahl in andere Reihe verschoben.");
       }
       carouselPanel();
     },
+    () => {
+      clearDrop();
+      if (!begun || p !== project) return;
+      if (ev.altKey && !content) {
+        const copies = new Set(objects.map((o) => o.id));
+        p.carousel.objects = p.carousel.objects.filter(
+          (o) => !copies.has(o.id),
+        );
+      } else
+        objects.forEach((o, i) => {
+          for (const key of Object.keys(o))
+            if (!(key in original[i])) delete o[key];
+          Object.assign(o, original[i]);
+        });
+      history = historyBefore;
+      future = futureBefore;
+      carouselUI.ids = selectedBefore;
+      carouselSelection = selectionBefore;
+      carouselRefreshMove();
+      carouselPanel();
+    },
+    true,
   );
 }
 

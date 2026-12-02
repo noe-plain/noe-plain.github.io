@@ -1150,3 +1150,32 @@
     var(--md-sys-color-secondary-container)
   );
 }
+
+.carousel-row-drop-hint {
+  box-shadow:
+    0 0 0 1px #202124,
+    0 0 0 2px #fff;
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none;
+  border: 3px dashed var(--md-sys-color-primary);
+  padding: 8px;
+  color: var(--md-sys-color-primary);
+  font:
+    700 13px/20px "MKW UI",
+    Arial,
+    sans-serif;
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-primary-container) 14%,
+    transparent
+  );
+}
+
+.carousel-row-drop-hint > span {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}

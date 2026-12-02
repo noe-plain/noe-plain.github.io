@@ -43,3 +43,8 @@ Die veröffentlichte Toolübersicht und Signaturintegration wurden über acht ta
 Der [gezielte Firefox-Lauf 46837012558](https://github.com/noe-plain/noe-plain.github.io/actions/runs/46837012558) ist erfolgreich abgeschlossen. Er prüft den gesamten dauerhaften `bezier-game`-Test auf Linux mit sichtbarem Firefox, einschliesslich aller neun Aufgaben, Tastatur, numerischer Eingabe, Fokus/Axe und dem eigenen Touch-Kontext. Die gleichen finalen Testbytes bestanden erneut lokal in Chromium. Die Diagnose-Dateien und ihr vorübergehender Workflow werden nicht nach `main` übernommen.
 
 Der folgende vollständige Produktionslauf und die Veröffentlichung bleiben eine eigene Endkontrolle; der gezielte Erfolg wird nicht mit einem bereits abgeschlossenen Gesamtlauf verwechselt.
+
+
+## Vollständige Endkontrolle
+
+`b15565d` ist veröffentlicht. Der [vollständige Produktionslauf 46838146167](https://github.com/noe-plain/noe-plain.github.io/actions/runs/46838146167) ist erfolgreich: Chromium, Firefox, Windows ZIP und Studio-Gate bestanden. Auch [Pages 46838144096](https://github.com/noe-plain/noe-plain.github.io/actions/runs/46838144096) ist erfolgreich. Damit ist die zuvor offene Q01-Endkontrolle dieses Stands abgeschlossen. Die danach beauftragten Datenschutz- und Reihenänderungen haben einen [eigenen Prüfnachweis](SIGNATURE-PRIVACY-ROW-REVIEW-2026-12-02.md).

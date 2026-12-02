@@ -27,10 +27,7 @@
   let ratio = 367 / 159;
   const links = [
     ["Newsletter", "https://www.musikkollegium.ch/ueber-uns/newsletter"],
-    [
-      "Instagram",
-      "https://www.instagram.com/explore/search/keyword/?q=musikkollegiumwinterthur",
-    ],
+    ["Instagram", "https://instagram.com"],
     ["Facebook", "https://www.facebook.com/Musikkollegium/"],
     ["YouTube", "https://www.youtube.com/channel/UCRopbvsfTrS5iDAdm_oYh9A"],
     ["Spotify", "https://open.spotify.com/search/Musikkollegium%20Winterthur"],
@@ -70,12 +67,12 @@
     $("social").append(l, inp);
   });
   const personalDefaults = {
-    personName: "Noé Plain",
-    position: "Marketing & Kommunikation",
-    season: "Saison 2026/27",
-    greetingName: "Noé",
+    personName: "",
+    position: "",
+    season: "",
+    greetingName: "",
     phoneCount: "1",
-    phone0: "+41 52 268 15 63",
+    phone0: "",
     phone1: "",
     phone2: "",
     label0: "Office",
@@ -89,12 +86,29 @@
     row.innerHTML = `<div class="phoneLabel" id="phoneLabel${i}"><label for="label${i}">Beschriftung ${i + 1}</label><input id="label${i}" type="text"></div><div><label for="phone${i}">Telefonnummer ${i + 1}</label><input id="phone${i}" type="tel" placeholder="+41 …"></div>`;
     $("phoneFields").append(row);
   }
-  const personalIds = Object.keys(personalDefaults);
+  const personalIds = Object.keys(personalDefaults),
+    personalStorageKey = "mkw-signature-person-v3";
+  function privacyStatus(message, error = false) {
+    const target = $("privacyStatus");
+    if (target.textContent !== message) target.textContent = message;
+    target.dataset.error = String(error);
+  }
   let saved = {};
   try {
-    saved =
-      JSON.parse(localStorage.getItem("mkw-signature-person-v3") || "{}") || {};
-  } catch {}
+    const stored = localStorage.getItem(personalStorageKey);
+    if (stored !== null) {
+      saved = JSON.parse(stored);
+      if (!saved || typeof saved !== "object" || Array.isArray(saved))
+        throw Error("Invalid stored personal details");
+      privacyStatus("Lokal im Browser gespeichert – keine Datenweitergabe.");
+    } else privacyStatus("Noch keine persönlichen Angaben gespeichert.");
+  } catch {
+    saved = {};
+    privacyStatus(
+      "Gespeicherte Angaben konnten nicht gelesen werden. Du kannst sie unten löschen oder neu eingeben.",
+      true,
+    );
+  }
   for (const id of personalIds)
     $(id).value =
       typeof saved[id] === "string" ? saved[id] : personalDefaults[id];
@@ -111,12 +125,18 @@
   function persistPerson() {
     try {
       localStorage.setItem(
-        "mkw-signature-person-v3",
+        personalStorageKey,
         JSON.stringify(
           Object.fromEntries(personalIds.map((id) => [id, $(id).value])),
         ),
       );
-    } catch {}
+      privacyStatus("Lokal im Browser gespeichert – keine Datenweitergabe.");
+    } catch {
+      privacyStatus(
+        "Lokales Speichern nicht möglich. Deine Angaben bleiben nur auf dieser geöffneten Seite erhalten.",
+        true,
+      );
+    }
   }
   function personChanged() {
     syncPerson();
@@ -124,9 +144,31 @@
     render();
   }
   for (const id of personalIds) $(id).addEventListener("input", personChanged);
-  $("resetPerson").onclick = () => {
+  function clearPersonalFields() {
+    saved = {};
     for (const id of personalIds) $(id).value = personalDefaults[id];
-    personChanged();
+    syncPerson();
+    render();
+    privacyStatus("Gespeicherte persönliche Angaben gelöscht.");
+  }
+  window.addEventListener("storage", (event) => {
+    if (
+      (event.key === personalStorageKey || event.key === null) &&
+      event.newValue === null
+    )
+      clearPersonalFields();
+  });
+  $("resetPerson").onclick = () => {
+    try {
+      localStorage.removeItem(personalStorageKey);
+    } catch {
+      privacyStatus(
+        "Die gespeicherten Angaben konnten nicht gelöscht werden. Bitte entferne die Websitedaten in den Browser-Einstellungen.",
+        true,
+      );
+      return;
+    }
+    clearPersonalFields();
   };
   syncPerson();
   function phoneEntries() {
@@ -164,12 +206,12 @@
   const font = "font-family:Arial,Helvetica,sans-serif;color:#111111;";
   const a = (url, text) =>
     `<a href="${esc(url)}" style="color:#111111;text-decoration:underline;">${text}</a>`;
-  function signature() {
+  function signature({ localPreview = false } = {}) {
     let url =
         geturl("url") ||
         "https://www.musikkollegium.ch/programm-tickets/programm",
-      b = geturl("hosted") || banner,
-      l = geturl("logoUrl") || logo;
+      b = (localPreview ? "" : geturl("hosted")) || banner,
+      l = (localPreview ? "" : geturl("logoUrl")) || logo;
     return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="420" style="width:420px;border-collapse:collapse;${font}font-size:12px;line-height:16px;background-color:#ffffff;"><tr><td colspan="2" style="${font}font-size:14px;line-height:19px;padding:0 0 22px;">Liebe Grüsse${$("greetingName").value.trim() ? "<br>" + esc($("greetingName").value.trim()) : ""}</td></tr><tr><td width="240" valign="top" style="${font}font-size:12px;line-height:16px;padding:0 8px 14px 0;"><strong style="font-size:14px;line-height:19px;">${esc($("personName").value.trim())}</strong><br>${esc($("position").value.trim())}${$("season").value.trim() ? "<br>" + esc($("season").value.trim()) : ""}<div style="padding-top:5px;line-height:16px;">${phoneHTML()}</div></td><td width="180" align="right" valign="top" style="${font}font-size:12px;line-height:16px;padding:2px 0 14px;"><table role="presentation" align="right" width="160" cellpadding="0" cellspacing="0" border="0" style="width:160px;border-collapse:collapse;"><tr><td align="left" style="padding:0;"><a href="https://www.musikkollegium.ch"><img src="${esc(l)}" width="160" alt="Musikkollegium Winterthur" style="display:block;width:160px;height:auto;border:0;"></a></td></tr><tr><td align="left" style="${font}font-size:12px;line-height:23px;text-align:left;padding:0;">${a("https://www.musikkollegium.ch", "musikkollegium.ch")}</td></tr></table></td></tr><tr><td colspan="2" style="padding:0;"><a href="${esc(url)}"><img src="${esc(b)}" width="420" alt="Aktueller Konzerttipp – Musikkollegium Winterthur" style="display:block;width:420px;height:auto;border:0;"></a></td></tr><tr><td valign="top" style="${font}font-size:12px;line-height:16px;padding:7px 0 12px;">${a(url, "Zum Konzert ↗")}</td><td align="right" valign="top" style="${font}font-size:12px;line-height:16px;padding:7px 0 12px;white-space:nowrap;">Wir freuen uns auf Ihren Besuch.</td></tr><tr><td colspan="2" style="border-top:1px solid #222222;padding:9px 0 0;${font}font-size:11px;line-height:16px;">${links.map(([name, u], i) => a(geturl("s" + i) || u, name)).join(" – ")}</td></tr><tr><td colspan="2" style="font-family:Arial,Helvetica,sans-serif;color:#777777;font-size:11px;line-height:16px;padding:8px 0 0;">Rychenbergstrasse 94 – CH-8400 Winterthur</td></tr></table>`;
   }
   function fieldError(id, message) {
@@ -194,7 +236,7 @@
   function render() {
     const target = $("preview").contentDocument?.getElementById("signature");
     if (target) {
-      target.innerHTML = signature();
+      target.innerHTML = signature({ localPreview: true });
       fitPreview();
     }
     fieldError(
@@ -244,6 +286,7 @@
       links.some((_, i) => !geturl("s" + i));
     for (const id of ["copy", "manual", "save"])
       $(id).disabled = invalid || pendingImages > 0 || !target;
+    $("remotePreviewNotice").hidden = !(geturl("hosted") || geturl("logoUrl"));
     $("personSummary").textContent =
       $("personName").value.trim() || "Bitte ergänzen";
   }
@@ -327,14 +370,48 @@
   }
   function plain() {
     return (
-      $("preview").contentDocument?.getElementById("signature")?.innerText || ""
+      ($("preview").contentDocument?.getElementById("signature")?.innerText ||
+        "") +
+      "\n\n" +
+      links
+        .map(([name, url], i) => `${name}: ${geturl("s" + i) || url}`)
+        .join("\n")
     );
   }
   function fallback() {
-    const doc = select();
-    let ok = doc?.execCommand("copy");
-    if (ok) doc.getSelection().removeAllRanges();
-    return ok;
+    const field = document.createElement("textarea"),
+      active = document.activeElement;
+    field.value = plain();
+    field.tabIndex = -1;
+    field.setAttribute("aria-label", "Signaturkopie");
+    Object.assign(field.style, {
+      position: "fixed",
+      top: "0",
+      left: "0",
+      width: "1px",
+      height: "1px",
+      opacity: "0",
+      pointerEvents: "none",
+    });
+    const copy = (event) => {
+      if (!event.clipboardData) return;
+      event.clipboardData.setData("text/html", signature());
+      event.clipboardData.setData("text/plain", field.value);
+      event.preventDefault();
+    };
+    document.body.append(field);
+    document.addEventListener("copy", copy);
+    try {
+      field.focus({ preventScroll: true });
+      field.select();
+      const ok = document.execCommand("copy");
+      if (ok) $("preview").contentDocument?.getSelection()?.removeAllRanges();
+      return ok;
+    } finally {
+      document.removeEventListener("copy", copy);
+      field.remove();
+      active?.focus({ preventScroll: true });
+    }
   }
   $("copy").onclick = async () => {
     try {
