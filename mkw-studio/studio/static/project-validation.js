@@ -60,6 +60,8 @@
           bids.has(b.id) ||
           (b.campaignLegacyTexts !== undefined &&
             typeof b.campaignLegacyTexts !== "boolean") ||
+          (b.campaignLegacyLogo !== undefined &&
+            typeof b.campaignLegacyLogo !== "boolean") ||
           typeof b.id !== "string" ||
           !ids.has(b.imageId) ||
           !policy.validLegacySize(b.w, b.h) ||

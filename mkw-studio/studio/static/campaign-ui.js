@@ -714,8 +714,10 @@ const MKWCampaignUI = (() => {
         );
     };
     try {
-      if (!source.boards.length)
-        throw Error("Füge zuerst ein Bild mit mindestens einer Ausgabe hinzu.");
+      if (!source.boards.length && source.images.length)
+        throw Error(
+          "Die Altdatei enthält Bilder ohne Ausgabe. Bitte erst eine Ausgabe hinzufügen, damit die Bildquellen erhalten bleiben.",
+        );
       MKWCampaignDocument.checkBoards(source.boards, true);
     } catch (error) {
       status("Umwandlung nicht möglich: " + error.message, "warning");
@@ -745,9 +747,18 @@ const MKWCampaignUI = (() => {
         logos: original.logos.map((logo) => ({ ...logo })),
         fonts: original.fonts.map((font) => ({ ...font })),
         boards: [],
+        formats: clone(original.formats || MKWFormats.legacy()),
         carousel: undefined,
       };
     q.meta.title = (q.meta.title || "Kampagne") + " · Kopie";
+    if (
+      !original.boards.length &&
+      (q.meta.concert ||
+        q.meta.headline ||
+        q.meta.subtitle ||
+        q.meta.familyDesign)
+    )
+      q.campaign.legacySeed = true;
     busy = true;
     status("Kampagne wird umgewandelt …");
     const finishLoading = MKWUIControls.loading("#status");
@@ -756,7 +767,10 @@ const MKWCampaignUI = (() => {
         const boards = original.boards
           .filter((b) => b.imageId === im.id)
           .map((b) => clone(b));
-        await append(q, im, boards, { legacy: true });
+        await append(q, im, boards, {
+          legacy: true,
+          preserveLegacyDesign: true,
+        });
         for (const b of boards) {
           ensureCurrent();
           const a = q.carousel.artboards.find((a) => a.id === b.campaignPage);
@@ -781,7 +795,9 @@ const MKWCampaignUI = (() => {
       if ($("#saveDialog").open) $("#saveDialog").close();
       fit();
       status(
-        "FD-Kampagne umgewandelt. Das ursprüngliche Projekt bleibt erhalten. Bitte das Ergebnis vor dem Export vergleichen.",
+        q.boards.length
+          ? "FD-Kampagne umgewandelt. Das ursprüngliche Projekt bleibt erhalten. Bitte das Ergebnis vor dem Export vergleichen."
+          : "FD-Kampagne umgewandelt. Du kannst jetzt Bilder hinzufügen. Das ursprüngliche Projekt bleibt erhalten.",
       );
     } catch (e) {
       status(

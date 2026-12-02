@@ -189,7 +189,10 @@ async function carouselPaint(
       )
         continue;
       const board = campaignBoards.get(logo.pageId);
-      if (board?.elements.logo.visible && !board.family?.enabled)
+      if (
+        (board?.elements.logo.visible || board?.campaignLegacyLogo) &&
+        !board.family?.enabled
+      )
         shadows.set(logo.pageId, logo);
     }
   for (const original of drawing) {

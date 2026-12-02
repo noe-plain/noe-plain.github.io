@@ -46,6 +46,14 @@
       s.links.length > 500
     )
       return false;
+    if (
+      s.legacySeed !== undefined &&
+      (s.legacySeed !== true ||
+        q.carousel ||
+        q.boards?.length ||
+        q.images?.length)
+    )
+      return false;
     if (!q.carousel) return !s.rows.length && !s.links.length;
     if (
       !Array.isArray(q.carousel.artboards) ||

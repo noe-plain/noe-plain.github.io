@@ -286,3 +286,21 @@ test("legacy conversion preserves intentionally absent layers in existing output
     ),
   );
 });
+
+test("prepared legacy design is valid only before the first image import", () => {
+  const q = {
+    campaign: { version: 1, rows: [], links: [], legacySeed: true },
+    images: [],
+    boards: [],
+  };
+  assert(m.valid(q));
+  assert(m.valid(JSON.parse(JSON.stringify(q))));
+  assert(!m.valid({ ...q, images: [{ id: "unused" }] }));
+  assert(!m.valid({ ...q, boards: [{}] }));
+  assert(!m.valid({ ...q, campaign: { ...q.campaign, legacySeed: "true" } }));
+  const active = fixture();
+  active.campaign.legacySeed = true;
+  assert(!m.valid(active));
+  delete active.campaign.legacySeed;
+  assert(m.valid(active));
+});

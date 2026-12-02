@@ -385,9 +385,8 @@ async function importFiles(files) {
       trigger: p.images.length ? $("#addMoreImages") : $("#emptyAdd"),
     });
 }
-function fit(b, mode) {
-  const im = asset(b),
-    t = b.image,
+function fit(b, mode, im = asset(b)) {
+  const t = b.image,
     rad = (t.angle * Math.PI) / 180,
     c = Math.abs(Math.cos(rad)),
     s = Math.abs(Math.sin(rad)),
@@ -758,7 +757,7 @@ function familyConfig(source) {
     offset: source?.offset || 0,
   };
 }
-function applyFamilyBoard(b, source) {
+function applyFamilyBoard(b, source, im = asset(b)) {
   const previous = b.family || MKWFamily.defaults(),
     next = familyConfig(source);
   if (next.enabled !== previous.enabled) {
@@ -767,7 +766,7 @@ function applyFamilyBoard(b, source) {
       if (previous.illustrationImage)
         b.image = clone(previous.illustrationImage);
       else {
-        fit(b, "fit");
+        fit(b, "fit", im);
         b.image.scale *= 0.8;
       }
     } else {

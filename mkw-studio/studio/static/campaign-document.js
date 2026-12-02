@@ -191,7 +191,12 @@ const MKWCampaignDocument = (() => {
       );
     return formats;
   }
-  async function append(q, im, boards, { legacy = false } = {}) {
+  async function append(
+    q,
+    im,
+    boards,
+    { legacy = false, preserveLegacyDesign = false } = {},
+  ) {
     if (!boards.length) return;
     if ((q.carousel?.n || 0) + boards.length > 200)
       throw Error("Maximal 200 Ausgaben pro Kampagne.");
@@ -248,18 +253,38 @@ const MKWCampaignDocument = (() => {
         }),
       );
       const e = b.elements.logo;
-      const source = e.visible ? e.source : "white";
+      // Old files use black when a saved logo reference is missing. Keep the
+      // saved source even when hidden, so the layer can be revealed later.
+      const source = preserveLegacyDesign
+        ? e.source === "white" ||
+          e.source === "black" ||
+          q.logos.some((l) => l.id === e.source)
+          ? e.source
+          : "black"
+        : e.visible
+          ? e.source
+          : "white";
+      const retained = preserveLegacyDesign || e.visible;
       const logoAsset =
-        legacy && e.visible ? await carouselLogoImage({ source }, q) : logo;
-      if (legacy && e.visible)
+        preserveLegacyDesign || (legacy && e.visible)
+          ? await carouselLogoImage({ source }, q)
+          : logo;
+      if (preserveLegacyDesign) {
+        e.source = source;
+        // Mark only newly migrated hidden logos. Existing converted files must
+        // retain their already-chosen rendering and visibility behaviour.
+        if (!e.visible) b.campaignLegacyLogo = true;
+      }
+      if (preserveLegacyDesign || (legacy && e.visible))
         MKWLayout.constrainLogo(b, logoAsset.width / logoAsset.height);
-      const lw = e.visible ? e.size : Math.min(600, a.w - a.left - a.right);
+      const lw = retained ? e.size : Math.min(600, a.w - a.left - a.right);
       q.carousel.objects.push(
         base("logo", a, {
           campaignRole: "logo",
           name: "MKW Logo",
-          x: e.visible ? e.x : a.w - a.right - lw,
-          y: e.visible ? e.y : a.top,
+          x: retained ? e.x : a.w - a.right - lw,
+          y: retained ? e.y : a.top,
+          visible: preserveLegacyDesign ? !!e.visible : true,
           w: lw,
           h: (lw * logoAsset.height) / logoAsset.width,
           source,
@@ -301,6 +326,9 @@ const MKWCampaignDocument = (() => {
     if (busy || !files.length) return;
     busy = true;
     const q = candidate();
+    // Only a converted empty legacy project has a pending prepared design.
+    // Never revive old metadata after a user has edited or removed all rows.
+    const seedLegacy = q.campaign.legacySeed === true && !q.carousel;
     let added = 0;
     const failures = [];
     $("#importDialog").showModal();
@@ -337,11 +365,32 @@ const MKWCampaignDocument = (() => {
             (f) => {
               const b = basicBoard(im, f.w, f.h, q.meta);
               b.safe = MKWFormats.safe(f);
-              MKWSubject.crop(b, im);
+              if (seedLegacy) {
+                b.elements.logo.visible = true;
+                b.elements.logo.source = "white";
+                b.elements.subtitle.visible = false;
+                applyFamilyBoard(
+                  b,
+                  q.meta.familyDesign || MKWFamily.defaults(),
+                  im,
+                );
+              }
+              if (!b.family?.enabled) MKWSubject.crop(b, im);
               return b;
             },
           );
-          await append(next, im, boards, { legacy: true });
+          await append(next, im, boards, {
+            legacy: true,
+            preserveLegacyDesign: seedLegacy,
+          });
+          if (seedLegacy)
+            for (const b of boards)
+              MKWCampaignMigration.add(
+                next,
+                b,
+                next.carousel.artboards.find((a) => a.id === b.campaignPage),
+              );
+          delete next.campaign.legacySeed;
           MKWCampaignModel.reconcile(
             next,
             uid,

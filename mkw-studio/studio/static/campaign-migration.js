@@ -342,7 +342,7 @@ const MKWCampaignMigration = (() => {
   async function paintLogo(ctx, logo, board, frame, project) {
     const original = board?.elements.logo;
     if (
-      !original?.visible ||
+      !(original?.visible || board?.campaignLegacyLogo) ||
       logo.campaignRole !== "logo" ||
       logo.source !== original.source ||
       (logo.opacity ?? 1) !== 1 ||
@@ -363,7 +363,19 @@ const MKWCampaignMigration = (() => {
     const strip = MKWSponsors.layout(board);
     if (strip) carouselClipFrames(ctx, [{ x: 0, y: 0, ...strip.content }]);
     carouselClipFrames(ctx, [MKWLayout.safeRect(board)]);
-    drawLogo(ctx, board, bitmap);
+    drawLogo(
+      ctx,
+      original.visible
+        ? board
+        : {
+            ...board,
+            elements: {
+              ...board.elements,
+              logo: { ...original, visible: true },
+            },
+          },
+      bitmap,
+    );
     ctx.restore();
     return true;
   }
