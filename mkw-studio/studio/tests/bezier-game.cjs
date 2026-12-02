@@ -392,12 +392,18 @@ const assert = require("node:assert/strict"),
     assert.match(await feedback.textContent(), /Letzte Aufgabe geschafft/);
     // Focusable SVG controls offer a real arrow-key alternative for fine correction.
     await stage.scrollIntoViewIfNeeded();
+    const nodeBeforeNudge = Number(
+      await game
+        .locator('[data-hit="0:0:node"] .bezier-hit')
+        .getAttribute("cx"),
+    );
     await game.locator('[data-hit="0:0:node"]').focus();
     await page.keyboard.press("ArrowRight");
     await page.waitForTimeout(50);
     assert.equal(
       await game.locator("[data-value=x]").inputValue(),
-      String(extraLessons[8].target[0].points[0].x + 1),
+      String(Math.round((nodeBeforeNudge + 1) * 100) / 100),
+      "ArrowRight moves the actual drawn node by exactly one model unit",
     );
     await key("Control+z");
     await check();
