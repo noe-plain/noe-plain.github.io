@@ -1,6 +1,7 @@
 name: MKW Studio checks
 on:
   push:
+    branches-ignore: [fix/fd-backup-content-bezier-20261202]
     paths: ['mkw-studio/**', '.github/workflows/mkw-studio.yml']
   pull_request:
     paths: ['mkw-studio/**', '.github/workflows/mkw-studio.yml']

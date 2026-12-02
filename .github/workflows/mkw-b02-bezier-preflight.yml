@@ -1,0 +1,45 @@
+name: B02 final targeted browser checks
+on:
+  push:
+    branches: [fix/fd-backup-content-bezier-20261202]
+permissions:
+  contents: read
+jobs:
+  targeted:
+    name: targeted (${{ matrix.browser }})
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: mkw-studio/studio
+    env:
+      MKW_TEST_OUTPUT: /tmp/mkw-test-results
+      MKW_TEST_BROWSER: ${{ matrix.browser }}
+      MKW_TEST_HEADED: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /mkw-studio/studio/
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: mkw-studio/studio/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npm test
+      - run: npm run format:check
+      - run: npm run build
+      - run: git diff --exit-code -- index.html static/editor.bundle.js static/editor.bundle.css static/editor.bundle.js.map
+      - run: xvfb-run --auto-servernum node tests/run-browser.mjs backup-compatibility bezier-game wiki-navigation-shortcuts wiki-training
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: mkw-b02-targeted-${{ matrix.browser }}
+          path: /tmp/mkw-test-results
