@@ -304,18 +304,47 @@ const assert = require("node:assert/strict"),
       await preview.locator("body").evaluate(() => getSelection().toString()),
       /Mia Muster/,
     );
-    const manualFormats = await preview.locator("body").evaluate(() => {
-      const data = new DataTransfer();
-      document.dispatchEvent(
-        new ClipboardEvent("copy", { clipboardData: data, cancelable: true }),
+    await preview.locator("body").evaluate(() => {
+      window.signatureManualFormats = null;
+      document.addEventListener(
+        "copy",
+        (event) => {
+          const target = document.getElementById("signature"),
+            range = getSelection().getRangeAt(0);
+          window.signatureManualFormats = {
+            html: event.clipboardData.getData("text/html"),
+            text: event.clipboardData.getData("text/plain"),
+            diagnostic: {
+              trusted: event.isTrusted,
+              start: range.startContainer.nodeName,
+              end: range.endContainer.nodeName,
+              wholeText: range.toString() === target.textContent,
+            },
+          };
+        },
+        { once: true },
       );
-      return {
-        html: data.getData("text/html"),
-        text: data.getData("text/plain"),
-      };
     });
-    assert(manualFormats.html.includes('href="https://instagram.com"'));
-    assert(manualFormats.text.includes("Instagram: https://instagram.com"));
+    await page.keyboard.press(
+      process.platform === "darwin" ? "Meta+c" : "Control+c",
+    );
+    await page.waitForFunction(
+      () =>
+        document.getElementById("preview").contentWindow
+          .signatureManualFormats !== null,
+    );
+    const manualFormats = await preview
+      .locator("body")
+      .evaluate(() => window.signatureManualFormats);
+    assert(manualFormats.diagnostic.trusted);
+    assert(
+      manualFormats.html.includes('href="https://instagram.com"'),
+      JSON.stringify(manualFormats.diagnostic),
+    );
+    assert(
+      manualFormats.text.includes("Instagram: https://instagram.com"),
+      JSON.stringify(manualFormats.diagnostic),
+    );
     // Clipboard denial keeps a visible, keyboard-copyable signature.
     await page.evaluate(() => {
       Object.defineProperty(navigator, "clipboard", {
