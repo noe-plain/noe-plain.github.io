@@ -304,6 +304,18 @@ const assert = require("node:assert/strict"),
       await preview.locator("body").evaluate(() => getSelection().toString()),
       /Mia Muster/,
     );
+    const manualFormats = await preview.locator("body").evaluate(() => {
+      const data = new DataTransfer();
+      document.dispatchEvent(
+        new ClipboardEvent("copy", { clipboardData: data, cancelable: true }),
+      );
+      return {
+        html: data.getData("text/html"),
+        text: data.getData("text/plain"),
+      };
+    });
+    assert(manualFormats.html.includes('href="https://instagram.com"'));
+    assert(manualFormats.text.includes("Instagram: https://instagram.com"));
     // Clipboard denial keeps a visible, keyboard-copyable signature.
     await page.evaluate(() => {
       Object.defineProperty(navigator, "clipboard", {

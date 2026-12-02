@@ -588,7 +588,9 @@ function carouselMove(ev) {
     dropHint = document.createElement("div");
     dropHint.className = "carousel-row-drop-hint";
     dropHint.setAttribute("aria-hidden", "true");
-    dropHint.textContent = "Hierher verschieben";
+    const label = document.createElement("span");
+    label.textContent = "Hierher verschieben";
+    dropHint.append(label);
     Object.assign(dropHint.style, {
       left: frame.x * carouselZoom + "px",
       top: frame.y * carouselZoom + "px",

@@ -137,6 +137,7 @@ const assert = require("node:assert/strict"),
       lower.id,
       "Overlap during ordinary movement retains the row",
     );
+    await page.evaluate(() => studioSetTheme("dark"));
     await drag(
       [lower.x + 240, lower.y + 80],
       [upper.x + 400, upper.y + 250],
@@ -151,6 +152,7 @@ const assert = require("node:assert/strict"),
       "No transfer before release",
     );
     assert(await page.locator(".carousel-row-drop-hint").isVisible());
+    await page.screenshot({ path: artifact("row-drop-target-dark.png") });
     await page.mouse.up();
     assert.equal(
       await page.evaluate(
