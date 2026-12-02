@@ -226,14 +226,18 @@ const assert = require("node:assert/strict"),
       "Manual choice cancels pending advancement; free practice stays free",
     );
     await chooseLesson("2");
-    await dragPoint([365, 145], [370, 110], "Shift");
-    await check();
+    // The selected initial curve is available before completing this lesson.
+    // Inspect its view state independently from the 1.2-second auto-advance.
     await openInfo();
     await game.locator("[data-energy]").check();
-    await page.waitForTimeout(50);
+    await game.locator("[data-comb] path").waitFor({ state: "attached" });
     assert(await game.locator("[data-comb] path").count());
+    assert.equal(await game.locator("[data-lesson]").inputValue(), "2");
     await game.locator("[data-energy]").uncheck();
+    await game.locator("[data-comb] path").waitFor({ state: "detached" });
     await closeInfo();
+    await dragPoint([365, 145], [370, 110], "Shift");
+    await check();
     await chooseLesson("3");
     await dragPoint([400, 180], [430, 180], "Control");
     await check();
