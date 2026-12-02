@@ -137,6 +137,9 @@ const assert = require("node:assert/strict"),
       "Overlap during ordinary movement retains the row",
     );
     await page.evaluate(() => studioSetTheme("dark"));
+    const beforeDrop = await page.evaluate(() =>
+      JSON.stringify({ document: snapshot(), history, future, revision }),
+    );
     await drag(
       [lower.x + 240, lower.y + 80],
       [upper.x + 400, upper.y + 250],
@@ -152,6 +155,45 @@ const assert = require("node:assert/strict"),
     );
     assert(await page.locator(".carousel-row-drop-hint").isVisible());
     await page.screenshot({ path: artifact("row-drop-target-dark.png") });
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    assert.equal(
+      await page.evaluate(
+        (id) => p.carousel.objects.find((o) => o.id === id).pageId,
+        shape.id,
+      ),
+      lower.id,
+      "Cancelling does not transfer the selection",
+    );
+    assert.equal(await page.locator(".carousel-row-drop-hint").count(), 0);
+    assert.equal(
+      await page.evaluate(() =>
+        JSON.stringify({ document: snapshot(), history, future, revision }),
+      ),
+      beforeDrop,
+      "Cancelled drop restores the exact document and history",
+    );
+    await page.keyboard.down("Alt");
+    await drag(
+      [lower.x + 240, lower.y + 80],
+      [lower.x + 270, lower.y + 90],
+      false,
+    );
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await page.keyboard.up("Alt");
+    assert.equal(
+      await page.evaluate(() =>
+        JSON.stringify({ document: snapshot(), history, future, revision }),
+      ),
+      beforeDrop,
+      "Cancelled duplication leaves no copy or history entry",
+    );
+    await drag(
+      [lower.x + 240, lower.y + 80],
+      [upper.x + 400, upper.y + 250],
+      false,
+    );
     await page.mouse.up();
     assert.equal(
       await page.evaluate(

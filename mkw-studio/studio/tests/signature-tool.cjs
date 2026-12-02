@@ -304,47 +304,34 @@ const assert = require("node:assert/strict"),
       await preview.locator("body").evaluate(() => getSelection().toString()),
       /Mia Muster/,
     );
-    await preview.locator("body").evaluate(() => {
-      window.signatureManualFormats = null;
-      document.addEventListener(
+    await page.evaluate(() => {
+      window.signatureNativeCopy = null;
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          write: async () => {
+            throw Error("API denied");
+          },
+        },
+      });
+      window.addEventListener(
         "copy",
         (event) => {
-          const target = document.getElementById("signature"),
-            range = getSelection().getRangeAt(0);
-          window.signatureManualFormats = {
+          window.signatureNativeCopy = {
+            trusted: event.isTrusted,
             html: event.clipboardData.getData("text/html"),
             text: event.clipboardData.getData("text/plain"),
-            diagnostic: {
-              trusted: event.isTrusted,
-              start: range.startContainer.nodeName,
-              end: range.endContainer.nodeName,
-              wholeText: range.toString() === target.textContent,
-            },
           };
         },
         { once: true },
       );
     });
-    await page.keyboard.press(
-      process.platform === "darwin" ? "Meta+c" : "Control+c",
-    );
-    await page.waitForFunction(
-      () =>
-        document.getElementById("preview").contentWindow
-          .signatureManualFormats !== null,
-    );
-    const manualFormats = await preview
-      .locator("body")
-      .evaluate(() => window.signatureManualFormats);
-    assert(manualFormats.diagnostic.trusted);
-    assert(
-      manualFormats.html.includes('href="https://instagram.com"'),
-      JSON.stringify(manualFormats.diagnostic),
-    );
-    assert(
-      manualFormats.text.includes("Instagram: https://instagram.com"),
-      JSON.stringify(manualFormats.diagnostic),
-    );
+    await page.locator("#copy").click();
+    await page.waitForFunction(() => window.signatureNativeCopy !== null);
+    const nativeCopy = await page.evaluate(() => window.signatureNativeCopy);
+    assert(nativeCopy.trusted, "The fallback uses a native copy event");
+    assert(nativeCopy.html.includes('href="https://instagram.com"'));
+    assert(nativeCopy.text.includes("Instagram: https://instagram.com"));
     // Clipboard denial keeps a visible, keyboard-copyable signature.
     await page.evaluate(() => {
       Object.defineProperty(navigator, "clipboard", {
@@ -355,8 +342,7 @@ const assert = require("node:assert/strict"),
           },
         },
       });
-      document.getElementById("preview").contentDocument.execCommand = () =>
-        false;
+      document.execCommand = () => false;
     });
     await page.locator("#copy").click();
     await page

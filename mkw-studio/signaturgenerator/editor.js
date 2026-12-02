@@ -379,10 +379,39 @@
     );
   }
   function fallback() {
-    const doc = select();
-    let ok = doc?.execCommand("copy");
-    if (ok) doc.getSelection().removeAllRanges();
-    return ok;
+    const field = document.createElement("textarea"),
+      active = document.activeElement;
+    field.value = plain();
+    field.tabIndex = -1;
+    field.setAttribute("aria-label", "Signaturkopie");
+    Object.assign(field.style, {
+      position: "fixed",
+      top: "0",
+      left: "0",
+      width: "1px",
+      height: "1px",
+      opacity: "0",
+      pointerEvents: "none",
+    });
+    const copy = (event) => {
+      if (!event.clipboardData) return;
+      event.clipboardData.setData("text/html", signature());
+      event.clipboardData.setData("text/plain", field.value);
+      event.preventDefault();
+    };
+    document.body.append(field);
+    document.addEventListener("copy", copy);
+    try {
+      field.focus({ preventScroll: true });
+      field.select();
+      const ok = document.execCommand("copy");
+      if (ok) $("preview").contentDocument?.getSelection()?.removeAllRanges();
+      return ok;
+    } finally {
+      document.removeEventListener("copy", copy);
+      field.remove();
+      active?.focus({ preventScroll: true });
+    }
   }
   $("copy").onclick = async () => {
     try {
@@ -444,22 +473,6 @@
     previewObserver.observe(target);
     doc.addEventListener("click", (event) => {
       if (event.target.closest("a")) event.preventDefault();
-    });
-    doc.addEventListener("copy", (event) => {
-      const selection = doc.getSelection(),
-        range = selection?.rangeCount ? selection.getRangeAt(0) : null;
-      if (
-        !event.clipboardData ||
-        !range ||
-        range.startContainer !== target ||
-        range.startOffset !== 0 ||
-        range.endContainer !== target ||
-        range.endOffset !== target.childNodes.length
-      )
-        return;
-      event.clipboardData.setData("text/html", signature());
-      event.clipboardData.setData("text/plain", plain());
-      event.preventDefault();
     });
     render();
   }

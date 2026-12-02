@@ -534,7 +534,10 @@ function carouselDrawSnap() {
 function carouselMove(ev) {
   let objects = carouselSelected().filter((o) => !carouselObjectLocked(o));
   if (!objects.length) return;
-  const start = carouselPoint(ev),
+  const project = p,
+    selectedBefore = new Set(carouselUI.ids),
+    selectionBefore = carouselSelection,
+    start = carouselPoint(ev),
     content =
       carouselUI.content &&
       objects.length === 1 &&
@@ -543,7 +546,9 @@ function carouselMove(ev) {
     rejected = false,
     original,
     bounds,
-    anchors;
+    anchors,
+    historyBefore,
+    futureBefore;
   let dropHint = null,
     dropPage = null;
   const clearDrop = () => {
@@ -602,7 +607,7 @@ function carouselMove(ev) {
   carouselListen(
     ev,
     (e) => {
-      if (rejected) return;
+      if (rejected || p !== project) return;
       const pt = carouselPoint(e);
       let dx = pt.x - start.x,
         dy = pt.y - start.y;
@@ -612,6 +617,8 @@ function carouselMove(ev) {
           rejected = true;
           return;
         }
+        historyBefore = history.slice();
+        futureBefore = future;
         checkpoint();
         if (ev.altKey && !content) {
           const originals = objects;
@@ -679,8 +686,11 @@ function carouselMove(ev) {
     },
     (event) => {
       const target =
-        begun && event.type === "pointerup" ? targetAt(event) : null;
+        p === project && begun && event.type === "pointerup"
+          ? targetAt(event)
+          : null;
       clearDrop();
+      if (p !== project) return;
       if (begun) {
         for (const o of objects) {
           if (
@@ -697,6 +707,28 @@ function carouselMove(ev) {
       }
       carouselPanel();
     },
+    () => {
+      clearDrop();
+      if (!begun || p !== project) return;
+      if (ev.altKey && !content) {
+        const copies = new Set(objects.map((o) => o.id));
+        p.carousel.objects = p.carousel.objects.filter(
+          (o) => !copies.has(o.id),
+        );
+      } else
+        objects.forEach((o, i) => {
+          for (const key of Object.keys(o))
+            if (!(key in original[i])) delete o[key];
+          Object.assign(o, original[i]);
+        });
+      history = historyBefore;
+      future = futureBefore;
+      carouselUI.ids = selectedBefore;
+      carouselSelection = selectionBefore;
+      carouselRefreshMove();
+      carouselPanel();
+    },
+    true,
   );
 }
 
