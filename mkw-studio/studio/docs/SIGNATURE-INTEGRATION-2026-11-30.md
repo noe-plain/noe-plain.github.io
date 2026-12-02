@@ -43,3 +43,8 @@ Ungültige Angaben haben benannte Hinweise direkt am Feld und verhindern den Exp
 - Signaturablauf auch in der expliziten Firefox-Matrix und im allgemeinen Browserlauf; neue Dateien im Sparse-Checkout ergänzt.
 - Keine tatsächliche Einfügung in eine installierte Outlook-Version und keine versendete Testmail. Bereits im Original genannte Outlook-Einschränkungen bei eingebetteten Bildern bleiben in der Hilfe benannt. HTML-/Browserprüfung ersetzt keinen E-Mail-Client-Test.
 - Lokal kein funktionsfähiger Playwright-Firefox vorhanden. Kein lokaler Firefox-Erfolg behauptet; GitHub-Ergebnis separat prüfen.
+
+
+## Veröffentlichungsabgleich am 2. Dezember
+
+[Pages 46455795413](https://github.com/noe-plain/noe-plain.github.io/actions/runs/46455795413) zu `56fbcc6` ist erfolgreich. Im [Prüflauf 46455796638](https://github.com/noe-plain/noe-plain.github.io/actions/runs/46455796638) bestanden Chromium und Windows; der Firefox-Fehler lag im separaten Bézier-Lernspiel. Die Gegenprobe und dessen Testkorrektur sind im [Firefox-Prüfbericht](FIREFOX-INPUT-REVIEW-2026-12-02.md) dokumentiert. Acht öffentliche Hub-/Signaturdateien wurden tatsächlich abgerufen und sind bytegleich mit dem geprüften Stand. Die lokale Signatur- und Einstiegssuite bestanden erneut; drei vollständige Original-HTML-Verträge bleiben unverändert. Der öffentliche Abgleich verwendet keine Kontaktdaten oder Formulareingaben. Eine echte Outlook-Abnahme bleibt unverändert offen.
