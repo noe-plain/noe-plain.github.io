@@ -52,3 +52,10 @@ Der [Firefox-Lauf 46847658599](https://github.com/noe-plain/noe-plain.github.io/
 ## Endgültiger Stand vor dem Produktionspush
 
 Der [Firefox-Lauf 46852546319](https://github.com/noe-plain/noe-plain.github.io/actions/runs/46852546319) ist erfolgreich. Alle zehn betroffenen Suiten liefen auf dem abschliessenden Stand `b5b331c`, einschliesslich nativer Reihenauswahl, abgesichertem Abbruch und lokalem Clipboard-Ausweichweg. Dieselben zehn Suiten bestanden abschliessend in lokalem Chromium. 256 Modelltests und beide Formatprüfungen sind grün. Nach dem sauberen Übernehmen und erneutem Build wurden alle 18 geänderten Produkt-/Testdateien bytegenau mit diesem Prüfstand verglichen. Die vorübergehenden Preflight-Workflows und deren Branch-Ausnahmen werden nicht veröffentlicht; nur die neue reguläre Browser-Suite wird in den bestehenden Workflow aufgenommen.
+
+
+## Veröffentlichungsabschluss
+
+Produktstand `450ec1b` ist auf `main` veröffentlicht. Der vollständige [GitHub-Gesamtlauf 46884589893](https://github.com/noe-plain/noe-plain.github.io/actions/runs/46884589893) ist erfolgreich: Chromium, Firefox, Windows-ZIP und gemeinsames Abschluss-Gate. Die [Pages-Veröffentlichung 46884588292](https://github.com/noe-plain/noe-plain.github.io/actions/runs/46884588292) ist ebenfalls erfolgreich.
+
+Die öffentlich ausgelieferten sechs Dateien (Signatur-HTML, -JavaScript, -CSS sowie Studio-HTML und beide Editor-Bundles) wurden ausschliesslich lesend abgerufen und bytegenau mit dem geprüften Stand verglichen. Es wurden keine persönlichen Formulareingaben an die öffentliche Seite übertragen. Die oben genannten Grenzen für Outlook, physische Geräte und echte Screenreader bleiben bestehen. Der nachfolgende Dokumentationsnachtrag ändert keine Produktdateien. B02 bleibt als nächster offener Produktpunkt im Masterplan bestehen; keine Altdatei- oder Backup-Bedienung wurde in diesem Abschluss entfernt.
