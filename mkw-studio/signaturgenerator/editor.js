@@ -89,8 +89,9 @@
   const personalIds = Object.keys(personalDefaults),
     personalStorageKey = "mkw-signature-person-v3";
   function privacyStatus(message, error = false) {
-    $("privacyStatus").textContent = message;
-    $("privacyStatus").dataset.error = String(error);
+    const target = $("privacyStatus");
+    if (target.textContent !== message) target.textContent = message;
+    target.dataset.error = String(error);
   }
   let saved = {};
   try {
