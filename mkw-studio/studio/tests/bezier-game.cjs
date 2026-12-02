@@ -5,7 +5,6 @@ const assert = require("node:assert/strict"),
   try {
     const page = await browser.newPage({
         viewport: { width: 1500, height: 1100 },
-        hasTouch: true,
       }),
       requests = [],
       errors = [];
@@ -67,11 +66,10 @@ const assert = require("node:assert/strict"),
         );
       return { x: box.x + offset.x, y: box.y + offset.y };
     }
-    async function clickPoint(x, y, touch = false) {
+    async function clickPoint(x, y) {
       await stage.scrollIntoViewIfNeeded();
       const { x: px, y: py } = await screenPoint(x, y);
-      if (touch) await page.touchscreen.tap(px, py);
-      else await page.mouse.click(px, py);
+      await page.mouse.click(px, py);
       await stage.evaluate(
         () =>
           new Promise((resolve) =>
@@ -174,7 +172,7 @@ const assert = require("node:assert/strict"),
       await game.evaluate((el) => getComputedStyle(el).fontFamily),
       '"MKW UI", Arial, sans-serif',
     );
-    await clickPoint(100, 270, true);
+    await clickPoint(100, 270);
     assert.match(await game.locator("[data-count]").textContent(), /^1 Punkte/);
     await clickPoint(490, 300);
     assert.equal(
@@ -518,6 +516,73 @@ const assert = require("node:assert/strict"),
       "Closing cancels stale advancement before a new session",
     );
     await standalone.close();
+    // Keep native mouse and touch streams in separate browser contexts. The
+    // Firefox 146 test adapter stops emitting mouse PointerEvents after tap().
+    const touch = await browser.newPage({
+      viewport: { width: 1400, height: 1000 },
+      hasTouch: true,
+    });
+    touch.on("pageerror", (error) => errors.push(error.message));
+    await touch.goto(
+      new URL("hilfe/#bezier-lernen", process.env.STUDIO_URL).href,
+    );
+    await touch.locator("#startBezier").tap();
+    const touchStage = touch.locator(".bezier-stage"),
+      touchFeedback = touch.locator("[data-feedback]"),
+      touchCount = touch.locator("[data-count]");
+    await touchStage.waitFor();
+    async function tapPoint(x, y) {
+      await touchStage.scrollIntoViewIfNeeded();
+      const at = await touchStage.evaluate(
+        (el, point) => {
+          const screen = new DOMPoint(point.x, point.y).matrixTransform(
+            el.getScreenCTM(),
+          );
+          return { x: screen.x, y: screen.y };
+        },
+        { x, y },
+      );
+      await touch.touchscreen.tap(at.x, at.y);
+      await touchStage.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          ),
+      );
+      return at;
+    }
+    await tapPoint(100, 270);
+    assert.match(await touchCount.textContent(), /^1 Punkte/);
+    const firstTouchLine = await touch.locator("[data-lines]").innerHTML();
+    const rejectedAt = await tapPoint(490, 300);
+    assert.equal(await touchFeedback.getAttribute("data-result"), "rollback");
+    if (browser.browserType().name() === "chromium") {
+      // Retain hybrid-device coverage where the engine emits both streams.
+      await touch.mouse.click(rejectedAt.x, rejectedAt.y);
+      await touchStage.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          ),
+      );
+      assert.equal(await touchFeedback.getAttribute("data-result"), "rollback");
+    }
+    assert.match(await touchCount.textContent(), /^1 Punkte/);
+    assert.equal(
+      await touch.locator("[data-lines]").innerHTML(),
+      firstTouchLine,
+    );
+    await tapPoint(100, 90);
+    assert.match(await touchCount.textContent(), /^2 Punkte/);
+    await tapPoint(480, 90);
+    assert.match(await touchCount.textContent(), /^3 Punkte/);
+    await touchStage.press("Enter");
+    assert.equal(await touchFeedback.getAttribute("data-result"), "success");
+    await touchStage.press("Control+z");
+    assert.notEqual(await touchFeedback.getAttribute("data-result"), "success");
+    await touchStage.press("Control+Shift+z");
+    assert.equal(await touchFeedback.getAttribute("data-result"), "success");
+    await touch.close();
     assert.deepEqual(errors, []);
     console.log(
       "PASS nine actual lessons including circle/car/plane, framed navigation and info panel, automatic progression/cancellation, narrow corridor by mouse/touch/numeric/keyboard, Shift/Control rules, undo/redo/cancel, geometry feedback, axe, themes, narrow layout, lazy reusable game and unchanged Studio project",

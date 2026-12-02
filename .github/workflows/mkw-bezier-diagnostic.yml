@@ -22,7 +22,7 @@ jobs:
           cache-dependency-path: mkw-studio/studio/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps firefox
-      - run: xvfb-run --auto-servernum node tests/run-browser.mjs bezier-pointer-probe
+      - run: xvfb-run --auto-servernum node tests/run-browser.mjs bezier-game
         env:
           MKW_TEST_BROWSER: firefox
           MKW_TEST_HEADED: '1'
