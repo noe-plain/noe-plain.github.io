@@ -283,6 +283,9 @@ const assert = require("node:assert/strict"),
     await check();
     await openInfo();
     await game.locator(".bezier-numbers > summary").click();
+    const handleBeforeInvalid = await game
+      .locator('[data-value="out.x"]')
+      .inputValue();
     await game.locator('[data-value="out.x"]').fill("1800");
     await game.locator('[data-value="out.x"]').press("Tab");
     assert.equal(
@@ -294,7 +297,8 @@ const assert = require("node:assert/strict"),
     );
     assert.equal(
       await game.locator('[data-value="out.x"]').inputValue(),
-      "430",
+      handleBeforeInvalid,
+      "Rejected input restores the exact pre-edit handle, including subpixels",
     );
     await game.locator("[data-link]").selectOption("direction");
     await game.locator('[data-value="out.x"]').fill("450");
