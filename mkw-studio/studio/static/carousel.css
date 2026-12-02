@@ -1150,3 +1150,21 @@
     var(--md-sys-color-secondary-container)
   );
 }
+
+.carousel-row-drop-hint {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none;
+  border: 3px dashed var(--md-sys-color-primary);
+  padding: 8px;
+  color: var(--md-sys-color-primary);
+  font:
+    700 13px/20px "MKW UI",
+    Arial,
+    sans-serif;
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-primary-container) 14%,
+    transparent
+  );
+}

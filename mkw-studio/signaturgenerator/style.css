@@ -387,3 +387,17 @@
     animation: none;
   }
 }
+
+.privacy-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.privacy-controls .field-hint {
+  flex: 1 1 200px;
+  margin: 0;
+}
+#privacyStatus[data-error="true"] {
+  color: var(--md-sys-color-error);
+}

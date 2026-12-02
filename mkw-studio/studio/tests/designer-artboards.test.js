@@ -121,3 +121,19 @@ test("campaign compatibility keeps fractional legacy safe zones while new Design
   for (const patch of [{top:Infinity},{left:NaN},{right:-0.1},{bottom:120},{w:240.5},{h:10001},{top:"12.5"}])
     assert.equal(policy.validFormat({...f,...patch},true),false);
 });
+
+
+test("assignment keeps an existing owner regardless of oversized bounds", () => {
+  const q = free(), o = { pageId: "two", x: 20, y: 20, w: 1800, h: 2400 };
+  assert.equal(policy.sourcePage(q, o).id, "one");
+  assert.equal(policy.assignmentPage(q, o).id, "two");
+  assert.equal(policy.assignmentPage(q, { ...o, x: -500, y: -500 }).id, "two");
+  assert.equal(policy.assignmentPage(q, { ...o, pageId: "removed" }).id, "one");
+});
+test("a deliberate drop uses a pointer inside the destination, never overlap or a gap", () => {
+  const q = free();
+  assert.equal(policy.pageAtPoint(q, { x: 1400, y: 1700 }).id, "two");
+  assert.equal(policy.pageAtPoint(q, { x: 300, y: 1500 }), undefined);
+  assert.equal(policy.pageAtPoint(q, { x: 1080, y: 20 }), undefined);
+  assert.equal(policy.pageAtPoint(q, { x: 1079.5, y: 20 }).id, "one");
+});

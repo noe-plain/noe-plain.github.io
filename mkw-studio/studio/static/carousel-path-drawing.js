@@ -172,6 +172,7 @@ function carouselFinishPath(closed = false) {
       rect.startSize = 28;
     }
   }
+  if (!source && draft.pageId) rect.pageId = draft.pageId;
   rect.closed = closed && draft.points.length > 2;
   carouselSetPathGeometry(rect, draft.points);
   carouselValidateVector(rect);
@@ -207,8 +208,16 @@ function carouselPathPointer(ev, pt) {
     return;
   }
   if (!carouselPathDraft) carouselUI.vectorNodes = new Set();
-  const draft = (carouselPathDraft ??= { points: [], undo: [] }),
+  const draft = (carouselPathDraft ??= {
+      points: [],
+      undo: [],
+      pageId: undefined,
+    }),
     last = draft.points.at(-1);
+  if (!draft.originId && !draft.points.length && p.carousel.pageStructure)
+    draft.pageId =
+      MKWCarouselPolicy.pageAtPoint(p.carousel, pt)?.id ||
+      carouselRow()?.page.id;
   if (last && ev.shiftKey) {
     const a =
         (Math.round(Math.atan2(pt.y - last.y, pt.x - last.x) / (Math.PI / 4)) *

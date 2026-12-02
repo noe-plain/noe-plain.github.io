@@ -706,8 +706,9 @@ function carouselDefault(type, rect = {}) {
 
 function carouselAssignArtboard(o, activate = true) {
   if (!p.carousel.pageStructure || o.pageFragment) return;
-  const page = MKWCarouselPolicy.sourcePage(
+  const page = MKWCarouselPolicy.assignmentPage(
     p.carousel,
+    o,
     carouselObjectBounds(o),
   );
   if (page) {
@@ -727,7 +728,7 @@ function carouselObject(type, rect = {}) {
     p.campaign &&
     !MKWCampaignUI.room(
       type,
-      MKWCarouselPolicy.sourcePage(p.carousel, rect) || carouselRow()?.page,
+      MKWCarouselPolicy.assignmentPage(p.carousel, rect) || carouselRow()?.page,
     )
   )
     return null;
