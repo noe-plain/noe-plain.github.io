@@ -30,7 +30,7 @@ jobs:
           cache-dependency-path: mkw-studio/studio/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps firefox
-      - run: xvfb-run --auto-servernum node tests/run-browser.mjs row-object-ownership signature-tool
+      - run: xvfb-run --auto-servernum node tests/run-browser.mjs row-object-ownership signature-tool shape-preview continuous-row text-frame-controls campaign-preview page-transfer path-continuation designer-stability designer-artboards
         env:
           MKW_TEST_BROWSER: firefox
           MKW_TEST_HEADED: '1'
