@@ -35,7 +35,7 @@ const {launch,artifact,waitForProjectReady,selectTextScope}=require('./browser.c
 
  await page.locator('#carouselProperties').evaluate(el=>el.scrollTop=0);await page.screenshot({path:artifact('paragraph-html-options.png')});
  await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});for(const theme of ['light','dark']){await page.evaluate(t=>studioSetTheme(t),theme);assert.deepEqual(await page.evaluate(async()=>(await axe.run('#carouselSidebar')).violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.html)}))),[]);}
- await page.locator('#newproject').click();await page.locator('[data-project-mode=post]').click();await page.locator('#setupName').fill('FD Textlisten');await page.locator('#createProject').click();await waitForProjectReady(page);
+ await require("./browser.cjs").openLegacyFD(page, 'FD Textlisten');await waitForProjectReady(page);
  await page.evaluate(async()=>{MKWSubject.detect=async()=>[];const c=makeCanvas(300,300),b=await new Promise(r=>c.toBlob(r));await importFiles([new File([b],'Test.png',{type:'image/png'})]);selected=p.boards[0].id;chooseStep('text');});
  await require("./browser.cjs").fillCanvasText(page, text);await selectTextScope(page,'[data-paragraph-selection]',['0','2']);await page.evaluate(()=>{studioPreferences.inspectorWidth=300;studioApplyPreferences();});
  for(const selector of ['[data-paragraph-selection]','[data-line-selection]'])assert(await page.locator(selector).evaluate(el=>el.scrollWidth<=el.clientWidth+1));

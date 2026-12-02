@@ -21,15 +21,15 @@ startDialog.addEventListener("cancel", (event) => event.preventDefault());
     );
   }
   finishLoading();
-  $("#startNew").disabled =
+  $("#startCampaignPreview").disabled =
     $("#startOpen").disabled =
     $("#startTemplates").disabled =
     $("#startDesigner").disabled =
       false;
-  $("#startCampaignPreview").disabled = false;
   $("#startOpen").onclick = () =>
     MKWProjects.library().catch((error) => MKWProjects.notice(error.message));
-  $("#startNew").onclick = openProjectSetup;
+  $("#startCampaignPreview").onclick = () =>
+    MKWProjectSetup.open({ mode: "preview" });
   $("#startDesigner").onclick = () =>
     MKWProjectSetup.open({ mode: "carousel" });
   if (window.MKWPageManagementTest) {

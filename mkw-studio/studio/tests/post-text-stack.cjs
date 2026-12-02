@@ -9,9 +9,7 @@ const { launch, artifact } = require("./browser.cjs");
       errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(process.env.STUDIO_URL);
-    await page.locator("#startNew").click();
-    await page.locator("#setupName").fill("Textstapel");
-    await page.locator("#createProject").click();
+    await require("./browser.cjs").openLegacyFD(page, "Textstapel");
     await require("./browser.cjs").waitForProjectReady(page);
     await page.evaluate(async () => {
       const c = makeCanvas(1600, 2000),

@@ -32,7 +32,7 @@ const fs = require("node:fs");
       }),
     );
     await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:8898/");
-    await page.locator("#startNew").click();
+    await page.locator("#startCampaignPreview").click();
     assert.equal(
       await page.locator("[data-format-enabled]:checked").count(),
       2,
@@ -48,6 +48,8 @@ const fs = require("node:fs");
     });
     await page.locator("#createProject").click();
     await require("./browser.cjs").waitForProjectReady(page);
+    const formats = await page.evaluate(() => p.formats);
+    await require("./browser.cjs").openLegacyFD(page, "Klang im Herbst", { formats });
     const fixture =
       process.env.FIXTURE ||
       require("node:path").resolve(

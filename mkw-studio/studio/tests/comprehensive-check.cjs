@@ -7,9 +7,7 @@ const { launch, artifact } = require('./browser.cjs');
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(process.env.STUDIO_URL);
-  await page.locator('#startNew').click();
-  await page.locator('#setupName').fill('Gesamtprüfung');
-  await page.locator('#createProject').click();
+  await require("./browser.cjs").openLegacyFD(page, 'Gesamtprüfung');
   await page.waitForFunction(() => !busy);
   await page.evaluate(async () => {
     const c = makeCanvas(800,1000), x = c.getContext('2d');
@@ -100,7 +98,7 @@ const { launch, artifact } = require('./browser.cjs');
   const designer=await browser.newPage({viewport:{width:1500,height:1000}});
   designer.on('pageerror',e=>errors.push(e.message));
   await designer.goto(process.env.STUDIO_URL);
-  await designer.locator('#startNew').click();await designer.locator('[data-project-mode=carousel]').click();
+  await designer.locator('#startDesigner').click();await designer.locator('[data-project-mode=carousel]').click();
   await designer.locator('#setupName').fill('Designer Prüfung');await designer.locator('#createProject').click();
   await designer.locator('#carouselCanvas').waitFor();
   await require("./browser.cjs").waitForProjectReady(designer);
@@ -125,7 +123,7 @@ const { launch, artifact } = require('./browser.cjs');
   assert.equal(await designer.locator('[role="scrollbar"][aria-controls="carouselViewport"]').count(),2,'Rebuilding editor releases old scroll controls');
   // Reuse the scroll interaction checks on a fresh Designer document.
   await page.goto(process.env.STUDIO_URL);
-  await page.locator('#startNew').click();await page.locator('[data-project-mode=carousel]').click();await page.locator('#setupName').fill('Scroll');await page.locator('#createProject').click();await page.locator('#carouselCanvas').waitFor();
+  await page.locator('#startDesigner').click();await page.locator('[data-project-mode=carousel]').click();await page.locator('#setupName').fill('Scroll');await page.locator('#createProject').click();await page.locator('#carouselCanvas').waitFor();
   await checkScroll('carouselViewport','designer');
   await page.setViewportSize({width:390,height:844});
   await page.waitForTimeout(150);

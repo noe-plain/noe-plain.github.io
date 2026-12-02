@@ -24,9 +24,7 @@ const { launch, artifact } = require("./browser.cjs");
       await dialog.dismiss();
     });
     await page.goto(process.env.STUDIO_URL);
-    await page.locator("#startNew").click();
-    await page.locator("#setupName").fill("Bedienprüfung");
-    await page.locator("#createProject").click();
+    await require("./browser.cjs").openLegacyFD(page, "Bedienprüfung");
     await page.waitForFunction(() => !busy);
     await page.evaluate(async () => {
       const canvas = makeCanvas(800, 1000),
@@ -398,7 +396,7 @@ const { launch, artifact } = require("./browser.cjs");
     const touchPage = await touch.newPage();
     await touchPage.goto(process.env.STUDIO_URL);
     await touchPage.waitForFunction(
-      () => !document.querySelector("#startNew").disabled,
+      () => !document.querySelector("#startCampaignPreview").disabled,
     );
     await touchPage.evaluate(() => {
       const group = document.createElement("div");

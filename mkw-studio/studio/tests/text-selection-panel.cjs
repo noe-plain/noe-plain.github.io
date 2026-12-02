@@ -160,10 +160,7 @@ const {
       return q.carousel.objects.find((o) => o.type === "text").text;
     });
     assert.match(doc, /Beta bleibt/);
-    await page.locator("#newproject").click();
-    await page.locator("[data-project-mode=post]").click();
-    await page.locator("#setupName").fill("FD Textauswahl");
-    await page.locator("#createProject").click();
+    await require("./browser.cjs").openLegacyFD(page, "FD Textauswahl");
     await waitForProjectReady(page);
     await page.evaluate(async () => {
       MKWSubject.detect = async () => [];

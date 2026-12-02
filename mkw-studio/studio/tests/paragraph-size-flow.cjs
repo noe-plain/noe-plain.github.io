@@ -10,17 +10,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
         errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
       await page.goto(process.env.STUDIO_URL);
-      await page
-        .locator(
-          mode === "carousel"
-            ? "#startDesigner"
-            : mode === "preview"
-              ? "#startCampaignPreview"
-              : "#startNew",
-        )
-        .click();
-      await page.locator("#setupName").fill("Absatzgrösse");
-      await page.locator("#createProject").click();
+      await require("./browser.cjs").startTestProject(page, mode, "Absatzgrösse");
       await waitForProjectReady(page);
       await page.evaluate(async (mode) => {
         const format = {

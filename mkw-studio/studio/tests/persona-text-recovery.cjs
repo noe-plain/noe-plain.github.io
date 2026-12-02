@@ -75,10 +75,7 @@ const { launch, artifact, waitForProjectReady, selectTextScope } = require('./br
     await page.screenshot({ path: artifact('persona-text-recovery-narrow.png') });
 
     await page.setViewportSize({ width: 1500, height: 1100 });
-    await page.locator('#newproject').click();
-    await page.locator('[data-project-mode=post]').click();
-    await page.locator('#setupName').fill('FD Zeilenauswahl');
-    await page.locator('#createProject').click();
+    await require("./browser.cjs").openLegacyFD(page, 'FD Zeilenauswahl');
     await waitForProjectReady(page);
     await page.evaluate(async () => {
       const canvas = makeCanvas(640, 800);

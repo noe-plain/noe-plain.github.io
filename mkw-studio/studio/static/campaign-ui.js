@@ -795,25 +795,6 @@ const MKWCampaignUI = (() => {
     }
   }
   function install() {
-    const start = document.createElement("button");
-    start.id = "startCampaignPreview";
-    start.className = "start-mode-card";
-    start.disabled = true;
-    start.innerHTML =
-      studioIcon("image") +
-      '<strong>FD-Kampagnen</strong><span>Viele Fotos. Ein einheitliches Layout.</span><small>Gleiche Formate übernehmen dein Design.</small><span class="start-mode-action">Neues Projekt ' +
-      studioIcon("plus") +
-      "</span>";
-    $(".start-mode-grid").prepend(start);
-    const old = $("#startNew");
-    old.className = "start-backup-link";
-    old.textContent = "FD-Kampagnen (Backup)";
-    const links = document.createElement("div");
-    links.className = "start-home-links";
-    const help = $("#startHelp");
-    help.before(links);
-    links.append(old, help);
-    start.onclick = () => MKWProjectSetup.open({ mode: "preview" });
     const convertButton = document.createElement("button");
     convertButton.id = "campaignConvert";
     convertButton.textContent = "In den neuen FD-Ablauf umwandeln";

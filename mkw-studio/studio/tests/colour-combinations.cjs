@@ -9,7 +9,7 @@ const { launch, artifact } = require("./browser.cjs");
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(process.env.STUDIO_URL);
-    await page.locator("#startNew").click();
+    await page.locator("#startDesigner").click();
     await page.locator("[data-project-mode=carousel]").click();
     await page.locator("#setupName").fill("Vier Farbkonzepte");
     await page.locator("#createProject").click();
@@ -130,7 +130,7 @@ const { launch, artifact } = require("./browser.cjs");
     await page.locator("#closeSettings").click();
     await page.reload();
     await page.waitForFunction(
-      () => !document.querySelector("#startNew").disabled,
+      () => !document.querySelector("#startCampaignPreview").disabled,
     );
     assert.equal(
       await page.locator("html").getAttribute("data-palette"),

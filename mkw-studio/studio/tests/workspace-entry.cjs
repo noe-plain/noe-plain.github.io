@@ -88,10 +88,10 @@ const {
     const requests = [];
     page.on("request", (r) => requests.push(r.url()));
     await page.goto(process.env.STUDIO_URL);
-    await page.locator("#startNew:not([disabled])").waitFor();
+    await page.locator("#startCampaignPreview:not([disabled])").waitFor();
     assert.equal(await page.locator("#startContinue").count(), 0);
     for (const name of [
-      "#startNew",
+      "#startCampaignPreview",
       "#startDesigner",
       "#startTemplates",
       "#startOpen",
@@ -115,16 +115,18 @@ const {
       "true",
     );
     await page.locator("#cancelSetup").click();
-    await page.locator("#startNew").click();
+    await page.locator("#startCampaignPreview").click();
     assert.equal(
       await page
-        .locator('[data-project-mode="post"]')
+        .locator('[data-project-mode="preview"]')
         .getAttribute("aria-pressed"),
       "true",
     );
     await page.locator("#setupName").fill("Persona Kampagne");
     await page.locator("#createProject").click();
     await waitForProjectReady(page);
+    assert(await page.evaluate(() => !!p.campaign));
+    await require("./browser.cjs").openLegacyFD(page, "Persona Kampagne");
     await page.evaluate(async () => {
       MKWSubject.detect = async () => [];
       const c = makeCanvas(640, 800),
@@ -348,7 +350,7 @@ const {
     );
     await hub.screenshot({ path: artifact("entry-hub-narrow.png") });
     await hub.locator('[data-tool="studio"] a').click();
-    await hub.locator("#startNew:not([disabled])").waitFor();
+    await hub.locator("#startCampaignPreview:not([disabled])").waitFor();
     assert.equal(await hub.locator("html").getAttribute("data-theme"), "dark");
     assert.deepEqual(errors, []);
     console.log(

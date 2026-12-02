@@ -10,10 +10,7 @@ const { launch, artifact } = require("./browser.cjs");
         errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
       await page.goto(process.env.STUDIO_URL);
-      await page.locator("#startNew").click();
-      await page.locator(`[data-project-mode="${mode}"]`).click();
-      await page.locator("#setupName").fill("Seitenleisten prüfen");
-      await page.locator("#createProject").click();
+      await require("./browser.cjs").startTestProject(page, mode, "Seitenleisten prüfen");
       await page.waitForFunction(() => !busy);
       const ids = await page.evaluate(async (mode) => {
         if (mode === "post") {

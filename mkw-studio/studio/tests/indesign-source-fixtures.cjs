@@ -11,20 +11,18 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
         errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
       await page.goto(process.env.STUDIO_URL);
-      await page
-        .locator(fixture.mode === "carousel" ? "#startDesigner" : "#startNew")
-        .click();
-      if (fixture.mode === "post")
-        await page.locator("[data-project-mode=post]").click();
-      await page.locator("#setupName").fill(fixture.name);
-      if (fixture.mode === "carousel") {
+      if (fixture.mode === "post") {
+        await require("./browser.cjs").openLegacyFD(page, fixture.name);
+      } else {
+        await page.locator("#startDesigner").click();
+        await page.locator("#setupName").fill(fixture.name);
         await page.locator("#cw").fill(String(fixture.pages[0].w));
         await page.locator("#ch").fill(String(fixture.pages[0].h));
         await page.locator("#cn").fill(String(fixture.pages.length));
         if (fixture.layout === "free")
           await page.locator("[data-designer-layout=free]").click();
+        await page.locator("#createProject").click();
       }
-      await page.locator("#createProject").click();
       await waitForProjectReady(page);
       const result = await page.evaluate(async (fixture) => {
         let im;

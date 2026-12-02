@@ -11,9 +11,7 @@ const { launch, artifact } = require("./browser.cjs");
       errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(process.env.STUDIO_URL);
-    await page.locator("#startNew").click();
-    await page.locator("#setupName").fill("Setup prüfen");
-    await page.locator("#createProject").click();
+    await require("./browser.cjs").openLegacyFD(page, "Setup prüfen");
     await require("./browser.cjs").waitForProjectReady(page);
     await page.evaluate(async () => {
       const canvas = makeCanvas(1000, 1200),
@@ -416,7 +414,7 @@ const { launch, artifact } = require("./browser.cjs");
     }
     await page.locator("#closeSettings").click();
     await page.reload();
-    await page.waitForFunction(() => !$("#startNew").disabled);
+    await page.waitForFunction(() => !$("#startCampaignPreview").disabled);
     await require("./browser.cjs").openLatestProject(page);
     await page.waitForFunction(() => !busy);
     await page.locator("#settings").click();
@@ -455,16 +453,14 @@ const { launch, artifact } = require("./browser.cjs");
       );
     }, exported);
     await page.reload();
-    await page.waitForFunction(() => !$("#startNew").disabled);
+    await page.waitForFunction(() => !$("#startCampaignPreview").disabled);
     assert.deepEqual(
       await page.evaluate(() => MKWSetupSession.capture()),
       exported,
     );
     assert.equal(await page.evaluate(() => MKWSetupStore.pending()), undefined);
     // New projects use the four defaults; adding formats to an existing project still follows its template.
-    await page.locator("#startNew").click();
-    await page.locator("#setupName").fill("Neue Standardgrössen");
-    await page.locator("#createProject").click();
+    await require("./browser.cjs").openLegacyFD(page, "Neue Standardgrössen");
     await require("./browser.cjs").waitForProjectReady(page);
     const newSizes = await page.evaluate(() => {
       const im = { id: uid(), width: 100, height: 100 };

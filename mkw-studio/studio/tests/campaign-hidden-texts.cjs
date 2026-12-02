@@ -9,9 +9,7 @@ const { launch, artifact, waitForProjectReady } = require("./browser.cjs");
       errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(process.env.STUDIO_URL);
-    await page.locator("#startNew").click();
-    await page.locator("#setupName").fill("Gespeicherte Alttexte");
-    await page.locator("#createProject").click();
+    await require("./browser.cjs").openLegacyFD(page, "Gespeicherte Alttexte");
     await waitForProjectReady(page);
     const original = await page.evaluate(async () => {
       const canvas = makeCanvas(64, 64),

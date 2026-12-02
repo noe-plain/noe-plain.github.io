@@ -10,17 +10,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
         errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
       await page.goto(process.env.STUDIO_URL);
-      await page
-        .locator(
-          mode === "carousel"
-            ? "#startDesigner"
-            : mode === "preview"
-              ? "#startCampaignPreview"
-              : "#startNew",
-        )
-        .click();
-      await page.locator("#setupName").fill("Weiche Umbrüche " + mode);
-      await page.locator("#createProject").click();
+      await require("./browser.cjs").startTestProject(page, mode, "Weiche Umbrüche " + mode);
       await waitForProjectReady(page);
       await page.evaluate(async (mode) => {
         const text = "Erster Absatz\nZweiter Absatz";

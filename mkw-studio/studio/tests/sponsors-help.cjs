@@ -14,7 +14,7 @@ const { launch, artifact } = require("./browser.cjs");
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("request", (r) => requests.push(r.url()));
     await page.goto(process.env.STUDIO_URL);
-    await page.waitForFunction(() => !$("#startNew").disabled);
+    await page.waitForFunction(() => !$("#startCampaignPreview").disabled);
     const wikiRequests = () =>
       requests.filter((u) => new URL(u).pathname.includes("/hilfe/"));
     assert.equal(
@@ -106,10 +106,8 @@ const { launch, artifact } = require("./browser.cjs");
     assert(await staticHelp.locator("#speichern").isVisible());
     assert(await staticHelp.locator("#helpSearch").isHidden());
     await noJS.close();
-    await page.locator("#startNew").click();
-    await page.locator("#setupName").fill("Sponsorleisten");
-    await page.locator("[data-format-enabled]").nth(2).check();
-    await page.locator("#createProject").click();
+    const formats = await page.evaluate(() => MKWFormats.defaults().slice(0, 3));
+    await require("./browser.cjs").openLegacyFD(page, "Sponsorleisten", {formats});
     await require("./browser.cjs").waitForProjectReady(page);
     const photo = fs
       .readFileSync(

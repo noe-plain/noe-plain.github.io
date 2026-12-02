@@ -11,7 +11,7 @@ const { launch, artifact } = require("./browser.cjs");
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("request", (r) => requests.push(r.url()));
     await page.goto(process.env.STUDIO_URL);
-    await page.locator("#startNew").click();
+    await page.locator("#startCampaignPreview").click();
     const before = await page.evaluate(() => ({
       p: JSON.stringify(p),
       revision,
@@ -73,7 +73,7 @@ const { launch, artifact } = require("./browser.cjs");
     assert.equal(await page.locator("#cw").inputValue(), "1000");
     assert.equal(await page.locator("#cn").inputValue(), "7");
     assert.equal(await page.locator("#ct").inputValue(), "120");
-    await page.locator("[data-project-mode=post]").click();
+    await page.locator("[data-project-mode=preview]").click();
     assert.equal(
       await first.locator("[data-format-key=w]").inputValue(),
       "1200",
@@ -177,7 +177,7 @@ const { launch, artifact } = require("./browser.cjs");
     await page.keyboard.press("Escape");
     assert(
       await page
-        .locator("#startNew")
+        .locator("#startCampaignPreview")
         .evaluate((el) => el === document.activeElement),
     );
     assert.deepEqual(
@@ -190,7 +190,7 @@ const { launch, artifact } = require("./browser.cjs");
       before,
     );
     await page.setViewportSize({ width: 1500, height: 1050 });
-    await page.locator("#startNew").click();
+    await page.locator("#startCampaignPreview").click();
     assert.equal(await page.locator("#cw").inputValue(), "1080");
     assert.equal(await page.locator("#cn").inputValue(), "4");
     assert.equal(

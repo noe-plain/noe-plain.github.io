@@ -9,9 +9,7 @@ const { launch, artifact } = require("./browser.cjs");
       errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:8912/");
-    await page.locator("#startNew").click();
-    await page.locator("#setupName").fill("Flüssig arbeiten");
-    await page.locator("#createProject").click();
+    await require("./browser.cjs").openLegacyFD(page, "Flüssig arbeiten");
     await require("./browser.cjs").waitForProjectReady(page);
     await page.evaluate(() => {
       for (let i = 0; i < 12; i++) {
@@ -222,7 +220,7 @@ const { launch, artifact } = require("./browser.cjs");
     });
     await page.reload();
     await page.waitForFunction(
-      () => !document.querySelector("#startNew").disabled,
+      () => !document.querySelector("#startCampaignPreview").disabled,
     );
     assert.equal(
       await page.evaluate(() => window.performanceAssetReads),

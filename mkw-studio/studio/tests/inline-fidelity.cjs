@@ -18,7 +18,7 @@ const assert = require("node:assert/strict"),
       });
     }
     await page.goto(process.env.STUDIO_URL);
-    await page.locator("#startNew").click();
+    await page.locator("#startDesigner").click();
     await page.locator("[data-project-mode=carousel]").click();
     await page.locator("#setupName").fill("Direkte Texteingabe");
     await page.locator("#cn").fill("2");
@@ -266,9 +266,7 @@ const assert = require("node:assert/strict"),
     });
     post.on("pageerror", (e) => errors.push(e.message));
     await post.goto(process.env.STUDIO_URL);
-    await post.locator("#startNew").click();
-    await post.locator("#setupName").fill("Einzelpost Texteingabe");
-    await post.locator("#createProject").click();
+    await require("./browser.cjs").openLegacyFD(post, "Einzelpost Texteingabe");
     await post.waitForFunction(() => !!fontStatus["Harriet"]);
     await post.addStyleTag({
       content: `.safe-zone,.text-group-move,.post-stack-gap{visibility:hidden!important}.text-editor,.text-group{outline:0!important;background:transparent!important;caret-color:transparent!important}.mkw-inline-input::selection,.mkw-inline-input *::selection{background:transparent!important}`,

@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const {launch,waitForProjectReady,artifact}=require('./browser.cjs');
 (async()=>{const browser=await launch();try{
  const page=await browser.newPage({viewport:{width:1500,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.stack));
- await page.goto(process.env.STUDIO_URL);await page.locator('#startNew').click();await page.locator('#setupName').fill('Breitenverstellung');await page.locator('#createProject').click();await waitForProjectReady(page);
+ await page.goto(process.env.STUDIO_URL);await require("./browser.cjs").openLegacyFD(page, 'Breitenverstellung');await waitForProjectReady(page);
  const grip=page.getByRole('separator',{name:'Breite der Seitenleiste'});
  const geometry=async(id)=>page.evaluate(id=>{const s=document.querySelector(id).getBoundingClientRect(),h=document.querySelector('header').getBoundingClientRect(),v=document.querySelector(id==='#toolsSidebar'?'#workspace':'#carouselViewport').getBoundingClientRect();return{width:s.width,header:h.right,workspace:v.right,sidebar:s.left};},id);
  const before=await page.evaluate(()=>({doc:JSON.stringify(snapshot()),history:history.length,revision}));

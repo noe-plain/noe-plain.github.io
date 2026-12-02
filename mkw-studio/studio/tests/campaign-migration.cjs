@@ -10,9 +10,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
     page.on("pageerror", (e) => errors.push(e.message));
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(process.env.STUDIO_URL);
-    await page.locator("#startNew").click();
-    await page.locator("#setupName").fill("Original-Kampagne");
-    await page.locator("#createProject").click();
+    await require("./browser.cjs").openLegacyFD(page, "Original-Kampagne");
     await waitForProjectReady(page);
     const original = await page.evaluate(async () => {
       const canvas = makeCanvas(64, 64),

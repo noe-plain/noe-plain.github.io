@@ -12,7 +12,7 @@ const { launch, artifact } = require("./browser.cjs");
       console.error(e.message);
     });
     await page.goto(process.env.STUDIO_URL);
-    await page.locator("#startNew").click();
+    await page.locator("#startDesigner").click();
     await page.locator("[data-project-mode=carousel]").click();
     await page.locator("#setupName").fill("PSD Bearbeitung");
     await page.locator("#cw").fill("600");

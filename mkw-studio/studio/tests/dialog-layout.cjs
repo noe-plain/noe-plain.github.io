@@ -15,13 +15,13 @@ const assert = require("node:assert/strict"),
     });
     await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:8912/");
     await page.waitForFunction(
-      () => !document.querySelector("#startNew").disabled,
+      () => !document.querySelector("#startCampaignPreview").disabled,
     );
     assert.equal(
       requests.filter((u) => new URL(u).pathname.includes("/hilfe/")).length,
       0,
     );
-    await page.locator("#startNew").click();
+    await page.locator("#startCampaignPreview").click();
     const setup = await page.locator("#projectSetup").boundingBox();
     await page.locator("[data-project-mode=carousel]").click();
     await page.locator("#setupName").fill("Dialoge");

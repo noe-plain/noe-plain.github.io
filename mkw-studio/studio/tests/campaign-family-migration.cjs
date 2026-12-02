@@ -5,9 +5,7 @@ const {launch,waitForProjectReady,artifact}=require('./browser.cjs');
   try {
     const page=await browser.newPage({viewport:{width:1500,height:1100}});
     await page.goto(process.env.STUDIO_URL);
-    await page.locator('#startNew').click();
-    await page.locator('#setupName').fill('Eigene Familienlayout-Prüfung');
-    await page.locator('#createProject').click();
+    await require("./browser.cjs").openLegacyFD(page, 'Eigene Familienlayout-Prüfung');
     await waitForProjectReady(page);
     const results=await page.evaluate(async()=>{
       const data=makeCanvas(128,128).toDataURL(),im={id:uid(),name:'Eigenes Bild.png',data,original:data,width:128,height:128},results=[];

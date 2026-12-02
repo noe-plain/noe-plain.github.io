@@ -10,9 +10,7 @@ const assert = require("node:assert/strict");
     page.on("pageerror", (error) => errors.push(error.message));
     const url = process.env.STUDIO_URL || "http://127.0.0.1:8912/";
     await page.goto(url);
-    await page.locator("#startNew").click();
-    await page.locator("#setupName").fill("Projekt A");
-    await page.locator("#createProject").click();
+    await require("./browser.cjs").openLegacyFD(page, "Projekt A");
     await require("./browser.cjs").waitForProjectReady(page);
     await page.evaluate(async () => {
       MKWSubject.detect = async () => [];

@@ -39,9 +39,7 @@ const assert = require("node:assert/strict"),
       });
     });
     await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:8912/");
-    await page.locator("#startNew").click();
-    await page.locator("#setupName").fill("Cache und Fortsetzen");
-    await page.locator("#createProject").click();
+    await require("./browser.cjs").openLegacyFD(page, "Cache und Fortsetzen");
     await page.waitForFunction(
       () => !busy && !document.querySelector("#projectSetup").open,
     );

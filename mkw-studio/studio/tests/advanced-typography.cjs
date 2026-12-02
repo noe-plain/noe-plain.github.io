@@ -6,7 +6,7 @@ const { launch, artifact } = require('./browser.cjs');
     const page = await browser.newPage({ viewport: { width: 1650, height: 1100 } });
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(process.env.STUDIO_URL);
-    await page.locator('#startNew').click();
+    await page.locator('#startDesigner').click();
     await page.locator('[data-project-mode=carousel]').click();
     await page.locator('#setupName').fill('Typografie');
     await page.locator('#cn').fill('2');
@@ -88,7 +88,7 @@ const { launch, artifact } = require('./browser.cjs');
     const post = await browser.newPage({ viewport: {width:1650,height:1100} });
     post.on('pageerror', e => errors.push(e.message));
     await post.goto(process.env.STUDIO_URL);
-    await post.locator('#startNew').click(); await post.locator('[data-project-mode=post]').click(); await post.locator('#setupName').fill('Einzelpost Typografie'); await post.locator('#createProject').click();
+    await require("./browser.cjs").openLegacyFD(post, 'Einzelpost Typografie');
     await post.waitForFunction(() => !busy && !p.carousel && !!fontStatus['Replica LL']);
     await post.evaluate(() => {
       p.images = []; p.boards = []; p.meta.headline = 'Klang erleben'; p.meta.uppercase = false;

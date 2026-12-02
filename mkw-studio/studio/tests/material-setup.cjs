@@ -18,7 +18,7 @@ const { launch, artifact } = require("./browser.cjs");
       !requests.some((r) => r.includes("/static/templates/")),
       "Template content stays lazy",
     );
-    await page.locator("#startNew").click();
+    await page.locator("#startCampaignPreview").click();
     const initial = await page.evaluate(() => ({
       model: JSON.stringify(p),
       revision,
@@ -95,7 +95,7 @@ const { launch, artifact } = require("./browser.cjs");
         await page.screenshot({
           path: artifact(`material-setup-${theme}-${mode}.png`),
         });
-        await page.locator("[data-project-mode=post]").click();
+        await page.locator("[data-project-mode=preview]").click();
       }
     }
     await page.locator("#createProject").click();

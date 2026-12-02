@@ -9,9 +9,7 @@ const { launch, artifact } = require("./browser.cjs");
       errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(process.env.STUDIO_URL);
-    await page.locator("#startNew").click();
-    await page.locator("#setupName").fill("Material Bildkarten");
-    await page.locator("#createProject").click();
+    await require("./browser.cjs").openLegacyFD(page, "Material Bildkarten");
     await page.waitForFunction(() => !busy);
     await page.evaluate(async () => {
       const c = makeCanvas(800, 1000),

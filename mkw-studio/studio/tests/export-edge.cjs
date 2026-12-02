@@ -17,17 +17,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright"),
       }),
     );
     await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:8898/");
-    await page.locator("#startNew").click();
-    await page.locator("[data-format-enabled]").nth(0).uncheck();
-    await page.locator("[data-format-enabled]").nth(2).uncheck();
-    const square = page.locator("[data-format]").nth(1);
-    await square.locator('[data-format-key="w"]').fill("320");
-    await square.locator('[data-format-key="h"]').fill("320");
-    await square.locator("[data-format-detail]").click();
-    await page.locator("#setupSafeFields [data-format-key=top]").fill("30");
-    await page.locator("#setupSafeFields [data-format-key=bottom]").fill("30");
-    await page.locator("#setupName").fill("Testprojekt");
-    await page.locator("#createProject").click();
+    await require("./browser.cjs").openLegacyFD(page, "Testprojekt", { formats: [{w:320,h:320,top:30,bottom:30,left:100,right:100}] });
     await require("./browser.cjs").waitForProjectReady(page);
     const png = await page.evaluate(() => {
       const c = makeCanvas(200, 200),

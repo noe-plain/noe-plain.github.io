@@ -10,9 +10,7 @@ const { launch } = require("./browser.cjs");
       errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(process.env.STUDIO_URL);
-    await page.locator("#startNew").click();
-    await page.locator("#setupName").fill("50 Bilder Dateisicherung");
-    await page.locator("#createProject").click();
+    await require("./browser.cjs").openLegacyFD(page, "50 Bilder Dateisicherung");
     await require("./browser.cjs").waitForProjectReady(page);
     const native = await page.evaluate(async () => {
       const root = await navigator.storage.getDirectory(),

@@ -46,11 +46,7 @@ const { launch, artifact, waitForProjectReady } = require("./browser.cjs");
       page.on("pageerror", (e) => errors.push(e.message));
       await page.goto(process.env.STUDIO_URL);
       console.log("Text workflow loaded:", mode);
-      await page
-        .locator(mode === "post" ? "#startNew" : "#startDesigner")
-        .click();
-      await page.locator("#setupName").fill("Texte gemeinsam bearbeiten");
-      await page.locator("#createProject").click();
+      await require("./browser.cjs").startTestProject(page, mode, "Texte gemeinsam bearbeiten");
       await waitForProjectReady(page);
       await page.evaluate(async (mode) => {
         if (mode === "post") {

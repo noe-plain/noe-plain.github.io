@@ -10,7 +10,7 @@ const assert = require("node:assert/strict");
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("dialog", (dialog) => dialog.accept());
     await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:8912/");
-    await page.locator("#startNew").click();
+    await page.locator("#startDesigner").click();
     await page.locator("[data-project-mode=carousel]").click();
     await page.locator("#setupName").fill("Slices und Ebenen");
     await page.locator("#setupCode").fill("SL");

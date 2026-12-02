@@ -10,11 +10,7 @@ const { launch, artifact } = require("./browser.cjs");
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
       await page.goto(process.env.STUDIO_URL);
-      await page.locator("#startNew").click();
-      await page.locator(`[data-project-mode=${mode}]`).click();
-      await page.locator("#setupName").fill("Material Bewegung");
-      if (mode === "carousel") await page.locator("#cn").fill("1");
-      await page.locator("#createProject").click();
+      await require("./browser.cjs").startTestProject(page, mode, "Material Bewegung", { slides: 1 });
       await page.waitForFunction(() => !busy);
       await page.evaluate(async (mode) => {
         const canvas = makeCanvas(800, 1000),

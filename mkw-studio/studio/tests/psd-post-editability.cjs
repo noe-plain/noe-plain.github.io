@@ -12,9 +12,7 @@ const { launch, artifact } = require("./browser.cjs");
       console.error(e.message);
     });
     await page.goto(process.env.STUDIO_URL);
-    await page.locator("#startNew").click();
-    await page.locator("#setupName").fill("FD Photoshop");
-    await page.locator("#createProject").click();
+    await require("./browser.cjs").openLegacyFD(page, "FD Photoshop");
     await page.waitForFunction(
       () => !busy && !document.querySelector("#projectSetup").open,
     );

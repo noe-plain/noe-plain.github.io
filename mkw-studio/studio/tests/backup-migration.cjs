@@ -8,9 +8,7 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
       viewport: { width: 1500, height: 1100 },
     });
     await page.goto(process.env.STUDIO_URL);
-    await page.locator("#startNew").click();
-    await page.locator("#setupName").fill("Eigener Backup-Abnahmetest");
-    await page.locator("#createProject").click();
+    await require("./browser.cjs").openLegacyFD(page, "Eigener Backup-Abnahmetest");
     await waitForProjectReady(page);
     const before = await page.evaluate(async () => {
       const canvas = makeCanvas(128, 128),

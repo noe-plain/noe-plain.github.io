@@ -9,7 +9,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright"),
       errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:8900");
-    await page.locator("#startNew").click();
+    await page.locator("#startDesigner").click();
     await page.locator("[data-project-mode=carousel]").click();
     await page.locator("#setupName").fill("Rahmen und Typografie");
     await page.locator("#cn").fill("2");

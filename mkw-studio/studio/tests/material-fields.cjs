@@ -9,7 +9,7 @@ const { launch, artifact } = require("./browser.cjs");
       errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(process.env.STUDIO_URL);
-    await page.locator("#startNew").click();
+    await page.locator("#startCampaignPreview").click();
     const snapshot = await page.evaluate(() => JSON.stringify(p));
     await page.locator("#createProject").click();
     const name = page.locator("#setupName");

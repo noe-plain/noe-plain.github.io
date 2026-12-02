@@ -1,7 +1,7 @@
 const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 (async()=>{const browser=await require('./browser.cjs').launch();try{
  const page=await browser.newPage({viewport:{width:1500,height:1000}}),errors=[];page.on('pageerror',error=>errors.push(error.message));page.on('dialog',dialog=>dialog.accept());
- await page.goto(process.env.STUDIO_URL||'http://127.0.0.1:8912/');await page.locator('#startNew').click();await page.locator('#setupName').fill('Eigene Schriften');await page.locator('#createProject').click();
+ await page.goto(process.env.STUDIO_URL||'http://127.0.0.1:8912/');await require("./browser.cjs").openLegacyFD(page, 'Eigene Schriften');
  const replica=await page.evaluate(()=>({fonts:p.fonts.filter(f=>f.role.startsWith('Replica LL')).map(f=>[f.role,f.name,!!fontStatus[f.role]]),defaultFont:item('',0,0,70).role}));
  assert.deepEqual(replica.fonts.map(f=>f[1]).sort(),['ReplicaLL-Bold.otf','ReplicaLL-Light.otf','ReplicaLL-Regular.otf']);assert(replica.fonts.every(f=>f[2]));assert.equal(replica.defaultFont,'Replica LL Regular');
  await page.locator('#settings').click();await page.locator('#settings-tab-fonts').click();await page.locator('#customFontFiles').setInputFiles({name:'Meine Schrift.otf',mimeType:'font/otf',buffer:fs.readFileSync(path.join(__dirname,'../static/fonts/ReplicaLL-Bold.otf'))});await page.waitForFunction(()=>p.fonts.some(font=>font.custom)&&!document.querySelector('#addCustomFonts').disabled);

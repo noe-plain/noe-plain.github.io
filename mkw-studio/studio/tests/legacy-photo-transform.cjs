@@ -10,9 +10,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
       errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(process.env.STUDIO_URL);
-    await page.locator("#startNew").click();
-    await page.locator("#setupName").fill("Eigene Altbild-Transformationen");
-    await page.locator("#createProject").click();
+    await require("./browser.cjs").openLegacyFD(page, "Eigene Altbild-Transformationen");
     await waitForProjectReady(page);
     const result = await page.evaluate(async () => {
       const canvas = makeCanvas(160, 120),

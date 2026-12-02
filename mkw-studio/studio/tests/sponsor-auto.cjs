@@ -9,9 +9,7 @@ const { launch, artifact } = require("./browser.cjs");
       errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(process.env.STUDIO_URL);
-    await page.locator("#startNew").click();
-    await page.locator("#setupName").fill("Automatik Sponsorlogo");
-    await page.locator("#createProject").click();
+    await require("./browser.cjs").openLegacyFD(page, "Automatik Sponsorlogo");
     await require("./browser.cjs").waitForProjectReady(page);
     const result = await page.evaluate(async () => {
       const logoCanvas = makeCanvas(500, 180),

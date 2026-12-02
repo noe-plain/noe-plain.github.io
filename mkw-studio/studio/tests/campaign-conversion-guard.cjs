@@ -10,9 +10,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(process.env.STUDIO_URL);
-    await page.locator("#startNew").click();
-    await page.locator("#setupName").fill("Eigene Konvertierungsprüfung");
-    await page.locator("#createProject").click();
+    await require("./browser.cjs").openLegacyFD(page, "Eigene Konvertierungsprüfung");
     await waitForProjectReady(page);
     const result = await page.evaluate(async () => {
       const pattern = makeCanvas(128, 128);

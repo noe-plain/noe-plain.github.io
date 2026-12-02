@@ -9,7 +9,7 @@ const { launch, artifact } = require("./browser.cjs");
       errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(process.env.STUDIO_URL);
-    await page.waitForFunction(() => !$("#startNew").disabled);
+    await page.waitForFunction(() => !$("#startCampaignPreview").disabled);
     assert.equal(await page.locator("#startStatus.studio-loading").count(), 0);
     // Slow and failed database reads show feedback and always release it.
     await page.evaluate(() => {
@@ -110,7 +110,7 @@ const { launch, artifact } = require("./browser.cjs");
       }),
     );
     await broken.goto(process.env.STUDIO_URL);
-    await broken.waitForFunction(() => !$("#startNew").disabled);
+    await broken.waitForFunction(() => !$("#startCampaignPreview").disabled);
     await broken.locator("#startHelp").click();
     await broken.waitForFunction(() =>
       $("#studioHelpStatus").textContent.includes("konnte nicht geladen"),
@@ -122,11 +122,7 @@ const { launch, artifact } = require("./browser.cjs");
     await broken.close();
     for (const mode of ["carousel", "post"]) {
       if (mode === "post") await page.goto(process.env.STUDIO_URL);
-      await page.locator("#startNew").click();
-      await page.locator(`[data-project-mode=${mode}]`).click();
-      await page.locator("#setupName").fill("Konsistenz");
-      if (mode === "carousel") await page.locator("#cn").fill("1");
-      await page.locator("#createProject").click();
+      await require("./browser.cjs").startTestProject(page, mode, "Konsistenz", { slides: 1 });
       await page.waitForFunction(() => !busy);
       await page.evaluate(async (mode) => {
         await document.fonts.ready;

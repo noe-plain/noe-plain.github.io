@@ -9,9 +9,7 @@ const { launch, artifact } = require("./browser.cjs");
       errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(process.env.STUDIO_URL);
-    await page.locator("#startNew").click();
-    await page.locator("#setupName").fill("Winkel in Einzelposts");
-    await page.locator("#createProject").click();
+    await require("./browser.cjs").openLegacyFD(page, "Winkel in Einzelposts");
     await require("./browser.cjs").waitForProjectReady(page);
     await page.evaluate(async () => {
       p.meta.headline = "Konzert";

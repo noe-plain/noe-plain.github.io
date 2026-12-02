@@ -15,15 +15,18 @@ const digest = (value) =>
         errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
       await page.goto(process.env.STUDIO_URL);
-      await page.locator("#startNew").click();
-      await page.locator(`[data-project-mode="${mode}"]`).click();
+      await page.locator("#startCampaignPreview").click();
+      await page.locator(`[data-project-mode="${mode === "post" ? "preview" : mode}"]`).click();
       await page.locator("#setupName").fill("Material Gestaltungstest");
       if (mode === "carousel") await page.locator("#cn").fill("2");
       await page.screenshot({
         animations: "disabled",
         path: artifact(`material-${mode}-setup.png`),
       });
-      await page.locator("#createProject").click();
+      if (mode === "post") {
+        await page.locator("#cancelSetup").click();
+        await require("./browser.cjs").openLegacyFD(page, "Material Gestaltungstest");
+      } else await page.locator("#createProject").click();
       await page.waitForFunction(() => !busy);
       await page.evaluate(async (mode) => {
         await document.fonts.ready;
@@ -312,7 +315,7 @@ const digest = (value) =>
         await page.evaluate(() => studioSetPrimaryColour("#c2247a"));
         await page.reload();
         await page.waitForFunction(
-          () => !document.querySelector("#startNew").disabled,
+          () => !document.querySelector("#startCampaignPreview").disabled,
         );
         assert.equal(
           await page.evaluate(() => studioPreferences.primaryColour),

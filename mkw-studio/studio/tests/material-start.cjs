@@ -10,7 +10,7 @@ const { launch, artifact } = require("./browser.cjs");
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(process.env.STUDIO_URL);
     await page.waitForFunction(
-      () => !document.querySelector("#startNew").disabled,
+      () => !document.querySelector("#startCampaignPreview").disabled,
     );
     const startBackground = () =>
       page
@@ -140,7 +140,7 @@ const { launch, artifact } = require("./browser.cjs");
     await page.screenshot({ path: artifact("material-start-image-dark.png") });
     await page.reload();
     await page.waitForFunction(
-      () => !document.querySelector("#startNew").disabled,
+      () => !document.querySelector("#startCampaignPreview").disabled,
     );
     await page.waitForFunction(() =>
       document
@@ -256,7 +256,7 @@ const { launch, artifact } = require("./browser.cjs");
     for (const width of [1450, 360, 320]) {
       await page.setViewportSize({ width, height: 1000 });
       const b = await page.evaluate(() =>
-        ["startCampaignPreview", "startDesigner", "startTemplates", "startOpen", "startNew"].map(
+        ["startCampaignPreview", "startDesigner", "startTemplates", "startOpen"].map(
           (id) => {
             const r = document.getElementById(id).getBoundingClientRect();
             return { x: r.x, y: r.y, w: r.width, h: r.height };
@@ -269,7 +269,7 @@ const { launch, artifact } = require("./browser.cjs");
         assert.equal(b[2].y, b[3].y);
         assert(Math.abs(b[0].w - b[1].w) < 1);
         assert(Math.abs(b[2].w - b[3].w) < 1);
-        assert(b[4].y >= b[3].y + b[3].h, "Legacy backup stays in the footer");
+        assert.equal(await page.locator("#startNew").count(), 0, "No legacy project creation link");
       } else {
         for (let i = 1; i < b.length; i++)
           assert(b[i].y >= b[i - 1].y + b[i - 1].h);
@@ -290,15 +290,15 @@ const { launch, artifact } = require("./browser.cjs");
       })),
       before,
     );
-    await page.locator("#startNew").click();
+    await page.locator("#startCampaignPreview").click();
     await page.waitForFunction(
       () =>
         !document
           .querySelector("#startDialog")
           .style.getPropertyValue("--studio-start-image"),
     );
-    await page.locator("#setupName").fill("Montagefläche im Farbmodus");
-    await page.locator("#createProject").click();
+    await page.locator("#cancelSetup").click();
+    await require("./browser.cjs").openLegacyFD(page, "Montagefläche im Farbmodus");
     for (const theme of ["light", "dark"]) {
       await page.evaluate((t) => studioSetTheme(t), theme);
       assert.equal(

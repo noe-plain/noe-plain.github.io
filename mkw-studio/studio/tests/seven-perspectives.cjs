@@ -14,7 +14,7 @@ const { launch, artifact } = require("./browser.cjs");
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(process.env.STUDIO_URL);
     await page.waitForFunction(
-      () => !document.querySelector("#startNew").disabled,
+      () => !document.querySelector("#startCampaignPreview").disabled,
     );
     await page.addScriptTag({ content: require("axe-core").source });
     async function capture(name, shot = false) {
@@ -251,14 +251,15 @@ const { launch, artifact } = require("./browser.cjs");
     await page.locator("#startOpen").click();
     await capture("library");
     await page.locator("#closeProjectLibrary").click();
-    await page.locator("#startNew").click();
+    await page.locator("#startCampaignPreview").click();
     await capture("setup-fd", true);
     await page.locator("#setupName").fill("Sieben Blickwinkel");
     await page.locator("[data-project-mode=carousel]").click();
     await capture("setup-designer");
-    await page.locator("[data-project-mode=post]").click();
+    await page.locator("[data-project-mode=preview]").click();
     await page.locator("#createProject").click();
     await page.waitForFunction(() => !busy);
+    await require("./browser.cjs").openLegacyFD(page, "Sieben Blickwinkel");
     await page.evaluate(async () => {
       MKWSubject.detect = async () => [];
       const canvas = makeCanvas(800, 1000),

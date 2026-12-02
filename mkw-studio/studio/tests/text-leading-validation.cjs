@@ -14,13 +14,7 @@ const {
         errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
       await page.goto(process.env.STUDIO_URL);
-      await page
-        .locator(mode === "carousel" ? "#startDesigner" : "#startNew")
-        .click();
-      if (mode === "post")
-        await page.locator("[data-project-mode=post]").click();
-      await page.locator("#setupName").fill("Zeilenabstand ohne Datenverlust");
-      await page.locator("#createProject").click();
+      await require("./browser.cjs").startTestProject(page, mode, "Zeilenabstand ohne Datenverlust");
       await waitForProjectReady(page);
       await page.evaluate((mode) => {
         const text = "Alpha Beta Gamma\nUnberührter Absatz";

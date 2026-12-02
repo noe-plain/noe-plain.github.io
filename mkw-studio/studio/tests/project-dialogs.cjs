@@ -64,9 +64,7 @@ const { launch, artifact } = require("./browser.cjs");
       await page.evaluate(() => document.activeElement.id),
       "startOpen",
     );
-    await page.locator("#startNew").click();
-    await page.locator("#setupName").fill("Herbstkonzerte");
-    await page.locator("#createProject").click();
+    await require("./browser.cjs").openLegacyFD(page, "Herbstkonzerte");
     await page.evaluate(async () => {
       p.meta.date = "";
       p.meta.dateSource = "manual";

@@ -10,9 +10,7 @@ const { launch, artifact } = require("./browser.cjs");
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("dialog", (d) => d.accept());
     await page.goto(process.env.STUDIO_URL);
-    await page.locator("#startNew").click();
-    await page.locator("#setupName").fill("Export im Überblick");
-    await page.locator("#createProject").click();
+    await require("./browser.cjs").openLegacyFD(page, "Export im Überblick");
     await page.waitForFunction(
       () => !busy && !document.querySelector("#projectSetup").open,
     );

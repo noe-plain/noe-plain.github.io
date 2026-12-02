@@ -11,7 +11,7 @@ const assert = require("node:assert/strict");
       console.error(error.message);
     });
     await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:8912/");
-    await page.locator("#startNew").click();
+    await page.locator("#startDesigner").click();
     await page.locator("[data-project-mode=carousel]").click();
     await page.locator("#setupName").fill("Pfade fortsetzen");
     await page.locator("#cn").fill("2");

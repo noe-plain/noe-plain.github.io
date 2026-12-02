@@ -11,9 +11,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("download", (d) => downloads.push(d.suggestedFilename()));
     await page.goto(process.env.STUDIO_URL);
-    await page.locator("#startNew").click();
-    await page.locator("#setupName").fill("Sichere Altdatei-Kopie");
-    await page.locator("#createProject").click();
+    await require("./browser.cjs").openLegacyFD(page, "Sichere Altdatei-Kopie");
     await waitForProjectReady(page);
     const result = await page.evaluate(async () => {
       const hash = async (blob) =>

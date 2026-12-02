@@ -48,6 +48,53 @@ async function openLatestProject(page) {
   await rows.first().click();
   await waitForProjectReady(page);
 }
+// Import the actual portable file captured from the pre-retirement editor.
+// Only test metadata/format variants are changed outside the application.
+async function openLegacyFD(page, title, { code = "", formats } = {}) {
+  const fixture = JSON.parse(
+    fs.readFileSync(
+      path.join(__dirname, "fixtures/fd-legacy-empty.mkw"),
+      "utf8",
+    ),
+  );
+  fixture.meta.title = title;
+  fixture.meta.code = code;
+  if (formats) fixture.formats = formats;
+  fixture.projectId = require("node:crypto").randomUUID();
+  const start = page.locator("#startDialog");
+  await page
+    .locator((await start.isVisible()) ? "#startOpen" : "#open")
+    .click();
+  await page.locator("#projectLibraryList[aria-busy=false]").waitFor();
+  await page
+    .locator("#projectFile")
+    .setInputFiles({
+      name: "FD-Altprojekt.mkw",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(fixture)),
+    });
+  await page.waitForFunction(
+    (id) =>
+      !busy &&
+      p.projectId === id &&
+      !p.campaign &&
+      !p.carousel &&
+      !document.querySelector("#projectOpeningDialog"),
+    fixture.projectId,
+  );
+  await waitForProjectReady(page);
+}
+async function startTestProject(page, mode, title, { slides } = {}) {
+  if (mode === "post") return openLegacyFD(page, title);
+  await page
+    .locator(mode === "carousel" ? "#startDesigner" : "#startCampaignPreview")
+    .click();
+  await page.locator("#setupName").fill(title);
+  if (slides !== undefined && mode === "carousel")
+    await page.locator("#cn").fill(String(slides));
+  await page.locator("#createProject").click();
+  await waitForProjectReady(page);
+}
 async function selectTextScope(page, selector, values) {
   if (
     selector === "[data-paragraph-selection]" &&
@@ -125,5 +172,7 @@ module.exports = {
   artifact,
   waitForProjectReady,
   openLatestProject,
+  openLegacyFD,
+  startTestProject,
   selectTextScope,
 };

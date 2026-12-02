@@ -10,9 +10,7 @@ const { launch, artifact } = require("./browser.cjs");
     page.on("pageerror", (error) => errors.push(error.message));
     if (!process.env.MKW_TEST_SKIP_LARGE) {
       await page.goto(process.env.STUDIO_URL);
-      await page.locator("#startNew").click();
-      await page.locator("#setupName").fill("50 Bilder");
-      await page.locator("#createProject").click();
+      await require("./browser.cjs").openLegacyFD(page, "50 Bilder");
       await require("./browser.cjs").waitForProjectReady(page);
       await page.evaluate(async () => {
         MKWSubject.detect = async () => [];
@@ -139,7 +137,7 @@ const { launch, artifact } = require("./browser.cjs");
     });
     carousel.on("pageerror", (error) => errors.push(error.message));
     await carousel.goto(process.env.STUDIO_URL);
-    await carousel.locator("#startNew").click();
+    await carousel.locator("#startDesigner").click();
     await carousel.locator("[data-project-mode=carousel]").click();
     await carousel.locator("#setupName").fill("Rahmenprüfung");
     await carousel.locator("#createProject").click();

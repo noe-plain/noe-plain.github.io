@@ -15,11 +15,7 @@ const { launch } = require("./browser.cjs");
           platform,
         );
         await page.goto(process.env.STUDIO_URL);
-        await page.locator("#startNew").click();
-        await page.locator(`[data-project-mode=${mode}]`).click();
-        await page.locator("#setupName").fill("Seitlich scrollen");
-        if (mode === "carousel") await page.locator("#cn").fill("4");
-        await page.locator("#createProject").click();
+        await require("./browser.cjs").startTestProject(page, mode, "Seitlich scrollen", { slides: 4 });
         await page.waitForFunction(() => !busy);
         await page.evaluate(async (mode) => {
           if (mode === "post") {

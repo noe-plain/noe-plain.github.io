@@ -21,10 +21,7 @@ const assert = require("node:assert/strict");
         (theme) => studioSetTheme(theme),
         process.env.STUDIO_THEME,
       );
-    await page.locator("#startNew").click();
-    await page.locator("#setupName").fill("Sommerkonzerte");
-    await page.locator("#setupCode").fill("S1");
-    await page.locator("#createProject").click();
+    await require("./browser.cjs").openLegacyFD(page, "Sommerkonzerte", { code: "S1" });
     await require("./browser.cjs").waitForProjectReady(page);
     const fixture = await page.evaluate(() => {
       MKWSubject.detect = async () => [];

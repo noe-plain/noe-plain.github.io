@@ -11,17 +11,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
       page.on("pageerror", (e) => errors.push(e.message));
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.goto(process.env.STUDIO_URL);
-      await page
-        .locator(
-          mode === "carousel"
-            ? "#startDesigner"
-            : mode === "preview"
-              ? "#startCampaignPreview"
-              : "#startNew",
-        )
-        .click();
-      await page.locator("#setupName").fill("Familienfarben " + mode);
-      await page.locator("#createProject").click();
+      await require("./browser.cjs").startTestProject(page, mode, "Familienfarben " + mode);
       await waitForProjectReady(page);
       await page.evaluate(async (mode) => {
         if (mode === "carousel") {

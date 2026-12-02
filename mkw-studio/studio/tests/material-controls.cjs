@@ -11,7 +11,7 @@ const { launch, artifact } = require("./browser.cjs");
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("request", (r) => requests.push(r.url()));
     await page.goto(process.env.STUDIO_URL);
-    await page.locator("#startNew").click();
+    await page.locator("#startDesigner").click();
     await page.locator("[data-project-mode=carousel]").click();
     await page.locator("#setupName").fill("Bedienelemente");
     await page.locator("#cn").fill("1");
@@ -263,7 +263,7 @@ const { launch, artifact } = require("./browser.cjs");
       await page.setViewportSize({ width: 1500, height: 1000 });
     }
     await page.reload();
-    await page.locator("#startNew").waitFor({ state: "visible" });
+    await page.locator("#startCampaignPreview").waitFor({ state: "visible" });
     assert.equal(
       await page.locator("html").getAttribute("data-density"),
       "compact",

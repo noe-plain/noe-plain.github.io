@@ -82,7 +82,7 @@ const result = {
 };
 
 async function measureMKW(page) {
-  await page.locator("#startNew:enabled").waitFor();
+  await page.locator("#startCampaignPreview:enabled").waitFor();
   return page.evaluate(async () => {
     const q = fresh();
     const c = makeCanvas(384, 480);

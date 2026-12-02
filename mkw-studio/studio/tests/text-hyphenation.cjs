@@ -13,7 +13,7 @@ const assert = require("node:assert/strict"),
       if (r.url().includes("hyph-de-1996.tex")) requests.push(r.url());
     });
     await page.goto(process.env.STUDIO_URL);
-    await page.locator("#startNew").click();
+    await page.locator("#startDesigner").click();
     await page.locator("[data-project-mode=carousel]").click();
     await page.locator("#setupName").fill("Schweizer Silbentrennung");
     await page.locator("#cn").fill("2");
@@ -172,9 +172,7 @@ const assert = require("node:assert/strict"),
     });
     post.on("pageerror", (e) => errors.push(e.message));
     await post.goto(process.env.STUDIO_URL);
-    await post.locator("#startNew").click();
-    await post.locator("#setupName").fill("Silbentrennung");
-    await post.locator("#createProject").click();
+    await require("./browser.cjs").openLegacyFD(post, "Silbentrennung");
     await post.waitForFunction(() => !!fontStatus["Replica LL"]);
     await post.evaluate(async (text) => {
       p.images = [

@@ -13,7 +13,7 @@ const { launch, artifact } = require("./browser.cjs");
     };
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(process.env.STUDIO_URL);
-    await page.locator("#startNew").click();
+    await page.locator("#startDesigner").click();
     await page.locator("[data-project-mode=carousel]").click();
     await page.locator("#setupName").fill("Menüs und Rückmeldungen");
     await page.locator("#cn").fill("1");

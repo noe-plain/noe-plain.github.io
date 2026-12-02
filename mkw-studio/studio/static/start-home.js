@@ -5,7 +5,7 @@
     settings = $("#startSettings"),
     title = $("#startTitle"),
     intro = dialog.querySelector(".start-intro"),
-    post = $("#startNew"),
+    post = $("#startCampaignPreview"),
     templates = $("#startTemplates"),
     open = $("#startOpen"),
     status = $("#startStatus"),
@@ -35,7 +35,7 @@
     "image",
     "FD-Kampagnen",
     "Viele Fotos. Ein einheitliches Layout.",
-    "Ein Foto automatisch in mehreren Formaten gestalten.",
+    "Gleiche Formate übernehmen dein Design.",
   );
   designer.id = "startDesigner";
   designer.type = "button";

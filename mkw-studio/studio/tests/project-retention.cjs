@@ -3,7 +3,7 @@ const {launch, artifact} = require('./browser.cjs');
 (async()=>{const browser=await launch();try{
  const context=await browser.newContext({viewport:{width:1400,height:1000}}),page=await context.newPage(),errors=[];
  page.on('pageerror',e=>errors.push(e.message));await page.goto(process.env.STUDIO_URL);
- await page.waitForFunction(()=>!$('#startNew').disabled);
+ await page.waitForFunction(()=>!$('#startCampaignPreview').disabled);
  // Seed an older installation with nine independent backups and one shared photo.
  const seed=await page.evaluate(async()=>{
   await MKWProjectStore.list();
@@ -22,7 +22,7 @@ const {launch, artifact} = require('./browser.cjs');
   }});
   return {shared:entries[0].packed.document.images[0].assetRef};
  });
- await page.reload();await page.waitForFunction(()=>!$('#startNew').disabled);
+ await page.reload();await page.waitForFunction(()=>!$('#startCampaignPreview').disabled);
  const initial=await page.evaluate(async()=>{
   window.retentionAssetKeys=()=>new Promise((resolve,reject)=>{const r=indexedDB.open('mkw-studio:/',2);r.onsuccess=()=>{const db=r.result,tx=db.transaction('assets'),get=tx.objectStore('assets').getAllKeys();get.onsuccess=()=>{resolve(get.result);db.close()};get.onerror=()=>reject(get.error)}});
   const list=await MKWProjectStore.list();return {ids:list.map(r=>r.id),assets:await retentionAssetKeys(),last:(await MKWProjectStore.last({metadataOnly:true})).id,images:await Promise.all(list.map(async r=>(await MKWProjectStore.open(r.id)).project.images.length))};
@@ -57,7 +57,7 @@ const {launch, artifact} = require('./browser.cjs');
   return{evicted,oldId:record.id,id:p.projectId,linked:!!MKWProjects.fileLink(),diskLink:!!stored.fileHandle,count:(await MKWProjectStore.list()).length,title:stored.project.meta.title,notice:$('#projectStorageNotice').textContent};
  });assert(recovery.evicted);assert.notEqual(recovery.id,recovery.oldId);assert(!recovery.linked&&!recovery.diskLink);assert.equal(recovery.count,5);assert.match(recovery.title,/Wiederhergestellt/);assert.match(recovery.notice,/inzwischen entfernt/);
  // Concurrent tab saves are serialized by the database and still retain both new saves.
- const second=await page.context().newPage();await second.goto(process.env.STUDIO_URL);await second.waitForFunction(()=>!$('#startNew').disabled);
+ const second=await page.context().newPage();await second.goto(process.env.STUDIO_URL);await second.waitForFunction(()=>!$('#startCampaignPreview').disabled);
  const ids=await Promise.all([page,second].map((tab,i)=>tab.evaluate(async i=>{const q=fresh();q.meta.title='Parallel '+i;return(await MKWProjectStore.save(q)).id},i)));
  const final=await page.evaluate(async()=>{const list=await MKWProjectStore.list(),docs=await Promise.all(list.map(async r=>(await MKWProjectStore.open(r.id)).document));return {ids:list.map(r=>r.id),assets:await retentionAssetKeys(),refs:[...new Set(docs.flatMap(d=>['images','logos','fonts'].flatMap(k=>d[k].map(item=>item.assetRef))))].sort(),images:(await MKWProjectStore.open(p.projectId)).project.images.length}});assert.equal(final.ids.length,5);assert(ids.every(id=>final.ids.includes(id)));assert.equal(final.images,2,'recovered project still owns its photos');assert.deepEqual(final.assets.sort(),final.refs,'only assets owned by the five retained backups remain');
  assert.deepEqual(errors,[]);console.log('PASS five-project migration/retention, edit recency, shared/orphan assets, atomic rollback, evicted-tab recovery without file link, concurrent saves and visible library limit');

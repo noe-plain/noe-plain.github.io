@@ -20,13 +20,13 @@ const { launch, artifact } = require("./browser.cjs");
       !requests.some((r) => r.includes("/static/templates/")),
       "No template downloads on startup",
     );
-    await page.locator("#startNew").click();
-    assert.equal(await page.locator("[data-project-mode]").count(), 3);
+    await page.locator("#startCampaignPreview").click();
+    assert.equal(await page.locator("[data-project-mode]").count(), 2);
     assert.deepEqual(
       await page
         .locator("[data-project-mode] svg")
         .evaluateAll((nodes) => nodes.map((el) => el.dataset.googleIcon)),
-      ["image", "image", "shapes"],
+      ["image", "shapes"],
     );
     await page.locator('[data-project-mode="carousel"]').click();
     await page.locator("#setupName").fill("Designer-Vorlage");
@@ -56,7 +56,7 @@ const { launch, artifact } = require("./browser.cjs");
     );
     await page.locator("#closeTemplateGallery").click();
     assert(await page.locator("#projectSetup").isVisible());
-    await page.locator('[data-project-mode="post"]').click();
+    await page.locator('[data-project-mode="preview"]').click();
     assert(!(await page.locator("#designerTemplateStart").isVisible()));
     await page.locator("#cancelSetup").click();
     await page.locator("#startTemplates").click();

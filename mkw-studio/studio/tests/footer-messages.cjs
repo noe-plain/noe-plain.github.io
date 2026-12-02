@@ -12,17 +12,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
         errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
       await page.goto(process.env.STUDIO_URL);
-      await page
-        .locator(
-          {
-            designer: "#startDesigner",
-            campaign: "#startCampaignPreview",
-            post: "#startNew",
-          }[mode],
-        )
-        .click();
-      await page.locator("#setupName").fill("Eigene Footer-Prüfung " + mode);
-      await page.locator("#createProject").click();
+      await require("./browser.cjs").startTestProject(page, mode === "designer" ? "carousel" : mode, "Eigene Footer-Prüfung " + mode);
       await waitForProjectReady(page);
       if (mode === "campaign")
         await page.evaluate(async () => {
