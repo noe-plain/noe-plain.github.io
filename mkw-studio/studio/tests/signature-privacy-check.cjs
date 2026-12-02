@@ -111,6 +111,7 @@ module.exports = async function checkPrivacy(browser, base) {
     await peer.goto(base + "signaturgenerator/");
     await peer.frameLocator("#preview").locator("#signature > table").waitFor();
     assert.equal(await peer.locator("#personName").inputValue(), attack);
+    await page.bringToFront();
     await page.locator("#resetPerson").click();
     assert.equal(
       await page.evaluate((key) => localStorage.getItem(key), key),
@@ -136,10 +137,12 @@ module.exports = async function checkPrivacy(browser, base) {
       await page.locator("#privacyStatus").textContent(),
       /gelöscht/,
     );
+    await peer.bringToFront();
     await peer.waitForFunction(
       () => document.getElementById("personName").value === "",
     );
     await peer.close();
+    await page.bringToFront();
     await page.reload();
     await preview.locator("#signature > table").waitFor();
     assert.equal(await page.locator("#personName").inputValue(), "");

@@ -88,12 +88,6 @@ const assert = require("node:assert/strict"),
     await drag([lower.x + 600, lower.y + 350], [upper.x + 250, upper.y + 100]);
     const angle = await page.evaluate(() => {
       const o = carouselSelected()[0];
-      Object.assign(o, {
-        fillMode: "solid",
-        fill: "#257547",
-        fillEnabled: true,
-      });
-      changed(false);
       return { id: o.id, pageId: o.pageId, type: o.type };
     });
     assert.equal(angle.type, "angle");
@@ -102,6 +96,11 @@ const assert = require("node:assert/strict"),
       lower.id,
       "Reverse-drawn oversized angle belongs to the pointer-down row",
     );
+    await page.locator('[data-paint-channel="fill"]').first().click();
+    await page.locator("#paintMode").selectOption("solid");
+    await page.locator("#paintHex").fill("#257547");
+    await page.locator("#paintHex").press("Tab");
+    await page.locator("#paintClose").click();
     const afterAngle = await exportHashes();
     assert.equal(
       afterAngle[0],
