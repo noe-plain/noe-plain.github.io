@@ -242,6 +242,37 @@ const assert = require("node:assert/strict"),
       upper.id,
       "Numeric repositioning never transfers ownership",
     );
+    await page
+      .locator('#carouselSidebar [data-prop="y"]')
+      .fill(String(upper.y + 30));
+    await page.locator('#carouselSidebar [data-prop="y"]').press("Tab");
+    const picker = page.locator("[data-object-row]");
+    await picker.focus();
+    assert(await picker.evaluate((el) => el === document.activeElement));
+    await picker.selectOption(lower.id);
+    await page.waitForFunction(
+      ({ id, pageId }) =>
+        p.carousel.objects.find((o) => o.id === id).pageId === pageId,
+      { id: shape.id, pageId: lower.id },
+    );
+    const relocated = await page.evaluate(
+      (id) => p.carousel.objects.find((o) => o.id === id).y,
+      shape.id,
+    );
+    assert.equal(
+      relocated,
+      lower.y + 30,
+      "Native row selection preserves the position within its row",
+    );
+    await page.evaluate(() => undo());
+    assert.equal(
+      await page.evaluate(
+        (id) => p.carousel.objects.find((o) => o.id === id).pageId,
+        shape.id,
+      ),
+      upper.id,
+    );
+    await page.evaluate(() => redo());
     const round = await page.evaluate(async () => {
       const q = MKWProjectAssets.hydrate(
         await MKWProjectFile.decode(await MKWProjectFile.encodeZip(snapshot())),
@@ -250,7 +281,7 @@ const assert = require("node:assert/strict"),
       validateCarousel(q);
       return q.carousel.objects.map((o) => [o.id, o.pageId]);
     });
-    assert.equal(new Map(round).get(shape.id), upper.id);
+    assert.equal(new Map(round).get(shape.id), lower.id);
     assert.equal(new Map(round).get(angle.id), lower.id);
     await page.screenshot({ path: artifact("row-object-ownership.png") });
     assert.deepEqual(errors, []);

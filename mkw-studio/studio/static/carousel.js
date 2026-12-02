@@ -718,6 +718,56 @@ function carouselAssignArtboard(o, activate = true) {
   }
 }
 
+function carouselMoveObjectToRow(o, pageId) {
+  const c = p.carousel;
+  if (
+    !c?.pageStructure ||
+    p.campaign ||
+    o.pageFragment ||
+    carouselObjectLocked(o) ||
+    !c.objects.includes(o)
+  )
+    return false;
+  const source = carouselRow(o),
+    target = c.artboards.find((a) => a.id === pageId);
+  if (!source || !target) return false;
+  if (source.ids.includes(pageId)) return false;
+  const frame = MKWCarouselPolicy.contentFrame(c, {
+    pageId,
+    artboardScoped: true,
+  });
+  if (!frame) return false;
+  const next = {
+    ...o,
+    pageId,
+    artboardScoped: true,
+    x: o.x + frame.x - source.bounds.x,
+    y: o.y + frame.y - source.bounds.y,
+  };
+  const candidate = {
+    ...p,
+    carousel: {
+      ...c,
+      objects: c.objects.map((item) => (item === o ? next : item)),
+    },
+  };
+  try {
+    validate(candidate);
+    validateCarousel(candidate);
+  } catch (error) {
+    status("Ebene nicht verschoben: " + error.message, "warning");
+    carouselPanel();
+    return false;
+  }
+  checkpoint();
+  Object.assign(o, next);
+  carouselAssignArtboard(o);
+  changed(false);
+  carouselPanel();
+  status("Ebene in andere Reihe verschoben.");
+  return true;
+}
+
 function carouselObject(type, rect = {}) {
   if (!p.carousel.n) {
     status("Füge zuerst eine Seite hinzu.");
