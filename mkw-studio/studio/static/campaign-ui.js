@@ -168,7 +168,8 @@ const MKWCampaignUI = (() => {
         p.campaign.rows,
         p.boards.map((b) => !!b.family?.enabled),
         p.images.map((i) => [i.id, i.name]),
-        c.artboards.map((a) => [a.id, a.x, a.y]),
+        c.artboards.map((a) => [a.id, a.x, a.y, a.w, a.h]),
+        p.campaign.links.map((link) => link.source),
         carouselZoom,
         c.objects
           .filter(
@@ -447,7 +448,9 @@ const MKWCampaignUI = (() => {
         const index = row.pages.indexOf(a.id);
         const section = document.createElement("section");
         section.className = "carousel-property-section";
-        section.innerHTML = `<h4>Ausgabe verwalten</h4><div class="carousel-fields"><button id="campaignOutputLeft" type="button"${index === 0 ? " disabled" : ""}>Nach links</button><button id="campaignOutputRight" type="button"${index === row.pages.length - 1 ? " disabled" : ""}>Nach rechts</button></div><button id="campaignOutputRemove" type="button"${row.pages.length <= 1 ? " disabled" : ""}>Diese Ausgabe entfernen …</button>${row.pages.length <= 1 ? "<p>Mindestens eine Ausgabe pro Bildreihe bleibt erhalten.</p>" : ""}`;
+        section.innerHTML = `<h4>Ausgabe verwalten</h4><button id="campaignOutputResize" type="button">Fläche und Schutzzonen ändern …</button>${a.campaignIndependent ? "<p>Diese Ausgabe verwendet keine Formatvorlage.</p>" : ""}<div class="carousel-fields"><button id="campaignOutputLeft" type="button"${index === 0 ? " disabled" : ""}>Nach links</button><button id="campaignOutputRight" type="button"${index === row.pages.length - 1 ? " disabled" : ""}>Nach rechts</button></div><button id="campaignOutputRemove" type="button"${row.pages.length <= 1 ? " disabled" : ""}>Diese Ausgabe entfernen …</button>${row.pages.length <= 1 ? "<p>Mindestens eine Ausgabe pro Bildreihe bleibt erhalten.</p>" : ""}`;
+        section.querySelector("#campaignOutputResize").onclick = (event) =>
+          resizeOutput(a.id, event.currentTarget);
         section.querySelector("#campaignOutputLeft").onclick = () =>
           moveOutput(a.id, -1);
         section.querySelector("#campaignOutputRight").onclick = () =>
@@ -590,46 +593,10 @@ const MKWCampaignUI = (() => {
     input.click();
   }
   function purgeOutputs(ids) {
+    MKWCampaignModel.detachOutputs(p, ids);
     p.carousel.objects = p.carousel.objects.filter((o) => !ids.has(o.pageId));
     p.carousel.artboards = p.carousel.artboards.filter((a) => !ids.has(a.id));
     p.boards = p.boards.filter((b) => !ids.has(b.campaignPage));
-    const objects = new Map(p.carousel.objects.map((o) => [o.id, o])),
-      frames = new Map(p.carousel.artboards.map((a) => [a.id, a])),
-      order = new Map(p.carousel.artboards.map((a, index) => [a.id, index]));
-    p.campaign.links = p.campaign.links.filter((link) => {
-      link.targets = link.targets.filter((t) => !ids.has(t.page));
-      if (!objects.has(link.source)) {
-        const next = link.targets
-          .filter((t) => objects.has(t.id))
-          .sort((a, b) => order.get(a.page) - order.get(b.page))[0];
-        if (!next) return false;
-        link.source = next.id;
-        link.last = MKWCampaignModel.values(
-          objects.get(next.id),
-          frames.get(next.page),
-        );
-        link.targets = link.targets.filter((t) => t !== next);
-        for (const t of link.targets) {
-          if (!objects.has(t.id)) continue;
-          const local = MKWCampaignModel.values(
-            objects.get(t.id),
-            frames.get(t.page),
-          );
-          const keys = new Set([
-            ...t.overrides,
-            ...Object.keys(local),
-            ...Object.keys(link.last),
-          ]);
-          t.last = local;
-          t.overrides = [...keys].filter(
-            (key) =>
-              t.overrides.includes(key) ||
-              JSON.stringify(local[key]) !== JSON.stringify(link.last[key]),
-          );
-        }
-      }
-      return true;
-    });
   }
   function focusOutput(page, preferred) {
     const index = p.carousel.artboards.findIndex((a) => a.id === page);
@@ -639,6 +606,108 @@ const MKWCampaignUI = (() => {
     (button && !button.disabled ? button : $("#campaignImport"))?.focus({
       preventScroll: true,
     });
+  }
+  function resizeOutput(id, trigger) {
+    const project = p,
+      start = revision,
+      row = rowFor(id),
+      frame = p.carousel.artboards.find((a) => a.id === id),
+      board = p.boards.find((b) => b.campaignPage === id);
+    if (!row || !frame || !board) return;
+    const keys = MKWCarouselPolicy.formatKeys;
+    const labels = {
+      w: "Breite",
+      h: "Höhe",
+      top: "Oben",
+      bottom: "Unten",
+      left: "Links",
+      right: "Rechts",
+    };
+    const dialog = document.createElement("dialog");
+    dialog.className = "campaign-format-dialog";
+    dialog.setAttribute("aria-labelledby", "campaignResizeTitle");
+    const field = (key, dimension) =>
+      `<label>${labels[key]} (px)<input type="number" data-size="${key}" min="${dimension ? 16 : 0}" max="10000" step="${dimension ? 1 : "any"}" value="${frame[key]}" required></label>`;
+    dialog.innerHTML = `<form><h2 id="campaignResizeTitle">Fläche und Schutzzonen ändern</h2><div class="carousel-fields">${field("w", true)}${field("h", true)}</div><fieldset><legend>Schutzzonen</legend><div class="carousel-fields">${keys
+      .slice(2)
+      .map((key) => field(key, false))
+      .join(
+        "",
+      )}</div></fieldset><p>Nur diese Ausgabe ändert sich. Ebenen bleiben gleich gross und an ihrer Position. Inhalte können abgeschnitten werden oder freie Ränder bekommen. Bei neuen Abmessungen wird die Ausgabe von der Formatvorlage gelöst.</p><p data-error role="status"></p><button type="button" data-cancel>Abbrechen</button> <button type="submit">Übernehmen</button></form>`;
+    const error = dialog.querySelector("[data-error]");
+    dialog.querySelector("[data-cancel]").onclick = () => dialog.close();
+    dialog.querySelector("form").onsubmit = (event) => {
+      event.preventDefault();
+      if (p !== project || revision !== start) {
+        error.textContent =
+          "Das Projekt hat sich geändert. Öffne den Dialog erneut.";
+        return;
+      }
+      const format = Object.fromEntries(
+        keys.map((key) => [
+          key,
+          dialog.querySelector(`[data-size="${key}"]`).valueAsNumber,
+        ]),
+      );
+      if (!MKWCarouselPolicy.validFormat(format, true)) {
+        error.textContent =
+          "Gültig sind 16–10’000 px und höchstens 40 Mio. Pixel. Zwischen den Schutzzonen muss Fläche frei bleiben.";
+        return;
+      }
+      if (keys.every((key) => frame[key] === format[key])) {
+        dialog.close();
+        return;
+      }
+      const resized = format.w !== frame.w || format.h !== frame.h;
+      if (
+        resized &&
+        p.carousel.artboards.some(
+          (a) =>
+            a.id !== id &&
+            row.pages.includes(a.id) &&
+            a.w === format.w &&
+            a.h === format.h,
+        )
+      ) {
+        error.textContent = "Diese Grösse gibt es in der Bildreihe bereits.";
+        return;
+      }
+      if (
+        change(() => {
+          if (resized) {
+            MKWCampaignModel.detachOutputs(p, new Set([id]));
+            frame.campaignIndependent = true;
+            const name =
+              p.images.find((im) => im.id === row.imageId)?.name || "Ausgabe";
+            frame.name = `${name} · ${MKW.ratio(format.w, format.h)}`
+              .slice(0, 80)
+              .replace(/[\uD800-\uDBFF]$/, "");
+          }
+          Object.assign(frame, format);
+          const { w, h, ...safe } = format;
+          Object.assign(board, { w, h, safe });
+          place(p);
+        })
+      ) {
+        dialog.addEventListener(
+          "close",
+          () => focusOutput(id, "#campaignOutputResize"),
+          { once: true },
+        );
+        dialog.close();
+        status("Fläche und Schutzzonen geändert.");
+      }
+    };
+    dialog.addEventListener(
+      "close",
+      () => {
+        dialog.remove();
+        if (trigger.isConnected) trigger.focus({ preventScroll: true });
+      },
+      { once: true },
+    );
+    document.body.append(dialog);
+    dialog.showModal();
   }
   function moveOutput(id, delta) {
     const row = rowFor(id),

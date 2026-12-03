@@ -53,6 +53,19 @@
       !Array.isArray(q.images)
     )
       return false;
+    if (
+      q.carousel.artboards.some(
+        (a) =>
+          a.campaignIndependent !== undefined &&
+          typeof a.campaignIndependent !== "boolean",
+      )
+    )
+      return false;
+    const independent = new Set(
+      q.carousel.artboards
+        .filter((a) => a.campaignIndependent)
+        .map((a) => a.id),
+    );
     const frames = new Set(q.carousel.artboards.map((a) => a.id)),
       images = new Set(q.images.map((a) => a.id)),
       assigned = new Set(),
@@ -83,11 +96,17 @@
       sources.add(link.source);
       const source = objects.get(link.source),
         sourceFrame = q.carousel.artboards.find((a) => a.id === source.pageId);
-      if (!sourceFrame || link.format !== key(sourceFrame)) return false;
+      if (
+        !sourceFrame ||
+        independent.has(sourceFrame.id) ||
+        link.format !== key(sourceFrame)
+      )
+        return false;
       const targets = new Set();
       for (const t of link.targets)
         if (
           !frames.has(t.page) ||
+          independent.has(t.page) ||
           targets.has(t.page) ||
           !Array.isArray(t.overrides) ||
           t.overrides.some((k) => typeof k !== "string") ||
@@ -109,12 +128,44 @@
     for (const row of q.campaign.rows)
       for (const id of row.pages) {
         const frame = frames.get(id);
-        if (!frame) continue;
+        if (!frame || frame.campaignIndependent) continue;
         const format = key(frame);
         if (!result.has(format)) result.set(format, []);
         result.get(format).push(frame);
       }
     return result;
+  }
+  function detachOutputs(q, ids) {
+    const frames = new Map(q.carousel.artboards.map((a) => [a.id, a])),
+      order = new Map(q.carousel.artboards.map((a, index) => [a.id, index])),
+      objects = new Map(q.carousel.objects.map((o) => [o.id, o]));
+    q.campaign.links = q.campaign.links.filter((link) => {
+      link.targets = link.targets.filter((t) => !ids.has(t.page));
+      const source = objects.get(link.source);
+      if (source && !ids.has(source.pageId)) return true;
+      const next = link.targets
+        .filter((t) => objects.has(t.id))
+        .sort((a, b) => order.get(a.page) - order.get(b.page))[0];
+      if (!next) return false;
+      link.source = next.id;
+      link.last = values(objects.get(next.id), frames.get(next.page));
+      link.targets = link.targets.filter((t) => t !== next);
+      for (const t of link.targets) {
+        if (!objects.has(t.id)) continue;
+        const local = values(objects.get(t.id), frames.get(t.page)),
+          overrides = new Set(t.overrides),
+          keys = new Set([
+            ...overrides,
+            ...Object.keys(local),
+            ...Object.keys(link.last),
+          ]);
+        t.last = local;
+        t.overrides = [...keys].filter(
+          (key) => overrides.has(key) || !same(local[key], link.last[key]),
+        );
+      }
+      return true;
+    });
   }
   function promoteLeader(link, leader, objects, frames) {
     const source = objects.get(link.source);
@@ -418,6 +469,7 @@
   const api = Object.freeze({
     valid,
     reconcile,
+    detachOutputs,
     reset,
     values,
     key,

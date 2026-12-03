@@ -588,6 +588,43 @@ const {
     await page.waitForFunction((id) => p.campaign.rows[0].pages.includes(id), outputs[0]);
     assert.deepEqual(await capture(), outputArtwork);
     console.log("PASS campaign output reorder, cancel, remove, preserve linked artwork, MKW and undo");
+    await page.locator(".campaign-artboard-label").first().click();
+    const resize = page.locator("#campaignOutputResize");
+    const resizeDialog = page.getByRole("dialog", { name: "Fläche und Schutzzonen ändern" });
+    const initialFrame = await page.evaluate((id) => p.carousel.artboards.find((a) => a.id === id), outputs[0]);
+    await resize.click();
+    await resizeDialog.getByLabel("Breite (px)", { exact: true }).fill("10000");
+    await resizeDialog.getByLabel("Höhe (px)", { exact: true }).fill("10000");
+    await resizeDialog.getByRole("button", { name: "Übernehmen" }).click();
+    assert.match(await resizeDialog.locator("[data-error]").innerText(), /40 Mio/);
+    await page.keyboard.press("Escape");
+    await resizeDialog.waitFor({ state: "detached" });
+    assert.deepEqual(await capture(), outputArtwork);
+    await resize.click();
+    await resizeDialog.getByLabel("Breite (px)", { exact: true }).fill(String(initialFrame.w + 13));
+    await resizeDialog.getByLabel("Links (px)", { exact: true }).fill("99.5");
+    await resizeDialog.getByRole("button", { name: "Übernehmen" }).click();
+    await resizeDialog.waitFor({ state: "detached" });
+    const resized = await page.evaluate((id) => {
+      const a = p.carousel.artboards.find((a) => a.id === id);
+      const b = p.boards.find((b) => b.campaignPage === id);
+      const linked = p.campaign.links.some((l) => l.targets.some((t) => t.page === id) ||
+        p.carousel.objects.find((o) => o.id === l.source)?.pageId === id);
+      return [a.w, a.h, a.left, !!a.campaignIndependent, b.w, b.safe.left, linked];
+    }, outputs[0]);
+    assert.deepEqual(resized, [initialFrame.w + 13, initialFrame.h, 99.5, true, initialFrame.w + 13, 99.5, false]);
+    assert.match(await page.locator(".campaign-artboard-label").first().innerText(), new RegExp(`${initialFrame.w + 13} × ${initialFrame.h} px`));
+    assert.deepEqual(await capture(), outputArtwork, "Canvas resize must preserve all local layer geometry");
+    assert(await page.evaluate(async (id) => {
+      const q = MKWProjectAssets.hydrate(await MKWProjectFile.decode(await MKWProjectFile.encode(snapshot())));
+      validate(q);
+      validateCarousel(q);
+      return q.carousel.artboards.find((a) => a.id === id)?.campaignIndependent === true;
+    }, outputs[0]));
+    await page.locator("#undo").click();
+    await page.waitForFunction((id) => p.carousel.artboards.find((a) => a.id === id)?.campaignIndependent !== true, outputs[0]);
+    assert.deepEqual(await capture(), outputArtwork);
+    console.log("PASS independent output resize, invalid size, Escape, fractional safe zone, retained geometry, links, MKW and undo");
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
