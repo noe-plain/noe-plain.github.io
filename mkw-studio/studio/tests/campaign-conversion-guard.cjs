@@ -47,8 +47,12 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
       const before = state(),
         records = (await MKWProjectStore.list()).length;
       const version = (await MKWProjectStore.open(p.projectId)).version;
-      await MKWCampaignUI.convert({ confirmed: true });
-      const message = $("#status").textContent;
+      let message = "";
+      try {
+        await MKWProjects.openFile(new File([JSON.stringify(snapshot())], "Ungültig.mkw"));
+      } catch (e) {
+        message = e.message;
+      }
       if (state() !== before)
         throw Error("Invalid-format attempt changed source/history");
       if ((await MKWProjectStore.list()).length !== records)
@@ -100,47 +104,6 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
     ]);
     assert.equal(result.supported.length, 1);
     assert.match(result.maximum, /200/);
-    // A document may change asynchronously while the native decision is open.
-    // Resolve the real dialog after the change, without substituting the decision API.
-    for (const kind of ["project", "revision"]) {
-      await page.evaluate(() => {
-        window.pendingConversion = MKWCampaignUI.convert();
-      });
-      await page.locator("#studioFeedbackDialog").waitFor();
-      const before = await page.evaluate(async (kind) => {
-        if (kind === "project") {
-          const q = snapshot();
-          q.projectId = uid();
-          q.meta.title = "Anderes Projekt";
-          await MKWProjects.startDocument(q);
-        } else {
-          p.meta.title = "Geändert während Rückfrage";
-          changed();
-        }
-        window.guardExpected = JSON.stringify({ p, revision, history, future });
-        return {
-          id: p.projectId,
-          count: (await MKWProjectStore.list()).length,
-        };
-      }, kind);
-      await page.locator("[data-feedback-confirm]").click();
-      const after = await page.evaluate(async () => {
-        await pendingConversion;
-        return {
-          same:
-            guardExpected === JSON.stringify({ p, revision, history, future }),
-          id: p.projectId,
-          count: (await MKWProjectStore.list()).length,
-          converted: !!p.campaign,
-          message: $("#status").textContent,
-        };
-      });
-      assert(after.same, kind + " must not mutate the changed project");
-      assert.equal(after.id, before.id);
-      assert.equal(after.count, before.count);
-      assert.equal(after.converted, false);
-      assert.match(after.message, /verworfen/);
-    }
     // An unused retained image must not create an empty campaign row or broken base format.
     await page.evaluate(() => {
       p.images.unshift({
@@ -150,7 +113,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
       });
       changed();
     });
-    await page.evaluate(() => MKWCampaignUI.convert({ confirmed: true }));
+    await page.evaluate(() => MKWProjects.openFile(new File([JSON.stringify(snapshot())], "Altprojekt.mkw")));
     const success = await page.evaluate(() => {
       validate(p);
       validateCarousel(p);
@@ -265,7 +228,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
         throw Error(
           "Designer unexpectedly accepts fractional values for new formats",
         );
-      await MKWCampaignUI.convert({ confirmed: true });
+      await MKWProjects.openFile(new File([JSON.stringify(snapshot())], "Altprojekt.mkw"));
       if (!p.campaign) throw Error($("#status").textContent);
       const dimension = p.boards.map((b) => [b.w, b.h]);
       const after = compare(await readPNG(p.boards[2]));
@@ -367,7 +330,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
       ) + "\n",
     );
     console.log(
-      "PASS invalid-safezone preflight, exact fractional safezones, original-size migration and export, unchanged original/history/store, full MKW dimensions, stale project/revision confirmation guards, count limit and unused-image conversion",
+      "PASS invalid-safezone preflight, exact fractional safezones, original-size migration and export, unchanged original/history/store, full MKW dimensions, count limit and unused-image conversion",
     );
   } finally {
     await browser.close();

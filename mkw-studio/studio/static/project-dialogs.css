@@ -642,3 +642,18 @@
   min-height: 48px;
   border-radius: 12px;
 }
+
+#legacyConversionHelp {
+  margin-block: 12px;
+  padding: 12px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 12px;
+}
+#legacyConversionHelp textarea:not([hidden]) {
+  display: block;
+  inline-size: 100%;
+  min-block-size: 10em;
+}
+#legacyConversionHelp [role="status"]:empty {
+  display: none;
+}

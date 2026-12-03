@@ -281,7 +281,7 @@ const MKWCampaignDocument = (() => {
           (legacy
             ? ": Das Altformat benötigt 16–10’000 px je Seite, höchstens 40 Mio. Pixel und gültige Schutzzonen. "
             : ": FD-Kampagnen benötigt 240–4000 px je Seite und gültige Schutzzonen. ") +
-          "Es wurde nichts umgewandelt oder verkleinert. Du kannst das Original im bisherigen Editor weiterbearbeiten und als MKW speichern.",
+          "Es wurde nichts umgewandelt oder verkleinert.",
       );
     return formats;
   }

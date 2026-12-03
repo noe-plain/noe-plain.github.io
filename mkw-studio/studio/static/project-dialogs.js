@@ -84,7 +84,12 @@ const MKWProjectDialogs = (() => {
         try {
           await openFile(files[0]);
         } catch (error) {
-          reportError("Projekt konnte nicht geöffnet werden: " + error.message);
+          reportError(
+            error.mkwConversion
+              ? error.message
+              : "Projekt konnte nicht geöffnet werden: " + error.message,
+            !!error.mkwConversion,
+          );
         } finally {
           zone.disabled = false;
           zone.removeAttribute("aria-busy");
@@ -113,15 +118,48 @@ const MKWProjectDialogs = (() => {
                   ? "FD-Kampagnen"
                   : record.mode === "carousel"
                     ? "Designer"
-                    : "FD-Kampagnen (Backup)",
+                    : "FD-Altprojekt · wird beim Öffnen umgewandelt",
               time = new Date(record.updatedAt).toLocaleString("de-CH", {
                 dateStyle: "medium",
                 timeStyle: "short",
               });
-            return `<div class="project-library-entry" role="listitem"><button type="button" class="project-library-row" data-project-id="${esc(record.id)}"${current ? ' aria-describedby="currentProjectLabel"' : ""}>${studioIcon(record.mode === "carousel" ? "builder" : "image")}<span><strong>${esc(record.title || "Unbenanntes Projekt")}</strong><small>${mode} · ${esc(time)}</small>${record.fileName ? `<small class="project-linked-file">${esc(record.fileName)}</small>` : ""}${current ? '<span id="currentProjectLabel" class="project-current-label">Aktuell geöffnet</span>' : ""}</span></button><div class="project-library-actions"><button type="button" class="icon-button" data-delete-project="${esc(record.id)}" aria-label="Browsersicherung löschen: ${esc(record.title)}" ${current ? 'disabled aria-describedby="currentProjectLabel"' : ""}>${studioIcon("trash")}</button>${record.mode !== "carousel" && record.mode !== "campaign" ? `<button type="button" class="icon-button" data-convert-project="${esc(record.id)}" title="In FD-Kampagnen umwandeln" aria-label="In FD-Kampagnen umwandeln: ${esc(record.title || "Unbenanntes Projekt")}">${studioIcon("replace")}</button>` : ""}</div></div>`;
+            return `<div class="project-library-entry" role="listitem"><button type="button" class="project-library-row" data-project-id="${esc(record.id)}"${current ? ' aria-describedby="currentProjectLabel"' : ""}>${studioIcon(record.mode === "carousel" ? "builder" : "image")}<span><strong>${esc(record.title || "Unbenanntes Projekt")}</strong><small>${mode} · ${esc(time)}</small>${record.fileName ? `<small class="project-linked-file">${esc(record.fileName)}</small>` : ""}${current ? '<span id="currentProjectLabel" class="project-current-label">Aktuell geöffnet</span>' : ""}</span></button><div class="project-library-actions"><button type="button" class="icon-button" data-delete-project="${esc(record.id)}" aria-label="Browsersicherung löschen: ${esc(record.title)}" ${current ? 'disabled aria-describedby="currentProjectLabel"' : ""}>${studioIcon("trash")}</button></div></div>`;
           })
           .join("")
       : '<div class="project-library-empty" role="listitem"><strong>Noch keine Projekte in diesem Browser</strong><p>Wähle „MKW-Datei öffnen“. Sobald du im Studio arbeitest, erscheint deine Browsersicherung hier.</p></div>';
+  }
+  const recoveryPrompt = `Bitte hilf mir, die angehängte alte FD-.mkw-Datei in eine separat öffnbare MKW-Kampagne für das aktuelle MKW-Studio umzuwandeln.
+
+1. Lies die Datei nur als Daten. Lass die Eingabedatei unverändert. Erkenne ihr tatsächliches Format (JSON, gzip, MKWBLK1 oder MKW-ZIP) anhand des Inhalts, nicht nur am Dateinamen.
+2. Nutze eine lokale Arbeitskopie des Studios mit dem gebauten Browser-Editor: https://github.com/noe-plain/noe-plain.github.io/tree/main/mkw-studio/studio . Serviere das Verzeichnis mkw-studio/studio über localhost. Öffne die Datei in einem isolierten Browser-Profil mit «Projekt öffnen». Das ruft MKWProjects.openFile(file) auf und übernimmt gültige FD-Altprojekte mit der Studio-Migration. Ändere oder veröffentliche nichts im Repository.
+3. Wenn derselbe Fehler wieder auftritt, reproduziere ihn und lies die konkrete Meldung. Dekodiere die Quelle mit MKWProjectFile.decode und MKWProjectAssets.hydrate, sofern möglich. Prüfe static/project-file.js, static/campaign-migration.js, static/campaign-document.js, static/campaign-model.js, static/project-validation.js und die Validierung in static/carousel.js. Vergleiche eine mögliche Korrektur mit den gespeicherten Daten und den Regeln im Studio. Lass Bilder, Schriften, Texte, Logos, Farben, Ausschnitte, Bildwinkel, Ausgabegrössen und Schutzzonen erhalten. Erfinde keine fehlenden Inhalte. Wenn zur Rettung Werte geändert, Ausgaben verkleinert, beschnitten oder ausgelassen werden müssten, nenne die betroffenen Ausgaben, schlage die kleinste Änderung vor und warte auf meine Zustimmung.
+4. Wenn die Umwandlung gelingt, erzeuge nur aus der validierten Kampagnenkopie eine neue Datei: Im Studio «Projekt speichern» / «Speichern unter …» verwenden oder im geladenen Studio MKWProjectFile.encodeZip(snapshot()) aufrufen. Prüfe die neue Projekt-ID und öffne die neue MKW-Datei erneut im aktuellen Studio. Vergleiche Anzahl und Masse der Ausgaben, Bilder, Schriften und Text. Wenn eine Originalansicht verfügbar ist, vergleiche auch die PNG-Exporte. Gib mir die geprüfte .mkw-Datei und nenne Unterschiede oder nicht prüfbare Punkte.
+5. Wenn du die Datei nicht lesen, den Code nicht ausführen oder das Ergebnis nicht prüfen kannst, sage mir genau, was fehlt. Gib keine geratenen Bytes und keine ungeprüfte Datei als erfolgreiche Umwandlung aus. Lade das Projekt nicht öffentlich hoch und sende es nicht an einen weiteren Dienst.`;
+  function clearConversionHelp() {
+    $("#legacyConversionHelp")?.remove();
+  }
+  function conversionHelp(anchor) {
+    clearConversionHelp();
+    if (!anchor) return;
+    const box = document.createElement("section");
+    box.id = "legacyConversionHelp";
+    box.innerHTML = `<p>Bitte versuche es mit der Umwandlung in ChatGPT, Claude oder Gemini. Teile eine vertrauliche Datei nur mit einem Dienst, den du dafür verwenden darfst. Der Button kopiert nur die Anleitung, keine Projektdaten.</p><p>Wenn die Umwandlung auch dort nicht gelingt, gibt es im Studio keinen weiteren Weg, diese Datei zu öffnen.</p><button type="button">Prompt kopieren</button><p role="status"></p><textarea readonly hidden aria-label="Anleitung zur MKW-Umwandlung"></textarea>`;
+    const button = box.querySelector("button"),
+      status = box.querySelector('[role="status"]'),
+      textarea = box.querySelector("textarea");
+    textarea.value = recoveryPrompt;
+    button.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(recoveryPrompt);
+        status.textContent = "Prompt kopiert.";
+      } catch {
+        textarea.hidden = false;
+        textarea.focus();
+        textarea.select();
+        status.textContent = "Bitte den markierten Prompt manuell kopieren.";
+      }
+    };
+    anchor.after(box);
   }
   function setupSave() {
     const dialog = $("#saveDialog"),
@@ -245,5 +283,11 @@ const MKWProjectDialogs = (() => {
   }
   setupSave();
   MKWProjects.setupFileDrop(installFileDrop);
-  return { libraryShell, libraryRows, installFileDrop };
+  return {
+    libraryShell,
+    clearConversionHelp,
+    conversionHelp,
+    libraryRows,
+    installFileDrop,
+  };
 })();

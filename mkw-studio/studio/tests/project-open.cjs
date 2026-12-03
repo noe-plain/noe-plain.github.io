@@ -28,7 +28,7 @@ const { launch, artifact } = require("./browser.cjs");
     );
     await page.locator("#closeProjectLibrary").click();
     assert(await page.locator("#startDialog").isVisible());
-    await require("./browser.cjs").openLegacyFD(page, "Projekt Eins");
+    await require("./browser.cjs").startTestProject(page, "preview", "Projekt Eins");
     await require("./browser.cjs").waitForProjectReady(page);
     const writableHandles = await page.evaluate(async () => {
       const root = await navigator.storage.getDirectory(),
@@ -190,6 +190,7 @@ const { launch, artifact } = require("./browser.cjs");
         .textContent.includes("nicht geöffnet"),
     );
     assert.equal(await page.evaluate(() => p.projectId), first.id);
+    assert.equal(await page.getByRole("button", { name: "Prompt kopieren" }).count(), 0);
     // The same view can open a portable file via the fallback file input.
     const portable = await page.evaluate(() => {
       const q = snapshot();

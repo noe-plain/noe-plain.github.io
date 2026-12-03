@@ -164,6 +164,7 @@ const MKWProjects = (() => {
           fileHandle: links.get(target)?.handle,
           fileStamp: links.get(target)?.stamp,
           lossless: options.lossless,
+          preserveId: options.preserveId,
         },
       );
       versions.set(outcome.id, outcome.version);
@@ -230,6 +231,7 @@ const MKWProjects = (() => {
   }
   function beginOpen() {
     if (openingProject) return null;
+    MKWProjectDialogs.clearConversionHelp();
     openingProject = true;
     const wasBusy = busy;
     busy = true;
@@ -250,9 +252,75 @@ const MKWProjects = (() => {
       busy = success ? false : wasBusy;
     };
   }
+  function guardOpeningSource() {
+    const current = p,
+      currentId = p.projectId,
+      currentRevision = revision;
+    return () => {
+      if (
+        p !== current ||
+        p.projectId !== currentId ||
+        revision !== currentRevision
+      )
+        throw Error(
+          "Das bisherige Projekt hat sich geändert. Öffne die Datei erneut.",
+        );
+    };
+  }
+  async function prepareLegacyOpen(source, ensureCurrent) {
+    let fontsPrepared = false;
+    try {
+      ensureCurrent();
+      if (Array.isArray(source.boards) && source.boards.every(Boolean))
+        MKWCampaignDocument.checkBoards(source.boards, true);
+      await prepareProject(source);
+      ensureCurrent();
+      $("#projectOpeningDialog p").textContent =
+        "FD-Altprojekt wird als Kopie umgewandelt …";
+      fontsPrepared = true;
+      await loadFonts(source);
+      const copy = await MKWCampaignMigration.prepare(source, ensureCurrent);
+      await restore(copy, { beforeCommit: ensureCurrent });
+      return copy;
+    } catch (error) {
+      if (fontsPrepared) await loadFonts(p).catch(() => {});
+      const failure = Error(
+        "FD-Altprojekt konnte nicht umgewandelt werden. Das Original bleibt unverändert. " +
+          error.message,
+      );
+      failure.mkwConversion = true;
+      throw failure;
+    }
+  }
+  async function finishLegacyOpen(copy, preserveId = null) {
+    zipCache = undefined;
+    versions.set(copy.projectId, 0);
+    links.delete(copy.projectId);
+    revision = 1;
+    savedRevision = 0;
+    $("#startDialog").close();
+    $("#projectLibrary")?.close();
+    carouselUI.slide = null;
+    MKWCampaignUI.fit();
+    const message =
+      "FD-Altprojekt als neue Kopie geöffnet. Das Original bleibt unverändert.";
+    try {
+      await autosave({ writeFile: false, lossless: true, preserveId });
+      notice(message);
+      status(message);
+    } catch (error) {
+      notice(
+        message +
+          " Die Kopie konnte im Browser nicht gesichert werden. Bitte über «Projekt speichern» sichern: " +
+          error.message,
+        true,
+      );
+    }
+  }
   async function open(record) {
     const finishOpen = beginOpen();
     if (!finishOpen) return;
+    const ensureCurrent = guardOpeningSource();
     let success = false;
     const finishLoading = MKWUIControls.loading(
       $("#startDialog").open ? "#startStatus" : "#projectOpenStatus",
@@ -262,6 +330,12 @@ const MKWProjects = (() => {
       if (!record?.project)
         throw Error("Diese Browsersicherung ist nicht mehr vorhanden.");
       if (savedRevision < revision) await autosave();
+      if (MKWCampaignMigration.isLegacy(record.project)) {
+        const copy = await prepareLegacyOpen(record.project, ensureCurrent);
+        success = true;
+        await finishLegacyOpen(copy, record.id);
+        return;
+      }
       await restore(record.project);
       await attach(record);
       revision = savedRevision = 0;
@@ -287,6 +361,7 @@ const MKWProjects = (() => {
   async function openFile(file, handle = null) {
     const finishOpen = beginOpen();
     if (!finishOpen) return;
+    const ensureCurrent = guardOpeningSource();
     let success = false;
     const loadingTarget = $(
       $("#projectLibrary")?.open ? "#projectOpenStatus" : "#startStatus",
@@ -299,6 +374,13 @@ const MKWProjects = (() => {
       const document = MKWProjectAssets.hydrate(
         await MKWProjectFile.decode(file, { lazyImages: true }),
       );
+      if (MKWCampaignMigration.isLegacy(document)) {
+        if (savedRevision < revision) await autosave();
+        const copy = await prepareLegacyOpen(document, ensureCurrent);
+        success = true;
+        await finishLegacyOpen(copy);
+        return;
+      }
       validate(document);
       validateCarousel(document);
       if (savedRevision < revision) await autosave();
@@ -350,7 +432,12 @@ const MKWProjects = (() => {
         await openFile(await handle.getFile(), handle);
       } catch (error) {
         if (error.name !== "AbortError")
-          openError("Projekt konnte nicht geöffnet werden: " + error.message);
+          openError(
+            error.mkwConversion
+              ? error.message
+              : "Projekt konnte nicht geöffnet werden: " + error.message,
+            !!error.mkwConversion,
+          );
       }
     } else $("#projectFile").click();
   }
@@ -451,7 +538,7 @@ const MKWProjects = (() => {
       setSaveBusy(false);
     }
   }
-  function openError(message) {
+  function openError(message, migration = false) {
     const field = $("#projectLibrary")?.open
       ? $("#projectOpenStatus")
       : $("#startDialog").open
@@ -459,6 +546,8 @@ const MKWProjects = (() => {
         : null;
     if (field) MKWFields.notice(field, message, true);
     else notice(message, true);
+    if (migration)
+      MKWProjectDialogs.conversionHelp(field || $("#projectStorageNotice"));
   }
   function setupFileDrop(install) {
     install({
@@ -523,45 +612,14 @@ const MKWProjects = (() => {
         try {
           await open(MKWProjectStore.open(button.dataset.projectId));
         } catch (error) {
-          openError("Projekt konnte nicht geöffnet werden: " + error.message);
-        } finally {
-          finishLoading();
-          opening = false;
-        }
-      };
-    });
-    list.querySelectorAll("[data-convert-project]").forEach((button) => {
-      button.onclick = async () => {
-        if (opening) return;
-        const id = button.dataset.convertProject;
-        const accepted = await MKWFeedback.ask({
-          title: "FD-Kampagne umwandeln?",
-          message:
-            "Das ursprüngliche Projekt bleibt erhalten. Eine neue Kopie übernimmt die Titel in ein gemeinsames bearbeitbares Textfeld und erhält den bisherigen Verlauf.",
-          confirm: "Kopie umwandeln",
-          trigger: button,
-        });
-        if (
-          !accepted ||
-          opening ||
-          !dialog.open ||
-          generation !== libraryGeneration ||
-          !button.isConnected
-        )
-          return;
-        opening = true;
-        const finish = MKWUIControls.loading("#projectOpenStatus");
-        MKWFields.notice($("#projectOpenStatus"), "Projekt wird umgewandelt …");
-        try {
-          await open(MKWProjectStore.open(id));
-          await MKWCampaignUI.convert({ confirmed: true });
-        } catch (error) {
           openError(
-            "Umwandlung nicht abgeschlossen. Die ursprüngliche Kampagne bleibt erhalten: " +
-              error.message,
+            error.mkwConversion
+              ? error.message
+              : "Projekt konnte nicht geöffnet werden: " + error.message,
+            !!error.mkwConversion,
           );
         } finally {
-          finish();
+          finishLoading();
           opening = false;
         }
       };
@@ -645,7 +703,12 @@ const MKWProjects = (() => {
         try {
           await openFile(file);
         } catch (error) {
-          openError("Projekt konnte nicht geöffnet werden: " + error.message);
+          openError(
+            error.mkwConversion
+              ? error.message
+              : "Projekt konnte nicht geöffnet werden: " + error.message,
+            !!error.mkwConversion,
+          );
         }
       event.target.value = "";
     };

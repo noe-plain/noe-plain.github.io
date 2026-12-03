@@ -61,25 +61,28 @@ async function openLegacyFD(page, title, { code = "", formats } = {}) {
   fixture.meta.code = code;
   if (formats) fixture.formats = formats;
   fixture.projectId = require("node:crypto").randomUUID();
-  const start = page.locator("#startDialog");
-  await page
-    .locator((await start.isVisible()) ? "#startOpen" : "#open")
-    .click();
-  await page.locator("#projectLibraryList[aria-busy=false]").waitFor();
-  await page.locator("#projectFile").setInputFiles({
-    name: "FD-Altprojekt.mkw",
-    mimeType: "application/json",
-    buffer: Buffer.from(JSON.stringify(fixture)),
+  // Legacy rendering tests deliberately open an in-memory fixture. Public
+  // file and library opening use the current migration flow instead.
+  await page.locator("#startOpen:enabled").waitFor({ state: "attached" });
+  await page.evaluate(async (fixture) => {
+    await MKWProjects.startDocument(fixture);
+    document.querySelector("#startDialog").close();
+    document.querySelector("#projectLibrary")?.close();
+  }, fixture);
+  await waitForProjectReady(page);
+}
+async function reopenLegacyReference(page) {
+  await page.locator("#startOpen:enabled").waitFor({ state: "attached" });
+  await page.evaluate(async () => {
+    const record = await MKWProjectStore.last();
+    if (!record || !MKWCampaignMigration.isLegacy(record.project))
+      throw Error("The test needs a retained legacy reference.");
+    await restore(record.project);
+    await MKWProjects.attach(record);
+    revision = savedRevision = 0;
+    document.querySelector("#startDialog").close();
+    busy = false;
   });
-  await page.waitForFunction(
-    (id) =>
-      !busy &&
-      p.projectId === id &&
-      !p.campaign &&
-      !p.carousel &&
-      !document.querySelector("#projectOpeningDialog"),
-    fixture.projectId,
-  );
   await waitForProjectReady(page);
 }
 async function startTestProject(page, mode, title, { slides } = {}) {
@@ -316,6 +319,7 @@ module.exports = {
   waitForProjectReady,
   openLatestProject,
   openLegacyFD,
+  reopenLegacyReference,
   startTestProject,
   selectTextScope,
 };

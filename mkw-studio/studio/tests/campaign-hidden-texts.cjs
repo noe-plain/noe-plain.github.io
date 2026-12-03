@@ -94,7 +94,7 @@ const { launch, artifact, waitForProjectReady } = require("./browser.cjs");
         before.push(await hash((await encodedBoard(b, options)).blob));
       const id = p.projectId,
         source = snapshot();
-      await MKWCampaignUI.convert({ confirmed: true });
+      await MKWProjects.openFile(new File([JSON.stringify(snapshot())], "Altprojekt.mkw"));
       if (!p.campaign)
         throw Error(document.querySelector("#status").textContent);
       const after = [];

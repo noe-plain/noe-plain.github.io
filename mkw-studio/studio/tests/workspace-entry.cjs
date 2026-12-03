@@ -204,8 +204,9 @@ const {
     const projectId = await page.evaluate(() => p.projectId);
     await page.reload();
     await openLatestProject(page);
-    assert.equal(await page.evaluate(() => p.projectId), projectId);
+    assert(await page.evaluate((source) => p.campaign && p.projectId !== source, projectId));
     assert.equal(await page.evaluate(() => p.images.length), 2);
+    assert(await page.evaluate(async (source) => !(await MKWProjectStore.open(source)).project.campaign, projectId));
     console.log(
       "PASS novice start choice, template scope, keyboard property navigation, browser reopening and document isolation",
     );

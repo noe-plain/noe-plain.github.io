@@ -14,7 +14,7 @@
     />
     <link rel="stylesheet" href="../static/ui-theme.css?v=b86a421a3a48" />
     <link rel="stylesheet" href="hilfe.css?v=7e444a368083" />
-    <script src="hilfe.js?v=76d19656e3f4" defer></script>
+    <script src="hilfe.js?v=b10a5c4b4983" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#helpContent">Zum Inhalt springen</a>
@@ -849,27 +849,13 @@
           <h3>Alte Kampagne weiterverwenden</h3>
           <p>
             Alte MKW-Dateien und vorhandene Browsersicherungen öffnest du über
-            <strong>Projekt öffnen</strong>. Sie erscheinen weiterhin im
-            bisherigen Editor. Neue Projekte beginnen im aktuellen Editor. Im
-            Fenster <strong>Projekt öffnen</strong> findest du bei alten
-            Kampagnen unter dem Papierkorb den Button
-            <strong>In FD-Kampagnen umwandeln</strong>. Alternativ gibt es
-            dieselbe Aktion im Speicherdialog. Nach deiner Bestätigung erstellt
-            das Studio eine neue Projektkopie. Über-, Konzert- und Untertitel
-            werden in einem gemeinsamen Textfeld mit bisherigen Grössen und
-            Formatierungen zusammengeführt; der bisherige Textverlauf wird
-            übernommen. Das Copyright bleibt eine eigene bewegliche Ebene. Die
-            Originaldatei bleibt erhalten. Vergleiche das Ergebnis vor dem
-            Export. Bei nicht unterstützten Formaten oder Safezones nennt das
-            Studio die betroffenen Ausgaben vor der Umwandlung. Es verkleinert
-            oder überspringt nichts. Du kannst das Original im bisherigen Editor
-            weiterbearbeiten und als MKW speichern. Schutzzonen mit
-            Nachkommastellen werden exakt übernommen. Wird das Ausgangsprojekt
-            während der Bestätigung oder der Vorbereitung geändert oder
-            gewechselt, wird die Übernahme abgebrochen. Dein aktueller Stand
-            bleibt erhalten; starte die Umwandlung erneut. Der bisherige Editor
-            bleibt verfügbar, bis alle Altdatei-Fälle sicher übernommen werden
-            können.
+            <strong>Projekt öffnen</strong>. Das Studio wandelt das Altprojekt
+            automatisch um und öffnet die Kopie direkt in FD-Kampagnen.
+            Das Original bleibt unverändert. Über-, Konzert- und Untertitel
+            werden als gemeinsames bearbeitbares Textfeld übernommen. Copyright
+            bleibt eine eigene Ebene; Formate und Schutzzonen werden nicht
+            verkleinert. Wenn die Umwandlung scheitert, bleibt das bisherige
+            Projekt offen. <a href="#fd-umwandlung-hilfe">Hilfe zur Umwandlung</a>.
           </p>
           <h3>Ausgeblendete Texte aus einer Altdatei übernehmen</h3>
           <p>
@@ -884,7 +870,7 @@
             Ebenen und das Originalprojekt bleiben erhalten. Mit
             <strong>Rückgängig</strong> lässt sich das Einfügen zurücknehmen.
             Wenn eine ältere Kopie diesen Bereich nicht zeigt, öffne das
-            ursprüngliche Backup-Projekt und wandle es erneut um. Bei 500 Ebenen
+            ursprüngliche Altprojekt erneut. Bei 500 Ebenen
             muss zuerst eine Ebene entfernt werden. Kann eine alte Formatierung
             nicht übernommen werden, bleibt der gespeicherte Ausgangstext
             erhalten.
@@ -971,302 +957,18 @@
             brauchen oft unterschiedliche Textpositionen. Prüfe jedes Format
             einzeln, statt die Schrift einfach kleiner zu machen.
           </p>
-          <details class="wiki-reference" id="fd-backup-anleitung">
-            <summary>
-              Bisherige FD-Kampagnen (Backup): alte Textoptionen und Karten
-            </summary>
+          <details class="wiki-reference" id="fd-umwandlung-hilfe">
+            <summary>Wenn sich eine alte MKW-Datei nicht umwandeln lässt</summary>
+            <h3 id="mkw-umwandlungsfehler">Prompt kopieren</h3>
             <p>
-              Dieser Abschnitt gilt für alte FD-Projekte, die du über «Projekt
-              öffnen» im bisherigen Editor geöffnet hast. Im aktuellen FD-Modus
-              schreibst du Text über die ersten Kartenfelder oder direkt auf der
-              Fläche. Die folgenden festen Textarten und Optionen gehören zum
-              bisherigen Ablauf.
-              <a href="#fd-vorschau">Zur aktuellen FD-Anleitung</a>.
-            </p>
-            <h3>Weitere Bilder oder Formate hinzufügen</h3>
-            <p>
-              Jedes Foto hat eine eigene Reihe. Links steht seine Bildkarte,
-              rechts liegen die ausgewählten Formate. Über
-              <strong>Weitere Bilder hinzufügen</strong> am Ende der Reihen
-              ergänzt du Fotos. Über <strong>Format hinzufügen</strong> in einer
-              Bildkarte ergänzt du eine Zeichenfläche und kannst deren Grösse
-              und Schutzzonen einstellen.
-            </p>
-            <p>
-              In der Bildkarte findest du unter der Vorschau den Dateinamen und
-              die Bildinformationen. Über
-              <strong>Bild ersetzen</strong> tauschst du das Foto aus. Mit den
-              Pfeilen verschiebst du die Reihe nach oben oder unten; der
-              Papierkorb entfernt das Bild. Wenn du nur den Bildinhalt ändern
-              möchtest, verwende <strong>Bild ersetzen</strong>.
-            </p>
-            <p>
-              Unter <strong>Copyright</strong> trägst du die Bildbeschreibung
-              und den Namen ein. Öffne darunter <strong>Optionen</strong>, um
-              Texte, Winkel, Familienkonzert oder Sponsorenleiste auszuwählen.
-              Die farbigen Zeilen und Häkchen zeigen, was aktiv ist. Die Anzahl
-              steht bereits im geschlossenen Feld. Mit Tab erreichst du die
-              Optionen, mit der Leertaste öffnest du sie oder änderst ein
-              Kästchen, mit Escape schliesst du sie wieder. Die Karte selbst
-              bleibt immer geöffnet.
-            </p>
-            <h3>Was übernimmt das erste Bild für die anderen?</h3>
-            <p>
-              Die erste Bildkarte trägt den Hinweis
-              <strong>Textvorlage für weitere Bilder</strong>. Richte dort
-              zuerst die gemeinsamen Texte und Textoptionen ein. Weitere Bilder
-              folgen, solange du die betreffende Einstellung dort noch nicht
-              selbst angepasst hast.
-            </p>
-            <ul>
-              <li>
-                <strong>Gleicher Text, anderes Foto:</strong> Ändere den Text am
-                ersten Bild.
-              </li>
-              <li>
-                <strong>Abweichender Text für ein einzelnes Foto:</strong> Wähle
-                dieses Bild und ändere dort den Text. Mit
-                <strong>Text vom ersten Bild übernehmen</strong> kehrst du zur
-                Vorlage zurück.
-              </li>
-              <li>
-                <strong>Schriftgrösse:</strong> Eine Änderung am ersten Bild
-                wird auf andere Bilder mit demselben Text und demselben Format
-                übertragen. Das Quadrat verändert dadurch nicht die
-                Schriftgrösse deiner Story.
-              </li>
-              <li>
-                <strong>Winkel:</strong> Diesen aktivierst und bearbeitest du
-                immer für jedes Foto einzeln.
-              </li>
-            </ul>
-            <h3>Texte einblenden und schreiben</h3>
-            <ol>
-              <li>
-                Öffne in der Bildkarte <strong>Optionen</strong>. Aktiviere
-                unter Textoptionen die gewünschten Felder: Übertitel,
-                Konzerttitel und Untertitel.
-              </li>
-              <li>
-                Wähle das Werkzeug <strong>Text</strong> oder klicke direkt auf
-                einen vorhandenen Text. Bei einem noch leeren Textfeld wählst du
-                im Textmodus zuerst die Zeichenfläche aus.
-              </li>
-              <li>
-                Wähle rechts das gewünschte Textfeld und schreibe deinen Text.
-                Du kannst auch direkt auf der Zeichenfläche schreiben.
-              </li>
-              <li>
-                Passe bei Bedarf Schriftgrösse, Ausrichtung oder Farbe an.
-                <strong>Übertitel in Grossbuchstaben</strong> ist voreingestellt
-                und lässt sich ausschalten. Dein eingegebener Text bleibt dabei
-                erhalten.
-              </li>
-            </ol>
-            <h3 id="textstapel">Abstände zwischen den Titeln ändern</h3>
-            <ol>
-              <li>
-                Wähle das Textwerkzeug. Unter
-                <strong>Abstände im Textstapel</strong> stehen die Abstände
-                zwischen den sichtbaren Titeln.
-              </li>
-              <li>
-                Gib einen Wert in Pixeln ein oder ziehe den kleinen Zahlengriff
-                links zwischen den Titeln: nach oben für mehr Abstand, nach
-                unten für weniger. Ein Doppelklick auf den Griff öffnet die
-                Zahleneingabe.
-              </li>
-              <li>
-                Mit <strong>Standard</strong> stellst du den ursprünglichen
-                Abstand wieder her. Der gewohnte Verschiebegriff bewegt
-                weiterhin den gesamten Textblock.
-              </li>
-            </ol>
-            <p>
-              Am ersten Bild geänderte Abstände folgen auch andere Bilder mit
-              denselben beteiligten Texten. Bei späteren Bildern bleiben deine
-              Änderungen individuell. Das Copyright gehört nicht zum Textstapel.
-            </p>
-            <h3>Automatischer Ausschnitt beim Import</h3>
-            <p>
-              Bei FD-Kampagnen sucht das Tool beim Import nach Gesichtern. Es
-              setzt das deutlichste Gesicht horizontal in die Mitte und die
-              Augen auf das obere Drittel der gesamten Zeichenfläche. Falls
-              dafür ein freier Bildrand entstehen würde, wird die nächstmögliche
-              Position verwendet. Ohne erkanntes Gesicht hilft weiterhin die
-              Personenerkennung beim Ausschnitt. Du kannst das Ergebnis danach
-              selbst verändern.
-            </p>
-            <p>
-              Bei langsamer Verbindung oder aktiviertem Datensparmodus wird die
-              Erkennung übersprungen. Falls dein Browser die
-              Verbindungsgeschwindigkeit nicht meldet, etwa Firefox, wartet das
-              Tool höchstens 4,5 Sekunden auf den ersten Erkennungsversuch.
-              Danach werden die weiteren Bilder dieses Imports ohne Erkennung
-              vorbereitet. Der mittige Ausschnitt, die Formate und das MKW-Logo
-              stehen trotzdem bereit. Prüfe die Ausschnitte vor dem Export.
-              Deine Fotos bleiben auf deinem Computer.
-            </p>
-            <h3>Das Foto zuschneiden, ohne es zu verändern</h3>
-            <ol>
-              <li>
-                Klicke auf den Bildhintergrund oder wähle
-                <strong>Bildausschnitt</strong>.
-              </li>
-              <li>
-                Ziehe das Foto an die gewünschte Stelle und vergrössere es mit
-                den Eckgriffen. <strong>Fläche füllen</strong> verhindert freie
-                Ränder; <strong>Ganzes Bild</strong> zeigt das vollständige Foto
-                und kann dabei freie Flächen lassen.
-              </li>
-              <li>
-                Zum Spiegeln verwende <strong>Horizontal</strong> oder
-                <strong>Vertikal</strong>. Mit
-                <strong>Bildausschnitt zurücksetzen</strong> beginnst du erneut.
-              </li>
-            </ol>
-            <p>
-              Die Originaldatei bleibt erhalten. Ein roter Rand weist auf
-              unbedeckte Stellen hin, ein gelber auf eine möglicherweise zu
-              niedrige Auflösung. Diese Markierungen werden nicht exportiert.
-            </p>
-            <h3>Schutzzonen später ändern</h3>
-            <p>
-              Öffne an der gewünschten Zeichenfläche das Menü mit den drei
-              Punkten und wähle <strong>Format anpassen</strong>. Dort kannst du
-              die Schutzabstände oben, unten, links und rechts ändern. Die
-              Vorschau zeigt die verbleibende Fläche für Text und Logo. Beim
-              Einrichten sind links und rechts bei Standardformaten jeweils 100
-              px vorgesehen.
-            </p>
-            <h3>Das MKW-Logo oder ein eigenes Logo wählen</h3>
-            <ol>
-              <li>
-                Klicke auf das Logo oder wähle <strong>Logo</strong> in der
-                Werkzeugleiste.
-              </li>
-              <li>
-                Wähle das schwarze oder weisse MKW-Logo. Über
-                <strong>Logo hinzufügen</strong> kannst du ein eigenes Logo
-                laden.
-              </li>
-              <li>
-                Wenn alle Bilder dieselbe Auswahl erhalten sollen, klicke auf
-                <strong>Logo auf alle Bilder übertragen</strong>.
-              </li>
-            </ol>
-            <p>
-              Eigene Logos lassen sich über das Entfernen-Symbol wieder löschen.
-              Die beiden mitgelieferten MKW-Logos bleiben zur Auswahl verfügbar.
-            </p>
-            <h3>Copyright ergänzen</h3>
-            <p>
-              Schreibe in der Bildkarte ins Feld <strong>Copyright</strong>, zum
-              Beispiel „Probe im Stadthaus © Noé Plain“. Die Bildbeschreibung
-              darf vor dem ©-Zeichen stehen. Der Text erscheint gedreht am
-              rechten Bildrand; seine Länge verändert den Verlauf hinter den
-              Titeln nicht.
-            </p>
-            <h3>Familienkonzert gestalten</h3>
-            <ol>
-              <li>
-                Aktiviere unter <strong>Optionen → Familienkonzert</strong> das
-                Familienkonzert-Design.
-              </li>
-              <li>
-                Füge deine Illustration ein. Wähle unter
-                <strong>Bildausschnitt → Hintergrund</strong> die
-                Zeichenflächenfarbe.
-              </li>
-              <li>
-                Ergänze die Texte wie bei einem normalen Post. Die Titel
-                erhalten bunte Buchstaben mit einer Kontur. Über
-                <strong>Farbreihenfolge wechseln</strong> im Textwerkzeug
-                änderst du die Farbabfolge.
-              </li>
-            </ol>
-            <p>
-              Das Copyright bleibt schwarz oder weiss und erhält keine Kontur.
-            </p>
-            <h3>Einen Bildwinkel hinzufügen</h3>
-            <ol>
-              <li>
-                Aktiviere unter <strong>Optionen</strong> das Kästchen neben
-                <strong>Winkel</strong>. Wähle im danebenstehenden Menü Oben,
-                Links oder Unten.
-              </li>
-              <li>
-                Ziehe den sichtbaren Winkel an seine Position. Bei Oben und
-                Unten bleibt er waagrecht zentriert und bewegt sich nach oben
-                oder unten. Bei Links bleibt er senkrecht zentriert und bewegt
-                sich seitlich.
-              </li>
-              <li>
-                Ein <strong>Doppelklick</strong> öffnet den Bildinhalt: Ziehen
-                verschiebt das Foto im Winkel, die Eckgriffe verändern seine
-                Grösse. Mit Escape oder dem Button
-                <strong>Winkel</strong> rechts kehrst du zum Winkelrahmen
-                zurück.
-              </li>
-            </ol>
-            <p>
-              Der Winkel zeigt dasselbe Foto wie der Hintergrund mit einem
-              eigenen Ausschnitt. Du kannst ihn spiegeln sowie Schenkelbreite
-              und Schein ändern.
-              <strong>Winkel vollständig füllen</strong> behebt freie Stellen.
-              Neue Bilder starten ohne Winkel; weitere Formate desselben Bildes
-              übernehmen seine Aktivierung und Richtung.
-            </p>
-            <h3>Sponsorlogos einrichten und anzeigen</h3>
-            <ol>
-              <li>
-                Öffne <strong>Einstellungen → Sponsoren</strong>. Lege eine
-                Gruppe an, gib ihr einen Namen, zum Beispiel „Hauptpartnerin“,
-                und füge ihre Logos hinzu. Weitere Gruppen sind möglich.
-              </li>
-              <li>
-                Ziehe die Logos innerhalb einer Gruppe in die gewünschte
-                Reihenfolge oder in eine andere Gruppe.
-              </li>
-              <li>
-                Aktiviere in der Bildkarte unter
-                <strong>Optionen → Sponsorenleiste</strong> die Leiste.
-              </li>
-              <li>
-                Klicke auf den Balken oder wähle das Werkzeug
-                <strong>Sponsoren</strong>. Rechts wählst du die Gruppen,
-                Balkenfarbe und Mindesthöhe aus.
-              </li>
-              <li>
-                Prüfe das Ergebnis. Ein Klick auf ein Sponsorlogo öffnet dessen
-                Darstellung und manuelle Grössenanpassung.
-              </li>
-            </ol>
-            <p>
-              Im Hochformat liegt die Leiste unten, im Quadrat und Querformat
-              rechts gedreht. Als Ausgangspunkt sind 180 px Höhe bei 1080 px
-              Grundformat vorgesehen. Bei mehreren Gruppenzeilen kann mehr Platz
-              nötig sein. Das übrige Design erhält entsprechend weniger Fläche;
-              oberhalb einer unteren Sponsorleiste bleiben mindestens 100 px
-              Schutzabstand.
-            </p>
-            <p>
-              <strong>Automatisch</strong> ist die empfohlene Logodarstellung.
-              Sie verwendet auf hellen Balken Multiplizieren und auf dunklen
-              Negativ multiplizieren (Screen). Die Logogrössen und Abstände
-              bleiben beim Farbwechsel gleich. Vorhandene Graustufen bleiben
-              erhalten. Falls ein älteres Logo noch einen rechteckigen
-              Hintergrund zeigt, klicke es an und verwende
-              <strong>Hintergrund prüfen &amp; entfernen</strong>. Mit
-              <strong>Originalfarben</strong> zeigst du die unveränderten
-              Farben.
-            </p>
-            <p>
-              Die Sponsorgruppen in den Einstellungen sind deine Vorlagen.
-              Löschen dort entfernt die Vorlage, nicht bereits im Projekt
-              verwendete Logos. Zum Entfernen einer Gruppe aus einem Bild
-              verwende den Sponsorbereich dieses Bildes. Ausblenden behält die
-              Gruppe für später.
+              Lies zuerst die Fehlermeldung. Das Studio verändert die
+              Originaldatei nicht. Für weitere Hilfe kannst du die Anleitung
+              über <strong>Prompt kopieren</strong> übernehmen und in
+              ChatGPT, Claude oder Gemini einfügen, sofern du die Datei mit
+              diesem Dienst teilen darfst. Wenn die Umwandlung auch dort
+              nicht gelingt, gibt es im Studio keinen weiteren Weg, diese Datei
+              zu öffnen. Vergleiche eine erstellte Kopie vor dem Export mit
+              deiner bisherigen Ausgabe.
             </p>
           </details>
         </section>
@@ -3089,10 +2791,8 @@
             Fotos, Winkelbilder und Logos sind als eingebettete
             <strong>Smartobjekte</strong> enthalten. Das sind austauschbare
             Bildinhalte. Der Beschnitt liegt bei Fotos und Winkeln als separate
-            Maske darüber. Eigene Photoshop-Zeichenflächen für die Formate
-            betreffen den bisherigen FD-Backup-Export; im aktuellen FD-Modus
-            wird der Designer-Exportweg mit zusammenhängender Gestaltung und
-            Slices verwendet. Der genaue Ebenenaufbau hängt vom Element und
+            Maske darüber. In FD-Kampagnen werden die Ausgabeformate als Slices
+            in einer zusammenhängenden Gestaltung exportiert. Der genaue Ebenenaufbau hängt vom Element und
             seinen Effekten ab.
           </p>
           <ol>
@@ -3424,9 +3124,6 @@
                   Farbwahl &amp; Verlaufspunkte
                 </option>
                 <option value="shortcuts-spiel">Bézier-Lernspiel</option>
-                <option value="shortcuts-backup">
-                  FD-Backup · bisheriger Editor
-                </option>
               </select></label
             ><button type="button" id="shortcutReset">
               Filter zurücksetzen
@@ -4666,56 +4363,6 @@
                 </li>
               </ul>
             </div>
-            <div
-              class="shortcut-group"
-              id="shortcuts-backup"
-              data-shortcut-group
-            >
-              <h3>FD-Backup · bisheriger Editor</h3>
-              <ul class="shortcut-list">
-                <li class="shortcut-entry">
-                  <span class="shortcut-keys"><kbd>H / V</kbd></span>
-                  <div>
-                    <strong>Hand umschalten / Hand verlassen</strong>
-                    <p>Im Backup-Editor ausserhalb von Eingabefeldern.</p>
-                  </div>
-                </li>
-                <li class="shortcut-entry">
-                  <span class="shortcut-keys"
-                    ><kbd>Leertaste</kbd> + <kbd>Ziehen</kbd></span
-                  >
-                  <div>
-                    <strong>Arbeitsfläche verschieben</strong>
-                    <p>Leertaste halten.</p>
-                  </div>
-                </li>
-                <li class="shortcut-entry">
-                  <span class="shortcut-keys"
-                    ><kbd>Pfeil hoch / runter · Shift</kbd></span
-                  >
-                  <div>
-                    <strong>Titelabstand verändern</strong>
-                    <p>Am Textstapel-Abstandsgriff: 1 px, mit Shift 10 px.</p>
-                  </div>
-                </li>
-                <li class="shortcut-entry">
-                  <span class="shortcut-keys"
-                    ><kbd>Pos1 / Ende / Enter</kbd></span
-                  >
-                  <div>
-                    <strong>Minimal-/Maximalabstand / Text bearbeiten</strong>
-                    <p>Am fokussierten Textstapel-Abstandsgriff.</p>
-                  </div>
-                </li>
-                <li class="shortcut-entry">
-                  <span class="shortcut-keys"><kbd>Escape</kbd></span>
-                  <div>
-                    <strong>Abstandsziehen abbrechen</strong>
-                    <p>Während des Ziehens im alten Textstapel.</p>
-                  </div>
-                </li>
-              </ul>
-            </div>
           </div>
           <p>
             Bei Tastaturen mit anderer Belegung können Sonderzeichen wie [ und ]
@@ -4800,9 +4447,7 @@
           <p>
             <strong>Nicht vollständig abgedeckt:</strong> Das Foto lässt eine
             freie Stelle. Wähle im aktuellen FD-Modus und im Designer
-            <strong>Rahmen füllen</strong> und prüfe den Ausschnitt. Im
-            bisherigen FD-Backup heisst die Aktion
-            <strong>Fläche füllen</strong>.
+            <strong>Rahmen füllen</strong> und prüfe den Ausschnitt.
             <strong>Niedrige Auflösung:</strong> Das Foto wird stark
             vergrössert. Verwende wenn möglich eine grössere Datei oder
             verringere die Vergrösserung des Bildinhalts. Warnränder und

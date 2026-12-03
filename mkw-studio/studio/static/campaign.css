@@ -292,3 +292,8 @@
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
 }
+
+.campaign-empty:not(.carousel-mode)
+  :is(.dock, #toolsSidebar, .footer-view-controls, #footerZoom) {
+  display: none;
+}
