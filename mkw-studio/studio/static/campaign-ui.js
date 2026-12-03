@@ -60,10 +60,12 @@ const MKWCampaignUI = (() => {
         future = [];
       }
       changed(full);
+      return true;
     } catch (error) {
       p = before;
       render();
       status("Änderung nicht übernommen: " + error.message);
+      return false;
     }
   }
   function decorate(o, project = p, board) {
@@ -444,6 +446,51 @@ const MKWCampaignUI = (() => {
     }
     return false;
   }
+  async function transferLogo(o, trigger) {
+    if (!active() || !carouselSelected().includes(o)) return;
+    const plan = MKWCampaignModel.logoTransferPlan(p, o.id);
+    if (!plan) return;
+    if (!plan.changes.length) {
+      status("Keine übertragbaren Logoänderungen.");
+      return;
+    }
+    const project = p,
+      start = revision;
+    const yes = await MKWFeedback.ask({
+      title: "Logo auf alle Ausgaben übertragen?",
+      message: [
+        `Ändert ${plan.changes.length} ${plan.changes.length === 1 ? "vorhandenes Logo" : "vorhandene Logos"}: Logoauswahl, Sichtbarkeit, Position, Grösse und Drehung proportional zur Formatbreite. Effekte und andere Ebenen bleiben unverändert.`,
+        plan.skipped
+          ? plan.skipped === 1
+            ? "1 gesperrtes Logo bleibt unverändert."
+            : `${plan.skipped} gesperrte Logos bleiben unverändert.`
+          : "",
+        plan.missing
+          ? plan.missing === 1
+            ? "1 Ausgabe ohne Logo bleibt unverändert."
+            : `${plan.missing} Ausgaben ohne Logo bleiben unverändert.`
+          : "",
+        "Rückgängig stellt die bisherigen Logos wieder her.",
+      ]
+        .filter(Boolean)
+        .join(" "),
+      confirm: "Übertragen",
+      trigger,
+    });
+    if (
+      !yes ||
+      p !== project ||
+      revision !== start ||
+      !carouselSelected().includes(o)
+    )
+      return;
+    if (change(() => MKWCampaignModel.applyLogoTransfer(p, plan))) {
+      status(
+        `Logo auf ${plan.changes.length} ${plan.changes.length === 1 ? "weitere Ausgabe" : "weitere Ausgaben"} übertragen.`,
+      );
+      $("#campaignTransferLogo")?.focus({ preventScroll: true });
+    }
+  }
   function scopePanel(host, items) {
     if (!active() || !items.length) return;
     const o = items[0],
@@ -813,6 +860,7 @@ const MKWCampaignUI = (() => {
     mount,
     panel,
     scopePanel,
+    transferLogo,
     textChoice,
     decorate,
     paintDecorations,

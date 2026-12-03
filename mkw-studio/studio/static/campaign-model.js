@@ -326,7 +326,104 @@
     }
     return false;
   }
-  const api = Object.freeze({ valid, reconcile, reset, values, key, formats });
+  // Legacy "Logo auf alle Bilder übertragen": use the slide width as the
+  // reference, not the global montage position or the aspect ratio.
+  const logoKeys = ["source", "visible", "x", "y", "w", "h", "angle"];
+  function logoTransferPlan(q, sourceId) {
+    if (!q.campaign || !q.carousel) return null;
+    const c = q.carousel,
+      pages = new Map(c.artboards.map((a) => [a.id, a])),
+      primary = new Map(),
+      lockedFolders = new Set(
+        (c.folders || []).filter((f) => f.locked).map((f) => f.id),
+      ),
+      locked = (o) => o.locked || lockedFolders.has(o.folderId);
+    for (const o of c.objects)
+      if (
+        o.type === "logo" &&
+        o.campaignRole === "logo" &&
+        !o.campaignLocal &&
+        pages.has(o.pageId) &&
+        !primary.has(o.pageId)
+      )
+        primary.set(o.pageId, o);
+    const source = [...primary.values()].find((o) => o.id === sourceId);
+    if (!source || locked(source)) return null;
+    const frame = pages.get(source.pageId),
+      changes = [];
+    let skipped = 0;
+    for (const [page, o] of primary) {
+      if (o === source) continue;
+      if (locked(o)) {
+        skipped++;
+        continue;
+      }
+      const a = pages.get(page),
+        factor = a.w / frame.w,
+        patch = {
+          source: source.source,
+          visible: source.visible !== false,
+          x: a.x + (source.x - frame.x) * factor,
+          y: a.y + (source.y - frame.y) * factor,
+          w: source.w * factor,
+          h: source.h * factor,
+          angle: source.angle || 0,
+        };
+      if (logoKeys.some((k) => !same(o[k], patch[k])))
+        changes.push({ id: o.id, patch });
+    }
+    return { changes, skipped, missing: pages.size - primary.size };
+  }
+  function applyLogoTransfer(q, plan) {
+    if (!plan?.changes.length) return false;
+    const objects = new Map(q.carousel.objects.map((o) => [o.id, o])),
+      frames = new Map(q.carousel.artboards.map((a) => [a.id, a])),
+      changed = new Set(plan.changes.map((entry) => entry.id));
+    for (const { id, patch } of plan.changes)
+      Object.assign(objects.get(id), patch);
+
+    // This is an explicit cross-format operation, not a normal master edit.
+    // Record the new per-property relation so reconciliation cannot overwrite
+    // a skipped (locked) follower, or mark matching copied values independent.
+    for (const link of q.campaign.links) {
+      const source = objects.get(link.source);
+      const sourceChanged = changed.has(link.source);
+      if (!sourceChanged && !link.targets.some((t) => changed.has(t.id)))
+        continue;
+      const master = values(source, frames.get(source.pageId));
+      for (const t of link.targets) {
+        const o = objects.get(t.id);
+        if (!o || (!sourceChanged && !changed.has(t.id))) continue;
+        const local = values(o, frames.get(o.pageId)),
+          overrides = new Set(t.overrides);
+        for (const k of logoKeys) {
+          // A target that did not participate retains all prior overrides.
+          // Add protection only against an actual changed master value.
+          if (!changed.has(t.id)) {
+            if (!same(master[k], link.last[k]) && !same(local[k], master[k]))
+              overrides.add(k);
+            continue;
+          }
+          if (same(local[k], master[k])) overrides.delete(k);
+          else overrides.add(k);
+          if (k in local) t.last[k] = copy(local[k]);
+          else delete t.last[k];
+        }
+        t.overrides = [...overrides];
+      }
+    }
+    return true;
+  }
+  const api = Object.freeze({
+    valid,
+    reconcile,
+    reset,
+    values,
+    key,
+    formats,
+    logoTransferPlan,
+    applyLogoTransfer,
+  });
   if (typeof module !== "undefined") module.exports = api;
   else root.MKWCampaignModel = api;
 })(globalThis);

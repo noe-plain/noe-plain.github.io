@@ -286,3 +286,130 @@ test("legacy conversion preserves intentionally absent layers in existing output
     ),
   );
 });
+
+test("explicit logo transfer scales slide-local geometry across formats, preserves locks and local layers", () => {
+  const q = fixture(),
+    c = q.carousel;
+  for (const a of c.artboards.filter((a) => a.id === "b" || a.id === "d"))
+    a.w = 540;
+  const logo = (page, source, extra = {}) => {
+    const a = c.artboards.find((a) => a.id === page);
+    return {
+      id: "logo-" + page,
+      pageId: page,
+      campaignRole: "logo",
+      type: "logo",
+      x: a.x + 80,
+      y: a.y + 100,
+      w: 300,
+      h: 90,
+      angle: 0,
+      visible: true,
+      source,
+      opacity: 0.8,
+      ...extra,
+    };
+  };
+  c.objects.push(
+    logo("a", "custom", {
+      x: 1120,
+      y: 200,
+      w: 360,
+      h: 108,
+      angle: 12,
+      visible: false,
+    }),
+    logo("b", "black"),
+  );
+  m.reconcile(q, id);
+  const a = c.objects.find((o) => o.id === "logo-a"),
+    b = c.objects.find((o) => o.id === "logo-b"),
+    follower = c.objects.find((o) => o.type === "logo" && o.pageId === "d");
+  // Put the b follower in a locked folder. Changing its master must not
+  // update its geometry, visibility, source, or other existing properties.
+  follower.folderId = "folder";
+  c.folders = [{ id: "folder", locked: true }];
+  const extra = {
+    ...logo("b", "white"),
+    id: "extra-logo",
+    campaignLocal: true,
+  };
+  c.objects.push(extra);
+  m.reconcile(q, id);
+  const lockedBefore = structuredClone(follower),
+    extraBefore = structuredClone(extra),
+    sourceBefore = structuredClone(a),
+    unrelated = structuredClone(c.objects.filter((o) => o.type !== "logo"));
+  const plan = m.logoTransferPlan(q, a.id);
+  assert.equal(plan.skipped, 1);
+  assert.deepEqual(
+    plan.changes.map((entry) => entry.id),
+    [b.id],
+  );
+  assert(m.applyLogoTransfer(q, plan));
+  m.reconcile(q, id);
+  assert.deepEqual(
+    [b.x, b.y, b.w, b.h, b.source, b.visible, b.angle, b.opacity],
+    [2360, 100, 180, 54, "custom", false, 12, 0.8],
+  );
+  assert.deepEqual(follower, lockedBefore);
+  assert.deepEqual(extra, extraBefore);
+  assert.deepEqual(a, sourceBefore);
+  assert.deepEqual(
+    c.objects.filter((o) => o.type !== "logo"),
+    unrelated,
+  );
+  assert(m.valid(q));
+  assert.equal(m.logoTransferPlan(q, a.id).changes.length, 0);
+  assert.equal(m.logoTransferPlan(q, follower.id), null);
+  assert.equal(m.logoTransferPlan(q, extra.id), null);
+  const saved = JSON.parse(JSON.stringify(q));
+  m.reconcile(saved, id);
+  assert.deepEqual(saved, q);
+});
+
+test("explicit logo transfer keeps missing logos missing and restores matching format links", () => {
+  const q = fixture(),
+    c = q.carousel;
+  const a = c.artboards[0];
+  const source = {
+    id: "logo",
+    type: "logo",
+    campaignRole: "logo",
+    pageId: a.id,
+    x: a.x + 100,
+    y: a.y + 90,
+    w: 300,
+    h: 100,
+    angle: 0,
+    visible: true,
+    source: "white",
+  };
+  c.objects.push(source);
+  m.reconcile(q, id);
+  const follower = c.objects.find(
+    (o) => o.type === "logo" && o.id !== source.id,
+  );
+  follower.source = "black";
+  follower.visible = false;
+  follower.y += 20;
+  follower.opacity = 0.5;
+  m.reconcile(q, id);
+  const plan = m.logoTransferPlan(q, source.id);
+  assert.equal(plan.missing, 2);
+  assert.equal(plan.changes.length, 1);
+  m.applyLogoTransfer(q, plan);
+  m.reconcile(q, id);
+  assert.equal(follower.source, "white");
+  assert.equal(follower.visible, true);
+  assert.equal(follower.y, 2390);
+  assert.equal(follower.opacity, 0.5);
+  const target = q.campaign.links.find((l) => l.source === source.id)
+    .targets[0];
+  assert.deepEqual(target.overrides, ["opacity"]);
+  source.source = "black";
+  m.reconcile(q, id);
+  assert.equal(follower.source, "black");
+  assert.equal(c.objects.filter((o) => o.type === "logo").length, 2);
+  assert(m.valid(q));
+});

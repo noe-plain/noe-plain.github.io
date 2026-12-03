@@ -194,7 +194,10 @@ function carouselPanel() {
            ["black", "Schwarz"],
            ...p.logos.map((l) => [l.id, l.name]),
          ]) +
-           '<button id="carouselLogoReplace" class="carousel-place-image">Logo ersetzen …</button>',
+           '<button id="carouselLogoReplace" class="carousel-place-image">Logo ersetzen …</button>' +
+           (p.campaign && MKWCampaignModel.logoTransferPlan(p, o.id)
+             ? '<button id="campaignTransferLogo">Logo auf alle Ausgaben übertragen …</button>'
+             : ""),
        )
      : ""
  }
@@ -464,6 +467,9 @@ function carouselPanel() {
       };
     if ($("#carouselLogoReplace"))
       $("#carouselLogoReplace").onclick = () => carouselReplaceLogo(o);
+    if ($("#campaignTransferLogo"))
+      $("#campaignTransferLogo").onclick = (event) =>
+        MKWCampaignUI.transferLogo(o, event.currentTarget);
     if (carouselObjectLocked(o))
       panel
         .querySelectorAll("button:not(#carouselDuplicate)")

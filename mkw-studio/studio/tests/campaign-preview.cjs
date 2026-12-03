@@ -207,6 +207,113 @@ const {
       text: true,
       background: true,
     });
+    // Legacy bulk logo workflow: the explicit action reaches all formats,
+    // keeps locked logos and unrelated layers intact, and is one undo step.
+    const logoSource = await page.evaluate((top) => {
+      const source = p.carousel.objects.find(
+        (o) => o.pageId === top && o.campaignRole === "logo",
+      );
+      const otherGroup = [...MKWCampaignModel.formats(p).values()].find(
+        (group) => group.length > 1 && group[0].id !== top,
+      );
+      const protectedLogo = p.carousel.objects.find(
+        (o) => o.pageId === otherGroup[1].id && o.campaignRole === "logo",
+      );
+      // Local lock of a follower must survive changes to its other-format master.
+      protectedLogo.locked = true;
+      changed(false);
+      carouselSlideSelect(p.carousel.artboards.findIndex((a) => a.id === top));
+      carouselSelect([source.id]);
+      return { id: source.id, protectedId: protectedLogo.id };
+    }, top);
+    const logoState = () =>
+      page.evaluate(
+        ({ id, protectedId }) => ({
+          objects: JSON.parse(JSON.stringify(p.carousel.objects)),
+          campaign: JSON.parse(JSON.stringify(p.campaign)),
+          plan: MKWCampaignModel.logoTransferPlan(p, id),
+          protected: p.carousel.objects.find((o) => o.id === protectedId),
+          history: history.length,
+          revision,
+        }),
+        logoSource,
+      );
+    const initialLogos = await logoState();
+    assert(initialLogos.plan.changes.length > 0);
+    assert.equal(initialLogos.plan.skipped, 1);
+    const transfer = page.locator("#campaignTransferLogo");
+    await transfer.click();
+    await page.locator("#studioFeedbackDialog").waitFor();
+    assert.match(
+      await page.locator("#studioFeedbackMessage").innerText(),
+      /1 gesperrtes Logo/,
+    );
+    await page.keyboard.press("Escape");
+    assert.deepEqual(await logoState(), initialLogos);
+    await transfer.press("Enter");
+    await page.locator("[data-feedback-confirm]").click();
+    await page.locator("#studioFeedbackDialog").waitFor({ state: "detached" });
+    const transferred = await logoState();
+    assert.equal(transferred.history, Math.min(initialLogos.history + 1, 30));
+    assert.equal(transferred.plan.changes.length, 0);
+    assert.deepEqual(transferred.protected, initialLogos.protected);
+    for (const o of initialLogos.objects) {
+      const patch = initialLogos.plan.changes.find(
+        (entry) => entry.id === o.id,
+      )?.patch;
+      assert.deepEqual(
+        transferred.objects.find((item) => item.id === o.id),
+        { ...o, ...patch },
+      );
+    }
+    await transfer.click();
+    assert.deepEqual(await logoState(), transferred);
+    assert(
+      await page.evaluate(async () => {
+        const q = MKWProjectAssets.hydrate(
+          await MKWProjectFile.decode(await MKWProjectFile.encode(snapshot())),
+        );
+        validate(q);
+        validateCarousel(q);
+        return q.carousel.objects.every((o) => {
+          const actual = p.carousel.objects.find((item) => item.id === o.id);
+          return [
+            "source",
+            "x",
+            "y",
+            "w",
+            "h",
+            "visible",
+            "angle",
+            "locked",
+          ].every((key) => actual[key] === o[key]);
+        });
+      }),
+    );
+    await page.screenshot({
+      path: artifact("campaign-logo-transfer-light.png"),
+    });
+    await page.setViewportSize({ width: 1133, height: 820 });
+    await page.evaluate(() => studioSetTheme("dark"));
+    await transfer.scrollIntoViewIfNeeded();
+    assert(await transfer.isVisible());
+    await page.screenshot({
+      path: artifact("campaign-logo-transfer-dark.png"),
+    });
+    await page.setViewportSize({ width: 1500, height: 1000 });
+    await page.evaluate(() => studioSetTheme("light"));
+    await page.locator("#undo").click();
+    assert.deepEqual((await logoState()).objects, initialLogos.objects);
+    await page.locator("#redo").click();
+    assert.deepEqual((await logoState()).objects, transferred.objects);
+    await page.locator("#undo").click();
+    await page.evaluate(({ protectedId }) => {
+      p.carousel.objects.find((o) => o.id === protectedId).locked = false;
+      changed(false);
+    }, logoSource);
+    console.log(
+      "PASS explicit all-format logo transfer, cancel, locked follower, no-op, MKW and undo/redo",
+    );
     // First gradient follows the format; later gradients/additional pictures remain local.
     await page.evaluate(() => {
       const a = p.carousel.artboards[0];
