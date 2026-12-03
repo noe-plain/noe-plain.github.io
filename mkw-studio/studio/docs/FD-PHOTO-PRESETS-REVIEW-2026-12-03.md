@@ -22,3 +22,8 @@ Die lokalen Prüfungen verwenden synthetische Bilddateien und die vorhandene alt
 ## Prüfungen
 
 257 Modell-/Dateitests, Format/Build und gezielte lokale Chromium-Suiten mit Bild-, Winkel-, MKW-, PNG/PDF/PSD- und Vorschau-Regressionsfällen. In der normalen FD-Kampagne wurden zusätzlich Bild und Winkel mit Tastatur sowie Undo/Redo geprüft. Keine alten Bedienkomponenten entfernt. Die Produktionsfreigabe wird anhand der tatsächlichen Ergebnisse nachgetragen.
+
+
+## Freigabe
+
+Code-Endstand `c4a3704` veröffentlicht. Sechs gezielte Chromium-Suiten lokal, vollständiger Chromium/Firefox/Windows-Prüflauf und Pages erfolgreich. HTML, JS und CSS bytegleich. Zwei weitere Live-Prüfungen der neuen Aktionen in beiden Modi und der betroffenen Bild-/Exportwege bestanden. [GitHub-Prüflauf](https://github.com/noe-plain/noe-plain.github.io/actions/runs/47065242412) · [GitHub Pages](https://github.com/noe-plain/noe-plain.github.io/actions/runs/47067976871)
