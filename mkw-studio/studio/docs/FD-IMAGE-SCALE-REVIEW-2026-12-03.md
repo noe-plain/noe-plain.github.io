@@ -19,6 +19,6 @@ Analytische Persona-Prüfung, keine Nutzerstudie. Keine vertrauliche Originaldat
 
 ## Prüfstand
 
-Formatierung, Build, 260 Modell-/Pakettests bestanden. Reale Chromium- und Firefox-Testfälle `campaign-preview` und `carousel-photo-effects` prüfen beide Editor-Modi sowie Bildwinkel, Vorschau und vorhandene gemeinsame Dateiwege. Der endgültige GitHub-/Live-Nachweis wird erst nach tatsächlichem Erfolg ergänzt.
+Formatierung, Build, 260 Modell-/Pakettests bestanden. Reale Chromium- und Firefox-Testfälle `campaign-preview` und `carousel-photo-effects` prüfen beide Editor-Modi sowie Bildwinkel, Vorschau und vorhandene gemeinsame Dateiwege. Der Zwischenlauf 47078203503 bestand Firefox und Windows; Chromium meldete zwei historische Erwartungen, dass kein numerisches Bildgrössenfeld sichtbar sein soll. Der PSD-/Darstellungsfall verlangt nun ausdrücklich genau ein Feld mit 100 % bei Bild und Bildwinkel; die unveränderte Prüfung der Spiegelungsbuttons und Exporte bleibt bestehen. Der endgültige GitHub-/Live-Nachweis wird erst nach tatsächlichem Erfolg ergänzt.
 
 B02 ist weiterhin nicht vollständig abgenommen. Nächster konkreter Schritt: Abgleich der Verwaltung eigener Projektlogos und anderer verbliebener Altbedienungen; dann Kompatibilitätsoberfläche und nachweislich ungenutzte Dateien entfernen. Alte Dateien, PSD und sonstige gemeinsame Bearbeitungs-/Exportfunktionen bleiben erhalten.

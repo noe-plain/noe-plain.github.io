@@ -67,11 +67,11 @@ const assert = require("node:assert/strict");
     });
     const imageId = await page.evaluate(() => carouselSelection);
     assert.equal(
-      await page
-        .locator("[data-prop=scale],[data-prop=flipX],[data-prop=flipY]")
-        .count(),
+      await page.locator("[data-prop=flipX],[data-prop=flipY]").count(),
       0,
     );
+    assert.equal(await page.locator("[data-prop=scale]").count(), 1);
+    assert.equal(await page.locator("[data-prop=scale]").inputValue(), "100");
     await page.locator("[data-flip=flipX]").click();
     assert.equal(await page.evaluate(() => carouselSelected()[0].flipX), -1);
     assert.equal(
@@ -143,7 +143,8 @@ const assert = require("node:assert/strict");
       });
     });
     assert.equal(await page.locator("[data-flip]").count(), 2);
-    assert.equal(await page.locator("[data-prop=scale]").count(), 0);
+    assert.equal(await page.locator("[data-prop=scale]").count(), 1);
+    assert.equal(await page.locator("[data-prop=scale]").inputValue(), "100");
     await page.locator("[data-flip=flipX]").click();
     assert.equal(await page.evaluate(() => carouselSelected()[0].flipX), -1);
     await page.evaluate(() => {
@@ -260,7 +261,9 @@ const assert = require("node:assert/strict");
     await page.locator("#toolsToggle").click();
     await page.locator("#save").click();
     assert(await page.locator("#savePSD").isVisible());
-    await page.locator(".save-project-details").evaluate(el => el.open = true);
+    await page
+      .locator(".save-project-details")
+      .evaluate((el) => (el.open = true));
     await page.locator("#projectName").fill("Benannt beim Speichern");
     await page.locator("#projectCode").fill("NEU");
     assert((await page.locator("#saveName").inputValue()).includes("NEU"));
@@ -292,7 +295,11 @@ const assert = require("node:assert/strict");
         artboards: data.artboards || null,
         texts: layers
           .filter((l) => l.text)
-          .map((l) => ({ text: l.text.text, size: l.text.style.fontSize, sizes: l.text.styleRuns?.map(r=>r.style.fontSize) || [] })),
+          .map((l) => ({
+            text: l.text.text,
+            size: l.text.style.fontSize,
+            sizes: l.text.styleRuns?.map((r) => r.style.fontSize) || [],
+          })),
         hidden: layers.find((l) => l.name === "Versteckt").hidden,
         top: data.children.at(-1).name,
         multiply: layers.find((l) => l.name === "Kontrast").blendMode,
@@ -315,9 +322,18 @@ const assert = require("node:assert/strict");
     assert.equal(psd.hidden, true);
     assert.equal(psd.multiply, "multiply");
     assert(Math.abs(psd.opacity - 0.39) < 0.004);
-    assert(psd.texts.some((t) => t.text.includes("TITEL") && (t.size === 80 || t.sizes.includes(80))));
     assert(
-      psd.texts.some((t) => t.text.includes("Untertitel") && (t.size === 40 || t.sizes.includes(40))),
+      psd.texts.some(
+        (t) =>
+          t.text.includes("TITEL") && (t.size === 80 || t.sizes.includes(80)),
+      ),
+    );
+    assert(
+      psd.texts.some(
+        (t) =>
+          t.text.includes("Untertitel") &&
+          (t.size === 40 || t.sizes.includes(40)),
+      ),
     );
     assert.equal(psd.difference, 0);
     await page.locator("#save").click();
