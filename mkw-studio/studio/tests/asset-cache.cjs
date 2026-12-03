@@ -67,7 +67,7 @@ const assert = require("node:assert/strict"),
       JSON.stringify(MKWProjectAssets.compact(p)),
     );
     await page.reload();
-    await require("./browser.cjs").openLatestProject(page);
+    await require("./browser.cjs").reopenLegacyReference(page);
     await page.waitForFunction(
       () =>
         !busy &&

@@ -28,7 +28,7 @@ const { launch, artifact } = require("./browser.cjs");
     );
     await page.locator("#closeProjectLibrary").click();
     assert(await page.locator("#startDialog").isVisible());
-    await require("./browser.cjs").openLegacyFD(page, "Projekt Eins");
+    await require("./browser.cjs").startTestProject(page, "preview", "Projekt Eins");
     await require("./browser.cjs").waitForProjectReady(page);
     const writableHandles = await page.evaluate(async () => {
       const root = await navigator.storage.getDirectory(),

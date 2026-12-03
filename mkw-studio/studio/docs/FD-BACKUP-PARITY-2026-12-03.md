@@ -1,6 +1,6 @@
 # B02 · Abgleich der Altbedienung
 
-Dieser Abgleich vergleicht die alte FD-Oberfläche aus `studio.js`, `post-inspector.js`, `post-safezone.js` und `post-angle.js` mit dem gemeinsamen Editor. Er ist kein Entscheid, den kompatiblen Editor abzuschalten.
+Dieser Abgleich vergleicht die alte FD-Oberfläche aus `studio.js`, `post-inspector.js`, `post-safezone.js` und `post-angle.js` mit dem gemeinsamen Editor. Er dokumentiert auch den Übergang vom alten Editor zur automatischen Umwandlung.
 
 | Bedienweg im Alt-Editor | Entsprechung im gemeinsamen Editor | Status |
 | --- | --- | --- |
@@ -33,3 +33,18 @@ Firefox zeigte beim Verschieben eine Differenz von rund 0,0000000000003 px. Beim
 - **QA:** Positionen, Bildausschnitte, Schriften, Sperren, unberührte Nachbarausgaben, PNG-Abmessungen und MKW-Rundlauf sind Gegenstand eigener Tests.
 
 Altdatei-Abnahme deckt die bereitgestellten Repository-Fixtures sowie synthetische Sonderfälle für Bruchteilschutzzonen, Familie, unsichtbare Texte und unabhängige Winkel ab. Diese ergänzen, ersetzen aber nicht die repräsentative Abnahme an echten Nutzungsdateien. Weiterhin gemeinsame Module für Dateiformat, Medien, Typografie, Export und Migration erhalten.
+
+
+## Ablösung des alten FD-Arbeitswegs
+
+Die Abnahme anhand der auf dem ausgelieferten Stand getesteten Altdateien wurde akzeptiert. Zusätzliche Originaldateien wurden nicht geprüft. Der öffentliche Datei-, Ablage- und Bibliotheksweg öffnet nur die automatisch umgewandelte Kopie, nicht den alten Editor. Eine Datei wird dabei nicht aktualisiert oder verknüpft. Eine Quelle, die nur im Browser vorhanden ist, wird beim Anlegen der Kopie vor der unmittelbaren Verdrängung geschützt. Die normale Projektaufbewahrung gilt danach weiter.
+
+| Perspektive | Kontrolle |
+| --- | --- |
+| Neu im Studio | «Projekt öffnen» genügt. Der neue Editor zeigt an, dass eine Kopie geöffnet wurde. |
+| Erfahrene Gestaltung | Formate und PNG-Darstellung werden geprüft; die Kopie bleibt als MKW erneut öffnungs- und bearbeitbar. |
+| UX/UI | Kein zweiter Umwandlungsbefehl, keine alte Anleitung oder alten Tastenkürzel; Designer und aktuelle FD-Kampagnen bleiben die zwei regulären Modi. |
+| Barrierefreiheit | Datei-/Bibliotheksbedienung per Tastatur, Fehler und Kopierbestätigung als Status; bei blockierter Zwischenablage bleibt der Text manuell kopierbar. |
+| QA | Projektwechsel oder Änderungen während der Vorbereitung brechen sicher ab; ungültige Ausgaben werden benannt, und Originaldaten werden nicht an den Prompt oder andere Dienste übertragen. |
+
+Die alten Projektleser und die für Altdateitreue gemeinsam genutzte Zeichenlogik bleiben erhalten. Die Browserregression nutzt ausserdem die bisherige Darstellung intern als Vergleich, nicht als öffentlichen Rückfallmodus.

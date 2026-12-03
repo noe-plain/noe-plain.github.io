@@ -159,7 +159,7 @@ const { launch } = require("./browser.cjs");
       `Repeated fixed-size edits grew the MKW archive from ${size} to ${finalSize} bytes.`,
     );
     await page.reload();
-    await require("./browser.cjs").openLatestProject(page);
+    await require("./browser.cjs").reopenLegacyReference(page);
     await page.waitForFunction(() => !busy && p.images.length === 50);
     const afterReload = await page.evaluate(async () => {
       p.meta.subtitle = "Nach Neustart";

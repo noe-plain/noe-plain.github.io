@@ -467,8 +467,6 @@ function carouselRender() {
   carouselEndText();
   document.body.classList.toggle("carousel-mode", carouselActive());
   document.body.classList.toggle("campaign-preview", !!p.campaign);
-  if ($("#campaignConvert"))
-    $("#campaignConvert").hidden = !!p.carousel || !!p.campaign;
   $("#carouselEditor")?.remove();
   window.MKWWorkspaceScroll?.sync();
   $(".carousel-statusbar")?.remove();

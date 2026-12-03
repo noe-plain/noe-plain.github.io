@@ -384,7 +384,59 @@ const MKWCampaignMigration = (() => {
     );
     ctx.restore();
   }
+  const isLegacy = (document) => !document.carousel && !document.campaign;
+  async function prepare(source, ensureCurrent = () => {}) {
+    const { checkBoards, newState, append, rowFor } = MKWCampaignDocument;
+    checkBoards(source.boards, true);
+    if (source.images.length && !source.boards.length)
+      throw Error("Die Datei enthält Bilder, aber keine zugehörigen Ausgaben.");
+    const q = {
+      ...source,
+      projectId: uid(),
+      campaign: newState(),
+      images: source.images.map((im) => ({ ...im })),
+      logos: source.logos.map((logo) =>
+        logo.purpose === "sponsor"
+          ? { ...logo }
+          : { ...logo, projectLogo: true },
+      ),
+      fonts: source.fonts.map((font) => ({ ...font })),
+      boards: [],
+      carousel: undefined,
+      meta: {
+        ...source.meta,
+        title: (source.meta.title || "Kampagne") + " · Kopie",
+      },
+    };
+    // Use the project fonts during layout, not whichever project was open before.
+    for (const im of source.images) {
+      ensureCurrent();
+      const boards = source.boards
+        .filter((b) => b.imageId === im.id)
+        .map(clone);
+      await append(q, im, boards, { legacy: true });
+      for (const b of boards) {
+        ensureCurrent();
+        const frame = q.carousel.artboards.find((a) => a.id === b.campaignPage);
+        add(q, b, frame);
+        if (b.angle?.enabled) {
+          const row = rowFor(frame.id, q);
+          row.angle = true;
+          row.direction = b.angle.direction;
+        }
+      }
+    }
+    MKWCampaignModel.reconcile(q, uid, undefined, {
+      preserveMissingRoles: true,
+    });
+    validate(q);
+    validateCarousel(q);
+    ensureCurrent();
+    return q;
+  }
   return Object.freeze({
+    isLegacy,
+    prepare,
     add,
     titles,
     hiddenTexts,

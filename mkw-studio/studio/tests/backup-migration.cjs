@@ -64,7 +64,7 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
         logoVisible: b.elements.logo.visible,
       };
     });
-    await page.evaluate(() => MKWCampaignUI.convert({ confirmed: true }));
+    await page.evaluate(() => MKWProjects.openFile(new File([JSON.stringify(snapshot())], "Altprojekt.mkw")));
     const result = await page.evaluate(async (before) => {
       if (!p.campaign)
         throw Error("Conversion failed: " + $("#status").textContent);

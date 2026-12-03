@@ -70,7 +70,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
       ).blob();
       const input = new File([gzip], "Altdatei.mkw"),
         fileHash = await hash(input);
-      await MKWProjects.openFile(input);
+      await MKWProjects.startDocument(MKWProjectAssets.hydrate(await MKWProjectFile.decode(input)));
       const originalId = p.projectId,
         original = snapshot(),
         safe = p.boards.map((b) => clone(b.safe)),
@@ -78,7 +78,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
       const before = [];
       for (const b of p.boards)
         before.push(await hash((await encodedBoard(b, png)).blob));
-      await MKWCampaignUI.convert({ confirmed: true });
+      await MKWProjects.openFile(input);
       if (!p.campaign)
         throw Error(document.querySelector("#status").textContent);
       const frameSafe = p.carousel.artboards.map((a) =>
@@ -155,6 +155,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
             delete p.images[0].captureDate;
             delete p.images[0].captureDay;
             await MKWProjects.autosave({ writeFile: false });
+            const pendingFile = new File([JSON.stringify(snapshot())], "Altprojekt.mkw");
             window.nativeImage = image;
             window.nativeRestore = restore;
             window.loadingCandidate = false;
@@ -183,9 +184,10 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
               }
               return nativeImage(src);
             };
-            window.conversionPending = MKWCampaignUI.convert({
-              confirmed: true,
-            });
+            window.conversionPending = MKWProjects.openFile(pendingFile).then(
+              () => "",
+              (error) => error.message,
+            );
           },
           { phase },
         );
@@ -203,7 +205,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
         }, mutation);
         const after = await page.evaluate(async () => {
           releaseImage();
-          await conversionPending;
+          const message = await conversionPending;
           image = nativeImage;
           restore = nativeRestore;
           return {
@@ -211,7 +213,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
             count: (await MKWProjectStore.list()).length,
             campaign: !!p.campaign,
             busy,
-            message: document.querySelector("#status").textContent,
+            message,
           };
         });
         assert.equal(
@@ -225,7 +227,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
         assert.equal(after.count, expected.count);
         assert.equal(after.campaign, false);
         assert.equal(after.busy, false);
-        assert.match(after.message, /Vorbereitung geändert/);
+        assert.match(after.message, /bisherige Projekt hat sich geändert/);
         aborted.push({ phase, mutation });
       }
     assert.deepEqual(downloads, []);

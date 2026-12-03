@@ -1014,111 +1014,6 @@ const MKWCampaignUI = (() => {
       ctx.restore();
     }
   }
-  async function convert({ confirmed = false } = {}) {
-    if (busy || p.carousel || p.campaign) return;
-    const source = p,
-      sourceRevision = revision,
-      sourceId = p.projectId;
-    const current = () =>
-      p === source && revision === sourceRevision && p.projectId === sourceId;
-    const ensureCurrent = () => {
-      if (!current())
-        throw Error(
-          "Das Ausgangsprojekt wurde während der Vorbereitung geändert oder gewechselt. Bitte die Umwandlung erneut starten.",
-        );
-    };
-    try {
-      if (!source.boards.length)
-        throw Error("Füge zuerst ein Bild mit mindestens einer Ausgabe hinzu.");
-      MKWCampaignDocument.checkBoards(source.boards, true);
-    } catch (error) {
-      status("Umwandlung nicht möglich: " + error.message, "warning");
-      return;
-    }
-    const accepted =
-      confirmed ||
-      (await MKWFeedback.ask({
-        title: "FD-Kampagne umwandeln?",
-        message:
-          "Das ursprüngliche Projekt bleibt erhalten. Die Kopie übernimmt die Ausgabeformate in Originalgrösse sowie die bisherigen Schriftgrössen und den Verlauf. Bitte das Ergebnis vor dem Export vergleichen.",
-        confirm: "Kopie umwandeln",
-      }));
-    if (!accepted) return;
-    if (!current() || busy) {
-      status(
-        "Die Umwandlung wurde verworfen, weil das Projekt inzwischen gewechselt oder geändert wurde. Bitte erneut starten.",
-      );
-      return;
-    }
-    const original = snapshot(),
-      q = {
-        ...original,
-        projectId: uid(),
-        campaign: newState(),
-        images: original.images.map((im) => ({ ...im })),
-        logos: original.logos.map((logo) =>
-          logo.purpose === "sponsor"
-            ? { ...logo }
-            : { ...logo, projectLogo: true },
-        ),
-        fonts: original.fonts.map((font) => ({ ...font })),
-        boards: [],
-        carousel: undefined,
-      };
-    q.meta.title = (q.meta.title || "Kampagne") + " · Kopie";
-    busy = true;
-    status("Kampagne wird umgewandelt …");
-    const finishLoading = MKWUIControls.loading("#status");
-    try {
-      for (const im of original.images) {
-        const boards = original.boards
-          .filter((b) => b.imageId === im.id)
-          .map((b) => clone(b));
-        await append(q, im, boards, { legacy: true });
-        for (const b of boards) {
-          ensureCurrent();
-          const a = q.carousel.artboards.find((a) => a.id === b.campaignPage);
-          MKWCampaignMigration.add(q, b, a);
-          if (b.angle?.enabled) {
-            const row = rowFor(a.id, q);
-            row.angle = true;
-            row.direction = b.angle.direction;
-          }
-        }
-      }
-      MKWCampaignModel.reconcile(q, uid, undefined, {
-        preserveMissingRoles: true,
-      });
-      validate(q);
-      validateCarousel(q);
-      ensureCurrent();
-      await MKWProjects.autosave({ writeFile: false });
-      ensureCurrent();
-      carouselUI.slide = 0;
-      await MKWProjects.startDocument(q, { beforeCommit: ensureCurrent });
-      if ($("#saveDialog").open) $("#saveDialog").close();
-      fit();
-      status(
-        "FD-Kampagne umgewandelt. Das ursprüngliche Projekt bleibt erhalten. Bitte das Ergebnis vor dem Export vergleichen.",
-      );
-    } catch (e) {
-      status(
-        "Umwandlung nicht abgeschlossen. Das ursprüngliche Projekt bleibt erhalten: " +
-          e.message,
-        "error",
-      );
-    } finally {
-      if (p === source || p === q) busy = false;
-      finishLoading();
-    }
-  }
-  function install() {
-    const convertButton = document.createElement("button");
-    convertButton.id = "campaignConvert";
-    convertButton.textContent = "In den neuen FD-Ablauf umwandeln";
-    convertButton.onclick = convert;
-    $("#saveDialog .save-alternatives").append(convertButton);
-  }
   return {
     releaseCards,
     active,
@@ -1135,7 +1030,5 @@ const MKWCampaignUI = (() => {
     textChoice,
     decorate,
     paintDecorations,
-    install,
-    convert,
   };
 })();

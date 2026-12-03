@@ -37,7 +37,9 @@ async function openExample(page, file) {
     };
     project.images = [image];
     project.boards = [basicBoard(image, 480, 640)];
-    await MKWProjects.startDocument(project);
+    Object.assign(project.boards[0].elements.title, { text: "Test", visible: true });
+    const modern = await MKWCampaignMigration.prepare(project);
+    await MKWProjects.startDocument(modern);
     document.querySelector("#startDialog").close();
   });
   await waitForProjectReady(page);

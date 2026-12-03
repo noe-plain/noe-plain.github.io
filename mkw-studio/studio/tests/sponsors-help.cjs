@@ -978,7 +978,7 @@ const { launch, artifact } = require("./browser.cjs");
       await autosave();
     });
     await page.reload();
-    await require("./browser.cjs").openLatestProject(page);
+    await require("./browser.cjs").reopenLegacyReference(page);
     await page.waitForFunction(
       () =>
         !busy || $("#startStatus").textContent.includes("Projekt konnte nicht"),

@@ -45,22 +45,13 @@ const { launch, artifact, waitForProjectReady } = require("./browser.cjs");
         .locator("#startCampaignPreview")
         .evaluate((el) => el === document.activeElement),
     );
-    await page.locator("#startOpen").focus();
-    await page.keyboard.press("Enter");
-    await page.locator("#projectLibraryList[aria-busy=false]").waitFor();
-    await page.locator("#projectFile").setInputFiles(fixture);
-    await page.waitForFunction(
-      () =>
-        !busy &&
-        p.meta.title === "Alte Konzertgestaltung" &&
-        !document.querySelector("#projectOpeningDialog"),
-    );
-    await waitForProjectReady(page);
-    assert(
-      await page.evaluate(
-        () => !p.campaign && !p.carousel && p.boards.length === 2,
-      ),
-    );
+    // Capture the legacy artwork with the reference renderer and add its
+    // read-only source to the test browser library, without a public old mode.
+    await page.evaluate(async (data) => {
+      const source = MKWProjectAssets.hydrate(await MKWProjectFile.decode(new Blob([Uint8Array.from(data)])));
+      await MKWProjects.startDocument(source);
+      document.querySelector("#startDialog").close();
+    }, Array.from(bytes));
     const capture = () =>
       page.evaluate(async () => {
         const settings = {
@@ -88,26 +79,19 @@ const { launch, artifact, waitForProjectReady } = require("./browser.cjs");
         }
         return result;
       });
-    const original = await page.evaluate(() => ({
-      id: p.projectId,
-      boards: structuredClone(p.boards),
-      images: structuredClone(p.images),
-    }));
+    const original = await page.evaluate(async () => {
+      const old = (await MKWProjectStore.open(p.projectId)).project;
+      return { id: old.projectId, boards: old.boards, images: old.images };
+    });
     const before = await capture();
     await page.locator("#open").click();
     await page.locator("#projectLibraryList[aria-busy=false]").waitFor();
-    const convert = page.locator(`[data-convert-project="${original.id}"]`);
-    assert(await convert.isVisible());
-    await convert.focus();
-    await page.keyboard.press("Enter");
-    await page.getByRole("button", { name: "Kopie umwandeln" }).waitFor();
-    await page.keyboard.press("Escape");
-    assert(await convert.evaluate((el) => el === document.activeElement));
-    assert.equal(await page.evaluate(() => p.projectId), original.id);
-    await convert.click();
-    await page.getByRole("button", { name: "Kopie umwandeln" }).click();
+    assert.equal(await page.locator("[data-convert-project], #campaignConvert").count(), 0);
+    const oldRow = page.locator(`[data-project-id="${original.id}"]`);
+    assert.match(await oldRow.innerText(), /wird beim Öffnen umgewandelt/);
+    await oldRow.press("Enter");
     await page.waitForFunction(
-      () => !busy && !!p.campaign && p.projectId !== undefined,
+      () => !busy && !!p.campaign && !document.querySelector("#projectOpeningDialog"),
       {},
       { timeout: 30000 },
     );
@@ -122,6 +106,54 @@ const { launch, artifact, waitForProjectReady } = require("./browser.cjs");
       return { id: old.projectId, boards: old.boards, images: old.images };
     }, original.id);
     assert.deepEqual(originalPreserved, original);
+    assert.equal(await page.evaluate(() => !!MKWProjects.fileLink()), false);
+    await page.locator("#open").click();
+    await page.locator("#projectLibraryList[aria-busy=false]").waitFor();
+    const beforeFileOpen = await page.evaluate(() => p.projectId);
+    await page.locator("#projectFile").setInputFiles(fixture);
+    await page.waitForFunction((id) => !busy && p.campaign && p.projectId !== id, beforeFileOpen);
+    assert.match(await page.evaluate(() => p.meta.title), /Alte Konzertgestaltung · Kopie/);
+    assert.deepEqual(await capture(), before, "File picker migrates directly into equivalent campaign artwork");
+    assert.equal(await page.evaluate(() => !!MKWProjects.fileLink()), false);
+    const oldSnapshot = await page.evaluate(() => JSON.stringify({ p, history, future }));
+    await page.locator("#open").click();
+    await page.locator("#projectLibraryList[aria-busy=false]").waitFor();
+    const invalid = await page.evaluate(async (id) => {
+      const bad = (await MKWProjectStore.open(id)).project;
+      bad.projectId = uid();
+      bad.boards[0].safe = { top: bad.boards[0].h, bottom: 1, left: 0, right: 0 };
+      return JSON.stringify(bad);
+    }, original.id);
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+        writeText: async (text) => { window.lastRecoveryPrompt = text; },
+      } });
+    });
+    await page.locator("#projectFile").setInputFiles({
+      name: "Nicht-umwandelbar.mkw", mimeType: "application/json",
+      buffer: Buffer.from(invalid),
+    });
+    await page.getByRole("button", { name: "Prompt kopieren" }).waitFor();
+    assert.match(await page.locator("#projectOpenStatus").innerText(), /nicht umgewandelt.*Original bleibt unverändert/);
+    assert.match(await page.locator("#legacyConversionHelp").innerText(), /ChatGPT, Claude oder Gemini/);
+    assert.match(await page.locator("#legacyConversionHelp").innerText(), /keinen weiteren Weg/);
+    await page.getByRole("button", { name: "Prompt kopieren" }).press("Enter");
+    const copied = await page.evaluate(() => lastRecoveryPrompt);
+    assert.match(copied, /project-file\.js.*campaign-migration\.js/);
+    assert.match(copied, /MKWProjects\.openFile\(file\)/);
+    assert.match(copied, /MKWProjectFile\.encodeZip\(snapshot\(\)\)/);
+    assert.match(copied, /warte auf meine Zustimmung/);
+    await page.screenshot({ path: artifact("backup-retirement-failsafe.png") });
+    assert.match(await page.locator("#legacyConversionHelp [role=status]").innerText(), /kopiert/);
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = async () => { throw Error("Clipboard denied"); };
+    });
+    await page.getByRole("button", { name: "Prompt kopieren" }).press("Enter");
+    const manualPrompt = page.getByRole("textbox", { name: "Anleitung zur MKW-Umwandlung" });
+    assert(await manualPrompt.isVisible());
+    assert.match(await manualPrompt.inputValue(), /Lass die Eingabedatei unverändert/);
+    assert.equal(await page.evaluate(() => JSON.stringify({ p, history, future })), oldSnapshot);
+    await page.locator("#closeProjectLibrary").click();
     await page.screenshot({
       path: artifact("backup-retirement-converted.png"),
     });
@@ -134,6 +166,7 @@ const { launch, artifact, waitForProjectReady } = require("./browser.cjs");
     );
     await page.locator("#open").click();
     await page.locator("#projectLibraryList[aria-busy=false]").waitFor();
+    const beforeZip = await page.evaluate(() => p.projectId);
     await page
       .locator("#projectFile")
       .setInputFiles({
@@ -142,8 +175,8 @@ const { launch, artifact, waitForProjectReady } = require("./browser.cjs");
         buffer: Buffer.from(zip),
       });
     await page.waitForFunction(
-      () =>
-        !busy && p.campaign && !document.querySelector("#projectOpeningDialog"),
+      (id) => !busy && p.campaign && p.projectId !== id && !document.querySelector("#projectOpeningDialog"),
+      beforeZip,
     );
     assert.deepEqual(
       await capture(),
@@ -166,9 +199,16 @@ const { launch, artifact, waitForProjectReady } = require("./browser.cjs");
     await page.locator("#createProject").click();
     await waitForProjectReady(page);
     assert(await page.evaluate(() => !!p.campaign && !p.images.length));
+    await page.locator("#open").click();
+    await page.locator("#projectLibraryList[aria-busy=false]").waitFor();
+    await page.locator("#projectFile").setInputFiles(path.join(__dirname, "fixtures", "fd-legacy-empty.mkw"));
+    await page.waitForFunction(() => !busy && p.campaign && p.meta.title.endsWith(" · Kopie"));
+    assert(await page.locator("#empty").isVisible());
+    assert(!await page.locator(".dock").isVisible(), "Empty legacy files never show the old toolbar");
+    assert.equal(await page.locator("#campaignConvert").count(), 0);
     assert.deepEqual(errors, []);
     console.log(
-      "PASS two new-project modes, keyboard and cancellation, genuine old gzip file, library conversion, identical PNG pixels, original untouched, ZIP reopening and current FD creation",
+      "PASS two current modes, automatic legacy file/library conversion, original and PNG intact, clipboard recovery without project changes, ZIP reopening",
     );
   } finally {
     await browser.close();

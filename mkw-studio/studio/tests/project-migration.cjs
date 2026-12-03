@@ -57,11 +57,12 @@ const assert = require("node:assert/strict");
     await page.waitForFunction(() => !busy);
     assert.equal(
       await page.evaluate(() => p.meta.title),
-      "Alte Browsersicherung",
+      "Alte Browsersicherung · Kopie",
     );
+    assert(await page.evaluate(() => !!p.campaign));
     assert.equal(
       await page.evaluate(async () => (await MKWProjectStore.list()).length),
-      1,
+      2,
     );
     // Real separate assets: removal releases one blob and retains assets owned by another project.
     const gc = await page.evaluate(async () => {
@@ -85,8 +86,6 @@ const assert = require("node:assert/strict");
       a.boards = a.images.map((im) => basicBoard(im));
       b.images = [a.images[0]];
       b.boards = [basicBoard(b.images[0])];
-      const first = await MKWProjectStore.save(a);
-      await MKWProjectStore.save(b);
       const count = () =>
         new Promise((resolve, reject) => {
           const request = indexedDB.open("mkw-studio:/", 2);
@@ -101,19 +100,23 @@ const assert = require("node:assert/strict");
           };
           request.onerror = () => reject(request.error);
         });
+      const baseline = await count();
+      const first = await MKWProjectStore.save(a);
+      await MKWProjectStore.save(b);
       const before = await count();
       a.boards = [];
       a.images = [];
       await MKWProjectStore.save(a, first.version);
       return {
+        baseline,
         before,
         after: await count(),
         retained: (await MKWProjectStore.open(b.projectId)).project.images
           .length,
       };
     });
-    assert.equal(gc.before, 2);
-    assert.equal(gc.after, 1);
+    assert.equal(gc.before, gc.baseline + 2);
+    assert.equal(gc.after, gc.baseline + 1);
     assert.equal(gc.retained, 1);
     let downloads = 0;
     page.on("download", () => downloads++);

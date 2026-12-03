@@ -91,7 +91,9 @@ async function openMkw(page, file) {
       ];
       q.boards[0].elements.title.text = "Erste Seite";
       q.boards[1].elements.title.text = "Zweite Seite";
-      await MKWProjects.startDocument(q);
+      const project = await MKWCampaignMigration.prepare(q);
+      project.meta.title = title;
+      await MKWProjects.startDocument(project);
       document.querySelector("#startDialog").close();
     }, title);
     await waitForProjectReady(page);
@@ -138,7 +140,7 @@ async function openMkw(page, file) {
       before,
     );
 
-    await page.locator("#export").click();
+    await page.locator("#carouselExport").click();
     await page.locator("[data-export-format=png]").click();
     await page.locator("#exportNames input").last().uncheck();
     const imageZip = page.waitForEvent("download").catch(async (error) => {
@@ -221,7 +223,7 @@ async function openMkw(page, file) {
           `Text revision missing in case ${index}`,
         );
         assert.equal(state.boards, boards);
-        assert.equal(state.designer, designer);
+        assert.equal(state.designer, true);
         assert.equal(state.linked, false);
 
         // Check recovery from a committed browser backup of an imported ZIP.
