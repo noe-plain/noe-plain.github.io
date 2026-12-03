@@ -269,19 +269,14 @@ const { launch, artifact, waitForProjectReady } = require("./browser.cjs");
     assert.equal(await page.locator("#studioTooltip").innerText(), "Bild ersetzen");
     await card.locator("[data-card-close]").click();
     await page.setViewportSize({ width: 1100, height: 900 });
+    // Audit the final dark palette with the supported reduced-motion preference,
+    // not intermediate transition colours or unresolved animations in hidden UI.
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.evaluate(() => studioSetTheme("dark"));
-    // Audit the final dark palette, not intermediate transition colours.
-    await page.evaluate(async () => {
-      await new Promise((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(resolve)),
-      );
-      await Promise.all(
-        document
-          .getAnimations()
-          .filter((animation) => animation instanceof CSSTransition)
-          .map((animation) => animation.finished.catch(() => {})),
-      );
-    });
+    await page.waitForFunction(() =>
+      document.documentElement.dataset.theme === "dark" &&
+      matchMedia("(prefers-reduced-motion: reduce)").matches,
+    );
     await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
     const violations = await page.evaluate(async () =>
       (await axe.run("#carouselSidebar")).violations
