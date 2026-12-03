@@ -218,6 +218,8 @@ Nachweis und Grenzen stehen unter **D29** und in [REVIEW-2026-11-18.md](REVIEW-2
 
 **3. Dezember – B02 Schritt 3, Projektlogos auf Prüfzweig:** Eigene Projektlogos hinzufügen, erneut auswählen und bestätigt entfernen. Auch nicht platzierte Projektlogos bleiben in der MKW-Datei. Gesperrte Logo-Verwendungen verhindern die Entfernung; andere Logos bleiben unverändert. 262 Modell-/Dateitests, Build, Formatprüfung und vier gezielte Chromium-Suiten lokal bestanden. Keine Live-Freigabe. [Prüfbericht mit fünf Perspektiven](FD-PROJECT-LOGOS-REVIEW-2026-12-03.md). Als Nächstes: übrige exklusive Altbedienungen und Abhängigkeiten abgleichen, Kompatibilitätsabnahme durchführen, erst danach den FD-Backup-Modus bereinigen.
 
+**3. Dezember – B02 Schritt 3, einzelne Ausgaben auf Prüfzweig:** Reihenfolge und Entfernen einzelner FD-Ausgaben im gemeinsamen Editor ergänzt. Tests schützen übrige Ausgaben und lokale Formatverknüpfungen, letzte und gesperrte Ausgaben sowie Rückgängig und den MKW-Rundlauf. [Altbedienungs-Abgleich und offene Grenzen](FD-BACKUP-PARITY-2026-12-03.md). Freies Überformatieren, identische Duplikate und die breitere reale Altprojekt-Abnahme bleiben zu klären; Backup bleibt erhalten.
+
 Diese Reihenfolge folgt den fünf aktuellen Personas: weniger Modusverwirrung, erhaltene Altgestaltung, keine zusätzlichen Umwege, unveränderte Tastatur-/Fokuswege und belegte statt nur angenommene Codebereinigung. Weitere Gradienten-, Format- und Sponsorenwünsche bleiben in ihrer bestehenden Reihenfolge.
 
 **Abhängigkeit:** B01 fertig und geprüft; der bestehende GitHub-Auftrag setzt diese Reihenfolge ausdrücklich fest.

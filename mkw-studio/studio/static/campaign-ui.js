@@ -442,6 +442,20 @@ const MKWCampaignUI = (() => {
       const a = c.artboards[carouselUI.slide ?? 0] || c.artboards[0];
       host.innerHTML = `<h3>FD-Kampagnen</h3><p>Gestalte das oberste Sujet je Auflösung. Sujets mit gleicher Breite und Höhe übernehmen sein Design. Bei den weiteren Bildern kannst du einzelne Eigenschaften anpassen.</p><button id="campaignImport">Bilder hinzufügen</button>${a ? `<p>${esc(a.name)} · ${a.w} × ${a.h} px</p>` : ""}`;
       host.querySelector("#campaignImport").onclick = () => $("#files").click();
+      const row = a && rowFor(a.id);
+      if (row) {
+        const index = row.pages.indexOf(a.id);
+        const section = document.createElement("section");
+        section.className = "carousel-property-section";
+        section.innerHTML = `<h4>Ausgabe verwalten</h4><div class="carousel-fields"><button id="campaignOutputLeft" type="button"${index === 0 ? " disabled" : ""}>Nach links</button><button id="campaignOutputRight" type="button"${index === row.pages.length - 1 ? " disabled" : ""}>Nach rechts</button></div><button id="campaignOutputRemove" type="button"${row.pages.length <= 1 ? " disabled" : ""}>Diese Ausgabe entfernen …</button>${row.pages.length <= 1 ? "<p>Mindestens eine Ausgabe pro Bildreihe bleibt erhalten.</p>" : ""}`;
+        section.querySelector("#campaignOutputLeft").onclick = () =>
+          moveOutput(a.id, -1);
+        section.querySelector("#campaignOutputRight").onclick = () =>
+          moveOutput(a.id, 1);
+        section.querySelector("#campaignOutputRemove").onclick = (event) =>
+          removeOutput(a.id, event.currentTarget);
+        host.append(section);
+      }
       return true;
     }
     return false;
@@ -575,52 +589,158 @@ const MKWCampaignUI = (() => {
     };
     input.click();
   }
+  function purgeOutputs(ids) {
+    p.carousel.objects = p.carousel.objects.filter((o) => !ids.has(o.pageId));
+    p.carousel.artboards = p.carousel.artboards.filter((a) => !ids.has(a.id));
+    p.boards = p.boards.filter((b) => !ids.has(b.campaignPage));
+    const objects = new Map(p.carousel.objects.map((o) => [o.id, o])),
+      frames = new Map(p.carousel.artboards.map((a) => [a.id, a])),
+      order = new Map(p.carousel.artboards.map((a, index) => [a.id, index]));
+    p.campaign.links = p.campaign.links.filter((link) => {
+      link.targets = link.targets.filter((t) => !ids.has(t.page));
+      if (!objects.has(link.source)) {
+        const next = link.targets
+          .filter((t) => objects.has(t.id))
+          .sort((a, b) => order.get(a.page) - order.get(b.page))[0];
+        if (!next) return false;
+        link.source = next.id;
+        link.last = MKWCampaignModel.values(
+          objects.get(next.id),
+          frames.get(next.page),
+        );
+        link.targets = link.targets.filter((t) => t !== next);
+        for (const t of link.targets) {
+          if (!objects.has(t.id)) continue;
+          const local = MKWCampaignModel.values(
+            objects.get(t.id),
+            frames.get(t.page),
+          );
+          const keys = new Set([
+            ...t.overrides,
+            ...Object.keys(local),
+            ...Object.keys(link.last),
+          ]);
+          t.last = local;
+          t.overrides = [...keys].filter(
+            (key) =>
+              t.overrides.includes(key) ||
+              JSON.stringify(local[key]) !== JSON.stringify(link.last[key]),
+          );
+        }
+      }
+      return true;
+    });
+  }
+  function focusOutput(page, preferred) {
+    const index = p.carousel.artboards.findIndex((a) => a.id === page);
+    if (index < 0) return;
+    carouselSlideSelect(index);
+    const button = $(preferred);
+    (button && !button.disabled ? button : $("#campaignImport"))?.focus({
+      preventScroll: true,
+    });
+  }
+  function moveOutput(id, delta) {
+    const row = rowFor(id),
+      index = row?.pages.indexOf(id) ?? -1;
+    const next = index + delta;
+    if (!row || next < 0 || next >= row.pages.length) return;
+    if (
+      change(() => {
+        [row.pages[index], row.pages[next]] = [
+          row.pages[next],
+          row.pages[index],
+        ];
+        place(p);
+      })
+    ) {
+      focusOutput(
+        id,
+        delta < 0 ? "#campaignOutputLeft" : "#campaignOutputRight",
+      );
+      status("Ausgabereihenfolge geändert.");
+    }
+  }
+  async function removeOutput(id, trigger) {
+    const project = p,
+      start = revision,
+      row = rowFor(id),
+      index = row?.pages.indexOf(id) ?? -1,
+      a = p.carousel.artboards.find((frame) => frame.id === id);
+    if (!a || !row || row.pages.length <= 1) return;
+    const hasLocked = () =>
+      p.carousel.objects.some(
+        (item) => item.pageId === id && carouselObjectLocked(item),
+      );
+    if (hasLocked()) {
+      await MKWFeedback.ask({
+        title: "Ausgabe kann nicht entfernt werden",
+        message:
+          "Diese Ausgabe enthält gesperrte Ebenen. Entsperre sie zuerst, wenn du die Ausgabe entfernen möchtest.",
+        trigger,
+      });
+      return;
+    }
+    const next = row.pages[index + 1] ?? row.pages[index - 1];
+    const yes = await MKWFeedback.ask({
+      title: "Diese Ausgabe entfernen?",
+      message: `${a.w} × ${a.h} px und die zugehörigen Ebenen werden entfernt. Andere Ausgaben bleiben erhalten. Rückgängig stellt die Ausgabe wieder her.`,
+      confirm: "Entfernen",
+      trigger,
+    });
+    if (!yes || p !== project || revision !== start || hasLocked()) return;
+    if (
+      change(() => {
+        row.pages = row.pages.filter((page) => page !== id);
+        purgeOutputs(new Set([id]));
+        place(p);
+      })
+    ) {
+      focusOutput(next, "#campaignOutputRemove");
+      status("Ausgabe entfernt.");
+    }
+  }
   async function removeRow(row) {
+    const project = p,
+      start = revision;
     const yes = await MKWFeedback.ask({
       title: "Bild mit allen Ausgaben entfernen?",
       message: "Die Bildreihe wird entfernt. Rückgängig stellt sie wieder her.",
       confirm: "Entfernen",
     });
-    if (!yes) return;
+    if (!yes || p !== project || revision !== start) return;
     change(() => {
-      const ids = new Set(row.pages);
-      p.carousel.objects = p.carousel.objects.filter((o) => !ids.has(o.pageId));
-      p.carousel.artboards = p.carousel.artboards.filter((a) => !ids.has(a.id));
-      p.boards = p.boards.filter((b) => !ids.has(b.campaignPage));
+      purgeOutputs(new Set(row.pages));
       p.campaign.rows = p.campaign.rows.filter(
         (r) => r.imageId !== row.imageId,
       );
-      for (const link of p.campaign.links) {
-        if (!p.carousel.objects.some((o) => o.id === link.source)) {
-          const next = link.targets.find(
-            (t) => t.id && p.carousel.objects.some((o) => o.id === t.id),
-          );
-          if (next) {
-            link.source = next.id;
-            link.last = MKWCampaignModel.values(
-              p.carousel.objects.find((o) => o.id === next.id),
-              p.carousel.artboards.find((a) => a.id === next.page),
-            );
-          }
-        }
-        link.targets = link.targets.filter(
-          (t) => !ids.has(t.page) && t.id !== link.source,
-        );
-      }
       place(p);
     });
   }
   async function addFormat(row) {
-    const project = p;
+    const project = p,
+      start = revision;
+    let pending = false;
     const dialog = document.createElement("dialog");
     dialog.className = "campaign-format-dialog";
     dialog.innerHTML =
       '<h2>Format hinzufügen</h2><label>Breite<input type="number" data-w min="240" max="4000" value="1080"></label><label>Höhe<input type="number" data-h min="240" max="4000" value="1350"></label><p role="status"></p><button data-cancel>Abbrechen</button><button data-add>Hinzufügen</button>';
     dialog.querySelector("[data-cancel]").onclick = () => dialog.close();
     dialog.querySelector("[data-add]").onclick = async () => {
-      const w = +dialog.querySelector("[data-w]").value,
-        h = +dialog.querySelector("[data-h]").value,
+      if (pending || p !== project || revision !== start) return;
+      const w = dialog.querySelector("[data-w]").valueAsNumber,
+        h = dialog.querySelector("[data-h]").valueAsNumber,
         im = p.images.find((i) => i.id === row.imageId);
+      if (!im) return;
+      if (
+        ![w, h].every(
+          (size) => Number.isInteger(size) && size >= 240 && size <= 4000,
+        )
+      ) {
+        dialog.querySelector("p").textContent =
+          "Breite und Höhe müssen ganze Zahlen von 240 bis 4000 px sein.";
+        return;
+      }
       if (
         p.carousel.artboards.some(
           (a) => row.pages.includes(a.id) && a.w === w && a.h === h,
@@ -642,10 +762,11 @@ const MKWCampaignUI = (() => {
         left: 100,
         right: 100,
       };
+      pending = true;
       try {
         const prior = q.campaign.rows.find((r) => r.imageId === row.imageId);
         await append(q, im, [b]);
-        if (p !== project || !dialog.open) return;
+        if (p !== project || revision !== start || !dialog.open) return;
         const pages = q.campaign.rows.pop().pages;
         prior.pages.push(...pages);
         place(q);
@@ -662,6 +783,8 @@ const MKWCampaignUI = (() => {
         dialog.close();
       } catch (e) {
         dialog.querySelector("p").textContent = e.message;
+      } finally {
+        pending = false;
       }
     };
     dialog.onclose = () => dialog.remove();

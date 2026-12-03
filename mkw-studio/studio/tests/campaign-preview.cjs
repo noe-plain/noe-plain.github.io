@@ -530,6 +530,64 @@ const {
         ).id,
     );
     await verifyPhotoPresets(page, angle);
+    const outputs = await page.evaluate(() => [...p.campaign.rows[0].pages]);
+    assert(outputs.length >= 2);
+    const capture = () => page.evaluate(() =>
+      Object.fromEntries(p.carousel.artboards.map((frame) => [
+        frame.id,
+        p.carousel.objects.filter((item) => item.pageId === frame.id)
+          .map((item) => [item.id, MKWCampaignModel.values(item, frame)]),
+      ])),
+    );
+    const outputArtwork = await capture();
+    await page.locator(".campaign-artboard-label").first().click();
+    const left = page.locator("#campaignOutputLeft");
+    const right = page.locator("#campaignOutputRight");
+    assert(await left.isDisabled());
+    await right.click();
+    assert.deepEqual(await page.evaluate(() => p.campaign.rows[0].pages.slice(0, 2)), [outputs[1], outputs[0]]);
+    assert.deepEqual(await capture(), outputArtwork, "Reordering must preserve output-local artwork");
+    assert.equal(await right.isDisabled(), outputs.length === 2);
+    await left.click();
+    await page.waitForFunction((id) => p.campaign.rows[0].pages[0] === id, outputs[0]);
+    const removeOutput = page.locator("#campaignOutputRemove");
+    await page.evaluate((id) => {
+      checkpoint();
+      p.carousel.objects.find((item) => item.pageId === id).locked = true;
+      changed();
+    }, outputs[0]);
+    const lockedArtwork = await capture();
+    await removeOutput.click();
+    await page.locator("#studioFeedbackDialog").waitFor();
+    assert.match(await page.locator("#studioFeedbackMessage").innerText(), /gesperrte Ebenen/);
+    await page.keyboard.press("Escape");
+    await page.locator("#studioFeedbackDialog").waitFor({ state: "detached" });
+    assert.deepEqual(await capture(), lockedArtwork);
+    await page.locator("#undo").click();
+    await page.locator(".campaign-artboard-label").first().click();
+    assert.deepEqual(await capture(), outputArtwork);
+    await removeOutput.click();
+    await page.locator("#studioFeedbackDialog").waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator("#studioFeedbackDialog").waitFor({ state: "detached" });
+    assert.deepEqual(await capture(), outputArtwork);
+    await removeOutput.click();
+    await page.locator("[data-feedback-confirm]").click();
+    await page.waitForFunction((id) => !p.campaign.rows[0].pages.includes(id), outputs[0]);
+    const survivors = { ...outputArtwork };
+    delete survivors[outputs[0]];
+    assert.deepEqual(await capture(), survivors, "Removing the first output must preserve survivors, including linked layouts");
+    assert.equal(await removeOutput.isDisabled(), outputs.length === 2);
+    assert(await page.evaluate(async (id) => {
+      const q = MKWProjectAssets.hydrate(await MKWProjectFile.decode(await MKWProjectFile.encode(snapshot())));
+      validate(q);
+      validateCarousel(q);
+      return !q.carousel.artboards.some((a) => a.id === id);
+    }, outputs[0]));
+    await page.locator("#undo").click();
+    await page.waitForFunction((id) => p.campaign.rows[0].pages.includes(id), outputs[0]);
+    assert.deepEqual(await capture(), outputArtwork);
+    console.log("PASS campaign output reorder, cancel, remove, preserve linked artwork, MKW and undo");
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
