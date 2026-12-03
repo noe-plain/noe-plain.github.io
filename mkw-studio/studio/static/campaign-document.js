@@ -161,6 +161,36 @@ const MKWCampaignDocument = (() => {
       name: a.name,
     }));
   }
+  function resizeOutput(q, id, format, scale) {
+    const frame = q.carousel.artboards.find((a) => a.id === id),
+      board = q.boards.find((b) => b.campaignPage === id),
+      row = rowFor(id, q),
+      resized = format.w !== frame.w || format.h !== frame.h;
+    if (resized) {
+      MKWCampaignModel.detachOutputs(q, new Set([id]));
+      if (scale)
+        MKWCampaignModel.scaleLayout(
+          q,
+          frame,
+          format,
+          board,
+          !!MKWSponsors.layout(board),
+        );
+      frame.campaignIndependent = true;
+      const name =
+        q.images.find((im) => im.id === row.imageId)?.name || "Ausgabe";
+      frame.name = `${name} · ${MKW.ratio(format.w, format.h)}`
+        .slice(0, 80)
+        .replace(/[\uD800-\uDBFF]$/, "");
+    }
+    Object.assign(frame, format);
+    const { w, h, ...safe } = format;
+    Object.assign(board, { w, h, safe });
+    place(q);
+    MKWCampaignModel.reconcile(q, uid);
+    validate(q);
+    validateCarousel(q);
+  }
   function duplicateOutput(q, id) {
     const c = q.carousel,
       row = rowFor(id, q),
@@ -457,6 +487,7 @@ const MKWCampaignDocument = (() => {
     sync,
     room,
     place,
+    resizeOutput,
     duplicateOutput,
     append,
     checkBoards,

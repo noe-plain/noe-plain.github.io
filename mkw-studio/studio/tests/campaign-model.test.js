@@ -413,3 +413,60 @@ test("explicit logo transfer keeps missing logos missing and restores matching f
   assert.equal(c.objects.filter((o) => o.type === "logo").length, 2);
   assert(m.valid(q));
 });
+
+test("FD layout fits centrally with one factor; editable styles and crops remain proportional", () => {
+  const q = fixture();
+  const frame = q.carousel.artboards[0];
+  const [text, image] = q.carousel.objects;
+  Object.assign(text, {
+    textStyles: [{ size: 80, leading: [90], spaceAfter: 12 }],
+    characterStyles: [{ start: 0, end: 5, size: 60, baselineShift: -4 }],
+  });
+  const mask = [{ x: 0.1, y: 0.2 }, { x: 1, y: 0 }, { x: 1, y: 1 }];
+  Object.assign(image, { framePoints: mask, panX: -20, panY: 12, scale: 1.3, imageAngle: 17 });
+  const shape = {
+    id: "shape",
+    type: "shape", pageId: "a", x: 1030, y: 100, w: 120, h: 240,
+    radius: 20, strokeWidth: 6, strokeImageScale: 1.2, strokeImageX: -12,
+    effects: { blur: 24, noise: 48 }, angle: 18,
+  };
+  const elsewhere = { ...shape, id: "other", pageId: "b" };
+  const angle = {
+    id: "angle", type: "angle", pageId: "a", x: 1030, y: 100, w: 120, h: 240,
+    imageSourceId: "bg", panX: 12, scale: 1.5, thickness: 100, glow: 60, direction: "down",
+  };
+  q.carousel.objects.push(shape, elsewhere, angle);
+  const beforeOther = structuredClone(elsewhere);
+  const board = {
+    campaignLegacyTexts: true,
+    image: { x: 540, y: 960, scale: 0.5 },
+    elements: { subtitle: { x: 100, y: 300, size: 70, visible: false } },
+    textBox: { offset: 20, gaps: { subtitle: 40 } },
+  };
+  const format = { w: 740, h: 960 };
+  assert.deepEqual(m.layoutTransform(frame, format), { factor: 0.5, dx: 100, dy: 0 });
+  m.scaleLayout(q, frame, format, board);
+  assert.deepEqual([text.x, text.y, text.w, text.h, text.size], [1150, 150, 400, 100, 35]);
+  assert.deepEqual(text.textStyles, [{ size: 40, leading: [45], spaceAfter: 6 }]);
+  assert.deepEqual(text.characterStyles, [{ start: 0, end: 5, size: 30, baselineShift: -2 }]);
+  assert.deepEqual([image.x, image.w, image.panX, image.panY, image.scale, image.imageAngle], [1100, 540, -10, 6, 1.3, 17]);
+  assert.deepEqual(image.framePoints, mask);
+  assert.deepEqual([shape.radius, shape.strokeWidth, shape.strokeImageX, shape.strokeImageScale, shape.angle], [10, 3, -6, 1.2, 18]);
+  assert.deepEqual(shape.effects, { blur: 12, noise: 48 });
+  assert.deepEqual([angle.thickness, angle.glow, angle.panX, angle.scale, angle.direction, angle.imageSourceId], [50, 30, 6, 1.5, "down", "bg"]);
+  assert.deepEqual(elsewhere, beforeOther);
+  assert.deepEqual(board.elements.subtitle, { x: 150, y: 150, size: 35, visible: false });
+  assert.deepEqual(board.image, { x: 370, y: 480, scale: 0.25 });
+  assert.deepEqual(board.textBox, { offset: 10, gaps: { subtitle: 20 } });
+});
+
+test("FD layout preserves locks and disallows reflow of a visible sponsor strip", () => {
+  const q = fixture(), frame = q.carousel.artboards[0], before = structuredClone(q);
+  assert.throws(() => m.scaleLayout(q, frame, { w: 740, h: 960 }, {}, true), /Sponsorenleisten/);
+  assert.deepEqual(q, before);
+  q.carousel.folders = [{ id: "schutz", locked: true }];
+  q.carousel.objects[1].folderId = "schutz";
+  const locked = structuredClone(q);
+  assert.throws(() => m.scaleLayout(q, frame, { w: 540, h: 960 }, {}), /gesperrte Ebenen/);
+  assert.deepEqual(q, locked);
+});

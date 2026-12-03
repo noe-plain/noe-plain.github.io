@@ -146,6 +146,112 @@
       }
     return result;
   }
+  function layoutTransform(from, to) {
+    const factor = Math.min(to.w / from.w, to.h / from.h);
+    return {
+      factor,
+      dx: Math.max(0, (to.w - from.w * factor) / 2),
+      dy: Math.max(0, (to.h - from.h * factor) / 2),
+    };
+  }
+  function scaleLengths(o, keys, factor) {
+    for (const key of keys) if (Number.isFinite(o[key])) o[key] *= factor;
+  }
+  function scaleLayout(q, frame, format, board, activeSponsors = false) {
+    const { factor, dx, dy } = layoutTransform(frame, format);
+    if (activeSponsors && format.w * frame.h !== frame.w * format.h)
+      throw Error(
+        "Bei sichtbaren Sponsorenleisten kann das Layout nur im gleichen Seitenverhältnis skaliert werden.",
+      );
+    const c = q.carousel,
+      layers = c.objects.filter((o) => o.pageId === frame.id),
+      locked = new Set(
+        (c.folders || []).filter((f) => f.locked).map((f) => f.id),
+      );
+    if (layers.some((o) => o.locked || locked.has(o.folderId)))
+      throw Error(
+        "Diese Ausgabe enthält gesperrte Ebenen. Entsperre sie zuerst oder ändere nur die Fläche.",
+      );
+    if (
+      layers.some(
+        (o) =>
+          o.type === "angle" &&
+          (o.thickness * factor < 1 ||
+            o.thickness * factor > 100000 ||
+            o.glow * factor > 300),
+      )
+    )
+      throw Error(
+        "Diese Skalierung überschreitet die unterstützte Schenkelbreite oder den Schein eines Bildwinkels.",
+      );
+    for (const o of layers) {
+      if (o.type === "text" && factor !== 1)
+        Object.assign(o, textEdit.scale(o, factor));
+      o.x = frame.x + dx + (o.x - frame.x) * factor;
+      o.y = frame.y + dy + (o.y - frame.y) * factor;
+      scaleLengths(
+        o,
+        ["w", "h", "panX", "panY", "strokeImageX", "strokeImageY"],
+        factor,
+      );
+      if (o.type === "angle") scaleLengths(o, ["thickness", "glow"], factor);
+      if (o.type === "path" || o.type === "shape")
+        scaleLengths(
+          o,
+          ["strokeWidth", "radius", "startSize", "endSize"],
+          factor,
+        );
+      if (o.effects?.blur !== undefined)
+        o.effects = { ...o.effects, blur: o.effects.blur * factor };
+      // Photo zoom is relative to the frame. Gradient points, masks, Bézier
+      // points, typographic tracking, angles and opacities are unitless.
+    }
+    // Converted legacy files retain hidden text and original geometry in
+    // their fallback board. Keep those recoverable at the new layout size.
+    if (board.campaignLegacyTexts) {
+      const move = (o) => {
+        o.x = dx + o.x * factor;
+        o.y = dy + o.y * factor;
+      };
+      const photo = (o) => {
+        move(o);
+        o.scale *= factor;
+      };
+      photo(board.image);
+      for (const e of Object.values(board.elements)) {
+        move(e);
+        scaleLengths(e, ["size", "baselineShift"], factor);
+        for (const style of [
+          ...(e.characterStyles || []),
+          ...(e.textStyles || []),
+        ]) {
+          if (!style) continue;
+          scaleLengths(
+            style,
+            ["size", "baselineShift", "spaceBefore", "spaceAfter"],
+            factor,
+          );
+          if (style.leading)
+            style.leading = style.leading.map((v) =>
+              v === null ? null : v * factor,
+            );
+        }
+      }
+      if (board.textBox) {
+        board.textBox.offset *= factor;
+        if (board.textBox.gaps)
+          scaleLengths(
+            board.textBox.gaps,
+            Object.keys(board.textBox.gaps),
+            factor,
+          );
+      }
+      if (board.angle?.enabled) {
+        photo(board.angle.image);
+        scaleLengths(board.angle, ["thickness", "glow"], factor);
+      }
+    }
+  }
   function detachOutputs(q, ids) {
     const frames = new Map(q.carousel.artboards.map((a) => [a.id, a])),
       order = new Map(q.carousel.artboards.map((a, index) => [a.id, index])),
@@ -484,6 +590,8 @@
   const api = Object.freeze({
     valid,
     reconcile,
+    layoutTransform,
+    scaleLayout,
     detachOutputs,
     reset,
     values,

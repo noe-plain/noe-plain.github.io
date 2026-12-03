@@ -114,6 +114,31 @@ const { launch, artifact, waitForProjectReady } = require("./browser.cjs");
       };
     });
     assert(original.samePixels && original.markers, JSON.stringify(original));
+    const scaledLegacy = await page.evaluate(async () => {
+      const draft = MKWCampaignDocument.candidate();
+      const id = draft.carousel.artboards[0].id;
+      const before = MKWCampaignMigration.recoverText(draft, draft.carousel.artboards[0], "date");
+      MKWCampaignDocument.resizeOutput(draft, id, {
+        w: 300, h: 375, top: 25, bottom: 40, left: 20, right: 20,
+      }, true);
+      const reopened = MKWProjectAssets.hydrate(await MKWProjectFile.decode(await MKWProjectFile.encode(draft)));
+      validate(reopened);
+      validateCarousel(reopened);
+      const frame = reopened.carousel.artboards.find((a) => a.id === id);
+      const after = MKWCampaignMigration.recoverText(reopened, frame, "date");
+      return {
+        sameText: before.text === after.text,
+        nativeSize: after.size / before.size,
+        hidden: !reopened.boards[0].elements.date.visible,
+        storedSize: reopened.boards[0].elements.date.characterStyles[0].size,
+        originalSize: p.boards[0].elements.date.characterStyles[0].size,
+        linked: reopened.campaign.links.some((l) => l.targets.some((t) => t.page === id)),
+      };
+    });
+    assert.deepEqual(scaledLegacy, {
+      sameText: true, nativeSize: 0.5, hidden: true,
+      storedSize: 15.5, originalSize: 31, linked: false,
+    });
     assert.equal(await page.locator("[data-legacy-text]").count(), 3);
     const summary = page.locator(".campaign-legacy-texts summary");
     await summary.focus();

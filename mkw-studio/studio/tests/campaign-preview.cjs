@@ -318,6 +318,8 @@ const {
       "PASS explicit all-format logo transfer, cancel, locked follower, no-op, MKW and undo/redo",
     );
     const customLogoName = "Eigenes Logo.png";
+    // Handle the picker with Playwright, including in a headless Firefox session.
+    page.on("filechooser", () => {});
     await page.locator("#carouselLogoReplace").click();
     await page.locator("#carouselLogoFile").setInputFiles({
       name: customLogoName,
@@ -708,6 +710,80 @@ const {
     await page.locator("#redo").click();
     await page.waitForFunction((id) => p.carousel.artboards.some((a) => a.id === id), duplicated.other);
     console.log("PASS independent FD output copy, exact PNG paint, isolated folders, local image links, MKW and undo/redo");
+    const scaleId = duplicated.other;
+    const chooseCopy = async () => {
+      const index = await page.evaluate((id) => p.carousel.artboards.findIndex((a) => a.id === id), scaleId);
+      await page.locator(".campaign-artboard-label").nth(index).click();
+    };
+    const chooseScale = async (w, h) => {
+      await resize.click();
+      await resizeDialog.getByRole("radio", { name: "Layout proportional skalieren" }).check();
+      await resizeDialog.getByLabel("Breite (px)", { exact: true }).fill(String(w));
+      await resizeDialog.getByLabel("Höhe (px)", { exact: true }).fill(String(h));
+    };
+    await chooseCopy();
+    const beforeScale = await capture();
+    const newW = initialFrame.w / 2 + 100, newH = initialFrame.h / 2;
+    await chooseScale(newW, newH);
+    const leftSafe = resizeDialog.getByLabel("Links (px)", { exact: true });
+    assert.equal(+await leftSafe.inputValue(), initialFrame.left / 2 + 50);
+    await resizeDialog.getByRole("button", { name: "Übernehmen" }).click();
+    assert.match(await resizeDialog.getByRole("alert").innerText(), /gesperrte Ebenen/);
+    assert.deepEqual(await capture(), beforeScale);
+    await page.keyboard.press("Escape");
+    await resizeDialog.waitFor({ state: "detached" });
+    await page.evaluate((id) => {
+      checkpoint();
+      const text = p.carousel.objects.find((o) => o.pageId === id && o.type === "text");
+      p.carousel.folders.find((f) => f.pageId === id).locked = false;
+      Object.assign(text, {
+        size: 72, textStyles: [{ size: 80, leading: [84], spaceAfter: 12 }],
+        characterStyles: [{ start: 0, end: 1, size: 64, baselineShift: -4 }],
+      });
+      changed();
+    }, scaleId);
+    await chooseCopy();
+    await chooseScale(16, 16);
+    await resizeDialog.getByRole("button", { name: "Übernehmen" }).click();
+    assert.match(await resizeDialog.getByRole("alert").innerText(), /Textgrösse/);
+    await page.keyboard.press("Escape");
+    await resizeDialog.waitFor({ state: "detached" });
+    const scalable = await capture();
+    await chooseScale(newW, newH);
+    await leftSafe.fill("77.5");
+    await resizeDialog.getByRole("button", { name: "Übernehmen" }).click();
+    await resizeDialog.waitFor({ state: "detached" });
+    const scaled = await capture();
+    for (const id of Object.keys(scalable).filter((id) => id !== scaleId))
+      assert.deepEqual(scaled[id], scalable[id], "Unselected output unchanged");
+    for (let i = 0; i < scalable[scaleId].length; i++) {
+      const [id, old] = scalable[scaleId][i], [nextId, next] = scaled[scaleId][i];
+      assert.equal(nextId, id);
+      for (const [key, expected] of [["x", old.x * .5 + 50], ["y", old.y * .5], ["w", old.w * .5], ["h", old.h * .5]])
+        assert(Math.abs(next[key] - expected) < 1e-7, key);
+      assert.equal(next.angle, old.angle);
+      assert.equal(next.scale, old.scale);
+      assert(Math.abs(next.panX - old.panX * .5) < 1e-7);
+      assert(Math.abs(next.panY - old.panY * .5) < 1e-7);
+    }
+    const restored = await page.evaluate(async (id) => {
+      const b = p.boards.find((board) => board.campaignPage === id);
+      const canvas = makeCanvas(b.w, b.h);
+      await paint(exportContext(canvas), b);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve));
+      const header = new DataView(await blob.slice(0, 24).arrayBuffer());
+      const q = MKWProjectAssets.hydrate(await MKWProjectFile.decode(await MKWProjectFile.encode(snapshot())));
+      validate(q);
+      validateCarousel(q);
+      const text = q.carousel.objects.find((o) => o.pageId === id && o.type === "text");
+      return [header.getUint32(16), header.getUint32(20), b.safe.left, text.size, text.textStyles[0].leading[0], text.characterStyles[0].baselineShift];
+    }, scaleId);
+    assert.deepEqual(restored, [newW, newH, 77.5, 36, 42, -2]);
+    await page.locator("#undo").click();
+    assert.deepEqual(await capture(), scalable);
+    await page.locator("#redo").click();
+    assert.deepEqual(await capture(), scaled);
+    console.log("PASS proportional FD layout, locked folder, limits, centred framing, safe zones, editable typography, PNG size, MKW and undo/redo");
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

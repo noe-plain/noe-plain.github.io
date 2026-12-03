@@ -19,6 +19,7 @@ const MKWCampaignUI = (() => {
     sync,
     room,
     place,
+    resizeOutput: resizeOutputDraft,
     duplicateOutput,
     append,
     importPhotos,
@@ -674,13 +675,46 @@ const MKWCampaignUI = (() => {
     dialog.setAttribute("aria-labelledby", "campaignResizeTitle");
     const field = (key, dimension) =>
       `<label>${labels[key]} (px)<input type="number" data-size="${key}" min="${dimension ? 16 : 0}" max="10000" step="${dimension ? 1 : "any"}" value="${frame[key]}" required></label>`;
-    dialog.innerHTML = `<form><h2 id="campaignResizeTitle">Fläche und Schutzzonen ändern</h2><div class="carousel-fields">${field("w", true)}${field("h", true)}</div><fieldset><legend>Schutzzonen</legend><div class="carousel-fields">${keys
+    dialog.innerHTML = `<form><h2 id="campaignResizeTitle">Fläche und Schutzzonen ändern</h2><div class="carousel-fields">${field("w", true)}${field("h", true)}</div><fieldset class="campaign-resize-mode"><legend>Verhalten beim Formatwechsel</legend><label><input type="radio" name="campaignResizeMode" aria-describedby="campaignResizeModeHelp" value="canvas" checked>Nur Fläche ändern</label><label><input type="radio" name="campaignResizeMode" aria-describedby="campaignResizeModeHelp" value="layout">Layout proportional skalieren</label><p id="campaignResizeModeHelp" data-mode-description></p></fieldset><fieldset><legend>Schutzzonen</legend><div class="carousel-fields">${keys
       .slice(2)
       .map((key) => field(key, false))
       .join(
         "",
-      )}</div></fieldset><p>Nur diese Ausgabe ändert sich. Ebenen bleiben gleich gross und an ihrer Position. Inhalte können abgeschnitten werden oder freie Ränder bekommen. Bei neuen Abmessungen wird die Ausgabe von der Formatvorlage gelöst.</p><p data-error role="status"></p><button type="button" data-cancel>Abbrechen</button> <button type="submit">Übernehmen</button></form>`;
-    const error = dialog.querySelector("[data-error]");
+      )}</div></fieldset><p>Nur diese Ausgabe ändert sich. Bei neuen Abmessungen wird sie von der Formatvorlage gelöst.</p><p data-error role="alert"></p><button type="button" data-cancel>Abbrechen</button> <button type="submit">Übernehmen</button></form>`;
+    const error = dialog.querySelector("[data-error]"),
+      control = (key) => dialog.querySelector(`[data-size="${key}"]`),
+      scales = () =>
+        dialog.querySelector('[name="campaignResizeMode"][value="layout"]')
+          .checked,
+      edited = new Set();
+    const update = () => {
+      const scale = scales(),
+        w = control("w").valueAsNumber,
+        h = control("h").valueAsNumber,
+        valid = MKWCarouselPolicy.validLegacySize(w, h),
+        transform = valid
+          ? MKWCampaignModel.layoutTransform(frame, { w, h })
+          : null;
+      dialog.querySelector("[data-mode-description]").textContent = scale
+        ? "Passt das Layout mittig ein. Texte, Bilder und Formen behalten ihre Proportionen. Bei einem anderen Seitenverhältnis können freie Ränder entstehen."
+        : "Ebenen bleiben gleich gross und an ihrer Position. Inhalte können abgeschnitten werden oder freie Ränder bekommen.";
+      for (const key of keys.slice(2)) {
+        if (edited.has(key) || (scale && !transform)) continue;
+        const pad = ["top", "bottom"].includes(key)
+          ? transform?.dy
+          : transform?.dx;
+        control(key).value = scale
+          ? +(frame[key] * transform.factor + pad).toFixed(8)
+          : frame[key];
+      }
+      error.textContent = "";
+    };
+    dialog.addEventListener("input", (event) => {
+      const key = event.target.dataset.size;
+      if (key && !["w", "h"].includes(key)) edited.add(key);
+      update();
+    });
+    update();
     dialog.querySelector("[data-cancel]").onclick = () => dialog.close();
     dialog.querySelector("form").onsubmit = (event) => {
       event.preventDefault();
@@ -690,10 +724,7 @@ const MKWCampaignUI = (() => {
         return;
       }
       const format = Object.fromEntries(
-        keys.map((key) => [
-          key,
-          dialog.querySelector(`[data-size="${key}"]`).valueAsNumber,
-        ]),
+        keys.map((key) => [key, control(key).valueAsNumber]),
       );
       if (!MKWCarouselPolicy.validFormat(format, true)) {
         error.textContent =
@@ -718,31 +749,29 @@ const MKWCampaignUI = (() => {
         error.textContent = "Diese Grösse gibt es in der Bildreihe bereits.";
         return;
       }
-      if (
-        change(() => {
-          if (resized) {
-            MKWCampaignModel.detachOutputs(p, new Set([id]));
-            frame.campaignIndependent = true;
-            const name =
-              p.images.find((im) => im.id === row.imageId)?.name || "Ausgabe";
-            frame.name = `${name} · ${MKW.ratio(format.w, format.h)}`
-              .slice(0, 80)
-              .replace(/[\uD800-\uDBFF]$/, "");
-          }
-          Object.assign(frame, format);
-          const { w, h, ...safe } = format;
-          Object.assign(board, { w, h, safe });
-          place(p);
-        })
-      ) {
-        dialog.addEventListener(
-          "close",
-          () => focusOutput(id, "#campaignOutputResize"),
-          { once: true },
-        );
-        dialog.close();
-        status("Fläche und Schutzzonen geändert.");
+      const q = candidate();
+      try {
+        resizeOutputDraft(q, id, format, scales());
+      } catch (failure) {
+        error.textContent = failure.message;
+        return;
       }
+      checkpoint();
+      p.carousel = q.carousel;
+      p.campaign = q.campaign;
+      p.boards = q.boards;
+      changed();
+      dialog.addEventListener(
+        "close",
+        () => focusOutput(id, "#campaignOutputResize"),
+        { once: true },
+      );
+      dialog.close();
+      status(
+        resized && scales()
+          ? "Layout proportional skaliert."
+          : "Fläche und Schutzzonen geändert.",
+      );
     };
     dialog.addEventListener(
       "close",

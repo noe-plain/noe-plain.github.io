@@ -224,6 +224,8 @@ Nachweis und Grenzen stehen unter **D29** und in [REVIEW-2026-11-18.md](REVIEW-2
 
 **3. Dezember – B02 Schritt 3, identische Ausgabekopien auf Prüfzweig:** Die Kopie bewahrt Format, Schutzzonen, Gestaltung, Ebenen und deren Ordnersperren. Kopien bleiben von Formatvorlagen unabhängig. Die Regression zur Ausgabereihenfolge prüft zusätzlich, dass kleinste Rundungsreste keine scheinbaren lokalen Überschreibungen erzeugen. [Altbedienungs-Abgleich](FD-BACKUP-PARITY-2026-12-03.md). Proportionale Layoutskalierung und die repräsentative Altprojekt-Abnahme bleiben offen.
 
+**3. Dezember – B02 Schritt 3, proportionale Layoutskalierung auf Prüfzweig:** Im Formatdialog stehen «Nur Fläche ändern» und «Layout proportional skalieren» zur Wahl. Die zweite Option passt das Layout mit einem Faktor mittig ein und schlägt passende Schutzzonen vor. Nur die gewählte Ausgabe ändert sich. Sperren und ungültige Zielgrössen blockieren die Skalierung ohne Änderungen. Sponsorenleisten können sichtbar nur im gleichen Seitenverhältnis mitskalieren. [Altbedienungs-Abgleich und fünf Perspektiven](FD-BACKUP-PARITY-2026-12-03.md). Repräsentative Altprojekt-Abnahme und Bereinigung bleiben offen; FD-Backup nicht entfernen.
+
 Diese Reihenfolge folgt den fünf aktuellen Personas: weniger Modusverwirrung, erhaltene Altgestaltung, keine zusätzlichen Umwege, unveränderte Tastatur-/Fokuswege und belegte statt nur angenommene Codebereinigung. Weitere Gradienten-, Format- und Sponsorenwünsche bleiben in ihrer bestehenden Reihenfolge.
 
 **Abhängigkeit:** B01 fertig und geprüft; der bestehende GitHub-Auftrag setzt diese Reihenfolge ausdrücklich fest.
