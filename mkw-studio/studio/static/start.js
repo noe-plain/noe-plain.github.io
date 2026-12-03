@@ -1,5 +1,4 @@
 "use strict";
-MKWCampaignUI.install();
 icons();
 busy = true;
 const startDialog = $("#startDialog");

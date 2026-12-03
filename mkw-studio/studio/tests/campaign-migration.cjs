@@ -97,19 +97,9 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
     });
     await page.locator("#open").click();
     await page.locator("#projectLibraryList[aria-busy=false]").waitFor();
-    const convert = page.locator(`[data-convert-project="${original.id}"]`);
-    const deletion = page.locator(`[data-delete-project="${original.id}"]`);
-    assert(
-      (await convert.boundingBox()).y >=
-        (await deletion.boundingBox()).y +
-          (await deletion.boundingBox()).height,
-    );
+    assert.equal(await page.locator("[data-convert-project]").count(), 0);
     await page.screenshot({ path: artifact("campaign-convert-library.png") });
-    await convert.click();
-    await page.getByRole("button", { name: "Abbrechen", exact: true }).click();
-    assert.equal(await page.evaluate(() => p.projectId), original.id);
-    await convert.click();
-    await page.locator("[data-feedback-confirm]").click();
+    await page.locator(`[data-project-id="${original.id}"]`).click();
     await page.waitForFunction(
       () =>
         !!p.campaign ||

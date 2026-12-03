@@ -229,10 +229,19 @@ function bindFamilyTools(root) {
   refreshFamilyControls();
 }
 function render() {
+  document.body.classList.toggle("campaign-empty", !!p.campaign && !p.carousel);
   if (carouselRender()) return;
+  if (p.campaign) {
+    // An empty FD campaign has only the shared import surface, never the old
+    // toolbar or inspector. Its current editor mounts after the first import.
+    $("#empty").hidden = false;
+    $("#addMoreImages").hidden = true;
+    $("#boardSpace").replaceChildren();
+    $("#undo").disabled = !history.length;
+    $("#redo").disabled = !future.length;
+    return;
+  }
   const postAnchor = postCaptureAnchor();
-  if ($("#campaignConvert"))
-    $("#campaignConvert").hidden = !!p.campaign || !!p.carousel;
   $("#savePSD").hidden = false;
   const s = surfaceScale();
   $("#empty").hidden = !!p.images.length;

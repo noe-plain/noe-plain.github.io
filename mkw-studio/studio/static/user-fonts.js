@@ -80,13 +80,13 @@ async function studioReplaceStoredFonts(fonts) {
     tx.onerror = tx.onabort = () => reject(tx.error);
   });
 }
-async function studioMergeUserFonts() {
+async function studioMergeUserFonts(project = p) {
   try {
     const stored = await studioStoredFonts();
     studioLibraryFontRoles = new Set(stored.map((f) => f.role));
     for (const font of stored)
-      if (!p.fonts.some((existing) => existing.role === font.role))
-        p.fonts.push(font);
+      if (!project.fonts.some((existing) => existing.role === font.role))
+        project.fonts.push(font);
   } catch {}
 }
 function studioFontOptions(value, system = true) {

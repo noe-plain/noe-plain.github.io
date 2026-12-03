@@ -17,13 +17,13 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
     );
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(new URL("hilfe/", process.env.STUDIO_URL).href);
-    const legacy = page.locator("#fd-backup-anleitung");
+    const legacy = page.locator("#fd-umwandlung-hilfe");
     assert.equal(await legacy.evaluate((el) => el.open), false);
     assert.equal(await page.locator("main section").count(), 10);
     assert.equal(await page.locator("nav a").count(), 10);
     assert(await page.locator("#texte #text-direkt-bearbeiten").count());
     // A search must reveal a result even when its instructions are folded away.
-    await page.locator("#helpSearch").fill("Textstapel");
+    await page.locator("#helpSearch").fill("Prompt kopieren");
     assert.equal(await legacy.evaluate((el) => el.open), true);
     await page.locator("#helpSearchClear").click();
     assert.equal(await legacy.evaluate((el) => el.open), false);
@@ -34,11 +34,11 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
     await page.locator("#helpSearchClear").click();
     assert.equal(await legacy.evaluate((el) => el.open), true);
     await legacy.locator("summary").click();
-    await page.goto(new URL("hilfe/#textstapel", process.env.STUDIO_URL).href);
+    await page.goto(new URL("hilfe/#mkw-umwandlungsfehler", process.env.STUDIO_URL).href);
     await page.waitForFunction(
-      () => document.querySelector("#fd-backup-anleitung").open,
+      () => document.querySelector("#fd-umwandlung-hilfe").open,
     );
-    assert(await page.locator("#textstapel").isVisible());
+    assert(await page.locator("#mkw-umwandlungsfehler").isVisible());
     await page.goto(new URL("hilfe/#grundlagen", process.env.STUDIO_URL).href);
     await page.addScriptTag({ content: require("axe-core").source });
     const violations = await page.evaluate(async () =>

@@ -95,11 +95,6 @@ const quick = document.getElementById("helpQuickResults"),
         normalized: normalize(title + " " + body),
         titleWords: normalize(title),
         chapter: section.querySelector("h2").textContent.trim(),
-        backup: references.some(
-          (reference) =>
-            reference.contains(heading) &&
-            reference.querySelector("summary")?.textContent.includes("Backup"),
-        ),
       };
     });
   });
@@ -121,7 +116,7 @@ function renderQuickResults(words, groups) {
                 ? 8
                 : 1),
           0,
-        ) - (topic.backup ? 20 : 0),
+        ),
     }))
     .sort(
       (a, b) => b.score - a.score || a.topic.body.length - b.topic.body.length,
@@ -136,7 +131,7 @@ function renderQuickResults(words, groups) {
     link.href = "#" + topic.id;
     title.textContent = topic.title;
     context.className = "wiki-search-context";
-    context.textContent = topic.chapter + (topic.backup ? " · Backup" : "");
+    context.textContent = topic.chapter;
     const sentences = topic.body.split(/(?<=[.!?])\s+/),
       sentence =
         sentences.find((part) => matchesGroups(normalize(part), groups)) ||

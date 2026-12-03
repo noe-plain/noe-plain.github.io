@@ -24,8 +24,19 @@ const digest = (value) =>
         path: artifact(`material-${mode}-setup.png`),
       });
       if (mode === "post") {
+        // The setup close event restores the start screen's busy state.
+        // Let it finish before opening the internal rendering fixture.
+        await page.locator("#projectSetup").evaluate((dialog) => {
+          window.materialSetupClosed = new Promise((resolve) => {
+            dialog.addEventListener("close", () => resolve(), { once: true });
+          });
+        });
         await page.locator("#cancelSetup").click();
-        await require("./browser.cjs").openLegacyFD(page, "Material Gestaltungstest");
+        await page.evaluate(() => window.materialSetupClosed);
+        await require("./browser.cjs").openLegacyFD(
+          page,
+          "Material Gestaltungstest",
+        );
       } else await page.locator("#createProject").click();
       await page.waitForFunction(() => !busy);
       await page.evaluate(async (mode) => {

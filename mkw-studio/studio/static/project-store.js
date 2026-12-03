@@ -178,7 +178,7 @@ const MKWProjectStore = (() => {
   // rolls back both the new project and any removal of older backups.
   function maintainProjects(
     transaction,
-    { keepId = null, onlyOverflow = false } = {},
+    { keepId = null, preserveId = null, onlyOverflow = false } = {},
   ) {
     const projects = transaction.objectStore("projects"),
       request = projects.getAll();
@@ -188,6 +188,7 @@ const MKWProjectStore = (() => {
           .sort(
             (a, b) =>
               (b.id === keepId) - (a.id === keepId) ||
+              (b.id === preserveId) - (a.id === preserveId) ||
               (b.updatedAt || 0) - (a.updatedAt || 0) ||
               a.id.localeCompare(b.id),
           ),
@@ -329,7 +330,10 @@ const MKWProjectStore = (() => {
             }
           };
         }
-        maintainProjects(transaction, { keepId: id });
+        maintainProjects(transaction, {
+          keepId: id,
+          preserveId: options.preserveId,
+        });
         outcome = { id, version, conflict, missing, record };
       };
       transaction.oncomplete = () => {

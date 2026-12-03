@@ -248,7 +248,7 @@ const { launch, artifact } = require("./browser.cjs");
       await page.waitForFunction(() => !busy);
       await page.locator("#projectFile").setInputFiles(await file.path());
       await page.waitForFunction(() => !busy && p.meta.date === "151126");
-      await open.click();
+      await page.locator("#carouselExport").click();
       assert.equal(
         await page.locator("#date").inputValue(),
         "151126",

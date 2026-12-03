@@ -545,7 +545,7 @@ const validate = MKWProjectValidation.create({
   customFont: (font) => studioIsCustomFont(font),
   sponsors: (q) => MKWSponsors.validate(q),
 });
-async function restore(q, { beforeCommit } = {}) {
+async function prepareProject(q) {
   MKWProjectAssets.hydrate(q);
   q.projectId ??= uid();
   validate(q);
@@ -598,7 +598,21 @@ async function restore(q, { beforeCommit } = {}) {
     if (!MKWProjectAssets.deferred(im.data)) await image(im.data);
   }
   for (const l of q.logos) await image(l.data);
-  beforeCommit?.();
+  return q;
+}
+async function restore(q, { beforeCommit } = {}) {
+  const previous = p;
+  await prepareProject(q);
+  let fontsPrepared = false;
+  try {
+    beforeCommit?.();
+    fontsPrepared = true;
+    await loadFonts(q);
+    beforeCommit?.();
+  } catch (error) {
+    if (fontsPrepared) await loadFonts(previous).catch(() => {});
+    throw error;
+  }
   clearExportCache();
   p = q;
   pruneImageCache();
@@ -606,13 +620,12 @@ async function restore(q, { beforeCommit } = {}) {
   selected = p.boards[0]?.id;
   history = [];
   future = [];
-  await loadFonts();
   render();
 }
 
 const loadedFaces = [];
-async function loadFonts() {
-  await studioMergeUserFonts();
+async function loadFonts(project = p) {
+  await studioMergeUserFonts(project);
   for (const [role, name] of [
     ["Replica LL", "ReplicaLL-Bold.otf"],
     ["Replica LL Regular", "ReplicaLL-Regular.otf"],
@@ -621,19 +634,23 @@ async function loadFonts() {
     ["Harriet", "HarrietText-Bold.otf"],
     ["Harriet Italic", "HarrietText-BoldItalic.otf"],
   ])
-    if (!p.fonts.some((f) => f.role === role)) {
+    if (!project.fonts.some((f) => f.role === role)) {
       const response = await fetch("static/fonts/" + name);
       if (!response.ok) throw Error("Schrift fehlt: " + name);
-      p.fonts.push({ role, name, data: await dataURL(await response.blob()) });
+      project.fonts.push({
+        role,
+        name,
+        data: await dataURL(await response.blob()),
+      });
     }
-  const wanted = new Set(p.fonts.map((f) => f.role));
+  const wanted = new Set(project.fonts.map((f) => f.role));
   for (let i = loadedFaces.length - 1; i >= 0; i--)
     if (!wanted.has(loadedFaces[i].family)) {
       document.fonts.delete(loadedFaces[i]);
       loadedFaces.splice(i, 1);
     }
   fontStatus = {};
-  for (const f of p.fonts) {
+  for (const f of project.fonts) {
     try {
       let face = loadedFaces.find(
         (face) => face.family === f.role && face.mkwData === f.data,

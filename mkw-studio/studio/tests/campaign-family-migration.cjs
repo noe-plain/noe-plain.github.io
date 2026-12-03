@@ -111,7 +111,7 @@ const {launch,waitForProjectReady,artifact}=require('./browser.cjs');
       await MKWProjects.startDocument(legacy);
       const sourceId = p.projectId;
       const before = await Promise.all(p.boards.map(window.familyPixelReport));
-      await MKWCampaignUI.convert({ confirmed: true });
+      await MKWProjects.openFile(new File([JSON.stringify(snapshot())], "Altprojekt.mkw"));
       if (!p.campaign) throw Error($("#status").textContent);
       const after = await Promise.all(p.boards.map(window.familyPixelReport));
       const zip = await MKWProjectFile.encodeZip(snapshot());
