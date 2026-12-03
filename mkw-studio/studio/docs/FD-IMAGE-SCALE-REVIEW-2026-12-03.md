@@ -1,0 +1,24 @@
+# B02 · Direkte Bildgrösse · 3. Dezember 2026
+
+Ausgang: `aa10821`. Der bisherige FD-Backup-Inspector besitzt eine direkte numerische Bildgrösse; der gemeinsame Editor bot Bildausschnitt-Griffe und Presets, aber keine direkte Zahl. Die gemeinsame Darstellung bleibt erhalten.
+
+- `static/photo-transform-model.js`: `scalePercent` und `scaleFromPercent` verwenden die Füll-Ausgangsgrösse als 100 %, nicht die Originalpixelgrösse. 0,1–10’000 % können ausdrücklich eingegeben werden. Wiedereingabe des dargestellten Werts bewahrt auch die intern höhere Genauigkeit. Kein neues gespeichertes Feld.
+- `static/carousel-sidebar.js`: gemeinsames numerisches Feld für native Bilder und bildgefüllte Winkel, ausschliesslich der Bildinhalt wird skaliert. Vorhandene Material-3-Felder, Eingabevalidierung, Vorschau, Verlauf und Speicherlogik. Fehlendes Bild, Farbwinkel und gesperrte Ebenen bleiben geschützt. Rahmen, Bilddrehung, Spiegelung und Mittelpunkt bleiben unverändert.
+- `tests/photo-transform.test.js`, `tests/browser.cjs`: reine Grenz- und Präzisionsprüfung; reale Eingabe mit Dezimalwert, keine Verlaufs-/Revisionsänderung bei gleicher/ungültiger Eingabe, unabhängige übrige Ebenen, Undo/Redo, Sperre in engem/dunklem Inspector, MKW-/Preset-Regressionsprüfung für FD und Designer.
+
+| Persona | Feedback / Prüfung | Status |
+| :--- | :--- | :--- |
+| Neue Nutzerin | Prozentfeld bei den Bildinhaltsaktionen; Rahmen und Inhalt unterscheidbar. | Gelöst |
+| Erfahrener Designer | Direkte präzise Eingabe, unveränderte Ausschnittgriffe/Presets; alter 100%-Bezug. | Gelöst |
+| Senior UX-Experte | Gleiche Bedienung in beiden Modi; invalides Feld ändert kein Dokument; keine zusätzlichen Dialoge. | Gelöst |
+| UI-Expertin | Bestehende M3-Felder und validierungsbezogene Hinweise, Titel und helle/dunkle Varianten. | Gelöst |
+| QA-Entwicklerin | Reines Modell, keine neue Persistenz; gezielte echte Chromium-/Firefox-Fälle. | Gelöst lokal |
+| Fehlersucher | Identische, null, zu grosse, nicht endliche Werte und gesperrte Ebenen; Undo/Redo. | Gelöst lokal |
+
+Analytische Persona-Prüfung, keine Nutzerstudie. Keine vertrauliche Originaldatei verändert.
+
+## Prüfstand
+
+Formatierung, Build, 260 Modell-/Pakettests bestanden. Reale Chromium- und Firefox-Testfälle `campaign-preview` und `carousel-photo-effects` prüfen beide Editor-Modi sowie Bildwinkel, Vorschau und vorhandene gemeinsame Dateiwege. Der endgültige GitHub-/Live-Nachweis wird erst nach tatsächlichem Erfolg ergänzt.
+
+B02 ist weiterhin nicht vollständig abgenommen. Nächster konkreter Schritt: Abgleich der Verwaltung eigener Projektlogos und anderer verbliebener Altbedienungen; dann Kompatibilitätsoberfläche und nachweislich ungenutzte Dateien entfernen. Alte Dateien, PSD und sonstige gemeinsame Bearbeitungs-/Exportfunktionen bleiben erhalten.

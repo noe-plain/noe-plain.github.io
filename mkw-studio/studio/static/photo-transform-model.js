@@ -95,6 +95,16 @@
         return null;
     }
   }
+  // Like the original FD inspector, 100% represents the unrotated
+  // cover baseline, not one source pixel per document pixel.
+  function scalePercent(o) {
+    return Number(((o.scale ?? 1) * 100).toPrecision(8));
+  }
+  function scaleFromPercent(o, percent) {
+    if (!Number.isFinite(percent) || percent < 0.1 || percent > 10000)
+      return null;
+    return percent === scalePercent(o) ? (o.scale ?? 1) : percent / 100;
+  }
   function fromLegacy(frame, source, t) {
     return {
       scale:
@@ -121,6 +131,8 @@
     contains,
     coverScale,
     preset,
+    scalePercent,
+    scaleFromPercent,
     fromLegacy,
     validate,
   });

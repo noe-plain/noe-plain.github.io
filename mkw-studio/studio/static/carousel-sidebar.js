@@ -53,6 +53,14 @@ function carouselPresentInspector() {
   });
 }
 
+function carouselPhotoScaleField(o) {
+  if (!["image", "angle"].includes(o.type)) return "";
+  const disabled = p.images.some((asset) => asset.id === o.imageId)
+    ? ""
+    : " disabled";
+  return `<label>Bildgrösse (%)<input data-prop="scale" type="number" min="0.1" max="10000" step="any" value="${MKWPhotoTransform.scalePercent(o)}" title="100 % = Ausgangsgrösse zum Füllen des Rahmens"${disabled}></label>`;
+}
+
 function carouselPhotoPresetControls(o) {
   const cover =
     '<button id="carouselImageFit" data-photo-preset="cover">Rahmen füllen</button>';
@@ -184,7 +192,7 @@ function carouselPanel() {
      : ""
  }
  ${["image", "gradient"].includes(o.type) ? section("Rahmenform", carouselFramePicker(o) + `<button id="carouselFrameEdit" aria-pressed="${carouselUI.framePoints}">${carouselUI.framePoints ? "Punktbearbeitung beenden" : "Rahmenpunkte bearbeiten"}</button><button id="carouselFrameReset">Rechteck zurücksetzen</button>`) : ""}
- ${carouselHasImage(o) ? section("Inhalt", '<div class="carousel-fields">' + number("panX", "Ausschnitt X", -100000) + number("panY", "Ausschnitt Y", -100000) + number("imageAngle", "Bilddrehung · °", -360, 360) + `</div><div class="carousel-flip-controls" role="group" aria-label="Bild spiegeln">${["flipX", "flipY"].map((key, i) => `<button data-flip="${key}" aria-pressed="${o[key] === -1}" title="${i ? "Vertikal" : "Horizontal"} spiegeln">${studioIcon("flip", i ? "flip-vertical" : "")}<span>${i ? "Vertikal" : "Horizontal"}</span></button>`).join("")}</div><button id="carouselContentEdit">${carouselUI.content ? "Zurück zum Rahmen" : "Bildausschnitt bearbeiten"}</button>` + carouselPhotoPresetControls(o)) : ""}
+ ${carouselHasImage(o) ? section("Inhalt", '<div class="carousel-fields">' + carouselPhotoScaleField(o) + number("panX", "Ausschnitt X", -100000) + number("panY", "Ausschnitt Y", -100000) + number("imageAngle", "Bilddrehung · °", -360, 360) + `</div><div class="carousel-flip-controls" role="group" aria-label="Bild spiegeln">${["flipX", "flipY"].map((key, i) => `<button data-flip="${key}" aria-pressed="${o[key] === -1}" title="${i ? "Vertikal" : "Horizontal"} spiegeln">${studioIcon("flip", i ? "flip-vertical" : "")}<span>${i ? "Vertikal" : "Horizontal"}</span></button>`).join("")}</div><button id="carouselContentEdit">${carouselUI.content ? "Zurück zum Rahmen" : "Bildausschnitt bearbeiten"}</button>` + carouselPhotoPresetControls(o)) : ""}
  ${
    o.type === "logo"
      ? section(
@@ -258,6 +266,18 @@ function carouselPanel() {
           if (!MKWFields.validate(input, true) || !Number.isFinite(value))
             return;
           value = Math.max(+input.min, Math.min(+input.max, value));
+        }
+        if (input.dataset.prop === "scale") {
+          const scale = MKWPhotoTransform.scaleFromPercent(o, value);
+          if (
+            input.disabled ||
+            !carouselSelected().includes(o) ||
+            carouselObjectLocked(o) ||
+            scale === null ||
+            scale === (o.scale ?? 1)
+          )
+            return;
+          value = scale;
         }
         if (input.type === "range") {
           input.closest("label").querySelector("output").value = value + " %";

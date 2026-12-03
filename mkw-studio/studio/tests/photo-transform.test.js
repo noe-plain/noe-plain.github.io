@@ -119,3 +119,31 @@ test("photo presets preserve the frame and preserve rotation except when resetti
   assert.equal(m.preset(object, { width: 0, height: 500 }, "original"), null);
   assert.equal(m.preset(object, source, "unknown"), null);
 });
+
+test("FD and Designer numeric image size uses the original cover percentage without changing other transforms", () => {
+  const source = { width: 600, height: 400 };
+  const o = {
+    w: 300,
+    h: 500,
+    scale: 1.8,
+    panX: 20,
+    panY: -19,
+    imageAngle: 27,
+    flipX: -1,
+  };
+  assert.equal(m.scalePercent(o), 180);
+  assert.equal(m.scaleFromPercent(o, 180), o.scale);
+  const next = { ...o, scale: m.scaleFromPercent(o, 125.5) };
+  assert.equal(next.scale, 1.255);
+  assert.equal(m.geometry(next, source).scale, 1.25 * 1.255);
+  assert.deepEqual({ ...next, scale: o.scale }, o);
+  assert.equal(m.scaleFromPercent(o, 0.1), 0.001);
+  assert.equal(m.scaleFromPercent(o, 10000), 100);
+  for (const value of [0, -12, Infinity, NaN, 10001, 0.05])
+    assert.equal(m.scaleFromPercent(o, value), null);
+  const precise = { scale: 1 / 3 };
+  assert.equal(
+    m.scaleFromPercent(precise, m.scalePercent(precise)),
+    precise.scale,
+  );
+});
