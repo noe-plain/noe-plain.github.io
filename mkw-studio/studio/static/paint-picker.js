@@ -366,6 +366,7 @@ function studioShowPicker(anchor) {
 function studioClosePicker(focus = true) {
   if (!studioPicker) return;
   const anchor = studioPicker.anchor;
+  studioPicker.sampling?.abort();
   studioPicker = null;
   const el = $("#studioPaintPicker");
   el.hidePopover();
@@ -418,6 +419,171 @@ function studioPickerSetColour(hex) {
   } else studioPicker.value.colour = hex;
   studioPickerApply();
   studioRenderPicker(false);
+}
+function studioPickerSample(source, button) {
+  const state = studioPicker;
+  if (!state || state.value.kind === "image") return;
+  if (state.sampling) {
+    state.sampling.abort();
+    return;
+  }
+  const viewport = $("#carouselViewport"),
+    canvas = $("#carouselCanvas"),
+    project = p,
+    projectRevision = revision,
+    stop = studioPickerColour(),
+    kind = state.value.kind,
+    previousText = button.textContent,
+    controller = new AbortController(),
+    { signal } = controller,
+    message = $("#paintMessage");
+  if (source === "artwork" && (state.owner || !canvas?.getClientRects().length))
+    return;
+  const current = () =>
+    studioPicker === state &&
+    p === project &&
+    revision === projectRevision &&
+    state.value.kind === kind &&
+    studioPickerColour() === stop &&
+    (state.adapter
+      ? state.adapter.isCurrent()
+      : state.object === studioPaintTarget() &&
+        !carouselObjectLocked(state.object));
+  state.sampling = controller;
+  signal.addEventListener(
+    "abort",
+    () => {
+      state.sampling = null;
+      viewport?.classList.remove("is-paint-sampling");
+      button.textContent = previousText;
+      if (source === "artwork") button.setAttribute("aria-pressed", "false");
+      if (studioPicker === state) {
+        MKWFields.notice(message, "");
+        studioPositionPicker();
+      }
+    },
+    { once: true },
+  );
+  const finish = (hex, notice = "") => {
+    const valid = current();
+    controller.abort();
+    if (!valid) return;
+    if (
+      /^#[0-9a-f]{6}$/i.test(hex || "") &&
+      hex.toLowerCase() !== stop.colour.toLowerCase()
+    ) {
+      state.editing = false;
+      studioPickerBegin();
+      state.hsv = studioRGBToHSV(hex);
+      studioPickerSetColour(hex.toLowerCase());
+      state.editing = false;
+    }
+    if (studioPicker !== state) return;
+    MKWFields.notice(message, notice);
+    studioPositionPicker();
+    if (!button.hidden) button.focus({ preventScroll: true });
+  };
+  if (source === "screen") {
+    // The browser requires transient user activation. Open before any await.
+    try {
+      new window.EyeDropper().open({ signal }).then(
+        (result) => {
+          if (!signal.aborted) finish(result.sRGBHex);
+        },
+        (error) => {
+          if (!signal.aborted)
+            finish(
+              null,
+              error.name === "AbortError"
+                ? ""
+                : "Bildschirm-Pipette nicht verfügbar. Wähle eine Farbe im Studio oder gib den HEX-Wert ein.",
+            );
+        },
+      );
+    } catch {
+      finish(null, "Bildschirm-Pipette nicht verfügbar.");
+    }
+    return;
+  }
+  viewport.classList.add("is-paint-sampling");
+  button.textContent = "Pipette abbrechen";
+  button.setAttribute("aria-pressed", "true");
+  const hint = "Wähle eine deckende Stelle auf der Gestaltung. Esc bricht ab.";
+  MKWFields.notice(message, hint);
+  studioPositionPicker();
+  const capture = { capture: true, signal };
+  const inViewport = (event) => viewport.contains(event.target);
+  const suppress = (event) => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  for (const type of ["pointerdown", "pointerup"]) {
+    window.addEventListener(
+      type,
+      (event) => {
+        if (inViewport(event) && event.button === 0) suppress(event);
+      },
+      capture,
+    );
+  }
+  window.addEventListener(
+    "click",
+    (event) => {
+      if (!inViewport(event) || !event.detail) return;
+      suppress(event);
+      if (!current()) return finish(null);
+      const rect = canvas.getBoundingClientRect(),
+        x = (event.clientX - rect.left) / rect.width,
+        y = (event.clientY - rect.top) / rect.height;
+      let pixel;
+      if (
+        x >= 0 &&
+        x < 1 &&
+        y >= 0 &&
+        y < 1 &&
+        !event.target.closest("button,input,textarea,[contenteditable='true']")
+      ) {
+        try {
+          pixel = canvas
+            .getContext("2d")
+            .getImageData(
+              Math.floor(x * canvas.width),
+              Math.floor(y * canvas.height),
+              1,
+              1,
+            ).data;
+        } catch {
+          return finish(null, "Diese Stelle lässt sich nicht auslesen.");
+        }
+      }
+      // The artwork bitmap excludes editor chrome and the backdrop. A
+      // non-opaque pixel cannot tell us the final on-screen composite colour.
+      if (pixel?.[3] !== 255) {
+        MKWFields.notice(message, hint);
+        return;
+      }
+      const hex =
+        "#" +
+        [...pixel.slice(0, 3)]
+          .map((v) => v.toString(16).padStart(2, "0"))
+          .join("");
+      finish(hex);
+    },
+    capture,
+  );
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key === "Escape") {
+        suppress(event);
+        finish(null);
+      } else if (event.target.closest?.("#studioPaintPicker") == null) {
+        // A focussed canvas should not dispatch editor shortcuts while sampling.
+        suppress(event);
+      }
+    },
+    capture,
+  );
 }
 function studioPositionPicker() {
   if (!studioPicker) return;
@@ -501,6 +667,24 @@ function studioCreatePicker() {
     }
     studioRenderPicker();
   };
+  const samplers = document.createElement("div");
+  samplers.className = "picker-samplers";
+  samplers.setAttribute("role", "group");
+  samplers.setAttribute("aria-label", "Pipette");
+  for (const [source, label] of [
+    ["artwork", "Pipette im Studio"],
+    ["screen", "Bildschirm-Pipette"],
+  ]) {
+    const button = document.createElement("button");
+    button.id =
+      source === "screen" ? "paintScreenSample" : "paintArtworkSample";
+    button.type = "button";
+    button.textContent = label;
+    if (source === "artwork") button.setAttribute("aria-pressed", "false");
+    button.onclick = () => studioPickerSample(source, button);
+    samplers.append(button);
+  }
+  el.querySelector("#paintColourArea").append(samplers);
   document.body.append(el);
   el.addEventListener("mkw-field-feedback", studioPositionPicker);
   $("#paintClose").onclick = () => studioClosePicker();
@@ -856,6 +1040,12 @@ function studioRenderPicker(refreshHandles = true) {
     value.enabled ? "visible" : "hidden",
   );
   $("#paintColourArea").hidden = false;
+  $("#paintScreenSample").hidden =
+    value.kind === "image" || typeof window.EyeDropper !== "function";
+  $("#paintArtworkSample").hidden =
+    value.kind === "image" ||
+    !!state.owner ||
+    (!state.sampling && !$("#carouselCanvas")?.getClientRects().length);
   $("#studioPaintPicker").classList.toggle("is-image", value.kind === "image");
   $("#paintGradientPanel").hidden = !gradient;
   $("#paintImagePanel").hidden = value.kind !== "image";

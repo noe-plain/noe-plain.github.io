@@ -784,3 +784,19 @@
   outline: 2px solid var(--md-sys-color-primary);
   outline-offset: 1px;
 }
+
+.picker-samplers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.picker-samplers button {
+  flex: 1 1 auto;
+  min-height: var(--studio-control-height);
+  padding-inline: 8px;
+}
+#carouselViewport.is-paint-sampling #carouselArtwork,
+#carouselViewport.is-paint-sampling #carouselArtwork * {
+  cursor: crosshair;
+}
