@@ -536,10 +536,21 @@ const {
       Object.fromEntries(p.carousel.artboards.map((frame) => [
         frame.id,
         p.carousel.objects.filter((item) => item.pageId === frame.id)
-          .map((item) => [item.id, MKWCampaignModel.values(item, frame)]),
+          .map((item) => {
+            const v = MKWCampaignModel.values(item, frame);
+            // A montage move does not need to preserve binary subtraction noise.
+            v.x = Number(v.x.toFixed(8));
+            v.y = Number(v.y.toFixed(8));
+            return [item.id, v];
+          }),
       ])),
     );
     const outputArtwork = await capture();
+    const linkOverrides = () => page.evaluate(() =>
+      Object.fromEntries(p.campaign.links.map((l) => [l.source,
+        Object.fromEntries(l.targets.map((t) => [t.page, t.overrides]))])),
+    );
+    const originalOverrides = await linkOverrides();
     await page.locator(".campaign-artboard-label").first().click();
     const left = page.locator("#campaignOutputLeft");
     const right = page.locator("#campaignOutputRight");
@@ -547,6 +558,7 @@ const {
     await right.click();
     assert.deepEqual(await page.evaluate(() => p.campaign.rows[0].pages.slice(0, 2)), [outputs[1], outputs[0]]);
     assert.deepEqual(await capture(), outputArtwork, "Reordering must preserve output-local artwork");
+    assert.deepEqual(await linkOverrides(), originalOverrides, "Montage rounding must not create overrides");
     assert.equal(await right.isDisabled(), outputs.length === 2);
     await left.click();
     await page.waitForFunction((id) => p.campaign.rows[0].pages[0] === id, outputs[0]);
@@ -625,6 +637,77 @@ const {
     await page.waitForFunction((id) => p.carousel.artboards.find((a) => a.id === id)?.campaignIndependent !== true, outputs[0]);
     assert.deepEqual(await capture(), outputArtwork);
     console.log("PASS independent output resize, invalid size, Escape, fractional safe zone, retained geometry, links, MKW and undo");
+    await page.evaluate((id) => {
+      const item = p.carousel.objects.find((o) => o.pageId === id && o.type === "text");
+      const folder = { id: uid(), pageId: id, name: "Kopie-Test", locked: true, visible: true };
+      checkpoint();
+      p.carousel.folders ??= [];
+      p.carousel.folders.push(folder);
+      item.folderId = folder.id;
+      changed();
+    }, outputs[0]);
+    await page.locator(".campaign-artboard-label").first().click();
+    await page.getByRole("button", { name: "Ausgabe duplizieren", exact: true }).press("Enter");
+    const duplicated = await page.evaluate(async (id) => {
+      const other = p.campaign.rows[0].pages[1],
+        sourceFrame = p.carousel.artboards.find((a) => a.id === id),
+        frame = p.carousel.artboards.find((a) => a.id === other),
+        board = p.boards.find((b) => b.campaignPage === other),
+        sourceBoard = p.boards.find((b) => b.campaignPage === id),
+        copies = p.carousel.objects.filter((o) => o.pageId === other),
+        originals = p.carousel.objects.filter((o) => o.pageId === id);
+      const render = async (b) => {
+        const canvas = makeCanvas(b.w, b.h);
+        try {
+          await paint(exportContext(canvas), b);
+          return canvas.toDataURL();
+        } finally {
+          canvas.width = canvas.height = 1;
+        }
+      };
+      const file = MKWProjectAssets.hydrate(await MKWProjectFile.decode(await MKWProjectFile.encode(snapshot())));
+      validate(file);
+      validateCarousel(file);
+      const sourceFolder = p.carousel.folders.find((f) => f.pageId === id);
+      const copiedFolder = p.carousel.folders.find((f) => f.pageId === other);
+      const link = copies.find((o) => o.imageSourceId);
+      const background = copies.find((o) => o.campaignRole === "background");
+      return {
+        other,
+        identical: await render(board) === await render(sourceBoard),
+        size: [frame.w, frame.h, frame.top, frame.left],
+        sourceSize: [sourceFrame.w, sourceFrame.h, sourceFrame.top, sourceFrame.left],
+        independent: file.carousel.artboards.find((a) => a.id === other)?.campaignIndependent,
+        distinct: board.id !== sourceBoard.id && originals.length === copies.length &&
+          copies.every((o) => !originals.some((old) => old.id === o.id)),
+        noTemplate: !p.campaign.links.some((l) => copies.some((o) => o.id === l.source) ||
+          l.targets.some((t) => t.page === other)),
+        folder: copiedFolder?.id !== sourceFolder.id && copiedFolder?.locked === true &&
+          copies.some((o) => o.folderId === copiedFolder.id),
+        internal: link?.imageSourceId === background.id,
+        files: new Set(MKW.names(p.meta, p.boards)).size === p.boards.length,
+      };
+    }, outputs[0]);
+    assert.deepEqual(duplicated.size, duplicated.sourceSize);
+    for (const key of ["identical", "independent", "distinct", "noTemplate", "folder", "internal", "files"])
+      assert.equal(duplicated[key], true, key);
+    await page.getByRole("button", { name: "Ausgabe duplizieren", exact: true }).evaluate((el) => {
+      if (document.activeElement !== el) throw Error("Keyboard focus was not restored");
+    });
+    await page.evaluate(({ id, copy }) => {
+      const layer = p.carousel.objects.find((o) => o.pageId === copy && o.type === "text");
+      checkpoint();
+      layer.text = "Nur in der Kopie";
+      changed();
+      if (p.carousel.objects.some((o) => o.pageId === id && o.text === layer.text))
+        throw Error("The original inherited copy changes");
+    }, { id: outputs[0], copy: duplicated.other });
+    await page.locator("#undo").click();
+    await page.locator("#undo").click();
+    await page.waitForFunction((id) => !p.carousel.artboards.some((a) => a.id === id), duplicated.other);
+    await page.locator("#redo").click();
+    await page.waitForFunction((id) => p.carousel.artboards.some((a) => a.id === id), duplicated.other);
+    console.log("PASS independent FD output copy, exact PNG paint, isolated folders, local image links, MKW and undo/redo");
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

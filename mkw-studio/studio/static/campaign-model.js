@@ -10,6 +10,17 @@
   const copy = (value) =>
     value === undefined ? undefined : JSON.parse(JSON.stringify(value));
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  // Relocating a page adds and subtracts montage offsets. Ignore binary
+  // rounding noise, but never treat a real subpixel edit as unchanged.
+  function sameLocal(key, a, b) {
+    if (
+      (key === "x" || key === "y") &&
+      Number.isFinite(a) &&
+      Number.isFinite(b)
+    )
+      return Math.abs(a - b) <= 1e-9;
+    return same(a, b);
+  }
   const ignored = new Set([
     "id",
     "pageId",
@@ -161,7 +172,8 @@
           ]);
         t.last = local;
         t.overrides = [...keys].filter(
-          (key) => overrides.has(key) || !same(local[key], link.last[key]),
+          (key) =>
+            overrides.has(key) || !sameLocal(key, local[key], link.last[key]),
         );
       }
       return true;
@@ -245,7 +257,7 @@
         changed = new Set(
           [
             ...new Set([...Object.keys(l.last), ...Object.keys(current)]),
-          ].filter((k) => !same(current[k], l.last[k])),
+          ].filter((k) => !sameLocal(k, current[k], l.last[k])),
         );
       const group = groups.get(l.format) || [],
         groupIds = new Set(group.map((a) => a.id));
@@ -296,7 +308,7 @@
             id: o.id,
             last: initial,
             overrides: Object.keys(initial).filter(
-              (k) => !same(initial[k], current[k]),
+              (k) => !sameLocal(k, initial[k], current[k]),
             ),
           };
           l.targets.push(t);
@@ -315,7 +327,7 @@
           ...Object.keys(local),
           ...Object.keys(t.last),
         ]))
-          if (!same(local[k], t.last[k])) overrides.add(k);
+          if (!sameLocal(k, local[k], t.last[k])) overrides.add(k);
         let remapped;
         if (
           source.type === "text" &&
@@ -453,11 +465,14 @@
           // A target that did not participate retains all prior overrides.
           // Add protection only against an actual changed master value.
           if (!changed.has(t.id)) {
-            if (!same(master[k], link.last[k]) && !same(local[k], master[k]))
+            if (
+              !sameLocal(k, master[k], link.last[k]) &&
+              !sameLocal(k, local[k], master[k])
+            )
               overrides.add(k);
             continue;
           }
-          if (same(local[k], master[k])) overrides.delete(k);
+          if (sameLocal(k, local[k], master[k])) overrides.delete(k);
           else overrides.add(k);
           if (k in local) t.last[k] = copy(local[k]);
           else delete t.last[k];

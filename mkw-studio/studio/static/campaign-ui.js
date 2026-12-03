@@ -19,6 +19,7 @@ const MKWCampaignUI = (() => {
     sync,
     room,
     place,
+    duplicateOutput,
     append,
     importPhotos,
   } = MKWCampaignDocument;
@@ -408,6 +409,21 @@ const MKWCampaignUI = (() => {
           }),
       );
     });
+    const frames = new Map(c.artboards.map((a) => [a.id, a]));
+    const peersById = new Map();
+    for (const row of p.campaign.rows) {
+      const formats = new Map();
+      for (const id of row.pages) {
+        const key = MKWCampaignModel.key(frames.get(id));
+        if (!formats.has(key)) formats.set(key, []);
+        formats.get(key).push(id);
+      }
+      for (const peers of formats.values())
+        if (peers.length > 1)
+          peers.forEach((id, index) =>
+            peersById.set(id, [index + 1, peers.length]),
+          );
+    }
     for (const [i, a] of c.artboards.entries()) {
       const button = document.createElement("button");
       button.className = "carousel-slide-tab";
@@ -415,7 +431,10 @@ const MKWCampaignUI = (() => {
         MKW.ratio(a.w, a.h).replace("x", ":") + ` · ${a.w} × ${a.h} px`;
       button.classList.add("campaign-artboard-label");
       button.style.width = a.w * carouselZoom + "px";
-      button.title = button.textContent;
+      const peers = peersById.get(a.id);
+      if (peers) button.textContent += ` · ${peers.join("/")}`;
+      button.title = a.name + " · " + button.textContent;
+      button.setAttribute("aria-label", button.title);
       button.style.left = a.x * carouselZoom + "px";
       button.style.top = a.y * carouselZoom - 48 + "px";
       button.onclick = () => carouselSlideSelect(i);
@@ -448,9 +467,23 @@ const MKWCampaignUI = (() => {
         const index = row.pages.indexOf(a.id);
         const section = document.createElement("section");
         section.className = "carousel-property-section";
-        section.innerHTML = `<h4>Ausgabe verwalten</h4><button id="campaignOutputResize" type="button">Fläche und Schutzzonen ändern …</button>${a.campaignIndependent ? "<p>Diese Ausgabe verwendet keine Formatvorlage.</p>" : ""}<div class="carousel-fields"><button id="campaignOutputLeft" type="button"${index === 0 ? " disabled" : ""}>Nach links</button><button id="campaignOutputRight" type="button"${index === row.pages.length - 1 ? " disabled" : ""}>Nach rechts</button></div><button id="campaignOutputRemove" type="button"${row.pages.length <= 1 ? " disabled" : ""}>Diese Ausgabe entfernen …</button>${row.pages.length <= 1 ? "<p>Mindestens eine Ausgabe pro Bildreihe bleibt erhalten.</p>" : ""}`;
+        section.innerHTML = `<h4>Ausgabe verwalten</h4><button id="campaignOutputResize" type="button">Fläche und Schutzzonen ändern …</button><button id="campaignOutputDuplicate" type="button">Ausgabe duplizieren</button>${a.campaignIndependent ? "<p>Diese Ausgabe verwendet keine Formatvorlage.</p>" : ""}<div class="carousel-fields"><button id="campaignOutputLeft" type="button"${index === 0 ? " disabled" : ""}>Nach links</button><button id="campaignOutputRight" type="button"${index === row.pages.length - 1 ? " disabled" : ""}>Nach rechts</button></div><button id="campaignOutputRemove" type="button"${row.pages.length <= 1 ? " disabled" : ""}>Diese Ausgabe entfernen …</button>${row.pages.length <= 1 ? "<p>Mindestens eine Ausgabe pro Bildreihe bleibt erhalten.</p>" : ""}`;
         section.querySelector("#campaignOutputResize").onclick = (event) =>
           resizeOutput(a.id, event.currentTarget);
+        section.querySelector("#campaignOutputDuplicate").onclick = () => {
+          let copy;
+          if (
+            change(() => {
+              copy = duplicateOutput(p, a.id);
+            }) &&
+            copy
+          ) {
+            focusOutput(copy, "#campaignOutputDuplicate");
+            status(
+              "Ausgabe dupliziert. Die Kopie verwendet keine Formatvorlage.",
+            );
+          }
+        };
         section.querySelector("#campaignOutputLeft").onclick = () =>
           moveOutput(a.id, -1);
         section.querySelector("#campaignOutputRight").onclick = () =>
@@ -595,6 +628,19 @@ const MKWCampaignUI = (() => {
   function purgeOutputs(ids) {
     MKWCampaignModel.detachOutputs(p, ids);
     p.carousel.objects = p.carousel.objects.filter((o) => !ids.has(o.pageId));
+    if (p.carousel.folders) {
+      const folderPages = new Map(
+        p.carousel.objects
+          .filter((o) => o.folderId)
+          .map((o) => [o.folderId, o.pageId]),
+      );
+      p.carousel.folders = p.carousel.folders.filter((f) => {
+        if (!ids.has(f.pageId)) return true;
+        if (!folderPages.has(f.id)) return false;
+        f.pageId = folderPages.get(f.id);
+        return true;
+      });
+    }
     p.carousel.artboards = p.carousel.artboards.filter((a) => !ids.has(a.id));
     p.boards = p.boards.filter((b) => !ids.has(b.campaignPage));
   }

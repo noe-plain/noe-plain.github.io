@@ -161,6 +161,70 @@ const MKWCampaignDocument = (() => {
       name: a.name,
     }));
   }
+  function duplicateOutput(q, id) {
+    const c = q.carousel,
+      row = rowFor(id, q),
+      source = c.artboards.find((a) => a.id === id),
+      board = q.boards.find((b) => b.campaignPage === id);
+    if (!row || !source || !board) return null;
+    if (c.n >= 200) throw Error("Maximal 200 Ausgaben pro Kampagne.");
+    const originals = c.objects.filter((o) => o.pageId === id);
+    if (c.objects.length + originals.length > 500)
+      throw Error("Diese Kopie würde die Grenze von 500 Ebenen überschreiten.");
+    const frame = {
+      ...clone(source),
+      id: uid(),
+      name:
+        source.name.slice(0, 72).replace(/[\uD800-\uDBFF]$/, "") + " · Kopie",
+      campaignIndependent: true,
+    };
+    const copies = originals.map((o) => ({
+      ...clone(o),
+      id: uid(),
+      pageId: frame.id,
+    }));
+    // Internal image links and folder membership should work in the copy,
+    // but changes in a different output must not change the copied layers.
+    const layerIds = new Set(copies.map((o) => o.id)),
+      usedFolders = new Set(originals.map((o) => o.folderId)),
+      folders = (c.folders || []).filter(
+        (f) => usedFolders.has(f.id) || f.pageId === id,
+      );
+    if ((c.folders?.length || 0) + folders.length > 500)
+      throw Error(
+        "Diese Kopie würde die Grenze von 500 Ordnern überschreiten.",
+      );
+    const folderIds = new Map(folders.map((f) => [f.id, uid()])),
+      objectIds = new Map(originals.map((o, i) => [o.id, copies[i].id]));
+    MKWTemplateModel.remapLinks(originals, copies);
+    for (const o of copies) {
+      if (o.imageSourceId && !layerIds.has(o.imageSourceId))
+        delete o.imageSourceId;
+      if (o.folderId) o.folderId = folderIds.get(o.folderId);
+    }
+    if (folders.length)
+      c.folders.push(
+        ...folders.map((f) => {
+          const target = f.before?.startsWith("folder:")
+            ? folderIds.get(f.before.slice(7))
+            : objectIds.get(f.before?.slice(6));
+          return {
+            ...clone(f),
+            id: folderIds.get(f.id),
+            pageId: frame.id,
+            before: target
+              ? f.before.slice(0, f.before.indexOf(":") + 1) + target
+              : null,
+          };
+        }),
+      );
+    row.pages.splice(row.pages.indexOf(id) + 1, 0, frame.id);
+    c.artboards.push(frame);
+    c.objects.push(...copies);
+    q.boards.push({ ...clone(board), id: uid(), campaignPage: frame.id });
+    place(q);
+    return frame.id;
+  }
   function checkBoards(boards, legacy = false) {
     if (boards.length > 200) throw Error("Maximal 200 Ausgaben pro Kampagne.");
     const margin = legacy ? (value) => value : Math.round;
@@ -393,6 +457,7 @@ const MKWCampaignDocument = (() => {
     sync,
     room,
     place,
+    duplicateOutput,
     append,
     checkBoards,
     importPhotos,
