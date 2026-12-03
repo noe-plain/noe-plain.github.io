@@ -270,11 +270,29 @@ const { launch, artifact, waitForProjectReady } = require("./browser.cjs");
     await card.locator("[data-card-close]").click();
     await page.setViewportSize({ width: 1100, height: 900 });
     await page.evaluate(() => studioSetTheme("dark"));
+    // Audit the final dark palette, not intermediate transition colours.
+    await page.evaluate(async () => {
+      await new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      );
+      await Promise.all(
+        document
+          .getAnimations()
+          .filter((animation) => animation instanceof CSSTransition)
+          .map((animation) => animation.finished.catch(() => {})),
+      );
+    });
     await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
     const violations = await page.evaluate(async () =>
       (await axe.run("#carouselSidebar")).violations
         .filter((v) => ["serious", "critical"].includes(v.impact))
-        .map((v) => v.id),
+        .map((v) => ({
+          id: v.id,
+          nodes: v.nodes.map((node) => ({
+            target: node.target,
+            detail: node.failureSummary,
+          })),
+        })),
     );
     assert.deepEqual(violations, []);
     assert.deepEqual(errors, []);
