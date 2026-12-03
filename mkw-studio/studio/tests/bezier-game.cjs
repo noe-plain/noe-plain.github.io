@@ -230,7 +230,11 @@ const assert = require("node:assert/strict"),
     await check();
     await openInfo();
     await game.locator("[data-energy]").check();
-    await page.waitForTimeout(50);
+    // The curvature comb is painted on a scheduled animation frame.
+    await game
+      .locator("[data-comb] path")
+      .first()
+      .waitFor({ state: "attached" });
     assert(await game.locator("[data-comb] path").count());
     await game.locator("[data-energy]").uncheck();
     await closeInfo();

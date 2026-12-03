@@ -249,8 +249,11 @@ const {
       /1 gesperrtes Logo/,
     );
     await page.keyboard.press("Escape");
+    // Native dialog close/focus restoration is asynchronous on Linux.
+    await page.locator("#studioFeedbackDialog").waitFor({ state: "detached" });
     assert.deepEqual(await logoState(), initialLogos);
     await transfer.press("Enter");
+    await page.locator("#studioFeedbackDialog").waitFor({ state: "visible" });
     await page.locator("[data-feedback-confirm]").click();
     await page.locator("#studioFeedbackDialog").waitFor({ state: "detached" });
     const transferred = await logoState();

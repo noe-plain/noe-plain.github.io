@@ -26,8 +26,9 @@ Dies ist eine analytische Persona-Prüfung mit automatisierten Tests, keine Nutz
 - `npm run format`, `npm run build`, `npm test`: 259 Modell-/Pakettests bestanden.
 - Lokale Chromium-Prüfung: campaign-preview, campaign-migration, campaign-family-migration, material-inspectors, backup-retirement bestanden. Bestehende Konvertierungsfixtures prüfen unter anderem identische PNG-Pixel und echte PNG/PDF/PSD-Ausgaben. Keine neuen vertraulichen Altprojekte geöffnet oder verändert.
 - Finale neue Logo-Aktion in Chromium und Firefox lokal bestanden; helle und dunkle Oberfläche visuell kontrolliert.
+- Zwischenlauf 47070332548: Chromium wartete auf die Bestätigung des bereits geschlossenen Dialogs; Firefox prüfte den animiert gezeichneten Bézier-Krümmungskamm nach fixen 50 ms. Beide Tests warten jetzt auf den tatsächlichen Dialog-/DOM-Zustand. Keine Assertions entfernt und keine Laufzeitanpassung für diese beiden Testkorrekturen. Beide betroffenen Suiten lokal in Chromium und Firefox erneut bestanden.
 - GitHub-/Live-Endnachweis folgt erst nach tatsächlicher Abnahme.
 
 ## Weiter
 
-Nächste B02-Etappe: übrige exklusive Altbedienungen und gemeinsame Dienste anhand ihrer Aufrufwege abgleichen; nur nach bestandener repräsentativer Altdatei-/Exportabnahme entfernen. FD-Backup bleibt für bestehende Projekte erreichbar. PSD bleibt verfügbar; IDML-Ausbau, weitere Editor-Funktionen und Vorlagen folgen ihrer dokumentierten Priorität.
+Nächste B02-Etappe: numerische Bildskalierung und Verwaltung eigener Logos im gemeinsamen Editor prüfen, weitere exklusive Altbedienungen und gemeinsame Dienste anhand ihrer Aufrufwege abgleichen; nur nach bestandener repräsentativer Altdatei-/Exportabnahme entfernen. FD-Backup bleibt für bestehende Projekte erreichbar. PSD bleibt verfügbar; IDML-Ausbau, weitere Editor-Funktionen und Vorlagen folgen ihrer dokumentierten Priorität.
