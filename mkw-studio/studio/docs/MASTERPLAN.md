@@ -1,6 +1,6 @@
 # MKW Studio – verbindlicher Masterplan
 
-Stand: **2. Dezember 2026**. Dies ist die einzige aktive Aufgaben- und Prioritätenliste. Sie vereinigt die lokalen Pläne, die bestätigten Präzisierungen dieses Chats und die Planungsdateien des aktuellen öffentlichen GitHub-Stands. Bisherige Plandateien dienen nur noch als Verweise oder gekennzeichnete historische Nachweise.
+Stand: **3. Dezember 2026**. Dies ist die einzige aktive Aufgaben- und Prioritätenliste. Sie vereinigt die lokalen Pläne, die bestätigten Präzisierungen dieses Chats und die Planungsdateien des aktuellen öffentlichen GitHub-Stands. Bisherige Plandateien dienen nur noch als Verweise oder gekennzeichnete historische Nachweise.
 
 **Historischer Konsolidierungsauftrag vom 17. November:** nur planen. **Ausdrücklicher Umsetzungsauftrag vom 18. November:** Bildkommentare abschliessen, Winkel-Plan umsetzen und bei verfügbarem Guthaben die durchgehenden Artboards prüfen/herstellen. Die tatsächlichen Ergebnisse stehen unter D29–D31; offene Aufgaben bleiben davon getrennt.
 
@@ -209,6 +209,8 @@ Nachweis und Grenzen stehen unter **D29** und in [REVIEW-2026-11-18.md](REVIEW-2
 1. **Erledigt – nochmals prüfen für Abschluss (D50):** eingefrorene Altdateien und gemeinsame Import-Hilfe; vorhandene Testabläufe auf normalen Öffnungsweg umgestellt. Bestehende Prüfungen erhalten, keine versteckte Backup-Erzeugung.
 2. **Erledigt – nochmals prüfen für Abschluss (D50):** exklusiver Neuerzeugungsweg aus Start und Einrichtung entfernt; Altdatei-Öffnung, bestätigte geschützte Kopien, Abbruch und Kompatibilitätsbedienung bleiben erhalten.
 3. **Nächster Teilschritt:** verbliebene exklusive Bedienzweige und Dateien anhand tatsächlich verwendeter Altprojekt-Funktionen prüfen. Nötige Funktionen im aktuellen FD-Editor absichern; erst nach dokumentierter Abnahme die ersetzten Komponenten entfernen. Gemeinsame Dienste anhand tatsächlicher Referenzen behalten und die ganze Suite erneut prüfen. Keine zwanghafte Konvertierung oder Löschung eines noch benötigten Kompatibilitätswegs.
+
+**3. Dezember – B02 Schritt 3, Bildausschnitt:** Die Bestandsprüfung identifizierte vier fehlende direkte Aktionen aus dem alten Bildausschnitt. Der gemeinsame Editor bietet nun Einpassen, Zentrieren, Originalgrösse und Zurücksetzen zusätzlich zu Rahmen füllen. Native Bilder und Bildwinkel verwenden dieselbe reine Transformationslogik. Bildrahmen, andere Ebenen und die bisherigen Exportpfade bleiben erhalten. [Sechs Personas und B02-Teilschritt](FD-PHOTO-PRESETS-REVIEW-2026-12-03.md). Die vollständige B02-Abnahme und das Entfernen der weiterhin benötigten Kompatibilitätskomponenten bleiben offen.
 
 Diese Reihenfolge folgt den fünf aktuellen Personas: weniger Modusverwirrung, erhaltene Altgestaltung, keine zusätzlichen Umwege, unveränderte Tastatur-/Fokuswege und belegte statt nur angenommene Codebereinigung. Weitere Gradienten-, Format- und Sponsorenwünsche bleiben in ihrer bestehenden Reihenfolge.
 

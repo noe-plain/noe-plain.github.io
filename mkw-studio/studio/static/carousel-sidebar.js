@@ -53,6 +53,16 @@ function carouselPresentInspector() {
   });
 }
 
+function carouselPhotoPresetControls(o) {
+  const cover =
+    '<button id="carouselImageFit" data-photo-preset="cover">Rahmen füllen</button>';
+  if (!["image", "angle"].includes(o.type)) return cover;
+  const disabled = p.images.some((asset) => asset.id === o.imageId)
+    ? ""
+    : " disabled";
+  return `<div class="carousel-fields" role="group" aria-label="Bildausschnitt anpassen">${cover}<button data-photo-preset="contain"${disabled} title="Das Bild innerhalb der Rahmenabmessungen einpassen">Bild einpassen</button><button data-photo-preset="center"${disabled}>Zentrieren</button><button data-photo-preset="original"${disabled} title="Ein Bildpixel entspricht einem Dokumentpixel">Originalgrösse</button></div><button data-photo-preset="reset"${disabled}>Ausschnitt zurücksetzen</button>`;
+}
+
 function carouselPanel() {
   MKWSpreadUI.dispose();
   carouselCloseEffectMenu();
@@ -174,7 +184,7 @@ function carouselPanel() {
      : ""
  }
  ${["image", "gradient"].includes(o.type) ? section("Rahmenform", carouselFramePicker(o) + `<button id="carouselFrameEdit" aria-pressed="${carouselUI.framePoints}">${carouselUI.framePoints ? "Punktbearbeitung beenden" : "Rahmenpunkte bearbeiten"}</button><button id="carouselFrameReset">Rechteck zurücksetzen</button>`) : ""}
- ${carouselHasImage(o) ? section("Inhalt", '<div class="carousel-fields">' + number("panX", "Ausschnitt X", -100000) + number("panY", "Ausschnitt Y", -100000) + number("imageAngle", "Bilddrehung · °", -360, 360) + `</div><div class="carousel-flip-controls" role="group" aria-label="Bild spiegeln">${["flipX", "flipY"].map((key, i) => `<button data-flip="${key}" aria-pressed="${o[key] === -1}" title="${i ? "Vertikal" : "Horizontal"} spiegeln">${studioIcon("flip", i ? "flip-vertical" : "")}<span>${i ? "Vertikal" : "Horizontal"}</span></button>`).join("")}</div><button id="carouselContentEdit">${carouselUI.content ? "Zurück zum Rahmen" : "Bildausschnitt bearbeiten"}</button>` + '<button id="carouselImageFit">Rahmen füllen</button>') : ""}
+ ${carouselHasImage(o) ? section("Inhalt", '<div class="carousel-fields">' + number("panX", "Ausschnitt X", -100000) + number("panY", "Ausschnitt Y", -100000) + number("imageAngle", "Bilddrehung · °", -360, 360) + `</div><div class="carousel-flip-controls" role="group" aria-label="Bild spiegeln">${["flipX", "flipY"].map((key, i) => `<button data-flip="${key}" aria-pressed="${o[key] === -1}" title="${i ? "Vertikal" : "Horizontal"} spiegeln">${studioIcon("flip", i ? "flip-vertical" : "")}<span>${i ? "Vertikal" : "Horizontal"}</span></button>`).join("")}</div><button id="carouselContentEdit">${carouselUI.content ? "Zurück zum Rahmen" : "Bildausschnitt bearbeiten"}</button>` + carouselPhotoPresetControls(o)) : ""}
  ${
    o.type === "logo"
      ? section(
@@ -406,15 +416,26 @@ function carouselPanel() {
           carouselPanel();
         }),
     );
-    if ($("#carouselImageFit"))
-      $("#carouselImageFit").onclick = () => {
-        checkpoint();
+    panel.querySelectorAll("[data-photo-preset]").forEach((button) => {
+      button.onclick = () => {
+        if (!carouselSelected().includes(o) || carouselObjectLocked(o)) return;
         const source = p.images.find((im) => im.id === o.imageId);
-        o.scale = source ? MKWPhotoTransform.coverScale(o, source) : 1;
-        o.panX = o.panY = 0;
+        const mode = button.dataset.photoPreset;
+        const next =
+          !source && mode === "cover"
+            ? { scale: 1, panX: 0, panY: 0 }
+            : MKWPhotoTransform.preset(o, source, mode);
+        if (!next || Object.keys(next).every((key) => o[key] === next[key]))
+          return;
+        checkpoint();
+        Object.assign(o, next);
         changed(false);
         carouselPanel();
+        panel
+          .querySelector(`[data-photo-preset="${button.dataset.photoPreset}"]`)
+          ?.focus({ preventScroll: true });
       };
+    });
     panel
       .querySelectorAll("[data-frame-slot]")
       .forEach(

@@ -70,3 +70,52 @@ test("coverage is tested in the rotated photo plane and fit covers the frame wit
   assert.throws(() => m.validate({ type: "text", imageAngle: 17 }));
   m.validate({ type: "angle" });
 });
+
+test("photo presets preserve the frame and preserve rotation except when resetting", () => {
+  const source = { width: 800, height: 600 };
+  const object = {
+    type: "image",
+    w: 500,
+    h: 700,
+    panX: 45,
+    panY: -10,
+    scale: 1.4,
+    imageAngle: 37,
+    flipX: -1,
+    flipY: 1,
+  };
+  assert.deepEqual(m.preset(object, source, "center"), { panX: 0, panY: 0 });
+  const fit = m.preset(object, source, "contain");
+  const contained = { ...object, ...fit };
+  const points = m.corners(contained, source);
+  for (const p of points)
+    assert(
+      p.x >= -1e-8 &&
+        p.y >= -1e-8 &&
+        p.x <= object.w + 1e-8 &&
+        p.y <= object.h + 1e-8,
+    );
+  assert(
+    points.some(
+      (p) => Math.min(p.x, p.y, object.w - p.x, object.h - p.y) < 1e-8,
+    ),
+  );
+  assert.equal(contained.imageAngle, 37);
+  assert.equal(contained.flipX, -1);
+  assert.equal(
+    m.geometry({ ...object, ...m.preset(object, source, "original") }, source)
+      .scale,
+    1,
+  );
+  assert.deepEqual(m.preset(object, source, "reset"), {
+    panX: 0,
+    panY: 0,
+    scale: 1,
+    imageAngle: 0,
+    flipX: 1,
+    flipY: 1,
+  });
+  assert.equal(m.preset(object, null, "contain"), null);
+  assert.equal(m.preset(object, { width: 0, height: 500 }, "original"), null);
+  assert.equal(m.preset(object, source, "unknown"), null);
+});

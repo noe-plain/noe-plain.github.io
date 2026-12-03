@@ -62,6 +62,39 @@
     );
     return required / Math.max(o.w / source.width, o.h / source.height);
   }
+  function preset(o, source, mode) {
+    if (
+      !source ||
+      ![o.w, o.h, source.width, source.height].every(
+        (value) => Number.isFinite(value) && value > 0,
+      )
+    )
+      return null;
+    const fit = Math.max(o.w / source.width, o.h / source.height);
+    const center = { panX: 0, panY: 0 };
+    switch (mode) {
+      case "center":
+        return center;
+      case "cover":
+        return { ...center, scale: coverScale(o, source) };
+      case "contain": {
+        const width = rotate({ x: source.width, y: 0 }, o.imageAngle || 0);
+        const height = rotate({ x: 0, y: source.height }, o.imageAngle || 0);
+        const boundsW = Math.abs(width.x) + Math.abs(height.x);
+        const boundsH = Math.abs(width.y) + Math.abs(height.y);
+        return {
+          ...center,
+          scale: Math.min(o.w / boundsW, o.h / boundsH) / fit,
+        };
+      }
+      case "original":
+        return { ...center, scale: 1 / fit };
+      case "reset":
+        return { ...center, scale: 1, imageAngle: 0, flipX: 1, flipY: 1 };
+      default:
+        return null;
+    }
+  }
   function fromLegacy(frame, source, t) {
     return {
       scale:
@@ -87,6 +120,7 @@
     corners,
     contains,
     coverScale,
+    preset,
     fromLegacy,
     validate,
   });

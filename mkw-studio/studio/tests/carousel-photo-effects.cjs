@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { launch, artifact } = require("./browser.cjs");
+const { launch, artifact, verifyPhotoPresets } = require("./browser.cjs");
 (async () => {
   const browser = await launch();
   try {
@@ -386,6 +386,13 @@ const { launch, artifact } = require("./browser.cjs");
     });
     assert(exported.png, "PNG photo effect output matches renderer");
     assert(exported.psd, "PSD photo effect output matches renderer");
+    const photo = await page.evaluate(
+      () =>
+        p.carousel.objects.find(
+          (o) => o.type === "image" && !carouselObjectLocked(o),
+        ).id,
+    );
+    await verifyPhotoPresets(page, photo);
     assert.deepEqual(errors, []);
     console.log(
       "PASS photo blur before rectangular/polygon/angle crops, clamped edges, real alpha, cached preview, live coverage warning and frame-fit repair",

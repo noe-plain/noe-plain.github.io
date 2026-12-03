@@ -1,5 +1,10 @@
 const assert = require("node:assert/strict");
-const { launch, artifact, waitForProjectReady } = require("./browser.cjs");
+const {
+  launch,
+  artifact,
+  waitForProjectReady,
+  verifyPhotoPresets,
+} = require("./browser.cjs");
 (async () => {
   const browser = await launch();
   try {
@@ -352,6 +357,17 @@ const { launch, artifact, waitForProjectReady } = require("./browser.cjs");
     });
     assert.deepEqual(rowPSD.size, rowPSD.expected);
     assert.deepEqual([...new Set(rowPSD.calls)], [rowPSD.id]);
+    const photo = await page.evaluate(
+      () => p.carousel.objects.find((o) => o.campaignRole === "background").id,
+    );
+    await verifyPhotoPresets(page, photo);
+    const angle = await page.evaluate(
+      () =>
+        p.carousel.objects.find(
+          (o) => o.campaignRole === "angle" && carouselHasImage(o),
+        ).id,
+    );
+    await verifyPhotoPresets(page, angle);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

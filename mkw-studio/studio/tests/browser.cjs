@@ -66,13 +66,11 @@ async function openLegacyFD(page, title, { code = "", formats } = {}) {
     .locator((await start.isVisible()) ? "#startOpen" : "#open")
     .click();
   await page.locator("#projectLibraryList[aria-busy=false]").waitFor();
-  await page
-    .locator("#projectFile")
-    .setInputFiles({
-      name: "FD-Altprojekt.mkw",
-      mimeType: "application/json",
-      buffer: Buffer.from(JSON.stringify(fixture)),
-    });
+  await page.locator("#projectFile").setInputFiles({
+    name: "FD-Altprojekt.mkw",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(fixture)),
+  });
   await page.waitForFunction(
     (id) =>
       !busy &&
@@ -164,7 +162,120 @@ async function fillCanvasText(page, value) {
   );
   await page.locator("[data-text-edit-action]").click();
 }
+async function verifyPhotoPresets(page, targetId) {
+  const assert = require("node:assert/strict");
+  await page.setViewportSize({ width: 1500, height: 1000 });
+  await page.evaluate(() => studioSetTheme("light"));
+  await page.evaluate((id) => {
+    const object = p.carousel.objects.find((o) => o.id === id);
+    carouselSlideSelect(
+      Math.max(
+        0,
+        p.carousel.artboards?.findIndex((a) => a.id === object.pageId) ?? 0,
+      ),
+    );
+    carouselSelect([id]);
+    Object.assign(object, {
+      imageAngle: 37,
+      panX: 40,
+      panY: -20,
+      flipX: -1,
+      flipY: 1,
+      scale: 1.8,
+    });
+    changed(false);
+    carouselPanel();
+  }, targetId);
+  const inspect = () =>
+    page.evaluate((id) => {
+      const o = p.carousel.objects.find((o) => o.id === id);
+      const source = p.images.find((im) => im.id === o.imageId);
+      return {
+        frame: [o.x, o.y, o.w, o.h, o.pageId, o.angle, o.imageId],
+        others: JSON.stringify(
+          p.carousel.objects.filter((item) => item.id !== id),
+        ),
+        crop: [o.scale, o.panX, o.panY, o.imageAngle, o.flipX, o.flipY],
+        absolute: MKWPhotoTransform.geometry(o, source).scale,
+        contained: MKWPhotoTransform.corners(o, source).every(
+          (pt) =>
+            pt.x >= -1e-7 &&
+            pt.y >= -1e-7 &&
+            pt.x <= o.w + 1e-7 &&
+            pt.y <= o.h + 1e-7,
+        ),
+        history: history.length,
+        revision,
+      };
+    }, targetId);
+  const before = await inspect();
+  const action = (mode) => page.locator(`[data-photo-preset="${mode}"]`);
+  await action("center").click();
+  assert.deepEqual((await inspect()).crop, [1.8, 0, 0, 37, -1, 1]);
+  const centered = await inspect();
+  await action("center").click();
+  const repeated = await inspect();
+  assert.equal(
+    repeated.history,
+    centered.history,
+    "A repeated preset is a no-op",
+  );
+  assert.equal(repeated.revision, centered.revision);
+  await action("contain").press("Enter");
+  assert((await inspect()).contained);
+  assert.deepEqual((await inspect()).crop.slice(1), [0, 0, 37, -1, 1]);
+  await action("original").click();
+  const original = await inspect();
+  assert(Math.abs(original.absolute - 1) < 1e-12);
+  await action("reset").click();
+  const reset = await inspect();
+  assert.deepEqual(reset.crop, [1, 0, 0, 0, 1, 1]);
+  assert.deepEqual(reset.frame, before.frame);
+  assert.equal(reset.others, before.others);
+  await page.locator("#undo").click();
+  assert.deepEqual((await inspect()).crop, original.crop);
+  await page.locator("#redo").click();
+  assert.deepEqual((await inspect()).crop, reset.crop);
+  const packet = await page.evaluate(async (id) => {
+    const copy = MKWProjectAssets.hydrate(
+      await MKWProjectFile.decode(await MKWProjectFile.encode(snapshot())),
+    );
+    validate(copy);
+    validateCarousel(copy);
+    const o = copy.carousel.objects.find((item) => item.id === id);
+    return [o.scale, o.panX, o.panY, o.imageAngle, o.flipX, o.flipY];
+  }, targetId);
+  assert.deepEqual(packet, reset.crop);
+  const mode = await page.evaluate(() => (p.campaign ? "fd" : "designer"));
+  await page.screenshot({ path: artifact(`photo-presets-${mode}-light.png`) });
+  await page.setViewportSize({ width: 1133, height: 820 });
+  await page.evaluate((id) => {
+    const o = p.carousel.objects.find((item) => item.id === id);
+    checkpoint();
+    o.name = "Sehr lange Bildbezeichnung für eine besondere Konzertproduktion";
+    o.locked = true;
+    changed(false);
+    studioSetTheme("dark");
+    carouselPanel();
+  }, targetId);
+  await action("reset").scrollIntoViewIfNeeded();
+  assert(await action("reset").isDisabled());
+  const group = page.locator('[aria-label="Bildausschnitt anpassen"]');
+  assert(await group.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+  await page.screenshot({ path: artifact(`photo-presets-${mode}-dark.png`) });
+  await page.locator("#undo").click();
+  await page.waitForFunction((id) => {
+    const object = p.carousel.objects.find((o) => o.id === id);
+    return !busy && object && !carouselObjectLocked(object);
+  }, targetId);
+  await page.evaluate((id) => {
+    carouselSelect([id]);
+    carouselPanel();
+  }, targetId);
+  assert(!(await action("reset").isDisabled()));
+}
 module.exports = {
+  verifyPhotoPresets,
   ensureCanvasTextEditing,
   fillCanvasText,
   canvasTextRange,
