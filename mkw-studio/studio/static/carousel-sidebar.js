@@ -197,12 +197,18 @@ function carouselPanel() {
    o.type === "logo"
      ? section(
          "MKW Logo",
-         select("source", "Farbe", [
+         select("source", p.campaign ? "Logo" : "Farbe", [
            ["white", "Weiss"],
            ["black", "Schwarz"],
-           ...p.logos.map((l) => [l.id, l.name]),
+           ...(p.campaign
+             ? p.logos.filter(
+                 (l) => l.purpose !== "sponsor" || l.id === o.source,
+               )
+             : p.logos
+           ).map((l) => [l.id, l.name]),
          ]) +
-           '<button id="carouselLogoReplace" class="carousel-place-image">Logo ersetzen …</button>' +
+           `<button id="carouselLogoReplace" class="carousel-place-image">${p.campaign ? "Eigenes Logo hinzufügen …" : "Logo ersetzen …"}</button>` +
+           (p.campaign ? carouselProjectLogoControls() : "") +
            (p.campaign && MKWCampaignModel.logoTransferPlan(p, o.id)
              ? '<button id="campaignTransferLogo">Logo auf alle Ausgaben übertragen …</button>'
              : ""),
@@ -487,6 +493,9 @@ function carouselPanel() {
       };
     if ($("#carouselLogoReplace"))
       $("#carouselLogoReplace").onclick = () => carouselReplaceLogo(o);
+    panel.querySelectorAll("[data-remove-project-logo]").forEach((button) => {
+      button.onclick = () => carouselRemoveProjectLogo(button);
+    });
     if ($("#campaignTransferLogo"))
       $("#campaignTransferLogo").onclick = (event) =>
         MKWCampaignUI.transferLogo(o, event.currentTarget);

@@ -317,6 +317,58 @@ const {
     console.log(
       "PASS explicit all-format logo transfer, cancel, locked follower, no-op, MKW and undo/redo",
     );
+    const customLogoName = "Eigenes Logo.png";
+    await page.locator("#carouselLogoReplace").click();
+    await page.locator("#carouselLogoFile").setInputFiles({
+      name: customLogoName,
+      mimeType: "image/png",
+      buffer: Buffer.from(data, "base64"),
+    });
+    await page.waitForFunction(
+      (name) => p.logos.some((asset) => asset.projectLogo && asset.name === name),
+      customLogoName,
+    );
+    const customLogo = await page.evaluate(
+      (name) => p.logos.find((asset) => asset.name === name).id,
+      customLogoName,
+    );
+    const manager = page.locator("#carouselProjectLogos summary");
+    const remove = page.getByRole("button", { name: "Projektlogo entfernen: " + customLogoName });
+    const sourceSelect = page.locator('[data-prop="source"]');
+    await sourceSelect.selectOption("black");
+    assert(await page.evaluate(async (id) => {
+      const decoded = await MKWProjectFile.decode(await MKWProjectFile.encode(snapshot()));
+      return decoded.logos.some((logo) => logo.id === id && logo.projectLogo) &&
+        !decoded.carousel.objects.some((item) => item.source === id);
+    }, customLogo));
+    await sourceSelect.selectOption(customLogo);
+    await page.waitForFunction((id) => p.carousel.objects.some((item) => item.source === id && Math.abs(item.h - item.w * .75) < .001), customLogo);
+    await manager.click();
+    await remove.click();
+    await page.locator("#studioFeedbackDialog").waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator("#studioFeedbackDialog").waitFor({ state: "detached" });
+    assert(await page.evaluate((id) => p.logos.some((item) => item.id === id), customLogo));
+    const flags = await page.evaluate((id) =>
+      p.carousel.objects.filter((item) => item.type === "logo")
+        .map((item) => ({id: item.id, affected: item.source === id, source: item.source, visible: item.visible})), customLogo);
+    await remove.click();
+    await page.locator("[data-feedback-confirm]").click();
+    await page.waitForFunction((id) => !p.logos.some((item) => item.id === id) &&
+      !p.carousel.objects.some((item) => item.source === id), customLogo);
+    for (const item of flags) {
+      const after = await page.evaluate((id) => {
+        const current = p.carousel.objects.find((x) => x.id === id);
+        return [current.source, current.visible];
+      }, item.id);
+      assert.deepEqual(after, item.affected ? ["black", false] : [item.source, item.visible]);
+    }
+    await page.locator("#undo").click();
+    await page.waitForFunction((id) => p.carousel.objects.some((item) => item.source === id), customLogo);
+    await page.locator("#redo").click();
+    await page.waitForFunction((id) => !p.logos.some((item) => item.id === id), customLogo);
+    await page.locator("#undo").click();
+    console.log("PASS project-logo upload, unplaced MKW round trip, reuse, cancel, removal and undo/redo");
     // First gradient follows the format; later gradients/additional pictures remain local.
     await page.evaluate(() => {
       const a = p.carousel.artboards[0];

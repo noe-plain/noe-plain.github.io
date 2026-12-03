@@ -6,3 +6,31 @@ test('disabled image fills do not discard images still used elsewhere',()=>{cons
 test('save snapshots isolate mutable layout and preserve immutable asset identities',()=>{const project=fixture(),saved=assets.capture(project);assert.equal(saved.images[0],project.images[0]);assert.equal(saved.fonts[0],project.fonts[0]);assert.equal(saved.logos[0],project.logos[0]);assert.notEqual(saved.images,project.images);project.meta.title='Later edit';project.boards[0].elements.title.role='Later font';project.images.splice(0,1);assert.equal(saved.meta.title,undefined);assert.equal(saved.boards[0].elements.title.role,'Replica LL');assert.equal(saved.images.length,4);assert.deepEqual(assets.compact(saved).images.map(im=>im.id),['a','c','d']);assert.equal(Object.hasOwn(saved,'familyOverrides'),false)});
 
 test('carousel custom logos remain portable; unused replacements are discarded',()=>{const project=fixture();project.carousel.objects.push({id:'logo',type:'logo',source:'brand'});const packed=assets.compact(project);assert(packed.logos.some(logo=>logo.id==='brand'));project.boards=[];project.carousel.objects[project.carousel.objects.length-1].source='white';assert.equal(assets.compact(project).logos.length,0)});
+
+test("explicit campaign logo assets remain available without a layer; unused sponsors do not", () => {
+  const project = fixture();
+  project.logos[1].projectLogo = true;
+  project.logos.push({ id: "sponsor", purpose: "sponsor", projectLogo: true });
+  assert.deepEqual(assets.compact(project).logos.map((l) => l.id), ["brand", "deleted"]);
+  assert.deepEqual(assets.customLogos(project).map((l) => l.id), ["brand", "deleted"]);
+});
+
+test("removing custom logos is atomic across locked, hidden, and sponsor references", () => {
+  const project = fixture();
+  const logo = { type: "logo", source: "brand", w: 100, h: 50, visible: false, locked: true, x: 42 };
+  project.carousel.objects.push(logo);
+  const before = assets.capture(project);
+  assert.equal(assets.removeCustomLogo(project, "brand", .2), false);
+  assert.deepEqual(project, before);
+  logo.locked = false;
+  project.boards[0].sponsors = { groups: [{ logos: [{ id: "brand" }] }] };
+  assert.equal(assets.removeCustomLogo(project, "brand", .2), false);
+  delete project.boards[0].sponsors;
+  const undo = assets.capture(project);
+  assert.equal(assets.removeCustomLogo(project, "brand", .2), true);
+  assert.deepEqual(logo, { type: "logo", source: "black", w: 100, h: 20, visible: false, locked: false, x: 42 });
+  assert.deepEqual(project.boards[0].elements.logo, { source: "black", visible: false });
+  assert.equal(assets.references(project).logos.has("brand"), false);
+  assert.equal(undo.carousel.objects.at(-1).source, "brand");
+  assert.equal(undo.logos[0].data, "custom");
+});

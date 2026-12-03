@@ -438,8 +438,78 @@ async function carouselLogoImage(o, project = p) {
           "mkw-logo-bold-neg.svg",
   );
 }
+function carouselProjectLogoControls() {
+  const logos = MKWProjectAssets.customLogos(p);
+  if (!logos.length) return "";
+  return `<details id="carouselProjectLogos"><summary>Eigene Projektlogos verwalten (${logos.length})</summary><ul>${logos
+    .map(
+      (logo) =>
+        `<li><button type="button" data-remove-project-logo="${esc(logo.id)}" aria-label="Projektlogo entfernen: ${esc(logo.name)}">Entfernen: ${esc(logo.name)}</button></li>`,
+    )
+    .join("")}</ul></details>`;
+}
+async function carouselRemoveProjectLogo(trigger) {
+  const id = trigger.dataset.removeProjectLogo;
+  const project = p,
+    start = revision,
+    plan = MKWProjectAssets.logoRemoval(project, id, carouselObjectLocked);
+  if (!plan) return;
+  if (plan.blocked) {
+    await MKWFeedback.ask({
+      title: "Projektlogo kann nicht entfernt werden",
+      message:
+        "Das Logo wird in einer gesperrten Ebene oder in der Sponsorenleiste verwendet. Diese Verwendung bleibt unverändert.",
+      trigger,
+    });
+    return;
+  }
+  const used = plan.objects.length || plan.boards.length;
+  const yes = await MKWFeedback.ask({
+    title: "Projektlogo entfernen?",
+    message: `«${plan.asset.name}» wird aus diesem Projekt entfernt.${used ? " Alle Verwendungen dieses Logos werden ausgeblendet." : ""} Rückgängig stellt das Logo wieder her.`,
+    confirm: "Entfernen",
+    trigger,
+  });
+  if (!yes || p !== project || revision !== start) return;
+  let builtin;
+  try {
+    builtin = await carouselLogoImage({ source: "black" }, project);
+  } catch (error) {
+    status(error, "error");
+    return;
+  }
+  if (p !== project || revision !== start) return;
+  const current = MKWProjectAssets.logoRemoval(
+    project,
+    id,
+    carouselObjectLocked,
+  );
+  if (!current || current.blocked) return;
+  checkpoint();
+  MKWProjectAssets.removeCustomLogo(
+    project,
+    id,
+    builtin.height / builtin.width,
+    carouselObjectLocked,
+  );
+  if (project.campaign)
+    MKWCampaignModel.retainLogoEdits(
+      project,
+      new Set(current.objects.map((item) => item.id)),
+    );
+  changed();
+  const manager = $("#carouselProjectLogos");
+  if (manager) {
+    manager.open = true;
+    manager.querySelector("summary")?.focus({ preventScroll: true });
+  } else {
+    $("#carouselLogoReplace")?.focus({ preventScroll: true });
+  }
+  status("Projektlogo entfernt.");
+}
 function carouselReplaceLogo(o) {
-  const project = p;
+  const project = p,
+    start = revision;
   let input = $("#carouselLogoFile");
   if (!input) {
     input = document.createElement("input");
@@ -461,17 +531,24 @@ function carouselReplaceLogo(o) {
         bitmap = await image(data);
       if (
         project !== p ||
+        revision !== start ||
         !p.carousel.objects.includes(o) ||
         carouselObjectLocked(o)
       )
         return;
       checkpoint();
       const logo = { id: uid(), name: file.name, data };
+      if (project.campaign) logo.projectLogo = true;
       p.logos.push(logo);
       o.source = logo.id;
       o.h = (o.w * bitmap.height) / bitmap.width;
       changed();
-      status("Logo ersetzt.");
+      $("#carouselLogoReplace")?.focus({ preventScroll: true });
+      status(
+        project.campaign
+          ? "Eigenes Logo zum Projekt hinzugefügt."
+          : "Logo ersetzt.",
+      );
     } catch (e) {
       status(e, "error");
     } finally {

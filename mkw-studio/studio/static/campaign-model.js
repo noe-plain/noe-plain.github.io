@@ -376,15 +376,17 @@
   }
   function applyLogoTransfer(q, plan) {
     if (!plan?.changes.length) return false;
-    const objects = new Map(q.carousel.objects.map((o) => [o.id, o])),
-      frames = new Map(q.carousel.artboards.map((a) => [a.id, a])),
-      changed = new Set(plan.changes.map((entry) => entry.id));
+    const objects = new Map(q.carousel.objects.map((o) => [o.id, o]));
     for (const { id, patch } of plan.changes)
       Object.assign(objects.get(id), patch);
-
-    // This is an explicit cross-format operation, not a normal master edit.
-    // Record the new per-property relation so reconciliation cannot overwrite
-    // a skipped (locked) follower, or mark matching copied values independent.
+    retainLogoEdits(q, new Set(plan.changes.map((entry) => entry.id)));
+    return true;
+  }
+  function retainLogoEdits(q, changed) {
+    const objects = new Map(q.carousel.objects.map((o) => [o.id, o])),
+      frames = new Map(q.carousel.artboards.map((a) => [a.id, a]));
+    // Explicit multi-layer logo edits must not propagate to other logos
+    // or overwrite skipped/locked followers during reconciliation.
     for (const link of q.campaign.links) {
       const source = objects.get(link.source);
       const sourceChanged = changed.has(link.source);
@@ -412,7 +414,6 @@
         t.overrides = [...overrides];
       }
     }
-    return true;
   }
   const api = Object.freeze({
     valid,
@@ -423,6 +424,7 @@
     formats,
     logoTransferPlan,
     applyLogoTransfer,
+    retainLogoEdits,
   });
   if (typeof module !== "undefined") module.exports = api;
   else root.MKWCampaignModel = api;

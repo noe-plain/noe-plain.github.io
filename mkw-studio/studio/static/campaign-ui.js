@@ -789,7 +789,11 @@ const MKWCampaignUI = (() => {
         projectId: uid(),
         campaign: newState(),
         images: original.images.map((im) => ({ ...im })),
-        logos: original.logos.map((logo) => ({ ...logo })),
+        logos: original.logos.map((logo) =>
+          logo.purpose === "sponsor"
+            ? { ...logo }
+            : { ...logo, projectLogo: true },
+        ),
         fonts: original.fonts.map((font) => ({ ...font })),
         boards: [],
         carousel: undefined,

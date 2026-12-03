@@ -6,6 +6,9 @@
     const images = new Set(),
       logos = new Set(),
       fonts = new Set();
+    for (const logo of project.logos || [])
+      if (logo.projectLogo === true && logo.purpose !== "sponsor")
+        logos.add(logo.id);
     for (const board of project.boards || []) {
       images.add(board.imageId);
       for (const group of board.sponsors?.groups || [])
@@ -44,6 +47,54 @@
       }
     }
     return { images, logos, fonts };
+  }
+  function customLogos(project) {
+    return (project.logos || []).filter(
+      (logo) =>
+        logo.purpose !== "sponsor" && !["black", "white"].includes(logo.id),
+    );
+  }
+  function logoRemoval(project, id, isLocked = (item) => !!item.locked) {
+    const asset = customLogos(project).find((logo) => logo.id === id);
+    if (!asset) return null;
+    const objects = (project.carousel?.objects || []).filter(
+      (item) => item.type === "logo" && item.source === id,
+    );
+    const boards = (project.boards || [])
+      .map((board) => board.elements?.logo)
+      .filter((item) => item?.source === id);
+    const sponsorUse = (project.boards || []).some((board) =>
+      board.sponsors?.groups?.some((group) =>
+        group.logos?.some((logo) => logo.id === id),
+      ),
+    );
+    return {
+      asset,
+      objects,
+      boards,
+      blocked: sponsorUse || objects.some(isLocked) || boards.some(isLocked),
+    };
+  }
+  function removeCustomLogo(project, id, builtinRatio, isLocked) {
+    const plan = logoRemoval(project, id, isLocked);
+    if (
+      !plan ||
+      plan.blocked ||
+      !Number.isFinite(builtinRatio) ||
+      builtinRatio <= 0
+    )
+      return false;
+    for (const item of plan.objects) {
+      item.source = "black";
+      item.visible = false;
+      item.h = item.w * builtinRatio;
+    }
+    for (const item of plan.boards) {
+      item.source = "black";
+      item.visible = false;
+    }
+    project.logos = project.logos.filter((logo) => logo !== plan.asset);
+    return true;
   }
   function prune(project) {
     const refs = references(project);
@@ -131,6 +182,9 @@
   }
   const api = {
     references,
+    customLogos,
+    logoRemoval,
+    removeCustomLogo,
     prune,
     capture,
     compact,
