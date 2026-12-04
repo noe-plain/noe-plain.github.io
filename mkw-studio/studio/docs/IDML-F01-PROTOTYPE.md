@@ -1,0 +1,10 @@
+# F01: ein editierbarer IDML-Textrahmen
+Status 4. Dezember 2026: Der einzelne Textrahmen ist technisch und manuell in Adobe InDesign abgenommen. Kein neuer Exportknopf.
+
+Die leere Einseiten-Basis bleibt byteidentisch. Das Zusatzexperiment erzeugt eine 600 × 750 pt grosse Einzelseite mit einem Rechteckrahmen (36 pt Rand) und einem kurzen Absatz in Arial Regular, 18 pt. Es benutzt eindeutige Referenzen vom Designmap zum Story-Paket und vom Textrahmen zur Story. Keine Bilder, Seitengruppen, Spezialeffekte oder variierenden Stile. Der gespeicherte Quelltext wird XML-konform maskiert.
+
+Referenzen: [Adobes IDML Cookbook, minimales Paket](https://community.adobe.com/havfw69955/attachments/havfw69955/indesign/632677/1/IDML_cookbook_9627253.pdf#page=7) und [Adobe IDML-Spezifikation, Textrahmen und Pfadpunkte](https://community.adobe.com/havfw69955/attachments/havfw69955/indesign/632652/1/idml-specification.pdf#page=130). Diese älteren Adobe-Referenzen stehen als Kopien auf Adobe Community zur Verfügung. Ein aktuelles vollständiges 21.5-Schema ist dadurch nicht nachgewiesen; der konkrete Test ist unten getrennt dokumentiert. Technisch geprüft sind ZIP/CRC, XML, eindeutige IDs, Geometrie, Story-/Layer-Bezüge, Text und unveränderte Leerdatei.
+
+Native Abnahme: IDML ohne Warnung öffnen, «Grüezi» mit dem Textwerkzeug in «Hallo» ändern, als INDD speichern, schliessen und erneut öffnen. Anschliessend die InDesign-Version, tatsächliches Ergebnis und eventuelle Warnungen dokumentieren.
+
+Ergebnis vom 4. Dezember 2026: Die bereitgestellte IDML öffnete in Adobe InDesign mit schwarzem Text und einem sichtbaren Textrahmen auf der weissen Einzelseite. Die Textänderung konnte als INDD gespeichert werden und blieb beim erneuten Öffnen erhalten. Die genaue Build-Nummer sowie etwaige Importmeldungen wurden nicht separat protokolliert. SHA-256 der nativ geprüften Datei: `3ae3fc0b61f07ec1e63156baa2269e38b8586da47c2b2317b677bf45e314bab2`. Dieses Ergebnis gilt für genau einen einfachen Textrahmen; mehrere Seiten, Bilder, Umbrüche und projektspezifische Typografie bleiben getrennte Prüfungen.

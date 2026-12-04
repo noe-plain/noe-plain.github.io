@@ -1,4 +1,4 @@
-/* Experimental empty-page IDML package. No DOM, project mutation or content export. */
+/* Experimental single-page IDML packages. No DOM, project mutation or editor command. */
 (function (root) {
   "use strict";
   const namespace = "http://ns.adobe.com/AdobeInDesign/idml/1.0/packaging";
@@ -78,7 +78,7 @@
     }
     return result;
   }
-  function emptyPage({ w, h, name = "MKW IDML Test" } = {}) {
+  function pagePackage({ w, h, name = "MKW IDML Test" } = {}, text) {
     if (![w, h].every((v) => Number.isInteger(v) && v >= 240 && v <= 4000))
       throw Error(
         "Seitenformat: ganze Pixelwerte von 240 bis 4000 erforderlich.",
@@ -96,6 +96,24 @@
       height = h * 0.75;
     const part = (kind, body) =>
       `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><idPkg:${kind} xmlns:idPkg="${namespace}" DOMVersion="21.5">${body}</idPkg:${kind}>`;
+    const withText = text !== undefined;
+    const storyId = "uStory";
+    const storyPath = "Stories/Story_uStory.xml";
+    const position = (x, y) => {
+      const pair = `${x} ${y}`;
+      return `<PathPointType Anchor="${pair}" LeftDirection="${pair}" RightDirection="${pair}"/>`;
+    };
+    const points = withText
+      ? [
+          position(36, 36),
+          position(36, height - 36),
+          position(width - 36, height - 36),
+          position(width - 36, 36),
+        ].join("")
+      : "";
+    const frame = withText
+      ? `<TextFrame Self="uFrame" ItemLayer="uLayer" ParentStory="${storyId}" PreviousTextFrame="n" NextTextFrame="n" ContentType="TextType" ItemTransform="1 0 0 1 0 0"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${points}</PathPointArray></GeometryPathType></PathGeometry></Properties></TextFrame>`
+      : "";
     return zip([
       ["mimetype", mime],
       [
@@ -104,7 +122,7 @@
       ],
       [
         "designmap.xml",
-        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><?aid style="50" type="document" readerVersion="6.0" featureSet="257"?><Document xmlns:idPkg="${namespace}" DOMVersion="21.5" Self="d" StoryList="" Name="${xml(name)}" ActiveLayer="uLayer"><idPkg:Graphic src="Resources/Graphic.xml"/><idPkg:Fonts src="Resources/Fonts.xml"/><idPkg:Styles src="Resources/Styles.xml"/><idPkg:Preferences src="Resources/Preferences.xml"/><Layer Self="uLayer" Name="MKW" Visible="true" Locked="false" Printable="true"/><idPkg:Spread src="Spreads/Spread_uSpread.xml"/></Document>`,
+        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><?aid style="50" type="document" readerVersion="6.0" featureSet="257"?><Document xmlns:idPkg="${namespace}" DOMVersion="21.5" Self="d" StoryList="${withText ? storyId : ""}" Name="${xml(name)}" ActiveLayer="uLayer"><idPkg:Graphic src="Resources/Graphic.xml"/><idPkg:Fonts src="Resources/Fonts.xml"/><idPkg:Styles src="Resources/Styles.xml"/><idPkg:Preferences src="Resources/Preferences.xml"/><Layer Self="uLayer" Name="MKW" Visible="true" Locked="false" Printable="true"/><idPkg:Spread src="Spreads/Spread_uSpread.xml"/>${withText ? `<idPkg:Story src="${storyPath}"/>` : ""}</Document>`,
       ],
       ["Resources/Graphic.xml", part("Graphic", "")],
       ["Resources/Fonts.xml", part("Fonts", "")],
@@ -120,12 +138,42 @@
         "Spreads/Spread_uSpread.xml",
         part(
           "Spread",
-          `<Spread Self="uSpread" PageCount="1" BindingLocation="0" AllowPageShuffle="false" ItemTransform="1 0 0 1 0 0"><Page Self="uPage" Name="1" AppliedMaster="n" GeometricBounds="0 0 ${height} ${width}" ItemTransform="1 0 0 1 0 0"><MarginPreference ColumnCount="1" ColumnGutter="0" Top="0" Bottom="0" Left="0" Right="0" ColumnsPositions="0 ${width}"/></Page></Spread>`,
+          `<Spread Self="uSpread" PageCount="1" BindingLocation="0" AllowPageShuffle="false" ItemTransform="1 0 0 1 0 0"><Page Self="uPage" Name="1" AppliedMaster="n" GeometricBounds="0 0 ${height} ${width}" ItemTransform="1 0 0 1 0 0"><MarginPreference ColumnCount="1" ColumnGutter="0" Top="0" Bottom="0" Left="0" Right="0" ColumnsPositions="0 ${width}"/></Page>${frame}</Spread>`,
         ),
       ],
+      ...(withText
+        ? [
+            [
+              storyPath,
+              part(
+                "Story",
+                `<Story Self="${storyId}"><ParagraphStyleRange><CharacterStyleRange PointSize="18" FontStyle="Regular"><Properties><AppliedFont type="string">Arial</AppliedFont></Properties><Content>${xml(text)}</Content></CharacterStyleRange></ParagraphStyleRange></Story>`,
+              ),
+            ],
+          ]
+        : []),
     ]);
   }
-  const api = Object.freeze({ emptyPage });
+  function emptyPage(options) {
+    return pagePackage(options);
+  }
+  // F01 is limited to a single short paragraph with one fixed font and no editor integration.
+  function oneTextFrame(options = {}) {
+    const { text } = options;
+    if (
+      typeof text !== "string" ||
+      !text.trim() ||
+      Array.from(text).length > 150 ||
+      /[\u0000-\u001f\u007f\u0085\u2028\u2029\ud800-\udfff\ufffe\uffff]/u.test(
+        text,
+      )
+    )
+      throw Error(
+        "Ein einzelner kurzer Absatz ohne Steuerzeichen ist erforderlich.",
+      );
+    return pagePackage(options, text);
+  }
+  const api = Object.freeze({ emptyPage, oneTextFrame });
   if (typeof module !== "undefined") module.exports = api;
   else root.MKWIDML = api;
 })(globalThis);

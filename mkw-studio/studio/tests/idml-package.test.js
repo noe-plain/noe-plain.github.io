@@ -57,3 +57,48 @@ test("committed example is the deterministic package exercised in native InDesig
     fs.readFileSync(path.join(__dirname, "../examples/idml-empty-page.idml")),
   );
 });
+
+test("experimental text frame references one editable Unicode story and normal Arial", () => {
+  const options = {
+    w: 800,
+    h: 1000,
+    name: "MKW F01",
+    text: "Grüezi & <MKW> 🎶",
+  };
+  const before = structuredClone(options);
+  const bytes = idml.oneTextFrame(options);
+  assert.deepEqual(verify(bytes), {
+    width: 600,
+    height: 750,
+    name: "MKW F01",
+    pages: 1,
+    text: options.text,
+    font: "Arial",
+    size: 18,
+    style: "Regular",
+    corners: [
+      [36, 36],
+      [36, 714],
+      [564, 714],
+      [564, 36],
+    ],
+  });
+  assert.deepEqual(options, before);
+  assert.deepEqual(idml.oneTextFrame(options), bytes);
+});
+test("the narrow text experiment rejects multiline and invalid XML input", () => {
+  for (const text of [
+    undefined,
+    2,
+    "",
+    " ",
+    "z".repeat(151),
+    "a\nb",
+    "a\rb",
+    "a\u2028b",
+    "a\u0000b",
+    "a\ud800b",
+    "a\uffffb",
+  ])
+    assert.throws(() => idml.oneTextFrame({ w: 800, h: 1000, text }));
+});
