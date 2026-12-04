@@ -116,6 +116,16 @@ const { launch, artifact } = require("./browser.cjs");
       backdrop.includes("blob:"),
       "the actual backdrop must paint the stored image",
     );
+    // After restoring focus from Settings, the hint is immediately readable,
+    // including its first visible frame over a customised backdrop.
+    await page.locator("#startDesigner").focus();
+    await page.locator("#startSettings").focus();
+    const hint = page.locator("#startDialog #studioTooltip");
+    await hint.waitFor({ state: "visible" });
+    assert.equal(
+      await hint.evaluate((el) => getComputedStyle(el).opacity),
+      "1",
+    );
     await page.addScriptTag({ content: require("axe-core").source });
     assert.deepEqual(
       await page.evaluate(async () =>
@@ -256,12 +266,15 @@ const { launch, artifact } = require("./browser.cjs");
     for (const width of [1450, 360, 320]) {
       await page.setViewportSize({ width, height: 1000 });
       const b = await page.evaluate(() =>
-        ["startCampaignPreview", "startDesigner", "startTemplates", "startOpen"].map(
-          (id) => {
-            const r = document.getElementById(id).getBoundingClientRect();
-            return { x: r.x, y: r.y, w: r.width, h: r.height };
-          },
-        ),
+        [
+          "startCampaignPreview",
+          "startDesigner",
+          "startTemplates",
+          "startOpen",
+        ].map((id) => {
+          const r = document.getElementById(id).getBoundingClientRect();
+          return { x: r.x, y: r.y, w: r.width, h: r.height };
+        }),
       );
       assert(b.every((r) => r.w >= 44 && r.h >= 44 && r.x >= 0));
       if (width > 600) {
@@ -269,7 +282,11 @@ const { launch, artifact } = require("./browser.cjs");
         assert.equal(b[2].y, b[3].y);
         assert(Math.abs(b[0].w - b[1].w) < 1);
         assert(Math.abs(b[2].w - b[3].w) < 1);
-        assert.equal(await page.locator("#startNew").count(), 0, "No legacy project creation link");
+        assert.equal(
+          await page.locator("#startNew").count(),
+          0,
+          "No legacy project creation link",
+        );
       } else {
         for (let i = 1; i < b.length; i++)
           assert(b[i].y >= b[i - 1].y + b[i - 1].h);
@@ -298,7 +315,10 @@ const { launch, artifact } = require("./browser.cjs");
           .style.getPropertyValue("--studio-start-image"),
     );
     await page.locator("#cancelSetup").click();
-    await require("./browser.cjs").openLegacyFD(page, "Montagefläche im Farbmodus");
+    await require("./browser.cjs").openLegacyFD(
+      page,
+      "Montagefläche im Farbmodus",
+    );
     for (const theme of ["light", "dark"]) {
       await page.evaluate((t) => studioSetTheme(t), theme);
       assert.equal(

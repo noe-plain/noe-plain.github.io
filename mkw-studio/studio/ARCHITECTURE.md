@@ -79,6 +79,8 @@ All image, PDF and PSD export canvases are created with `exportContext` (sRGB, `
 
 Canvas previews and image downloads share encoded bytes. PDFs use pdf-lib/fontkit: the rendered page preserves the artwork and an invisible embedded-font text layer enables search/selection. This is not an editable vector PDF. PSD preserves editable text, slide slices and native solid-fill/stroke Bézier paths. Complex image/gradient path paints retain exact raster appearance plus a disabled editable vector mask, labelled in the layer name. Photoshop behaviour and font substitution cannot be validated by the ag-psd round trip alone.
 
+Static SVG artwork imported through the normal image path is rebuilt from a bounded set of vector elements and presentation attributes, decoded only as a detached image, and normalized to the existing transparent PNG asset. The input XML never enters the editor or project file. SVG dimensions must be resolvable by fixed units or a viewBox. Embedded stylesheets, external content, fonts, nested references and animations are not supported. Import preserves pixels, not editable vectors; the sponsor asset pipeline is separate.
+
 ## Validation
 
 `npm test` checks naming, calendar dates, layout, palette, asset references. `npm run test:browser` serves the committed production build on an ephemeral port and runs isolated Chromium suites. `CHROME_PATH` optionally selects a browser; macOS can use installed Chrome, CI installs Playwright Chromium. `MKW_TEST_OUTPUT` selects screenshot/export output. CI runs unit, formatting, reproducible-build and browser checks on pushes/PRs touching the app. Existing legacy Python/Photoshop scripts remain separate manual checks.

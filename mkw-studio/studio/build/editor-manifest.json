@@ -2,6 +2,7 @@
   "scripts": [
     "static/core.js",
     "static/zoom-model.js",
+    "static/svg-image-import.js",
     "static/browser.js",
     "static/ui-fields.js",
     "static/date-fields.js",

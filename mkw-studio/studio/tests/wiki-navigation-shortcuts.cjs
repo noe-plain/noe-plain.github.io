@@ -26,20 +26,28 @@ const assert = require("node:assert/strict"),
       await help
         .locator(`nav a[href="#${id}"][aria-current=location]`)
         .waitFor();
-      await page.waitForTimeout(260);
-      const delta = await help.locator("nav").evaluate((nav) => {
-        const a = nav.querySelector("[aria-current]"),
-          i = nav.querySelector(".wiki-nav-indicator"),
-          x = a.getBoundingClientRect(),
-          y = i.getBoundingClientRect();
-        return Math.max(
-          Math.abs(x.x - y.x),
-          Math.abs(x.y - y.y),
-          Math.abs(x.width - y.width),
-          Math.abs(x.height - y.height),
-        );
-      });
-      assert(delta < 2, "Reading indicator follows actual chapter");
+      const nav = page.frames().find((frame) => frame.name() === "mkwHelp");
+      await nav.waitForFunction(
+        (chapter) => {
+          const a = document.querySelector(
+              `nav a[href="#${chapter}"][aria-current=location]`,
+            ),
+            i = document.querySelector("nav .wiki-nav-indicator");
+          if (!a || !i || i.hidden) return false;
+          const x = a.getBoundingClientRect(),
+            y = i.getBoundingClientRect();
+          return (
+            Math.max(
+              Math.abs(x.x - y.x),
+              Math.abs(x.y - y.y),
+              Math.abs(x.width - y.width),
+              Math.abs(x.height - y.height),
+            ) < 2
+          );
+        },
+        id,
+        { timeout: 3000 },
+      );
     }
     for (const id of ["speichern", "texte", "carousels", "tastatur"])
       await read(id);

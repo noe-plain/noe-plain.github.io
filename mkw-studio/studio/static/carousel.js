@@ -844,7 +844,6 @@ async function carouselImport(files, target) {
   const finishLoading = MKWUIControls.loading("#importExplanation");
   let imported = 0;
   try {
-    checkpoint();
     for (const [index, file] of [...files].entries()) {
       showImportStage(index, files.length, file.name, 0);
       $("#importExplanation").textContent =
@@ -859,6 +858,7 @@ async function carouselImport(files, target) {
           original: normalized.data,
         };
       await image(im.data);
+      if (!imported) checkpoint();
       p.images.push(im);
       let o = p.carousel.objects.find((o) => o.id === target);
       if (!o) {

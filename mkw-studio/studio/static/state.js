@@ -282,7 +282,6 @@ async function importFiles(files) {
   if (p.carousel) return carouselImport(files);
   if (busy || !files.length) return;
   busy = true;
-  checkpoint();
   let ok = 0,
     errors = [],
     recognitionFailed = 0,
@@ -329,6 +328,7 @@ async function importFiles(files) {
         }
         showImportStage(index, files.length, f.name, 2);
         await new Promise((resolve) => setTimeout(resolve, 30));
+        if (!ok) checkpoint();
         if (replaceId) {
           const previous = p.images.find((i) => i.id === replaceId);
           if (previous?.reviewComment !== undefined)
@@ -365,7 +365,7 @@ async function importFiles(files) {
       step = "text";
       layer = "title";
     }
-    changed();
+    if (ok) changed();
     status(
       `${ok} Bilder importiert${recognitionSkipped ? " · Erkennung übersprungen; Ausschnitte bitte prüfen." : ""}${recognitionFailed ? " · Personenerkennung nicht verfügbar; Ausschnitte bitte prüfen." : ""}${errors.length ? " · " + errors.join(" · ") : ""}`,
     );
