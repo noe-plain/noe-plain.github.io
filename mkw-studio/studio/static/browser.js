@@ -22,8 +22,9 @@ const MKWBrowser = (() => {
       document
         .querySelector(".save-indicator")
         ?.setAttribute("title", "Lokal in deinem Browser gespeichert");
-      document.querySelector("#files").accept = ".jpg,.jpeg,.png,.webp";
-      document.querySelector("#empty small").textContent = "JPG · PNG · WebP";
+      document.querySelector("#files").accept = ".jpg,.jpeg,.png,.webp,.svg";
+      document.querySelector("#empty small").textContent =
+        "JPG · PNG · WebP · SVG";
       if (!window.showDirectoryPicker) {
         document.querySelector("#folder").hidden = true;
       }
@@ -137,6 +138,8 @@ const MKWBrowser = (() => {
     return new Blob([...files, ...directory, end], { type: "application/zip" });
   }
   async function request(path, body) {
+    if (path === "/api/import" && MKWSvgImageImport.isSvg(body))
+      return json(await MKWSvgImageImport.rasterize(body));
     if (localServer) {
       const response = await fetch(path, {
         method: "POST",

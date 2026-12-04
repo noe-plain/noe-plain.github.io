@@ -1472,7 +1472,7 @@ async function studioPickerImport() {
   const state = studioPicker,
     input = document.createElement("input");
   input.type = "file";
-  input.accept = ".png,.jpg,.jpeg,.webp,.tif,.tiff";
+  input.accept = ".png,.jpg,.jpeg,.webp,.tif,.tiff,.svg";
   input.onchange = async () => {
     const file = input.files[0];
     if (!file || !studioPicker || studioPicker !== state || busy) return;
