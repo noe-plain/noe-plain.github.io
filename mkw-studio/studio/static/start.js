@@ -2,9 +2,10 @@
 icons();
 busy = true;
 const startDialog = $("#startDialog");
-startDialog.showModal();
 startDialog.addEventListener("cancel", (event) => event.preventDefault());
-(async () => {
+MKWWorkspaceCompatibility.start(async () => {
+  if (typeof startDialog.showModal === "function") startDialog.showModal();
+  else startDialog.setAttribute("open", "");
   const finishLoading = MKWUIControls.loading("#startStatus");
   try {
     await MKWBrowser.init();
@@ -35,7 +36,7 @@ startDialog.addEventListener("cancel", (event) => event.preventDefault());
     document.title = "Seitenmanagement testen · Sujet Studio";
     MKWProjectSetup.open({ mode: "carousel" });
   }
-})();
+});
 
 MKWTextHyphen.onChange(() => {
   if (MKWTextHyphen.error) {

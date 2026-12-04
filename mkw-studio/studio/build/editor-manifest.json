@@ -138,6 +138,7 @@
     "static/campaign-legacy-text-ui.js",
     "static/instagram-preview.js",
     "static/review-comments.js",
+    "static/workspace-compatibility.js",
     "static/start.js",
     "static/workspace-scroll.js"
   ],
@@ -171,6 +172,7 @@
     "static/project-dialogs.css",
     "static/project-setup.css",
     "static/start-home.css",
+    "static/workspace-compatibility.css",
     "static/ui-fields.css",
     "static/inspector-ui.css",
     "static/spread-layout.css",

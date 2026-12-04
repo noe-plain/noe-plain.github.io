@@ -1,0 +1,92 @@
+const assert = require("node:assert/strict");
+const { launch, artifact, startTestProject } = require("./browser.cjs");
+(async () => {
+  const browser = await launch({ observeCompatibility: true });
+  try {
+    const url = process.env.STUDIO_URL;
+    const overlay = (page) => page.getByRole("dialog", {
+      name: /Fenster ist zu klein|Browser nicht unterstützt/i,
+    });
+    const acknowledge = (page) => page.getByRole("button", {
+      name: "Auf eigenes Risiko fortfahren",
+    });
+    const nominal = { width: 1280, height: 720 };
+    const desktop = await browser.newPage({ viewport: nominal });
+    const errors = [];
+    desktop.on("pageerror", (error) => errors.push(error.message));
+    await desktop.goto(url);
+    await startTestProject(desktop, "carousel", "Entwurf bleibt bestehen", { slides: 1 });
+    assert.equal(await overlay(desktop).isVisible(), false);
+    const snapshot = () => desktop.evaluate(() => ({
+      id: p.projectId, title: p.meta.title, revision, entries: history.length,
+    }));
+    await desktop.setViewportSize({ width: 761, height: 520 });
+    await desktop.locator("#carouselSidebar").waitFor({ state: "visible" });
+    await desktop.locator("#carouselExport").click();
+    const exportDialog = desktop.locator("#exportDialog");
+    await exportDialog.waitFor({ state: "visible" });
+    const exportBounds = await exportDialog.boundingBox();
+    assert(exportBounds.x >= 0 && exportBounds.x + exportBounds.width <= 761);
+    assert(exportBounds.y >= 0 && exportBounds.y + exportBounds.height <= 520);
+    await desktop.keyboard.press("Escape");
+    await exportDialog.waitFor({ state: "hidden" });
+    await desktop.setViewportSize(nominal);
+    const before = await snapshot();
+    await desktop.locator("#settings").focus();
+    const settingsHint = desktop.locator("header #studioTooltip");
+    await settingsHint.waitFor({ state: "visible" });
+    assert.equal(await settingsHint.textContent(), "Einstellungen");
+    await desktop.setViewportSize({ width: 760, height: 720 });
+    await acknowledge(desktop).waitFor();
+    assert(await overlay(desktop).getByText("Einige Funktionen können eingeschränkt sein oder nicht funktionieren.").isVisible());
+    assert.equal(await desktop.evaluate(() => document.activeElement.textContent),
+      "Auf eigenes Risiko fortfahren");
+    await desktop.keyboard.press("Escape");
+    assert(await acknowledge(desktop).isVisible(), "Escape does not silently accept risk");
+    await desktop.setViewportSize({ width: 820, height: 560 });
+    await acknowledge(desktop).waitFor({ state: "hidden" });
+    assert.equal(await desktop.evaluate(() => document.activeElement.id), "settings");
+    await desktop.setViewportSize({ width: 820, height: 519 });
+    await acknowledge(desktop).waitFor();
+    await desktop.keyboard.press("Enter");
+    await acknowledge(desktop).waitFor({ state: "hidden" });
+    assert.equal(await desktop.evaluate(() => document.activeElement.id), "settings");
+    await desktop.setViewportSize({ width: 390, height: 700 });
+    await desktop.waitForFunction(() => window.innerWidth === 390);
+    await desktop.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.equal(await acknowledge(desktop).isVisible(), false);
+    assert.deepEqual(await snapshot(), before);
+    await desktop.reload();
+    await acknowledge(desktop).waitFor();
+    assert.equal(await desktop.locator("#workspaceCompatibility img").getAttribute("alt"), "Musikkollegium Winterthur");
+    await desktop.screenshot({ path: artifact("mkw-size-warning.png") });
+    await desktop.setViewportSize(nominal);
+    await acknowledge(desktop).waitFor({ state: "hidden" });
+    await desktop.locator("#startDesigner:enabled").waitFor();
+    assert.deepEqual(errors, []);
+
+    const safari = await browser.newPage({
+      viewport: nominal,
+      userAgent: "Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 Version/26.0 Safari/605.1.15",
+    });
+    await safari.addInitScript(() => Object.defineProperty(navigator, "userAgentData", {
+      configurable: true, value: undefined,
+    }));
+    await safari.goto(url);
+    await safari.getByRole("heading", { name: "Leider wird dein Browser nicht unterstützt" }).waitFor();
+    await safari.screenshot({ path: artifact("mkw-browser-warning.png") });
+    await acknowledge(safari).click();
+    await safari.locator("#startDesigner:enabled").waitFor();
+    assert.equal(await overlay(safari).isVisible(), false);
+    await safari.setViewportSize({ width: 620, height: 600 });
+    assert.equal(await acknowledge(safari).isVisible(), false);
+    await safari.reload();
+    await acknowledge(safari).waitFor();
+    console.log("PASS desktop supported, independent width/height notice, scoped override, focus restoration, reload, project isolation and Safari-like user agent");
+  } finally {
+    await browser.close();
+  }
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

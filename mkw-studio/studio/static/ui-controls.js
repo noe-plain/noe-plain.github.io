@@ -124,7 +124,12 @@ const MKWUIControls = (function () {
           tooltip.id = "studioTooltip";
           tooltip.setAttribute("role", "tooltip");
         }
-        const host = button.closest("dialog,[popover]") || document.body;
+        // Keep the hint in its control's landmark after programmatic focus
+        // restoration, not as an orphan widget outside the page regions.
+        const host =
+          button.closest("dialog,[popover]") ||
+          button.closest("header,nav,main,aside,footer,[role=region]") ||
+          document.body;
         if (tooltip.parentElement !== host) host.append(tooltip);
         tooltip.textContent = label;
         tooltip.style.left = "0px";
