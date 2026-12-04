@@ -106,8 +106,12 @@ const { launch, artifact } = require("./browser.cjs");
     assert(await staticHelp.locator("#speichern").isVisible());
     assert(await staticHelp.locator("#helpSearch").isHidden());
     await noJS.close();
-    const formats = await page.evaluate(() => MKWFormats.defaults().slice(0, 3));
-    await require("./browser.cjs").openLegacyFD(page, "Sponsorleisten", {formats});
+    const formats = await page.evaluate(() =>
+      MKWFormats.defaults().slice(0, 3),
+    );
+    await require("./browser.cjs").openLegacyFD(page, "Sponsorleisten", {
+      formats,
+    });
     await require("./browser.cjs").waitForProjectReady(page);
     const photo = fs
       .readFileSync(
@@ -353,7 +357,11 @@ const { launch, artifact } = require("./browser.cjs");
       first = page.locator(`[data-text-picker="${firstId}"]`);
     await first.locator("summary").click();
     assert.deepEqual(
-      await first.locator(".text-type-options label").allTextContents(),
+      await first
+        .locator(".text-type-options input[type=checkbox]")
+        .evaluateAll((inputs) =>
+          inputs.map((input) => input.labels[0].textContent.trim()),
+        ),
       [
         "Übertitel",
         "Konzerttitel",

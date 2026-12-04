@@ -219,3 +219,82 @@ body:has(
   > * {
   visibility: hidden;
 }
+
+/* Backdrop and the crop preview share the actual cover treatment. */
+#settingsDialog .start-image-figure {
+  min-width: 0;
+  margin: 0 0 10px;
+}
+#settingsDialog .settings-start-background-preview {
+  position: relative;
+  width: min(100%, var(--start-preview-window-width, 260px));
+  height: auto;
+  min-height: 0;
+  margin: 0 auto 8px;
+  aspect-ratio: var(--start-preview-ratio, 1.5);
+  color: var(--md-sys-color-on-surface);
+  background: var(--studio-shell-background);
+}
+#settingsDialog .settings-start-background-preview > span {
+  z-index: 1;
+  padding: 8px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+  font-size: 12px;
+}
+#settingsDialog .settings-start-background-preview img {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  max-height: none;
+  object-fit: cover;
+  object-position: center;
+}
+#settingsDialog
+  .settings-start-background-preview[data-preview-mode="crop"]::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+  background: var(
+    --studio-start-wash,
+    color-mix(in srgb, var(--studio-shell-background) 55%, transparent)
+  );
+}
+#settingsDialog .settings-start-background-preview[data-preview-mode="full"] {
+  width: 100%;
+  height: 172px;
+  background: var(--md-sys-color-surface-container-high);
+}
+#settingsDialog
+  .settings-start-background-preview[data-preview-mode="full"]
+  img {
+  object-fit: contain;
+}
+#settingsDialog :is(#startBackgroundCaption, #startBackgroundHelp) {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 12px;
+  line-height: 18px;
+}
+#settingsDialog #startBackgroundView {
+  margin-bottom: 12px;
+}
+#settingsDialog #startBackgroundView label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+#startDialog #startBackgroundShortcut {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--md-sys-color-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#settingsDialog .settings-start-background-preview img[hidden] {
+  display: none;
+}

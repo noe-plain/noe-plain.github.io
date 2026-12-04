@@ -113,8 +113,13 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright"),
     const appearance = await page.locator("[data-prop=blend]").boundingBox(),
       opacity = await page.locator("[data-prop=opacity]").boundingBox();
     assert(
-      Math.abs(appearance.y - opacity.y) < 12,
-      "Opacity must be next to blend mode",
+      appearance.x + appearance.width <= opacity.x + 1 &&
+        Math.abs(
+          appearance.y +
+            appearance.height / 2 -
+            (opacity.y + opacity.height / 2),
+        ) < 12,
+      "Opacity must remain next to blend mode with aligned control centres",
     );
     const alpha = await page.evaluate(async () => {
       const c = makeCanvas(1080, 1350),

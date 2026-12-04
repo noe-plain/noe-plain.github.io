@@ -271,6 +271,10 @@
   color: inherit;
   font: inherit;
 }
+/* The shared floating label must keep the picker's established touch target. */
+#studioPaintPicker .studio-floating-field {
+  --floating-control-height: max(48px, var(--studio-control-height));
+}
 .studio-paint-picker label {
   font-size: 12px;
   line-height: 16px;
@@ -383,6 +387,7 @@
 .picker-gradient-kind {
   display: flex;
   gap: 6px;
+  flex-wrap: wrap;
   align-items: end;
 }
 .picker-gradient-kind button {
@@ -390,9 +395,17 @@
   min-width: 0;
   padding: 8px 12px;
 }
-.picker-gradient-kind label {
-  width: 76px;
-  margin-left: auto;
+.picker-gradient-geometry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.picker-gradient-geometry > label {
+  width: 90px;
+}
+.picker-gradient-geometry > label[hidden] {
+  display: none;
 }
 #paintGradientTrack {
   height: 65px;

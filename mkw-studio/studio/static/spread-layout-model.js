@@ -1202,6 +1202,24 @@
         fail("Die Seiten passen nicht in den Arbeitsbereich.");
       return result;
     }
+    if (action.type === "move-artboard") {
+      const c = copy(source),
+        s = c.pageStructure,
+        from = s?.artboardInfo.findIndex((row) => row.id === action.id),
+        to = from + action.delta;
+      if (from === undefined || from < 0 || ![-1, 1].includes(action.delta))
+        fail("Wähle eine Reihe.");
+      if (to < 0 || to >= s.groups.length) return c;
+      s.groups.splice(to, 0, ...s.groups.splice(from, 1));
+      s.artboardInfo.splice(to, 0, ...s.artboardInfo.splice(from, 1));
+      const byId = new Map(c.artboards.map((frame) => [frame.id, frame]));
+      c.artboards = s.groups.flat().map((id) => byId.get(id));
+      pack(c);
+      carry(source, c, bounds, makeId, new Set(), false, true);
+      if (!valid(c) || !policy.validBoards(c))
+        fail("Die Reihen passen nicht in den Arbeitsbereich.");
+      return c;
+    }
     if (action.type === "rename-artboard") {
       const c = copy(source),
         info = c.pageStructure?.artboardInfo?.find((a) => a.id === action.id);

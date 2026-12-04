@@ -4,11 +4,33 @@ const {launch,artifact,waitForProjectReady}=require('./browser.cjs');
  const browser=await launch();
  try{
   const page=await browser.newPage({viewport:{width:1500,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.stack));
+  // Capture one queued callback so undo of the first row exercises it
+  // deterministically even when this browser delivers intersections sooner.
+  await page.addInitScript(() => {
+    const Original = window.IntersectionObserver;
+    window.IntersectionObserver = class extends Original {
+      constructor(callback, options) {
+        super(callback, options);
+        if (options?.root?.id === "carouselProperties") this.pagePreviewCallback = callback;
+      }
+      observe(target) {
+        super.observe(target);
+        if (this.pagePreviewCallback)
+          window.captureStalePagePreview = () => this.pagePreviewCallback([{ target, isIntersecting: true }], this);
+      }
+    };
+  });
   await page.goto(process.env.STUDIO_URL);await page.locator('#startDesigner').click();await page.locator('#setupName').fill('Bogen-Dateien');await page.locator('#cw').fill('600');await page.locator('#ch').fill('750');await page.locator('#cn').fill('2');await page.locator('#createProject').click();await waitForProjectReady(page);
   const initialHistory=await page.evaluate(()=>history.length);
   await page.locator('#carouselViewport').focus();await page.keyboard.press((process.platform==='darwin'?'Meta':'Control')+'+Alt+n');
   assert.equal(await page.evaluate(()=>p.carousel.n),3);assert.equal(await page.evaluate(()=>history.length),initialHistory+1);
-  await page.evaluate(()=>undo());assert.equal(await page.evaluate(()=>p.carousel.pageStructure),undefined);
+  await page.evaluate(() => {
+    const notify = window.captureStalePagePreview;
+    if (!notify) throw Error("A page preview must be observed before undo");
+    undo();
+    notify();
+  });
+  assert.equal(await page.evaluate(()=>p.carousel.pageStructure),undefined);
   const result=await page.evaluate(async()=>{
    const canvas=makeCanvas(1200,750),ctx=canvas.getContext('2d');ctx.fillStyle='#ff7022';ctx.fillRect(0,0,600,750);ctx.fillStyle='#2367b4';ctx.fillRect(600,0,600,750);const data=canvas.toDataURL();const im={id:uid(),name:'Ein Asset',data,original:data,width:1200,height:750};p.images.push(im);
    carouselObject('image',{id:'shared-photo',name:'Hintergrund',imageId:im.id,x:0,y:0,w:1200,h:750});

@@ -877,6 +877,9 @@
   opacity: 0.4;
   cursor: default;
 }
+#carouselProperties .carousel-appearance {
+  align-items: end;
+}
 #carouselProperties .carousel-appearance label {
   margin: 0;
 }

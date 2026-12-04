@@ -405,7 +405,7 @@ const MKWCampaignUI = (() => {
               });
             else if (action === "remove") removeRow(row);
             else if (action === "replace") replacePhoto(row);
-            else if (action === "format") addFormat(row);
+            else if (action === "format") addFormat(row, button);
             else sponsors(row);
           }),
       );
@@ -861,37 +861,93 @@ const MKWCampaignUI = (() => {
       place(p);
     });
   }
-  async function addFormat(row) {
-    const project = p,
+  function addFormat(source, trigger) {
+    const rowIndex = p.campaign.rows.findIndex(
+      (r) => r.imageId === source.imageId,
+    );
+    if (rowIndex < 0) return;
+    const row = p.campaign.rows[rowIndex],
+      project = p,
       start = revision;
     let pending = false;
-    const dialog = document.createElement("dialog");
-    dialog.className = "campaign-format-dialog";
-    dialog.innerHTML =
-      '<h2>Format hinzufügen</h2><label>Breite<input type="number" data-w min="240" max="4000" value="1080"></label><label>Höhe<input type="number" data-h min="240" max="4000" value="1350"></label><p role="status"></p><button data-cancel>Abbrechen</button><button data-add>Hinzufügen</button>';
+    const dialog = document.createElement("dialog"),
+      presets = new Map(
+        MKWFormats.defaults().map((f) => [MKWCampaignModel.key(f), f]),
+      ),
+      used = new Set(
+        p.carousel.artboards
+          .filter((a) => row.pages.includes(a.id))
+          .map(MKWCampaignModel.key),
+      ),
+      dimensions = [
+        ["w", "Breite"],
+        ["h", "Höhe"],
+      ];
+    dialog.className = "campaign-format-dialog campaign-add-format";
+    dialog.setAttribute("aria-labelledby", "campaignAddFormatTitle");
+    dialog.innerHTML = `<form novalidate><h2 id="campaignAddFormatTitle">Format hinzufügen</h2>
+      <p data-description></p>
+      <label>Format<select data-preset autofocus>${[...presets].map(([key, { w, h }]) => `<option value="${key}" ${used.has(key) ? "disabled" : ""}>${MKW.ratio(w, h).replace("x", ":")} · ${w} × ${h} px${used.has(key) ? " (vorhanden)" : ""}</option>`).join("")}<option value="">Eigenes Format</option></select></label>
+      <div class="carousel-fields">${dimensions.map(([key, label]) => `<label>${label} (px)<input type="number" data-${key} min="240" max="4000" step="1" required></label>`).join("")}</div>
+      <p id="campaignAddFormatError" class="format-feedback" role="status"></p>
+      <div class="campaign-format-actions"><button type="button" data-cancel>Abbrechen</button><button type="submit" class="primary" data-add>Hinzufügen</button></div></form>`;
+    const choice = dialog.querySelector("[data-preset]"),
+      inputs = dimensions.map(([key]) => dialog.querySelector(`[data-${key}]`)),
+      error = dialog.querySelector("#campaignAddFormatError"),
+      confirm = dialog.querySelector("[data-add]");
+    dialog.querySelector("[data-description]").textContent =
+      `Neue Ausgabe in Bildreihe ${rowIndex + 1}. Bestehende Ausgaben bleiben unverändert.`;
+    const setDimensions = (preset) => {
+      if (preset) {
+        inputs[0].value = preset.w;
+        inputs[1].value = preset.h;
+      }
+    };
+    const validation = (message = "") => {
+      for (const input of inputs) {
+        MKWFields.clear(input);
+        if (message) MKWFields.error(input, message, error);
+      }
+      error.textContent = message;
+    };
+    choice.value = [...presets.keys()].find((key) => !used.has(key)) ?? "";
+    setDimensions(presets.get(choice.value) || { w: 1080, h: 1440 });
+    choice.onchange = () => {
+      setDimensions(presets.get(choice.value));
+      validation();
+    };
+    for (const input of inputs)
+      input.oninput = () => {
+        choice.value = "";
+        validation();
+      };
     dialog.querySelector("[data-cancel]").onclick = () => dialog.close();
-    dialog.querySelector("[data-add]").onclick = async () => {
-      if (pending || p !== project || revision !== start) return;
-      const w = dialog.querySelector("[data-w]").valueAsNumber,
-        h = dialog.querySelector("[data-h]").valueAsNumber,
-        im = p.images.find((i) => i.id === row.imageId);
-      if (!im) return;
-      if (
-        ![w, h].every(
-          (size) => Number.isInteger(size) && size >= 240 && size <= 4000,
-        )
-      ) {
-        dialog.querySelector("p").textContent =
-          "Breite und Höhe müssen ganze Zahlen von 240 bis 4000 px sein.";
+    dialog.querySelector("form").onsubmit = async (event) => {
+      event.preventDefault();
+      if (pending) return;
+      if (p !== project || revision !== start) {
+        error.textContent =
+          "Das Projekt hat sich geändert. Öffne den Dialog erneut.";
         return;
       }
-      if (
-        p.carousel.artboards.some(
-          (a) => row.pages.includes(a.id) && a.w === w && a.h === h,
-        )
-      ) {
-        dialog.querySelector("p").textContent =
-          "Dieses Format ist schon vorhanden.";
+      const [w, h] = inputs.map((input) => input.valueAsNumber),
+        im = p.images.find((i) => i.id === row.imageId);
+      if (!im) return;
+      const format = presets.get(choice.value) ?? {
+        w,
+        h,
+        top: 100,
+        bottom: Math.min(200, h - 101),
+        left: 100,
+        right: 100,
+      };
+      const errors = MKWNewProjectModel.errors(format, true);
+      if (Object.keys(errors).length) {
+        validation([...new Set(Object.values(errors))].join(" "));
+        return;
+      }
+      if (used.has(MKWCampaignModel.key(format))) {
+        validation("Dieses Format ist in dieser Bildreihe schon vorhanden.");
         return;
       }
       const q = candidate(),
@@ -900,13 +956,10 @@ const MKWCampaignUI = (() => {
       if (previous?.family) b.family = clone(previous.family);
       if (previous?.angle) b.angle = clone(previous.angle);
       if (previous?.sponsors) b.sponsors = clone(previous.sponsors);
-      b.safe = {
-        top: 100,
-        bottom: Math.min(200, h - 101),
-        left: 100,
-        right: 100,
-      };
-      pending = true;
+      b.safe = MKWFormats.safe(format);
+      pending = confirm.disabled = true;
+      choice.disabled = true;
+      for (const input of inputs) input.disabled = true;
       try {
         const prior = q.campaign.rows.find((r) => r.imageId === row.imageId);
         await append(q, im, [b]);
@@ -926,12 +979,29 @@ const MKWCampaignUI = (() => {
         changed();
         dialog.close();
       } catch (e) {
-        dialog.querySelector("p").textContent = e.message;
+        error.textContent = e.message;
       } finally {
-        pending = false;
+        pending = confirm.disabled = false;
+        choice.disabled = false;
+        for (const input of inputs) input.disabled = false;
       }
     };
-    dialog.onclose = () => dialog.remove();
+    const options = trigger.closest("details");
+    if (options) {
+      options.open = false;
+      MKWCampaignCardUI.release();
+    }
+    dialog.onclose = () => {
+      dialog.remove();
+      const card = document.querySelector(
+        `[data-campaign-row="${CSS.escape(row.imageId)}"]`,
+      );
+      const action = card?.querySelector("[data-campaign-action=format]");
+      (action?.getClientRects().length
+        ? action
+        : card?.querySelector("summary")
+      )?.focus({ preventScroll: true });
+    };
     document.body.append(dialog);
     dialog.showModal();
   }

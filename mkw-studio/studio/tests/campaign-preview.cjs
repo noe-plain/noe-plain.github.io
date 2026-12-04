@@ -110,14 +110,74 @@ const {
     );
     assert(linked.every((o) => o.size === 90));
     // New format: reuse text, preserve source formatting, then edit independently.
+    const existing = () =>
+      page.evaluate(() => ({
+        rows: p.campaign.rows.map((row) => row.pages.slice(0, 2)),
+        artwork: p.carousel.artboards
+          .filter((a) => a.h !== 1440)
+          .map((a) => ({
+            format: [a.w, a.h, a.top, a.bottom, a.left, a.right],
+            objects: p.carousel.objects
+              .filter((o) => o.pageId === a.id)
+              .map((o) => ({ ...o, x: o.x - a.x, y: o.y - a.y })),
+          })),
+        defaults: p.formats,
+      }));
+    const previous = await existing();
+    const formatDialog = page.getByRole("dialog", {
+      name: "Format hinzufügen",
+    });
     await page.locator("[data-campaign-action=format]").first().click();
-    await page.locator("[data-w]").fill("1080");
-    await page.locator("[data-h]").fill("1440");
-    await page.locator("[data-add]").click();
+    assert.equal(
+      await formatDialog.locator("[data-preset]").inputValue(),
+      "1080x1350",
+    );
+    assert.equal(
+      await formatDialog
+        .locator('option[value="1080x1920"]')
+        .evaluate((option) => option.disabled),
+      true,
+    );
+    assert.match(
+      await formatDialog.locator("[data-description]").textContent(),
+      /Bildreihe 1/,
+    );
+    await formatDialog.locator("[data-w]").fill("100");
+    await formatDialog.locator("[data-h]").press("Enter");
+    assert.match(
+      await formatDialog.getByRole("status").textContent(),
+      /240 und 4000/,
+    );
+    await page.keyboard.press("Escape");
+    await formatDialog.waitFor({ state: "detached" });
+    assert.deepEqual(await existing(), previous);
+    assert.equal(
+      await page.evaluate(() => document.activeElement.dataset.campaignAction),
+      "format",
+    );
+    await page.locator("[data-campaign-action=format]").first().click();
+    await formatDialog
+      .getByRole("combobox", { name: "Format" })
+      .selectOption("1080x1440");
+    assert.equal(await formatDialog.locator("[data-h]").inputValue(), "1440");
+    await formatDialog.getByRole("button", { name: "Hinzufügen" }).click();
     await page
       .locator(".campaign-format-dialog")
       .waitFor({ state: "detached" });
     assert.equal(await page.evaluate(() => p.campaign.rows[0].pages.length), 3);
+    assert.deepEqual(await existing(), previous);
+    const inset = await page.evaluate(() => {
+      const a = p.carousel.artboards.find((a) => a.h === 1440);
+      return MKWNewProjectModel.format(a);
+    });
+    assert.deepEqual(inset, {
+      w: 1080,
+      h: 1440,
+      top: 100,
+      bottom: 200,
+      left: 100,
+      right: 100,
+    });
     await page.evaluate(() => {
       const a = p.carousel.artboards.find((a) => a.h === 1440);
       void MKWCampaignUI.textChoice({
@@ -170,7 +230,8 @@ const {
     await page.locator("[data-campaign-action=format]").nth(1).click();
     await page.locator("[data-w]").fill("1080");
     await page.locator("[data-h]").fill("1440");
-    await page.locator("[data-add]").click();
+    assert.equal(await formatDialog.locator("[data-preset]").inputValue(), "");
+    await formatDialog.locator("[data-h]").press("Enter");
     await page
       .locator(".campaign-format-dialog")
       .waitFor({ state: "detached" });

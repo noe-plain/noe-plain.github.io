@@ -95,7 +95,7 @@ function carouselValidateVector(o) {
     throw Error("Ungültige Formkontur.");
   if (
     o.fillMode !== undefined &&
-    (!["solid", "linear", "radial", "image"].includes(o.fillMode) ||
+    (!["solid", "image", ...studioGradientKinds].includes(o.fillMode) ||
       !colour(o.fillEnd) ||
       !finite(o.fillAngle, -360, 360))
   )

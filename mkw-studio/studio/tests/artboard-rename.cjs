@@ -17,10 +17,9 @@ const { launch, artifact, waitForProjectReady } = require("./browser.cjs");
     await page.locator("#createProject").click();
     await waitForProjectReady(page);
     const open = async () => {
-      await page.locator(".pages-board-menu").first().click();
-      await page
-        .getByRole("menuitem", { name: "Umbenennen", exact: true })
-        .click();
+      if (!(await page.locator(".spread-row-actions").evaluate((node) => node.open)))
+        await page.locator(".spread-row-actions summary").press("Enter");
+      await page.locator("[data-active-row-action=rename]").click();
     };
     await open();
     const initialHistory = await page.evaluate(() => history.length);

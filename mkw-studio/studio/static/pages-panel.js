@@ -2,21 +2,23 @@
   "use strict";
   const collapsed = new Set();
   function mount(host, api) {
-    const { c, selected } = api,
+    const { c, selected, rowId } = api,
       box = host.querySelector("#spreadPages"),
       s = c.pageStructure;
     box.setAttribute("role", "tree");
     box.setAttribute("aria-label", "Seiten und Artboards");
     let focused = api.focused || [...selected][0] || s.artboardInfo[0]?.id,
-      frame = 0,
       drag = null,
       moving = null,
       disposed = false,
       renderKey = null,
       dropTarget = null;
-    const groups = s.groups.map((ids, i) => ({ ids, info: s.artboardInfo[i] }));
-    const alive = new Set(s.artboardInfo.map((a) => a.id));
-    for (const id of collapsed) if (!alive.has(id)) collapsed.delete(id);
+    const groups = s.groups.map((ids, i) => ({ ids, info: s.artboardInfo[i] })),
+      byBoard = new Map(groups.map((group) => [group.info.id, group])),
+      pages = new Map(
+        c.artboards.map((frame, index) => [frame.id, { frame, index }]),
+      );
+    for (const id of collapsed) if (!byBoard.has(id)) collapsed.delete(id);
     const trash = document.createElement("button");
     trash.className = "pages-drop-delete";
     trash.hidden = true;
@@ -77,28 +79,36 @@
       api.remove();
     };
 
-    let rows = [];
-    const geometry = () => {
-      let top = 0;
-      rows = groups.map((g) => {
-        const h = collapsed.has(g.info.id) ? 68 : 184;
-        const row = { ...g, top, h };
-        top += h + 24;
-        return row;
-      });
-      return top;
-    };
+    const scroll = box.closest("#carouselProperties");
+    const thumbnails = new IntersectionObserver(
+      (entries) => {
+        if (disposed || !box.isConnected) return;
+        for (const { isIntersecting, target: canvas } of entries) {
+          if (!isIntersecting || !box.contains(canvas)) continue;
+          const node = canvas.closest("[data-page]");
+          if (!node) continue;
+          thumbnails.unobserve(canvas);
+          api.preview(
+            node.dataset.page,
+            canvas,
+            () => !disposed && box.contains(canvas) && canvas.isConnected,
+          );
+        }
+      },
+      { root: scroll, rootMargin: "300px 0px" },
+    );
     function state() {
       for (const row of box.querySelectorAll("[data-page]")) {
-        row.setAttribute("aria-selected", selected.has(row.dataset.page));
+        const value = String(selected.has(row.dataset.page));
+        if (row.getAttribute("aria-selected") !== value)
+          row.setAttribute("aria-selected", value);
         row.classList.toggle("active-descendant", focused === row.dataset.page);
       }
       for (const row of box.querySelectorAll("[data-artboard]")) {
-        const g = groups.find((g) => g.info.id === row.dataset.artboard);
-        row.setAttribute(
-          "aria-selected",
-          g.ids.every((id) => selected.has(id)),
-        );
+        const g = byBoard.get(row.dataset.artboard);
+        const value = String(g.ids.every((id) => selected.has(id)));
+        if (row.getAttribute("aria-selected") !== value)
+          row.setAttribute("aria-selected", value);
         row.classList.toggle("active-descendant", focused === g.info.id);
       }
       const node =
@@ -156,49 +166,39 @@
         node.classList.remove("drop-join", "drop-before", "drop-after");
     };
     function draw() {
-      frame = 0;
       if (disposed || !box.isConnected) return;
       if (box.querySelector("input:focus")) return;
-      const height = geometry(),
-        visible = rows.filter(
-          (g) =>
-            g.top + g.h >= box.scrollTop - 170 &&
-            g.top <= box.scrollTop + box.clientHeight + 170,
-        );
-      const key = visible
-        .map((g) => g.info.id + ":" + g.top + ":" + g.h)
+      const key = groups
+        .map((g) => g.info.id + ":" + collapsed.has(g.info.id))
         .join("|");
       if (key === renderKey) {
         state();
         return;
       }
       renderKey = key;
-      box.innerHTML =
-        `<div class="pages-tree-space" style="height:${height}px" aria-hidden="true"></div>` +
-        visible
-          .map((g) => {
-            const closed = collapsed.has(g.info.id),
-              first = c.artboards.findIndex((a) => a.id === g.ids[0]);
-            return `<div class="pages-artboard" style="top:${g.top}px;height:${g.h}px" data-board-row="${g.info.id}"><div class="pages-artboard-heading" id="board-option-${g.info.id}" role="treeitem" aria-expanded="${!closed}" aria-level="1" aria-setsize="${groups.length}" aria-posinset="${groups.findIndex((v) => v.info.id === g.info.id) + 1}" aria-selected="${g.ids.every((id) => selected.has(id))}" data-artboard="${g.info.id}" ${closed ? "" : `aria-controls="board-pages-${g.info.id}"`}><span class="pages-disclosure" aria-hidden="true" data-expanded="${!closed}">${api.icon("down")}</span><strong class="pages-board-name">${api.esc(g.info.name)}</strong><span class="pages-board-count">${g.ids.length}<span class="visually-hidden"> Seiten</span></span><button class="pages-board-add" aria-label="Seite zu ${api.esc(g.info.name)} hinzufügen" title="Seite in diesem Artboard hinzufügen" ${g.ids.length >= 20 || c.n >= 200 ? "disabled" : ""}>${api.icon("plus")}</button><button class="pages-board-menu" aria-label="Aktionen für ${api.esc(g.info.name)}" aria-haspopup="menu">${api.icon("more")}</button></div>${
-              closed
-                ? ""
-                : `<div class="pages-strip" id="board-pages-${g.info.id}" role="group" tabindex="0" aria-label="Seiten in ${api.esc(g.info.name)}">${g.ids
-                    .map((id, j) => {
-                      const a = c.artboards.find((a) => a.id === id),
-                        index = c.artboards.indexOf(a),
-                        ratio = Math.min(56 / a.w, 64 / a.h);
-                      return `<div class="pages-thumb" id="page-option-${id}" data-page="${id}" role="treeitem" aria-level="2" aria-posinset="${j + 1}" aria-setsize="${g.ids.length}" aria-selected="${selected.has(id)}" draggable="true"><span class="pages-paper" style="width:${Math.round(a.w * ratio)}px;height:${Math.round(a.h * ratio)}px;background:${a.bg}" aria-hidden="true"><canvas width="1" height="1"></canvas></span><span class="pages-thumb-title" title="${api.esc(MKWCarouselPolicy.slideInfo(c, index).label)} · ${api.esc(a.name)}"><strong>${j + 1}</strong> · ${api.esc(MKWCarouselPolicy.slideInfo(c, index).title)}</span><span class="visually-hidden">${a.w} × ${a.h}</span></div>`;
-                    })
-                    .join("")}</div>`
-            }</div>`;
-          })
-          .join("");
+      thumbnails.disconnect();
+      box.innerHTML = groups
+        .map((g, groupIndex) => {
+          const closed = collapsed.has(g.info.id);
+          return `<div class="pages-artboard" data-board-row="${g.info.id}"><div class="pages-artboard-heading" id="board-option-${g.info.id}" role="treeitem" aria-expanded="${!closed}" aria-level="1" aria-setsize="${groups.length}" aria-posinset="${groupIndex + 1}" aria-selected="${g.ids.every((id) => selected.has(id))}" ${g.info.id === rowId ? 'aria-current="true"' : ""} data-artboard="${g.info.id}" ${closed ? "" : `aria-controls="board-pages-${g.info.id}"`}><span class="pages-disclosure" aria-hidden="true" data-expanded="${!closed}">${api.icon("down")}</span><strong class="pages-board-name"><span>Reihe ${groupIndex + 1}</span>${api.esc(g.info.name)}</strong><span class="pages-board-count">${g.ids.length}<span class="visually-hidden"> Seiten</span></span><button class="pages-board-add" aria-label="Seite zu ${api.esc(g.info.name)} hinzufügen" title="Seite in diesem Artboard hinzufügen" ${g.ids.length >= 20 || c.n >= 200 ? "disabled" : ""}>${api.icon("plus")}</button></div>${
+            closed
+              ? ""
+              : `<div class="pages-strip" id="board-pages-${g.info.id}" role="group" tabindex="0" aria-label="Seiten in ${api.esc(g.info.name)}">${g.ids
+                  .map((id, j) => {
+                    const { frame: a, index } = pages.get(id),
+                      slide = MKWCarouselPolicy.slideInfo(c, index),
+                      ratio = Math.min(56 / a.w, 64 / a.h);
+                    return `<div class="pages-thumb" id="page-option-${id}" data-page="${id}" role="treeitem" aria-level="2" aria-posinset="${j + 1}" aria-setsize="${g.ids.length}" aria-selected="${selected.has(id)}" draggable="true"><span class="pages-paper" style="width:${Math.round(a.w * ratio)}px;height:${Math.round(a.h * ratio)}px;background:${a.bg}" aria-hidden="true"><canvas width="1" height="1"></canvas></span><span class="pages-thumb-title" title="${api.esc(slide.label)} · ${api.esc(a.name)}"><strong>${j + 1}</strong> · ${api.esc(slide.title)}</span><span class="visually-hidden">${a.w} × ${a.h}</span></div>`;
+                  })
+                  .join("")}</div>`
+          }</div>`;
+        })
+        .join("");
       state();
       for (const row of box.querySelectorAll("[data-board-row]")) {
-        const g = groups.find((g) => g.info.id === row.dataset.boardRow),
+        const g = byBoard.get(row.dataset.boardRow),
           heading = row.querySelector(".pages-artboard-heading"),
-          disclosure = row.querySelector(".pages-disclosure"),
-          menu = row.querySelector(".pages-board-menu");
+          disclosure = row.querySelector(".pages-disclosure");
         row.querySelector(".pages-board-add").onclick = (e) => {
           e.stopPropagation();
           api.addPage(g.info);
@@ -209,32 +209,9 @@
         heading.ondblclick = (e) => {
           if (!e.target.closest("button")) api.renameBoard(g.info);
         };
-        heading.oncontextmenu = (e) =>
-          contextAction(e, () => {
-            if (!heading.isConnected) return;
-            selectBoard(g);
-            api.boardMenu(
-              g.info,
-              e,
-              document.querySelector(
-                `[data-board-row="${g.info.id}"] .pages-board-menu`,
-              ) || menu,
-            );
-          });
         disclosure.onclick = (e) => {
           e.stopPropagation();
           toggle(g);
-        };
-        menu.onclick = (e) => {
-          e.stopPropagation();
-          selectBoard(g);
-          api.boardMenu(
-            g.info,
-            e,
-            document.querySelector(
-              `[data-board-row="${g.info.id}"] .pages-board-menu`,
-            ) || menu,
-          );
         };
         heading.ondragover = (e) => {
           if (!drag) return;
@@ -331,8 +308,7 @@
           if (!drag) return;
           e.preventDefault();
           e.stopPropagation();
-          const index = c.artboards.findIndex((a) => a.id === id),
-            r = node.getBoundingClientRect(),
+          const r = node.getBoundingClientRect(),
             f = (e.clientX - r.left) / r.width,
             group = groups.find((g) => g.ids.includes(id));
           const copy = drag.copy || e.altKey;
@@ -362,27 +338,20 @@
         };
         node.ondragend = stopDrag;
         const canvas = node.querySelector("canvas");
-        api.preview(id, canvas, () => !disposed && node.isConnected);
+        thumbnails.observe(canvas);
       }
     }
     function ensure(id) {
-      const g = rows.find((g) => g.info.id === id || g.ids.includes(id));
-      if (!g) return;
-      if (g.top < box.scrollTop) box.scrollTop = g.top;
-      if (g.top + g.h > box.scrollTop + box.clientHeight)
-        box.scrollTop = g.top + g.h - box.clientHeight;
-      draw();
-      const node = box.querySelector(`[data-page="${CSS.escape(id)}"]`);
-      node?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      const escaped = CSS.escape(id);
+      box
+        .querySelector(`[data-page="${escaped}"],[data-artboard="${escaped}"]`)
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
     box.ondragleave = (e) => {
       if (drag && !box.contains(e.relatedTarget)) {
         cleanDrop();
         feedback.hidden = true;
       }
-    };
-    box.onscroll = () => {
-      if (!frame) frame = requestAnimationFrame(draw);
     };
     box.onkeydown = (e) => {
       if (
@@ -460,8 +429,8 @@
             { type: "move", ids: v.ids, index: v.index },
             "Seiten verschoben.",
           );
-        } else if (pageIndex >= 0) api.openPage(focused);
-        else if (group) toggle(group);
+        } else if (pageIndex >= 0) selectPage(focused, e);
+        else if (group) selectBoard(group, e);
         return;
       }
       if (moving) {
@@ -477,7 +446,7 @@
         return;
       }
       const visibleIds = groups.flatMap((g) =>
-          collapsed.has(g.info.id) ? [g.info.id] : g.ids,
+          collapsed.has(g.info.id) ? [g.info.id] : [g.info.id, ...g.ids],
         ),
         index = visibleIds.indexOf(focused),
         next =
@@ -495,24 +464,15 @@
         id = visibleIds[next];
       if (!id) return;
       focused = id;
-      const g = groups.find((g) => g.info.id === id);
-      g ? selectBoard(g, e) : api.choose(id, e);
       ensure(id);
       state();
     };
-    const observer = new ResizeObserver(() => {
-      if (!frame) frame = requestAnimationFrame(draw);
-    });
-    observer.observe(box);
-    geometry();
     draw();
-    ensure(focused);
     return () => {
       disposed = true;
-      observer.disconnect();
+      thumbnails.disconnect();
       trash.remove();
       feedback.remove();
-      cancelAnimationFrame(frame);
     };
   }
   root.MKWPagesPanel = Object.freeze({ mount });

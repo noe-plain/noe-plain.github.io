@@ -302,17 +302,14 @@
 }
 #projectSetup .setup-count {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr;
   gap: 8px 16px;
   margin-top: 24px;
   align-items: center;
 }
-#projectSetup .setup-count > label {
-  font-size: 14px;
-}
 #projectSetup .setup-count > div {
   display: grid;
-  grid-template-columns: 48px 80px 48px;
+  grid-template-columns: 48px minmax(92px, 124px) 48px;
   align-items: center;
   gap: 8px;
 }

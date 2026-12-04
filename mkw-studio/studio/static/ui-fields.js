@@ -147,6 +147,8 @@ const MKWFields = (() => {
     host.textContent = text;
   }
   function validateBlur(field) {
+    if (deferredFloating.delete(field))
+      queueMicrotask(() => floatControl(field));
     if (field?.isConnected && eligible(field) && !states.has(field))
       validate(field);
   }
@@ -205,6 +207,113 @@ const MKWFields = (() => {
     },
     true,
   );
+  // Keep the same native control and its listeners, constraints and label. The
+  // browser owns focus and the populated state (including autofill and .value).
+  const floatingSelector =
+    'input:not([type]),input:is([type="text"],[type="number"],[type="search"],[type="date"],[type="datetime-local"],[type="email"],[type="url"],[type="tel"],[type="password"]),textarea,select';
+  const floatingExclusions =
+    ".carousel-layer-name,.layer-name-editor,[data-canvas-text],.inline-text-editor,[data-no-floating-label]";
+  const floatingRegions = scope + ",[popover],.carousel-view-actions";
+  const artworkOnly =
+    "#carouselCanvas,#carouselGuides,#carouselSnapOverlay,#carouselSelectionOverlay";
+  const prepared = new WeakSet(),
+    deferredFloating = new WeakSet();
+  const floatControl = (field) => {
+    if (
+      !field.isConnected ||
+      prepared.has(field) ||
+      field.closest(floatingExclusions) ||
+      field.matches("[hidden], select[multiple], select[size]:not([size='1'])")
+    )
+      return;
+    let caption, host;
+    const label = field.labels?.[0],
+      wrapped = label?.contains(field);
+    // Reparenting a focused input would blur it and could commit a draft.
+    // For these fields, let the original interaction finish before enhancing.
+    if (!wrapped && field === document.activeElement) {
+      deferredFloating.add(field);
+      return;
+    }
+    if (wrapped) {
+      if (label.querySelectorAll("input,textarea,select").length !== 1) return;
+      host = label;
+      // Preserve the position of the caption for code that updates firstChild.
+      caption = [...label.childNodes].find(
+        (node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim(),
+      );
+      if (caption) {
+        const span = document.createElement("span");
+        span.textContent = caption.textContent.trim();
+        caption.replaceWith(span);
+        caption = span;
+      } else
+        caption = [...label.children].find(
+          (child) =>
+            child.matches("span:not(.studio-field-feedback)") &&
+            !child.contains(field) &&
+            child.textContent.trim(),
+        );
+      if (!caption) return;
+    } else if (label && label.nextElementSibling === field) {
+      host = document.createElement("span");
+      label.before(host);
+      host.append(label, field);
+      caption = label;
+      caption.classList.remove("sr-only", "visually-hidden");
+    } else if (!label && field.getAttribute("aria-label")?.trim()) {
+      // A short caption for fields previously named only through ARIA.
+      // Keep the full existing accessible name, including context or units.
+      const id = field.id || `studioFloatingControl${++nextId}`;
+      field.id ||= id;
+      host = document.createElement("span");
+      field.before(host);
+      caption = document.createElement("label");
+      caption.htmlFor = id;
+      caption.textContent = field.getAttribute("aria-label");
+      host.append(caption, field);
+    } else return;
+    prepared.add(field);
+    host.classList.add("studio-floating-field");
+    caption.classList.add("studio-floating-caption");
+    field.classList.add("studio-floating-control");
+    if (
+      (field.matches("textarea") ||
+        (field.matches("input") &&
+          !field.matches('input:is([type="date"],[type="datetime-local"])'))) &&
+      !field.getAttribute("placeholder")?.trim()
+    )
+      field.setAttribute("placeholder", " ");
+  };
+  const scan = (node) => {
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
+    if (node.matches(floatingSelector)) floatControl(node);
+    if (node.childElementCount)
+      for (const field of node.querySelectorAll(floatingSelector))
+        floatControl(field);
+  };
+  // Rendered artwork, thumbnails and text layers can add many DOM nodes.
+  // Only inspect new controls in form regions; outside them, look for newly
+  // mounted dialogs, panels and popovers, not for arbitrary field descendants.
+  function scanRegions(root) {
+    if (root.matches(floatingRegions)) scan(root);
+    else
+      for (const region of root.querySelectorAll(floatingRegions)) scan(region);
+  }
+  scanRegions(document.body);
+  new MutationObserver((records) => {
+    for (const { target, addedNodes } of records) {
+      if (!addedNodes.length) continue;
+      const inForm = target.closest?.(floatingRegions);
+      if (!inForm && target.closest?.(artworkOnly)) continue;
+      for (const node of addedNodes) {
+        if (node.nodeType !== Node.ELEMENT_NODE || !node.isConnected) continue;
+        if (inForm) scan(node);
+        else if (node.matches(floatingRegions) || node.childElementCount)
+          scanRegions(node);
+      }
+    }
+  }).observe(document.body, { childList: true, subtree: true });
   function floating(label, value, attributes = "") {
     const escape = (value) =>
       String(value).replace(
@@ -218,7 +327,7 @@ const MKWFields = (() => {
             "'": "&#39;",
           })[char],
       );
-    return `<label class="studio-floating-field"><textarea placeholder=" " rows="1" ${attributes}>${escape(value)}</textarea><span>${escape(label)}</span></label>`;
+    return `<label class="studio-floating-field"><textarea class="studio-floating-control" placeholder=" " rows="1" ${attributes}>${escape(value)}</textarea><span class="studio-floating-caption">${escape(label)}</span></label>`;
   }
   return Object.freeze({
     floating,

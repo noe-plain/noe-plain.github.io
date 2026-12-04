@@ -1122,6 +1122,7 @@ function carouselDrawSelection() {
   if (
     items.length === 1 &&
     items[0].type === "gradient" &&
+    ["linear", "radial"].includes(studioPaintRead(items[0]).kind) &&
     carouselUI.tool === "gradient"
   )
     carouselDrawGradient(items[0], root);

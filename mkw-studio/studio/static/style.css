@@ -837,7 +837,7 @@ a:focus-visible {
   border-radius: 10px;
   box-shadow: 0 12px 35px #182c5724;
 }
-.text-type-options label {
+.text-type-options label:where(:not(.studio-floating-caption)) {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -1170,21 +1170,28 @@ a:focus-visible {
   font-weight: 600;
   color: var(--md-sys-color-on-surface-variant);
 }
-.group-heading .text-type-options label {
+.group-heading .text-type-options label:where(:not(.studio-floating-caption)) {
   padding: 10px 9px;
   gap: 10px;
   border-radius: 6px;
   color: #3b4d69;
   font-size: 12px;
 }
-.group-heading .text-type-options label:hover {
+.group-heading
+  .text-type-options
+  label:where(:not(.studio-floating-caption)):hover {
   background: #f3f6fc;
 }
-.group-heading .text-type-options label:has(input:checked) {
+.group-heading
+  .text-type-options
+  label:where(:not(.studio-floating-caption)):has(input:checked) {
   background: var(--md-sys-color-primary-container);
   color: #214fca;
 }
-.group-heading .text-type-options label + label {
+.group-heading
+  .text-type-options
+  label:where(:not(.studio-floating-caption))
+  + label:where(:not(.studio-floating-caption)) {
   margin-top: 3px;
 }
 .group-heading .text-type-options input {
@@ -1380,13 +1387,17 @@ header {
 .picker-heading {
   color: #b0bed4;
 }
-.group-heading .text-type-options label {
+.group-heading .text-type-options label:where(:not(.studio-floating-caption)) {
   color: #d3dced;
 }
-.group-heading .text-type-options label:hover {
+.group-heading
+  .text-type-options
+  label:where(:not(.studio-floating-caption)):hover {
   background: var(--md-sys-color-primary-container);
 }
-.group-heading .text-type-options label:has(input:checked) {
+.group-heading
+  .text-type-options
+  label:where(:not(.studio-floating-caption)):has(input:checked) {
   background: #364565;
   color: #e1e8ff;
 }

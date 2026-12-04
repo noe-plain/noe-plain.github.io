@@ -526,15 +526,13 @@ const MKWArtboardUI = (() => {
         details.className = "spread-page-details";
         summary.textContent = "Position, Schutzzone & Hintergrund";
         details.append(summary, sections[1], sections[2]);
-        host.prepend(format, slot);
+        host.prepend(slot, format);
         host.append(details);
         if (MKWSpreadUI.selectedBoard()) {
           format.hidden = true;
-          carouselArtboardFormatPanel(host, index);
-          host.prepend(host.lastElementChild);
         }
-        if (!MKWSpreadUI.selectedBoard()) MKWSpreadUI.slidePanel(host, a.id);
         MKWSpreadUI.panel(slot);
+        if (!MKWSpreadUI.selectedBoard()) MKWSpreadUI.slidePanel(host, a.id);
       } else MKWSpreadUI.panel(host);
     } else {
       const groupsMarkup = visibleGroups

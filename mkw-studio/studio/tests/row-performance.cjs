@@ -217,8 +217,12 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
       const active = new Promise((resolve) => (started = resolve));
       const hold = new Promise((resolve) => (release = resolve));
       carouselPaint = async (...args) => {
-        started();
-        await hold;
+        // Thumbnails and the outside preview also call the painter. Pause
+        // only the viewport job so it is the one the assertions observe.
+        if (args[0].canvas === carouselPaintBuffer) {
+          started();
+          await hold;
+        }
         return normal(...args);
       };
       try {

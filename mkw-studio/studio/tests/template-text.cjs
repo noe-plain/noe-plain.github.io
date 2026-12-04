@@ -15,7 +15,12 @@ const { launch, artifact, waitForProjectReady } = require("./browser.cjs");
     await page.locator("[data-template-id=mkw-nahe-am-orchester]").click();
     await page.locator("#templateProjectName").fill("Absatzformate");
     const input = page.locator("[data-template-text]").first(),
-      host = input.locator("..");
+      host = page
+        .locator(".template-text-field")
+        .filter({
+          has: page.locator("[data-template-text]"),
+        })
+        .first();
     const initial = await input.inputValue();
     await page.evaluate(async () => {
       window.textTemplate = await MKWTemplates.get("mkw-nahe-am-orchester");

@@ -297,3 +297,16 @@
   :is(.dock, #toolsSidebar, .footer-view-controls, #footerZoom) {
   display: none;
 }
+
+.campaign-add-format {
+  width: min(440px, calc(100vw - 32px));
+}
+.campaign-add-format [data-description] {
+  color: var(--md-sys-color-on-surface-variant);
+}
+.campaign-format-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
