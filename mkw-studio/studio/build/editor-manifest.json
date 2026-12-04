@@ -51,6 +51,7 @@
     "static/export-name-model.js",
     "static/export.js",
     "static/psd.js",
+    "static/studio-idml.js",
     "static/bezier.js",
     "static/path-model.js",
     "static/carousel-grid.js",

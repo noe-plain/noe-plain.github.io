@@ -102,3 +102,89 @@ test("the narrow text experiment rejects multiline and invalid XML input", () =>
   ])
     assert.throws(() => idml.oneTextFrame({ w: 800, h: 1000, text }));
 });
+
+test("multiple single-page spreads retain independent dimensions, ordered stories and fixed font", () => {
+  const options = {
+    name: "MKW Mehrseitentest",
+    pages: [
+      { w: 800, h: 1000, text: "Seite 1: Hochformat & Musik" },
+      { w: 1080, h: 720, text: "Seite 2: Querformat <MKW>" },
+      { w: 600, h: 600, text: "Seite 3: Quadratisch" },
+    ],
+  };
+  const before = structuredClone(options);
+  const bytes = idml.textFramePerPage(options);
+  const report = verify(bytes);
+  assert.equal(report.name, options.name);
+  assert.equal(report.pages, 3);
+  assert.equal(report.spreads, 3);
+  assert.deepEqual(
+    report.records.map(({ width, height, text, font }) => [
+      width,
+      height,
+      text,
+      font,
+    ]),
+    [
+      [600, 750, options.pages[0].text, "Arial"],
+      [810, 540, options.pages[1].text, "Arial"],
+      [450, 450, options.pages[2].text, "Arial"],
+    ],
+  );
+  assert.deepEqual(options, before);
+  assert.deepEqual(idml.textFramePerPage(options), bytes);
+});
+
+test("multi-page stage rejects invalid, sparse and oversized page lists", () => {
+  const normal = { w: 800, h: 800, text: "Text" };
+  for (const pages of [
+    undefined,
+    [],
+    [normal],
+    Array(2),
+    Array(9).fill(normal),
+    [normal, { ...normal, w: 30000 }],
+    [normal, { ...normal, text: "\r" }],
+    [normal, null],
+  ])
+    assert.throws(() => idml.textFramePerPage({ pages }));
+});
+
+test("combined fixture embeds actual PNG pixels with individually editable frame and crop", () => {
+  const source = require("./fixtures/idml-batch-test.json");
+  const before = structuredClone(source);
+  const report = verify(idml.textFramePerPage(source));
+  assert.equal(report.pages, 2);
+  assert.equal(report.records[0].style, "Regular");
+  assert.equal(report.records[1].style, "Bold");
+  assert.equal(report.records[1].size, 26);
+  const graphic = report.records[1].graphic;
+  assert.deepEqual(graphic.frame, [45, 115, 215, 150]);
+  assert.deepEqual(graphic.matrix, [1.2, 0, 0, 1.2, -70, -35]);
+  assert.deepEqual(graphic.pixels, [320, 200]);
+  assert.equal(
+    graphic.sha256,
+    require("node:crypto")
+      .createHash("sha256")
+      .update(Buffer.from(source.pages[1].graphic.base64, "base64"))
+      .digest("hex"),
+  );
+  assert.deepEqual(source, before);
+  for (const changed of [
+    { scale: 0 },
+    { dx: -500 },
+    { x: 10000 },
+    { base64: "x".repeat(64) },
+  ])
+    assert.throws(() =>
+      idml.textFramePerPage({
+        pages: [
+          source.pages[0],
+          {
+            ...source.pages[1],
+            graphic: { ...source.pages[1].graphic, ...changed },
+          },
+        ],
+      }),
+    );
+});

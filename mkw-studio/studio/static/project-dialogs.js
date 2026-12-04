@@ -224,7 +224,9 @@ const MKWProjectDialogs = (() => {
     const exportCard = document.createElement("section");
     exportCard.className = "save-export-entry";
     exportCard.innerHTML = `<button type="button" id="saveOpenExport">${studioIcon("export")}<span>Bilder & PDF exportieren</span></button>`;
-    alternative.append(psdScope, psd, psdHint, exportCard);
+    alternative.append(psdScope, psd);
+    if (studioIDMLPreview) alternative.append(studioIDMLButton());
+    alternative.append(psdHint, exportCard);
     grid.append(main, alternative);
     body.append(grid);
     footer.className = "save-dialog-footer";
