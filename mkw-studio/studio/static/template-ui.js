@@ -13,7 +13,7 @@
   save.className = "save-choice";
   save.hidden = true;
   save.innerHTML = `${studioIcon("layers")}<div><strong>Design als Vorlage</strong><small>Bildfreie Vorlage für weitere Projekte</small></div>`;
-  $("#savePSD").after(save);
+  ($("#saveIDML") || $("#savePSD")).after(save);
   save.onclick = () => MKWTemplateSave.open();
   const original = $("#save").onclick;
   $("#save").onclick = () => {

@@ -732,7 +732,7 @@ const MKWProjects = (() => {
         ? "„Speichern unter …“ öffnet die Auswahl für Ordner und Dateiname."
         : "Dieser Browser bestimmt den Downloadordner. Aktiviere in seinen Download-Einstellungen „Vor jedem Download nach dem Speicherort fragen“, um den Ordner bei jedem Speichern auszuwählen.";
       $("#saveName").closest("label").firstChild.textContent = fileLink()
-        ? "Dateiname für Speichern unter / PSD"
+        ? `Dateiname für Speichern unter / ${studioIDMLPreview ? "IDML" : "PSD"}`
         : "Dateiname";
       $("#saveProject strong").textContent = fileLink()?.stamp?.zip
         ? "MKW-Datei aktualisieren"

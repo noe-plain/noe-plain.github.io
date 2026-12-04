@@ -13,6 +13,7 @@ const assert = require("node:assert/strict"),
     await page.goto(process.env.STUDIO_URL);
     await page.locator("#startDesigner").waitFor();
     assert.equal(await page.locator("#saveIDML").count(), 0);
+    assert.equal(await page.locator("#savePSD").count(), 1);
     const preview = new URL(process.env.STUDIO_URL);
     preview.searchParams.set("idml", "test");
     await page.goto(preview.href);
@@ -70,10 +71,14 @@ const assert = require("node:assert/strict"),
     const png = artifact("Nachklang-Studio-Vorschau.png");
     fs.writeFileSync(png, Buffer.from(art, "base64"));
     const save = async (selector, target) => {
-      const download = page.waitForEvent("download", { timeout: 14000 });
-      await page.locator(selector).click();
-      const file = await download.catch(async (error) => {
-        throw Error((await page.locator("#psdStatus").textContent()) + ": " + error.message);
+      const [file] = await Promise.all([
+        page.waitForEvent("download", { timeout: 14000 }),
+        page.locator(selector).click({ timeout: 5000 }),
+      ]).catch(async (error) => {
+        throw Error(JSON.stringify(await page.evaluate(() => ({
+          status: $("#psdStatus").textContent, open: $("#saveDialog").open,
+          hidden: $("#saveIDML").hidden, busy, carousel: !!p.carousel,
+        }))) + ": " + error.message + " / " + errors.join("; "));
       });
       const path = artifact(target);
       await file.saveAs(path);
@@ -85,7 +90,8 @@ const assert = require("node:assert/strict"),
       history: history.length, future: future.length,
     }));
     await page.locator("#save").click();
-    assert(await page.locator("#savePSD").isVisible());
+    assert.equal(await page.locator("#savePSD").count(), 0);
+    assert.equal(await page.locator("#saveIDML + #saveTemplate").count(), 1);
     const idml = await save("#saveIDML", "Nachklang-Studio.idml");
     assert.match(await page.locator("#psdStatus").textContent(), /1 Seite.*4 separate Texte.*1 separate Bilder/);
     assert.deepEqual(await page.evaluate(() => ({
@@ -119,6 +125,42 @@ with zipfile.ZipFile(sys.argv[1]) as z:
       "KAMMERMUSIK  /  KONZERTSTUDIE", "Nachklang",
       "LICHT · RAUM · RESONANZ", "MKW-STUDIO  /  IDML-TESTSUJET"
     ]]);
+    await page.locator("#saveDialog").waitFor({ state: "hidden" });
+    await page.evaluate(() => MKWSpreadUI.addSpread());
+    await page.evaluate(() => {
+      carouselSlideSelect(1);
+      const frame = MKWCarouselPolicy.frame(p.carousel, 1);
+      carouselObject("text", {
+        x: frame.x + 70, y: frame.y + 120, w: 570, h: 96,
+        text: "Nur zweite Reihe", size: 42,
+        color: "#152e3a", font: "Arial", opticalAlign: false,
+      });
+    });
+    await page.locator("#save").click();
+    const scope = page.locator("#idmlRowScope");
+    assert.equal(await scope.inputValue(), "all");
+    const all = await save("#saveIDML", "Nachklang-Studio-Alle.idml");
+    assert.match(await page.locator("#psdStatus").textContent(), /2 Seite/);
+    await scope.selectOption("row");
+    const download = page.waitForEvent("download");
+    await page.locator("#saveIDML").click();
+    const rowFile = await download;
+    assert.match(rowFile.suggestedFilename(), /_R02\.idml$/);
+    const row = artifact("Nachklang-Studio-R02.idml");
+    await rowFile.saveAs(row);
+    assert.match(await page.locator("#psdStatus").textContent(), /1 Seite.*1 separate Texte/);
+    assert.equal(execFileSync("python3", ["-c", `
+import sys, zipfile, xml.etree.ElementTree as E
+with zipfile.ZipFile(sys.argv[1]) as z:
+ assert z.testzip() is None
+ assert len([f for f in z.namelist() if f.startswith("Spreads/")]) == 2
+with zipfile.ZipFile(sys.argv[2]) as z:
+ assert z.testzip() is None
+ spreads = [f for f in z.namelist() if f.startswith("Spreads/")]
+ stories = [f for f in z.namelist() if f.startswith("Stories/")]
+ assert len(spreads) == len(stories) == 1
+ print(E.fromstring(z.read(stories[0])).findtext(".//Content"))
+`, all, row]).toString().trim(), "Nur zweite Reihe");
     assert.deepEqual(errors, []);
     console.log("PASS Studio design and portable MKW, actual IDML save, editable stories, embedded crop and unmodified artwork");
   } finally {

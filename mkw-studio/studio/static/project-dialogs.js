@@ -215,17 +215,19 @@ const MKWProjectDialogs = (() => {
     alternative.setAttribute("aria-labelledby", "saveAlternativesTitle");
     alternative.innerHTML =
       '<h3 id="saveAlternativesTitle">Weitere Formate</h3>';
-    const psdScope = document.createElement("label");
-    psdScope.id = "psdRowScopeLabel";
-    psdScope.hidden = true;
-    psdScope.innerHTML =
-      'PSD-Auswahl<select id="psdRowScope"><option value="all">Gesamtes Projekt</option><option value="row">Aktive Reihe</option></select>';
+    const format = studioIDMLPreview ? "idml" : "psd",
+      exportScope = document.createElement("label");
+    exportScope.id = format + "RowScopeLabel";
+    exportScope.hidden = true;
+    exportScope.innerHTML = `${format.toUpperCase()}-Auswahl<select id="${format}RowScope"><option value="all">Gesamtes Projekt</option><option value="row">Aktive Reihe</option></select>`;
     psdHint.textContent = "MKW zum Weiterarbeiten im Studio behalten.";
     const exportCard = document.createElement("section");
     exportCard.className = "save-export-entry";
     exportCard.innerHTML = `<button type="button" id="saveOpenExport">${studioIcon("export")}<span>Bilder & PDF exportieren</span></button>`;
-    alternative.append(psdScope, psd);
-    if (studioIDMLPreview) alternative.append(studioIDMLButton());
+    alternative.append(
+      exportScope,
+      studioIDMLPreview ? studioIDMLButton() : psd,
+    );
     alternative.append(psdHint, exportCard);
     grid.append(main, alternative);
     body.append(grid);
@@ -255,7 +257,7 @@ const MKWProjectDialogs = (() => {
         : "Bilder exportieren";
       saveAs.hidden = !link;
       nameField.firstChild.textContent = link
-        ? "Name für neue Kopie / PSD"
+        ? `Name für neue Kopie / ${format.toUpperCase()}`
         : "Dateiname";
       $("#saveBrowserState").textContent =
         savedRevision >= revision
@@ -271,10 +273,10 @@ const MKWProjectDialogs = (() => {
           : window.showSaveFilePicker
             ? "Ordner beim Speichern wählen"
             : "Download · Speicherort gemäss Browser-Einstellung";
-      psdScope.hidden = !p.carousel?.pageStructure;
-      psdScope.querySelector("select").value = "all";
+      exportScope.hidden = !p.carousel?.pageStructure;
+      exportScope.querySelector("select").value = "all";
       const row = p.carousel?.pageStructure ? carouselRow() : null;
-      psdScope.querySelector('[value="row"]').textContent = row
+      exportScope.querySelector('[value="row"]').textContent = row
         ? `Diese Reihe: ${row.info.name}`
         : "Aktive Reihe";
       metadata.open = !!MKWDateFields.message($("#saveDate").value);

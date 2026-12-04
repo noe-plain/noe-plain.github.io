@@ -496,7 +496,7 @@ function carouselRender() {
     carouselSelection = null;
   $("#projectName").value = p.meta.title;
   $("#projectCode").value = p.meta.code;
-  $("#savePSD").hidden = false;
+  if ($("#savePSD")) $("#savePSD").hidden = false;
   const host = document.createElement("section");
   host.id = "carouselEditor";
   host.dataset.project = p.projectId;

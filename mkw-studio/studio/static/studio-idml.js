@@ -125,28 +125,33 @@ function idmlNativeObject(o, frame, project) {
     color: o.color,
   });
 }
-async function buildStudioIDML(project, title, progress) {
+async function buildStudioIDML(project, title, progress, pageIds = null) {
   await document.fonts.ready;
   const c = project.carousel,
-    frames = MKWCarouselPolicy.frames(c);
+    frames = MKWCarouselPolicy.frames(c)
+      .map((frame, index) => ({ frame, index }))
+      .filter(({ frame }) => !pageIds || pageIds.includes(frame.id));
   if (
     !frames.length ||
     frames.length > 20 ||
     frames.some(
-      ({ w, h }) =>
+      ({ frame: { w, h } }) =>
         ![w, h].every((v) => Number.isInteger(v) && v >= 240 && v <= 4000),
     )
   )
     throw Error(
       "Der Testexport unterstützt 1 bis 20 Seiten mit je 240 bis 4000 px Breite und Höhe.",
     );
-  if (frames.reduce((pixels, f) => pixels + f.w * f.h, 0) > 40000000)
-    throw Error("Dieses Projekt ist für eine Test-IDML zu gross.");
+  if (
+    frames.reduce((pixels, { frame }) => pixels + frame.w * frame.h, 0) >
+    40000000
+  )
+    throw Error("Die Auswahl ist für eine Test-IDML zu gross.");
   carouselKeepLogosOnTop(c);
   const pages = [];
   let texts = 0,
     images = 0;
-  for (const [i, frame] of frames.entries()) {
+  for (const [i, { frame, index }] of frames.entries()) {
     progress(`IDML: Seite ${i + 1} von ${frames.length} …`);
     const visible = c.objects.filter((o) => {
       const clip = MKWCarouselPolicy.contentFrame(c, o);
@@ -182,7 +187,7 @@ async function buildStudioIDML(project, title, progress) {
     try {
       await carouselPaint(
         exportContext(canvas),
-        i,
+        index,
         1,
         false,
         null,
@@ -226,7 +231,7 @@ function studioIDMLButton() {
   button.id = "saveIDML";
   button.type = "button";
   button.className = "save-choice";
-  button.innerHTML = `<span>${studioIcon("layers")}</span><div><strong>InDesign-Datei · IDML (Test)</strong><small>Einfache Texte und Bilder separat, übriges Design als Seitenbild.</small></div><span aria-hidden="true">${studioIcon("export")}</span>`;
+  button.innerHTML = `<span>${studioIcon("layers")}</span><div><strong>InDesign-Datei · IDML (Test)</strong><small>Designer: einfache Texte und Bilder separat. FD und übriges Design als Seitenbild.</small></div><span aria-hidden="true">${studioIcon("export")}</span>`;
   button.hidden = true;
   $("#save").addEventListener("click", () => {
     button.hidden = !p.carousel;
@@ -235,7 +240,18 @@ function studioIDMLButton() {
     if (busy || !p.carousel) return;
     setSaveBusy(true);
     const notice = $("#psdStatus"),
-      name = saveFileName("idml");
+      row = $("#idmlRowScope")?.value === "row" ? carouselRow() : null,
+      rowIndex = row
+        ? p.carousel.pageStructure.artboardInfo.findIndex(
+            ({ id }) => id === row.info.id,
+          ) + 1
+        : 0,
+      name = rowIndex
+        ? saveFileName("idml").replace(
+            /\.idml$/i,
+            `_R${String(rowIndex).padStart(2, "0")}.idml`,
+          )
+        : saveFileName("idml");
     MKWFields.notice(notice, "IDML wird vorbereitet …");
     try {
       const handle = await chooseSaveTarget(name, "idml");
@@ -249,6 +265,7 @@ function studioIDMLButton() {
         snapshot,
         name.slice(0, -5),
         (message) => MKWFields.notice(notice, message),
+        row?.ids,
       );
       await writeSaveFile(
         handle,

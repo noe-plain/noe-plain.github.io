@@ -148,9 +148,11 @@ function studioPrepareSave() {
   $("#saveDate").value = p.meta.date || "";
   MKWDateFields.validate($("#saveDate"));
   $("#saveName").dataset.custom = "false";
-  $("#psdDescription").textContent = p.carousel
-    ? "Textfelder, Bild-Smartobjekte und ein Slice pro Slide"
-    : "Zeichenflächen, Bild-Smartobjekte und einzelne Sponsoren";
+  const psdDescription = $("#psdDescription");
+  if (psdDescription)
+    psdDescription.textContent = p.carousel
+      ? "Textfelder, Bild-Smartobjekte und ein Slice pro Slide"
+      : "Zeichenflächen, Bild-Smartobjekte und einzelne Sponsoren";
 }
 function studioRefreshSaveName() {
   if ($("#saveDialog").open && $("#saveName").dataset.custom !== "true")

@@ -242,7 +242,7 @@ function render() {
     return;
   }
   const postAnchor = postCaptureAnchor();
-  $("#savePSD").hidden = false;
+  if ($("#savePSD")) $("#savePSD").hidden = false;
   const s = surfaceScale();
   $("#empty").hidden = !!p.images.length;
   $("#addMoreImages").hidden = !p.images.length;
