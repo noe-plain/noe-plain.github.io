@@ -435,6 +435,63 @@ function studioPickerUseColour(hex) {
   studioPickerSetColour(hex.toLowerCase());
   state.editing = false;
 }
+// Read from the existing object hit test, never select or edit the source.
+function studioPickerObjectPaint(state, event) {
+  const source = carouselHit(carouselPoint(event), {
+    includeLocked: true,
+    preciseStroke: true,
+  });
+  const target = state.object;
+  if (
+    !source ||
+    source === target ||
+    !(carouselIsVector(source) || ["angle", "gradient"].includes(source.type))
+  )
+    return null;
+  const channels = ["fill"];
+  if (carouselIsVector(source) && carouselIsVector(target))
+    channels.push("stroke");
+
+  const style = (object, channel) => {
+    const value = studioPaintRead(object, channel);
+    return {
+      kind: value.kind,
+      colour: value.colour,
+      alpha: value.alpha,
+      enabled: value.enabled,
+      stops: value.stops,
+      angle: value.angle,
+    };
+  };
+  const paints = channels.map((channel) => [channel, style(source, channel)]);
+  if (paints.some(([, value]) => value.kind === "image")) return null;
+  const includeStroke = channels.includes("stroke"),
+    width = includeStroke ? (source.strokeWidth ?? 0) : target.strokeWidth;
+  if (
+    paints.every(
+      ([channel, value]) =>
+        JSON.stringify(value) === JSON.stringify(style(target, channel)),
+    ) &&
+    width === target.strokeWidth
+  )
+    return "Unverändert.";
+
+  // Geometry, image references, guides and the source itself are not copied.
+  if (target !== carouselVectorColours) checkpoint();
+  const beforeImage = carouselHasImage(target);
+  for (const [channel, value] of paints)
+    studioPaintWrite(target, channel, value);
+  if (includeStroke) target.strokeWidth = width;
+  state.value = studioPaintRead(target, state.channel);
+  state.stop = 0;
+  state.hsv = studioRGBToHSV(studioPickerColour().colour);
+  if (target !== carouselVectorColours) {
+    if (beforeImage !== carouselHasImage(target)) carouselPanel();
+    changed(false);
+  } else studioSyncPaintControls();
+  studioRenderPicker();
+  return includeStroke ? "Fläche und Kontur übernommen." : "Fläche übernommen.";
+}
 function studioPickerSample(source, button) {
   const state = studioPicker;
   if (!state || state.value.kind === "image") return;
@@ -448,7 +505,8 @@ function studioPickerSample(source, button) {
     projectRevision = revision,
     stop = studioPickerColour(),
     kind = state.value.kind,
-    previousText = button.textContent,
+    label = button.querySelector("span"),
+    previousText = label.textContent,
     controller = new AbortController(),
     { signal } = controller,
     message = $("#paintMessage");
@@ -470,7 +528,7 @@ function studioPickerSample(source, button) {
     () => {
       state.sampling = null;
       viewport?.classList.remove("is-paint-sampling");
-      button.textContent = previousText;
+      label.textContent = previousText;
       if (source === "artwork") button.setAttribute("aria-pressed", "false");
       if (studioPicker === state) {
         MKWFields.notice(message, "");
@@ -512,13 +570,118 @@ function studioPickerSample(source, button) {
     return;
   }
   viewport.classList.add("is-paint-sampling");
-  button.textContent = "Pipette abbrechen";
+  label.textContent = "Pipette abbrechen";
   button.setAttribute("aria-pressed", "true");
-  const hint = "Wähle eine deckende Stelle auf der Gestaltung. Esc bricht ab.";
+  const copyObject =
+    !state.adapter &&
+    (carouselIsVector(state.object) ||
+      state.object === carouselVectorColours ||
+      state.object.type === "gradient");
+  const hint = copyObject
+    ? "Klick übernimmt den Objektstil. Mit Shift einzeln ein deckendes Pixel wählen. Esc bricht ab."
+    : "Wähle eine deckende Stelle auf der Gestaltung. Esc bricht ab.";
   MKWFields.notice(message, hint);
   studioPositionPicker();
   const capture = { capture: true, signal };
   const inViewport = (event) => viewport.contains(event.target);
+  const radius = 4,
+    edge = radius * 2 + 1,
+    blocked = "button,input,textarea,[contenteditable='true']",
+    lens = document.createElement("div"),
+    preview = document.createElement("canvas");
+  lens.id = "paintPixelLoupe";
+  lens.setAttribute("aria-hidden", "true");
+  lens.hidden = true;
+  preview.width = preview.height = edge;
+  lens.append(preview);
+  document.body.append(lens);
+  const out = preview.getContext("2d");
+  let point = null,
+    frame = 0;
+  function coordinates(clientX, clientY, hit) {
+    const rect = canvas.getBoundingClientRect(),
+      x = (clientX - rect.left) / rect.width,
+      y = (clientY - rect.top) / rect.height;
+    if (
+      !hit ||
+      !viewport.contains(hit) ||
+      hit.closest(blocked) ||
+      x < 0 ||
+      x >= 1 ||
+      y < 0 ||
+      y >= 1 ||
+      !Number.isFinite(x) ||
+      !Number.isFinite(y)
+    )
+      return null;
+    return [Math.floor(x * canvas.width), Math.floor(y * canvas.height)];
+  }
+  function hexAt(data, i) {
+    return data[i + 3] === 255
+      ? "#" +
+          [...data.slice(i, i + 3)]
+            .map((n) => n.toString(16).padStart(2, "0"))
+            .join("")
+      : null;
+  }
+  function showPreview() {
+    frame = 0;
+    lens.hidden = true;
+    if (!point || !current()) return;
+    const { x, y } = point;
+    const pixel = coordinates(x, y, document.elementFromPoint(x, y));
+    if (!pixel) return;
+    try {
+      const sample = canvas
+        .getContext("2d")
+        .getImageData(pixel[0] - radius, pixel[1] - radius, edge, edge);
+      out.putImageData(sample, 0, 0);
+      const hex = hexAt(sample.data, (radius * edge + radius) * 4);
+      lens.dataset.pixelHex = hex || "";
+      lens.classList.toggle("is-transparent", !hex);
+      const size = 108,
+        gap = 14,
+        x0 = x + gap + size < innerWidth ? x + gap : x - gap - size,
+        y0 = y + gap + size < innerHeight ? y + gap : y - gap - size;
+      lens.style.left = Math.max(2, x0) + "px";
+      lens.style.top = Math.max(2, y0) + "px";
+      lens.hidden = false;
+    } catch {
+      // A preview failure never modifies artwork.
+    }
+  }
+  const queuePreview = () => {
+    if (!frame) frame = requestAnimationFrame(showPreview);
+  };
+  window.addEventListener(
+    "pointermove",
+    (event) => {
+      point = { x: event.clientX, y: event.clientY };
+      queuePreview();
+    },
+    capture,
+  );
+  window.addEventListener(
+    "pointerout",
+    (event) => {
+      if (!event.relatedTarget) {
+        point = null;
+        queuePreview();
+      }
+    },
+    capture,
+  );
+  viewport.addEventListener("scroll", queuePreview, { passive: true, signal });
+  window.addEventListener("resize", queuePreview, { signal });
+  canvas.addEventListener("mkw-artwork-frame", queuePreview, { signal });
+  signal.addEventListener(
+    "abort",
+    () => {
+      cancelAnimationFrame(frame);
+      lens.remove();
+    },
+    { once: true },
+  );
   const suppress = (event) => {
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -538,41 +701,37 @@ function studioPickerSample(source, button) {
       if (!inViewport(event) || !event.detail) return;
       suppress(event);
       if (!current()) return finish(null);
-      const rect = canvas.getBoundingClientRect(),
-        x = (event.clientX - rect.left) / rect.width,
-        y = (event.clientY - rect.top) / rect.height;
-      let pixel;
-      if (
-        x >= 0 &&
-        x < 1 &&
-        y >= 0 &&
-        y < 1 &&
-        !event.target.closest("button,input,textarea,[contenteditable='true']")
-      ) {
+      const pixel = coordinates(event.clientX, event.clientY, event.target);
+      if (pixel && copyObject && !event.shiftKey) {
+        const notice = studioPickerObjectPaint(state, event);
+        if (notice) {
+          controller.abort();
+          MKWFields.notice(message, notice);
+          studioPositionPicker();
+          if (!button.hidden) button.focus({ preventScroll: true });
+        } else
+          MKWFields.notice(
+            message,
+            "Wähle eine andere Form mit Farbfüllung oder halte Shift für ein einzelnes Pixel.",
+          );
+        return;
+      }
+      let hex;
+      if (pixel) {
         try {
-          pixel = canvas
-            .getContext("2d")
-            .getImageData(
-              Math.floor(x * canvas.width),
-              Math.floor(y * canvas.height),
-              1,
-              1,
-            ).data;
+          hex = hexAt(
+            canvas.getContext("2d").getImageData(...pixel, 1, 1).data,
+            0,
+          );
         } catch {
           return finish(null, "Diese Stelle lässt sich nicht auslesen.");
         }
       }
-      // The artwork bitmap excludes editor chrome and the backdrop. A
-      // non-opaque pixel cannot tell us the final on-screen composite colour.
-      if (pixel?.[3] !== 255) {
+      // A non-opaque artwork pixel cannot tell us the on-screen composite.
+      if (!hex) {
         MKWFields.notice(message, hint);
         return;
       }
-      const hex =
-        "#" +
-        [...pixel.slice(0, 3)]
-          .map((v) => v.toString(16).padStart(2, "0"))
-          .join("");
       finish(hex);
     },
     capture,
@@ -685,7 +844,7 @@ function studioCreatePicker() {
     button.id =
       source === "screen" ? "paintScreenSample" : "paintArtworkSample";
     button.type = "button";
-    button.textContent = label;
+    button.innerHTML = studioIcon("pipette") + `<span>${label}</span>`;
     if (source === "artwork") button.setAttribute("aria-pressed", "false");
     button.onclick = () => studioPickerSample(source, button);
     samplers.append(button);

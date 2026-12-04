@@ -319,14 +319,14 @@ function carouselVectorPadding(o) {
     ) + 4,
   );
 }
-function carouselVectorHit(o, pt) {
-  const pad = carouselVectorPadding(o) + 8 / carouselZoom,
+function carouselVectorHit(o, pt, tolerance = 8 / carouselZoom) {
+  const pad = carouselVectorPadding(o) + tolerance,
     x = pt.x - o.x,
     y = pt.y - o.y;
   if (x < -pad || y < -pad || x > o.w + pad || y > o.h + pad) return false;
   const ctx = makeCanvas(1, 1).getContext("2d"),
     p = carouselVectorPath(o);
-  carouselVectorStroke(ctx, o, 8 / carouselZoom);
+  carouselVectorStroke(ctx, o, tolerance);
   return (
     (o.fillEnabled &&
       (o.type === "shape" || o.closed) &&

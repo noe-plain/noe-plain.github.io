@@ -305,10 +305,10 @@ window.addEventListener("hashchange", () => markSection());
 markSection();
 
 const bezierResources = [
-  "../static/path-model.js?v=57b3d5355fbd",
-  "bezier-corridor.js?v=57b3d5355fbd",
-  "bezier-model.js?v=57b3d5355fbd",
-  "bezier-game.js?v=57b3d5355fbd",
+  "../static/path-model.js?v=a6c0622f320d",
+  "bezier-corridor.js?v=a6c0622f320d",
+  "bezier-model.js?v=a6c0622f320d",
+  "bezier-game.js?v=a6c0622f320d",
 ];
 const startBezier = document.getElementById("startBezier"),
   closeBezier = document.getElementById("closeBezier"),

@@ -755,6 +755,8 @@ function carouselPublishPaint(canvas, view, buffer) {
   const out = canvas.getContext("2d");
   out.clearRect(0, 0, canvas.width, canvas.height);
   out.drawImage(buffer, 0, 0);
+  if (canvas.closest(".is-paint-sampling"))
+    canvas.dispatchEvent(new Event("mkw-artwork-frame"));
 }
 
 async function carouselRunPaint() {

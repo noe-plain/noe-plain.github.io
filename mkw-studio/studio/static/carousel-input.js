@@ -11,7 +11,10 @@ function carouselPoint(ev) {
   };
 }
 
-function carouselHit(pt) {
+function carouselHit(
+  pt,
+  { includeLocked = false, preciseStroke = false } = {},
+) {
   return [...p.carousel.objects].reverse().find((o) => {
     const contentFrame = MKWCarouselPolicy.contentFrame(p.carousel, o);
     if (contentFrame) {
@@ -25,10 +28,15 @@ function carouselHit(pt) {
       )
         return false;
     }
-    if (!carouselObjectVisible(o) || carouselObjectLocked(o)) return false;
+    if (
+      !carouselObjectVisible(o) ||
+      (!includeLocked && carouselObjectLocked(o))
+    )
+      return false;
     const local = carouselToLocal(o, pt),
       hit = { x: o.x + local.x, y: o.y + local.y };
-    if (carouselIsVector(o)) return carouselVectorHit(o, hit);
+    if (carouselIsVector(o))
+      return carouselVectorHit(o, hit, preciseStroke ? 0 : undefined);
     if (local.x < 0 || local.x > o.w || local.y < 0 || local.y > o.h)
       return false;
     if (

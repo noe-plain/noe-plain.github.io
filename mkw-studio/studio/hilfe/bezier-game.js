@@ -1,6 +1,6 @@
 (function (root) {
   "use strict";
-  const lessonIconSprite = "../static/icons/material-symbols.svg?v=30485216e062";
+  const lessonIconSprite = "../static/icons/material-symbols.svg?v=156f8619cd54";
   function mount(host) {
     const M = root.MKWBezierLessonModel,
       Path = root.MKWPath;
