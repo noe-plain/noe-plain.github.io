@@ -2,8 +2,7 @@
 // Static hosting adapter. The Python server remains available for TIFF / Pillow workflows.
 const MKWBrowser = (() => {
   let localServer = false,
-    folder = null,
-    database;
+    folder = null;
   const json = (value) =>
     new Response(JSON.stringify(value), {
       headers: { "Content-Type": "application/json" },
@@ -29,9 +28,6 @@ const MKWBrowser = (() => {
         document.querySelector("#folder").hidden = true;
       }
     }
-  }
-  async function saved() {
-    return (await MKWProjectStore.last())?.project || null;
   }
   function canvasBlob(canvas, type) {
     return new Promise((resolve, reject) =>
@@ -137,9 +133,12 @@ const MKWBrowser = (() => {
     e.setUint32(16, offset, true);
     return new Blob([...files, ...directory, end], { type: "application/zip" });
   }
+  // The static import result is already a local JS object. Keep the same
+  // .json() call as the HTTP adapter, without serialising its large PNG string.
+  const imported = (value) => ({ json: async () => value });
   async function request(path, body) {
     if (path === "/api/import" && MKWSvgImageImport.isSvg(body))
-      return json(await MKWSvgImageImport.rasterize(body));
+      return imported(await MKWSvgImageImport.rasterize(body));
     if (localServer) {
       const response = await fetch(path, {
         method: "POST",
@@ -156,7 +155,7 @@ const MKWBrowser = (() => {
       case "/api/autosave":
         throw Error("Projektsicherung erfolgt über MKWProjectStore.");
       case "/api/import":
-        return json(await normalized(body));
+        return imported(await normalized(body));
       case "/api/jpg":
         return new Response(await normalized(body, true));
       case "/api/zip":
@@ -188,5 +187,5 @@ const MKWBrowser = (() => {
         throw Error("Unbekannte Aktion: " + path);
     }
   }
-  return { init, saved, request, zip };
+  return { init, request, zip };
 })();

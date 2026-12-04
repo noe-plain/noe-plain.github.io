@@ -1,0 +1,197 @@
+const assert = require("node:assert/strict");
+const { launch, waitForProjectReady } = require("./browser.cjs");
+
+(async () => {
+  const browser = await launch();
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 1480, height: 1040 },
+    });
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(process.env.STUDIO_URL);
+    const fixture = await page.evaluate(async () => {
+      const c = makeCanvas(100, 60);
+      const ctx = exportContext(c);
+      ctx.fillStyle = "#f35523";
+      ctx.fillRect(0, 0, c.width, c.height);
+      const logo = {
+        id: uid(),
+        name: "Beispiellogo",
+        purpose: "sponsor",
+        width: c.width,
+        height: c.height,
+        data: c.toDataURL(),
+      };
+      await MKWSponsorLibrary.save(
+        [
+          {
+            id: uid(),
+            name: "Kulturpartner",
+            enabled: true,
+            logos: [
+              {
+                id: logo.id,
+                name: logo.name,
+                width: logo.width,
+                height: logo.height,
+                density: 1,
+                gray: false,
+                complex: false,
+                monochrome: true,
+                mode: "auto",
+                scale: 1,
+                enabled: true,
+              },
+            ],
+          },
+        ],
+        [logo],
+      );
+      ctx.fillStyle = "#345678";
+      ctx.fillRect(0, 0, c.width, c.height);
+      return c.toDataURL().split(",")[1];
+    });
+    await page.locator("#startDesigner").click();
+    await page.locator('[data-designer-layout="free"]').click();
+    await page.locator("#setupName").fill("Designer Sponsor");
+    await page.locator("#cw").fill("600");
+    await page.locator("#ch").fill("750");
+    await page.locator("#cn").fill("2");
+    await page.locator("#createProject").click();
+    await waitForProjectReady(page);
+    await page.evaluate(() => {
+      carouselSlideSelect(1);
+      const a = p.carousel.artboards[1];
+      a.bg = "#345678";
+      changed();
+    });
+    await page
+      .getByRole("button", { name: "Sponsorenleiste", exact: true })
+      .click();
+    const dialog = page.getByRole("dialog", {
+      name: "Sponsorenleiste",
+      exact: true,
+    });
+    assert.match(await dialog.locator("[data-scope]").textContent(), /2/);
+    async function apply(edge, transparent, mode) {
+      await dialog.getByText("Sponsorenleiste anzeigen").check();
+      await dialog.getByRole("combobox", { name: "Kante" }).selectOption(edge);
+      await dialog.locator("[data-transparent]").setChecked(transparent);
+      assert.equal(
+        await dialog.locator("[data-colour]").isDisabled(),
+        transparent,
+      );
+      await dialog
+        .getByRole("combobox", { name: "Logos und Gruppenüberschriften" })
+        .selectOption(mode);
+      await dialog.getByText("Kulturpartner", { exact: true }).check();
+      await dialog.getByRole("button", { name: "Übernehmen" }).click();
+      await dialog.waitFor({ state: "detached" });
+    }
+    await apply("left", true, "white");
+    const checkBoard = (index) =>
+      page.evaluate(async (i) => {
+        const b = p.boards[i],
+          f = MKWCarouselPolicy.frame(p.carousel, i);
+        const strip = MKWSponsors.layout(b);
+        const canvas = makeCanvas(f.w, f.h),
+          ctx = exportContext(canvas);
+        await carouselPaint(ctx, i);
+        const pixels = (x, y) => [
+          ...ctx.getImageData(Math.round(x), Math.round(y), 1, 1).data,
+        ];
+        const l = strip.groups[0].logos[0],
+          x = l.x + l.w / 2,
+          y = l.y + l.h / 2;
+        const mark = strip.vertical
+          ? pixels(strip.x + y, b.h - x)
+          : pixels(strip.x + x, strip.y + y);
+        return {
+          edge: strip.edge,
+          mark,
+          bar: pixels(strip.x + 2, strip.y + 2),
+          logoCount: p.logos.filter((logo) => logo.purpose === "sponsor")
+            .length,
+        };
+      }, index);
+    assert.deepEqual(await checkBoard(1), {
+      edge: "left",
+      mark: [255, 255, 255, 255],
+      bar: [52, 86, 120, 255],
+      logoCount: 1,
+    });
+    assert.equal(await page.evaluate(() => p.boards[0].sponsors), undefined);
+    const portable = await page.evaluate(async () => {
+      const result = await MKWProjectFile.decode(
+        await MKWProjectFile.encodeZip(snapshot()),
+      );
+      return [
+        result.boards[1].sponsors?.edge,
+        result.boards[1].sponsors?.transparent,
+        result.boards[1].sponsors?.logoMode,
+        result.boards[0].sponsors,
+      ];
+    });
+    assert.deepEqual(portable, ["left", true, "white", undefined]);
+    const psd = await page.evaluate(async () => {
+      const data = agPsd.readPsd(
+        await (await buildCarouselPSD()).arrayBuffer(),
+        {
+          skipLayerImageData: true,
+          skipCompositeImageData: true,
+          skipThumbnail: true,
+        },
+      );
+      const group = data.children[0].children.find(
+        (child) => child.name === "Sponsorenleiste",
+      );
+      return group.children.map((child) => child.name);
+    });
+    assert.deepEqual(psd, ["Kulturpartner"]);
+
+    await page.reload();
+    await page.locator("#startCampaignPreview").click();
+    await page.locator("#setupName").fill("FD Sponsor");
+    await page.locator("#createProject").click();
+    await waitForProjectReady(page);
+    await page.locator("#files").setInputFiles(
+      [1, 2].map((i) => ({
+        name: `Foto-${i}.png`,
+        mimeType: "image/png",
+        buffer: Buffer.from(fixture, "base64"),
+      })),
+    );
+    await page.waitForFunction(() => !busy && p.campaign.rows.length === 2);
+    await page.locator(".campaign-card summary").first().click();
+    await page
+      .locator(
+        ".campaign-card-popover:popover-open [data-campaign-action=sponsors]",
+      )
+      .click();
+    assert.equal(
+      await dialog.locator("[data-scope]").textContent(),
+      "Bildreihe 1",
+    );
+    await apply("top", false, "black");
+    assert.deepEqual(await checkBoard(0), {
+      edge: "top",
+      mark: [0, 0, 0, 255],
+      bar: [255, 255, 255, 255],
+      logoCount: 1,
+    });
+    assert.deepEqual(
+      await page.evaluate(() => p.boards.map((b) => b.sponsors?.edge)),
+      ["top", "top", undefined, undefined],
+    );
+    assert.deepEqual(errors, []);
+    console.log(
+      "PASS shared FD/Designer sponsor strip, edge, transparent paint, black/white, isolated pages/rows, MKW and native PSD structure",
+    );
+  } finally {
+    await browser.close();
+  }
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

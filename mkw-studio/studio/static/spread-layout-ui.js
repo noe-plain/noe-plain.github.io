@@ -438,6 +438,10 @@ const MKWSpreadUI = (() => {
       imageSourceId: undefined,
       effectSeed: o.effectSeed ?? (o.effects?.noise ? o.id : undefined),
     }));
+    const sponsors = project.boards[index]?.sponsors;
+    const sponsorIDs = new Set(
+      sponsors?.groups.flatMap((group) => group.logos.map((logo) => logo.id)),
+    );
     const fingerprint = JSON.stringify([
       a.w,
       a.h,
@@ -447,6 +451,8 @@ const MKWSpreadUI = (() => {
         ?.filter((f) => relevant.some((o) => o.folderId === f.id))
         .map((f) => ({ id: f.id, visible: f.visible })),
       assets,
+      sponsors,
+      [...sponsorIDs].map((id) => token("logo:" + id)),
       fonts,
       fontStatus,
       MKWTextHyphen.version,
