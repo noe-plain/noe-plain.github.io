@@ -1,7 +1,16 @@
 "use strict";
-const studioGradientKinds = ["linear", "radial", "angular", "dots", "grid"],
+const studioGradientKinds = [
+    "linear",
+    "radial",
+    "angular",
+    "dots",
+    "grid",
+    "pointMesh",
+    "gridMesh",
+  ],
   studioIsGradient = (kind) => studioGradientKinds.includes(kind),
   studioCentredGradient = (kind) => kind === "radial" || kind === "angular",
+  studioMeshGradient = (kind) => kind === "pointMesh" || kind === "gridMesh",
   studioTiledGradient = (kind) => kind === "dots" || kind === "grid";
 const studioPaintClamp = (value, min = 0, max = 1) =>
   Math.max(min, Math.min(max, value));
@@ -52,6 +61,7 @@ function studioPaintRead(o, channel = "fill") {
       angle: o[channel + "Angle"] ?? 90,
       centre: o[channel + "Centre"],
       spacing: o[channel + "Spacing"],
+      mesh: clone(o[channel + "Mesh"] ?? null),
       imageId: channel === "fill" ? o.imageId : o.strokeImageId,
       scale: channel === "fill" ? o.scale || 1 : o.strokeImageScale || 1,
       panX: channel === "fill" ? o.panX || 0 : o.strokeImageX || 0,
@@ -76,6 +86,7 @@ function studioPaintRead(o, channel = "fill") {
       angle: o.rotation || 0,
       centre: o.gradientStart,
       spacing: o.gradientSpacing,
+      mesh: clone(o.gradientMesh ?? null),
       imageId: o.imageId,
       scale: o.scale || 1,
       panX: o.panX || 0,
@@ -114,6 +125,8 @@ function studioPaintWrite(o, channel, value) {
     o[channel + "Angle"] = value.angle;
     if (value.centre) o[channel + "Centre"] = { ...value.centre };
     if (value.spacing !== undefined) o[channel + "Spacing"] = value.spacing;
+    if (studioMeshGradient(value.kind)) o[channel + "Mesh"] = clone(value.mesh);
+    else delete o[channel + "Mesh"];
     if (value.stops?.length) {
       o[channel + "End"] = value.stops.at(-1).colour;
       o[channel + "EndAlpha"] = value.stops.at(-1).alpha;
@@ -144,6 +157,8 @@ function studioPaintWrite(o, channel, value) {
     o.rotation = value.angle;
     if (value.centre) o.gradientStart = { ...value.centre };
     if (value.spacing !== undefined) o.gradientSpacing = value.spacing;
+    if (studioMeshGradient(value.kind)) o.gradientMesh = clone(value.mesh);
+    else delete o.gradientMesh;
     if (value.stops?.length) {
       o.endColor = value.stops.at(-1).colour;
       o.endAlpha = value.stops.at(-1).alpha;
@@ -211,6 +226,7 @@ function studioPaintCSS(value) {
       ? `url("${im.data}") center / cover`
       : "linear-gradient(135deg,#a9b6c9,#e4e9f1)";
   }
+  if (studioMeshGradient(value.kind)) return studioMeshCSS(value);
   if (studioIsGradient(value.kind)) {
     const stops = studioGradientSamples(value.stops)
       .map((s) => `${studioPaintRGBA(s.colour, s.alpha)} ${s.at * 100}%`)
@@ -303,6 +319,8 @@ async function studioCanvasPaint(
     pattern.setTransform(matrix);
     return pattern;
   }
+  if (studioMeshGradient(value.kind))
+    return studioMeshPattern(ctx, value, o, channel);
   if (studioTiledGradient(value.kind))
     return studioGradientPattern(
       ctx,
@@ -379,6 +397,23 @@ function studioValidatePaint(o) {
       (!centre || !finite(centre.x, 0, 1) || !finite(centre.y, 0, 1))
     )
       throw Error("Ungültiges Verlaufszentrum.");
+  }
+  for (const [kind, mesh] of [
+    [o.fillMode, o.fillMesh],
+    [o.strokeMode, o.strokeMesh],
+    [
+      o.type === "gradient" && !o.gradientFillMode ? o.kind : null,
+      o.gradientMesh,
+    ],
+  ]) {
+    if (
+      kind === "pointMesh"
+        ? !studioPointMeshValid(mesh)
+        : kind === "gridMesh"
+          ? !studioGridMeshValid(mesh)
+          : mesh !== undefined
+    )
+      throw Error("Ungültige Verlaufsknoten.");
   }
   for (const key of ["fillSpacing", "strokeSpacing", "gradientSpacing"])
     if (o[key] !== undefined && !finite(o[key], 0.05, 1))

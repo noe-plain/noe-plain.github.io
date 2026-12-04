@@ -11,14 +11,16 @@ function studioPaintKindName(v) {
     linear: "Linearer Verlauf",
     radial: "Radialer Verlauf",
     angular: "Winkelverlauf",
-    dots: "Punktverlauf",
-    grid: "Rasterverlauf",
+    dots: "Punktmuster",
+    pointMesh: "Punktverlauf",
+    grid: "Rastermuster",
+    gridMesh: "Rasterverlauf",
     image: "Bildfüllung",
   }[v.kind];
   return (
     name +
     (studioIsGradient(v.kind)
-      ? v.stops.some((s) => s.alpha < 1)
+      ? (v.mesh?.points || v.mesh?.nodes || v.stops).some((s) => s.alpha < 1)
         ? " · Transparenz"
         : ""
       : v.alpha < 1
@@ -291,9 +293,11 @@ function studioHSVToHex({ h, s, v }) {
 }
 function studioPickerColour() {
   const state = studioPicker;
-  return studioIsGradient(state.value.kind)
-    ? state.value.stops[state.stop]
-    : state.value;
+  return studioMeshGradient(state.value.kind)
+    ? (state.value.mesh.points || state.value.mesh.nodes)[state.stop]
+    : studioIsGradient(state.value.kind)
+      ? state.value.stops[state.stop]
+      : state.value;
 }
 function studioOpenPicker(o, channel, anchor) {
   if (carouselObjectLocked(o)) return;
@@ -399,6 +403,11 @@ function studioPickerApply() {
     state.adapter.onChange(state.value.colour);
     return;
   }
+  if (studioMeshGradient(state.value.kind)) {
+    const first = (state.value.mesh.points || state.value.mesh.nodes)[0];
+    state.value.colour = first.colour;
+    state.value.alpha = first.alpha;
+  }
   const beforeImage = carouselHasImage(state.object);
   studioPaintWrite(state.object, state.channel, state.value);
   if (
@@ -420,10 +429,13 @@ function studioPickerAction(action) {
 function studioPickerSetColour(hex) {
   const colour = studioPickerColour();
   colour.colour = hex;
-  if (studioIsGradient(studioPicker.value.kind)) {
-    studioPicker.value.colour = studioPicker.value.stops[0].colour;
-    studioPicker.value.alpha = studioPicker.value.stops[0].alpha;
-  } else studioPicker.value.colour = hex;
+  const { value } = studioPicker;
+  if (!studioMeshGradient(value.kind)) {
+    if (studioIsGradient(value.kind)) {
+      value.colour = value.stops[0].colour;
+      value.alpha = value.stops[0].alpha;
+    } else value.colour = hex;
+  }
   studioPickerApply();
   studioRenderPicker(false);
 }
@@ -469,6 +481,7 @@ function studioPickerObjectPaint(state, event) {
           y: studioPaintClamp(value.centre?.y ?? 0.5),
         },
       }),
+      ...(studioMeshGradient(value.kind) && { mesh: value.mesh }),
       ...(studioTiledGradient(value.kind) && {
         spacing: value.spacing ?? 0.25,
       }),
@@ -820,7 +833,7 @@ function studioCreatePicker() {
  <div id="paintChannels" role="group" aria-label="Fläche oder Kontur"><button type="button" data-picker-channel="fill">Fläche</button><button type="button" data-picker-channel="stroke">Kontur</button></div><div class="picker-mode"><label>Füllung<select id="paintMode"><option value="solid">Farbe</option><option value="gradient">Verlauf</option><option value="image">Bild</option></select></label><button id="paintEnabled" class="icon-button" title="Ein- oder ausblenden" aria-label="Farbe ein- oder ausblenden">${studioIcon("visible")}</button></div>
  <div id="paintColourArea"><div class="picker-colour-space"><div id="paintHue" role="slider" tabindex="0" aria-label="Farbton" aria-valuemin="0" aria-valuemax="359" aria-orientation="vertical"><span></span></div><div id="paintSV" role="group" tabindex="0" aria-describedby="paintSVHelp" aria-label="Sättigung und Helligkeit"><span></span></div><div class="picker-opacity"><span aria-hidden="true">100</span><input id="paintAlphaSlider" type="range" min="0" max="100" step="1" aria-label="Deckkraft · oben 100 Prozent, unten 0 Prozent" aria-orientation="vertical"><span aria-hidden="true">0</span></div></div>
  <span id="paintSVHelp" class="visually-hidden">Links und rechts ändern die Sättigung, oben und unten die Helligkeit.</span><div class="picker-colour-values"><span id="paintPreview" class="paint-chip"></span><label>HEX<input id="paintHex" type="text" maxlength="7" pattern="#?[0-9a-fA-F]{6}" title="Bitte sechs Farbzeichen eingeben, zum Beispiel #3B7A71." spellcheck="false" aria-label="HEX-Farbwert"></label><label>Transparenz<span class="picker-unit"><input id="paintAlpha" type="number" min="0" max="100" aria-label="Transparenz"><span>%</span></span></label></div></div>
- <div id="paintGradientPanel"><div class="picker-gradient-kind" role="group" aria-label="Verlaufsform"><button type="button" data-gradient-kind="linear">Linear</button><button type="button" data-gradient-kind="radial">Radial</button><button type="button" data-gradient-kind="angular">Winkel</button><button type="button" data-gradient-kind="dots">Punkte</button><button type="button" data-gradient-kind="grid">Raster</button></div><div class="picker-gradient-geometry"><label>Winkel<span class="picker-unit"><input id="paintAngle" type="number" required min="-360" max="360" aria-label="Verlaufswinkel"><span>°</span></span></label><label>Zentrum X<span class="picker-unit"><input id="paintCentreX" type="number" required min="0" max="100" step=".01" aria-label="Verlaufszentrum X"><span>%</span></span></label><label>Zentrum Y<span class="picker-unit"><input id="paintCentreY" type="number" required min="0" max="100" step=".01" aria-label="Verlaufszentrum Y"><span>%</span></span></label><label>Abstand<span class="picker-unit"><input id="paintSpacing" type="number" required min="5" max="100" aria-label="Abstand der Wiederholung"><span>%</span></span></label></div><div id="paintGradientTrack" role="group" aria-label="Verlaufsfarbwerte"><div id="paintGradientBar"></div><div id="paintGradientHandles"></div></div><div class="picker-stop-options"><label>Position<span class="picker-unit"><input id="paintStopPosition" type="number" min="0" max="100" step=".1" aria-label="Position des Farbwertes"><span>%</span></span></label><label>Mitte<span class="picker-unit"><input id="paintMidPosition" type="number" min="5" max="95" step="1" aria-label="Verlaufsmitte"><span>%</span></span></label><button id="paintDeleteStop" class="icon-button" title="Farbwert entfernen" aria-label="Farbwert entfernen">${studioIcon("trash")}</button></div></div>
+ <div id="paintGradientPanel"><div class="picker-gradient-kind" role="group" aria-label="Verlaufsform"><button type="button" data-gradient-kind="linear">Linear</button><button type="button" data-gradient-kind="radial">Radial</button><button type="button" data-gradient-kind="angular">Winkel</button><button type="button" data-gradient-kind="pointMesh">Punkte</button><button type="button" data-gradient-kind="gridMesh">Raster</button><button type="button" data-gradient-kind="dots" hidden>Punktmuster (alt)</button><button type="button" data-gradient-kind="grid" hidden>Rastermuster (alt)</button></div><div class="picker-gradient-geometry"><label>Winkel<span class="picker-unit"><input id="paintAngle" type="number" required min="-360" max="360" aria-label="Verlaufswinkel"><span>°</span></span></label><label>Zentrum X<span class="picker-unit"><input id="paintCentreX" type="number" required min="0" max="100" step=".01" aria-label="Verlaufszentrum X"><span>%</span></span></label><label>Zentrum Y<span class="picker-unit"><input id="paintCentreY" type="number" required min="0" max="100" step=".01" aria-label="Verlaufszentrum Y"><span>%</span></span></label><label>Abstand<span class="picker-unit"><input id="paintSpacing" type="number" required min="5" max="100" aria-label="Abstand der Wiederholung"><span>%</span></span></label></div><div id="paintGradientTrack" role="group" aria-label="Verlaufsfarbwerte"><div id="paintGradientBar"></div><div id="paintGradientHandles"></div></div><div class="picker-stop-options"><label>Position<span class="picker-unit"><input id="paintStopPosition" type="number" min="0" max="100" step=".1" aria-label="Position des Farbwertes"><span>%</span></span></label><label>Mitte<span class="picker-unit"><input id="paintMidPosition" type="number" min="5" max="95" step="1" aria-label="Verlaufsmitte"><span>%</span></span></label><button id="paintDeleteStop" class="icon-button" title="Farbwert entfernen" aria-label="Farbwert entfernen">${studioIcon("trash")}</button></div></div>
  <div id="paintImagePanel"><div id="paintImagePreview"></div><button id="paintPlaceImage" class="primary">Bild auswählen / ersetzen</button></div><p id="paintMessage" role="status"></p>`;
   const familyButton = document.createElement("button");
   familyButton.id = "paintFamilyText";
@@ -870,6 +883,7 @@ function studioCreatePicker() {
   rowPalette.box._syncPalette = rowPalette.sync;
   document.body.append(el);
   el.addEventListener("mkw-field-feedback", studioPositionPicker);
+  studioBindMeshPicker();
   $("#paintClose").onclick = () => studioClosePicker();
   el.querySelectorAll("[data-picker-channel]").forEach((button) => {
     button.onclick = () => {
@@ -886,6 +900,7 @@ function studioCreatePicker() {
       const previous = value.kind;
       value.enabled = true;
       value.kind = mode === "gradient" ? "linear" : mode;
+      value.mesh = null;
       if (
         mode === "gradient" &&
         !studioIsGradient(previous) &&
@@ -936,7 +951,10 @@ function studioCreatePicker() {
       if (!Number.isFinite(n) || n < 0 || n > 100) return;
       studioPickerBegin();
       studioPickerColour().alpha = 1 - n / 100;
-      if (studioIsGradient(studioPicker.value.kind))
+      if (
+        studioIsGradient(studioPicker.value.kind) &&
+        !studioMeshGradient(studioPicker.value.kind)
+      )
         studioPicker.value.alpha = studioPicker.value.stops[0].alpha;
       studioPickerApply();
       studioRenderPicker(false);
@@ -995,10 +1013,23 @@ function studioCreatePicker() {
   }
   el.querySelectorAll("[data-gradient-kind]").forEach(
     (button) =>
-      (button.onclick = () =>
+      (button.onclick = () => {
+        const { value } = studioPicker,
+          kind = button.dataset.gradientKind;
+        if (kind === value.kind) return;
         studioPickerAction(() => {
-          studioPicker.value.kind = button.dataset.gradientKind;
-        })),
+          const stops = value.stops;
+          value.kind = kind;
+          value.mesh =
+            kind === "pointMesh"
+              ? studioPointMeshCreate(stops)
+              : kind === "gridMesh"
+                ? studioGridMeshCreate(stops)
+                : null;
+          studioPicker.stop = 0;
+          studioPicker.hsv = studioRGBToHSV(studioPickerColour().colour);
+        });
+      }),
   );
   $("#paintStopPosition").oninput = (event) => {
     if (!MKWFields.validate(event.target, true)) return;
@@ -1329,8 +1360,13 @@ function studioRenderPicker(refreshHandles = true) {
       ? "Für eine sichtbare Füllung den Pfad zuerst schliessen."
       : "",
   );
-  if (gradient) {
-    elGradientKind();
+  const mesh = studioMeshGradient(value.kind);
+  $("#paintGradientTrack").hidden = mesh;
+  $("#studioPaintPicker .picker-stop-options").hidden = mesh;
+  $("#paintMeshPanel").hidden = !mesh;
+  if (gradient) elGradientKind();
+  if (mesh) studioRenderMeshPicker();
+  if (gradient && !mesh) {
     $("#paintGradientBar").style.background = studioPaintCSS({
       ...value,
       kind: "linear",
@@ -1361,12 +1397,11 @@ function studioRenderPicker(refreshHandles = true) {
   function elGradientKind() {
     document
       .querySelectorAll("#studioPaintPicker [data-gradient-kind]")
-      .forEach((b) =>
-        b.setAttribute(
-          "aria-pressed",
-          String(b.dataset.gradientKind === value.kind),
-        ),
-      );
+      .forEach((b) => {
+        const kind = b.dataset.gradientKind;
+        b.setAttribute("aria-pressed", String(kind === value.kind));
+        if (studioTiledGradient(kind)) b.hidden = kind !== value.kind;
+      });
   }
 }
 function studioUpdateGradientHandles() {

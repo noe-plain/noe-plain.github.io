@@ -4,7 +4,9 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
 (async () => {
   const browser = await launch();
   try {
-    const page = await browser.newPage({ viewport: { width: 1500, height: 1000 } });
+    const page = await browser.newPage({
+      viewport: { width: 1500, height: 1000 },
+    });
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(process.env.STUDIO_URL);
@@ -13,16 +15,28 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     await page.locator("#cn").fill("1");
     await page.locator("#createProject").click();
     await waitForProjectReady(page);
-    const id = await page.evaluate(() =>
-      carouselObject("shape", {
-        x: 120, y: 340, w: 400, h: 400, strokeWidth: 0,
-        fill: "#ff0000", fillEnd: "#0000ff", fillAngle: 0,
-      }).id,
+    const id = await page.evaluate(
+      () =>
+        carouselObject("shape", {
+          x: 120,
+          y: 340,
+          w: 400,
+          h: 400,
+          strokeWidth: 0,
+          fill: "#ff0000",
+          fillEnd: "#0000ff",
+          fillAngle: 0,
+        }).id,
     );
     await page.locator("[data-paint-channel=fill]").click();
     const setKind = async (kind) => {
       await page.locator(`[data-gradient-kind=${kind}]`).click();
-      assert.equal(await page.locator(`[data-gradient-kind=${kind}]`).getAttribute("aria-pressed"), "true");
+      assert.equal(
+        await page
+          .locator(`[data-gradient-kind=${kind}]`)
+          .getAttribute("aria-pressed"),
+        "true",
+      );
     };
     await page.locator("#paintMode").selectOption("gradient");
     await setKind("radial");
@@ -31,26 +45,81 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     assert(!(await page.locator("#paintSpacing").isVisible()));
     assert.deepEqual(
       await page.evaluate(() => carouselSelected().at(-1).fillCentre),
-      { x: .25, y: .75 },
+      { x: 0.25, y: 0.75 },
     );
     await setKind("angular");
     await page.locator("#paintAngle").fill("90");
-    await setKind("dots");
-    await page.locator("#paintSpacing").fill("20");
-    assert(!(await page.locator("#paintCentreX").isVisible()));
-    await setKind("grid");
-    assert.equal(await page.locator("#paintSpacing").inputValue(), "20");
-    assert.match(await page.locator("#paintGradientBar").evaluate((e) => e.style.background), /linear-gradient/);
+    await setKind("pointMesh");
+    assert(!(await page.locator("#paintSpacing").isVisible()));
+    assert(!(await page.locator("#paintGradientBar").isVisible()));
+    await page.locator("#paintAddPoint").click();
+    await page.locator("#paintPointRadius").fill("80");
+    await page.locator("#paintPointX").fill("54");
+    await page.locator("#paintPointY").fill("69");
+    await page.locator("#paintHex").fill("#00ff00");
+    const active = page.locator("#paintMeshPreview [aria-pressed=true]");
+    const beforeDrag = await active.boundingBox();
+    await page.mouse.move(beforeDrag.x + 12, beforeDrag.y + 12);
+    await page.mouse.down();
+    await page.mouse.move(beforeDrag.x + 33, beforeDrag.y - 8, { steps: 4 });
+    await page.mouse.up();
+    const points = await page.evaluate(
+      () => carouselSelected().at(-1).fillMesh.points,
+    );
+    assert(points.length >= 3);
+    assert.equal(points.at(-1).colour, "#00ff00");
+    assert.equal(points.at(-1).radius, 0.8);
+    assert(points.at(-1).x > 0.54 && points.at(-1).y < 0.69);
+
+    await setKind("gridMesh");
+    assert.equal(await page.locator("#paintMeshPreview button").count(), 4);
+    await page.locator("#paintAddCol").click();
+    await page.locator("#paintAddRow").click();
+    assert.equal(await page.locator("#paintMeshPreview button").count(), 9);
+    await page
+      .getByRole("button", { name: "Kreuzung 2, 2", exact: true })
+      .click();
+    await page.locator("#paintGridX").fill("38");
+    await page.locator("#paintGridY").fill("62");
+    await page.locator("#paintHex").fill("#00ff00");
+    const mesh = await page.evaluate(() => carouselSelected().at(-1).fillMesh);
+    assert.deepEqual(mesh.cols, [0, 0.38, 1]);
+    assert.deepEqual(mesh.rows, [0, 0.62, 1]);
+    assert.equal(mesh.nodes[4].colour, "#00ff00");
+    const crossing = page.getByRole("button", {
+      name: "Kreuzung 2, 2",
+      exact: true,
+    });
+    await crossing.press("ArrowRight");
+    assert.equal(
+      await page
+        .getByRole("button", { name: "Kreuzung 2, 3", exact: true })
+        .getAttribute("aria-pressed"),
+      "true",
+    );
+    await page
+      .getByRole("button", { name: "Kreuzung 2, 3", exact: true })
+      .press("ArrowLeft");
+    assert.equal(await crossing.getAttribute("aria-pressed"), "true");
     await page.locator("#paintClose").click();
     const evidence = await page.evaluate(async (id) => {
       const selected = p.carousel.objects.find((o) => o.id === id);
-      const base = { ...selected, x: 0, y: 0, w: 200, h: 200,
-        fillAngle: 0, fillCentre: { x: .25, y: .75 },
-        fillSpacing: .25,
-        fillStops: [{ at: 0, colour: "#ff0000", alpha: 1, mid: .5 },
-                    { at: 1, colour: "#0000ff", alpha: 1, mid: .5 }],
+      const base = {
+        ...selected,
+        x: 0,
+        y: 0,
+        w: 200,
+        h: 200,
+        fillAngle: 0,
+        fillCentre: { x: 0.25, y: 0.75 },
+        fillSpacing: 0.25,
+        fillStops: [
+          { at: 0, colour: "#ff0000", alpha: 1, mid: 0.5 },
+          { at: 1, colour: "#0000ff", alpha: 1, mid: 0.5 },
+        ],
       };
-      const canvas = makeCanvas(200, 200), ctx = canvas.getContext("2d");
+      const canvas = makeCanvas(200, 200),
+        ctx = canvas.getContext("2d");
       const pixel = (x, y) => Array.from(ctx.getImageData(x, y, 1, 1).data);
       const render = async (fillMode) => {
         ctx.clearRect(0, 0, 200, 200);
@@ -64,34 +133,108 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
       const dots = [pixel(25, 25), pixel(75, 25), pixel(4, 4), pixel(6, 16)];
       await render("grid");
       const grid = [pixel(25, 25), pixel(75, 25), pixel(4, 4), pixel(6, 16)];
-      const standalone = carouselDefault("gradient", { x: 0, y: 0, w: 200, h: 200 });
-      studioPaintWrite(standalone, "fill", studioPaintRead({ ...base, fillMode: "angular" }));
+      ctx.clearRect(0, 0, 200, 200);
+      await carouselPaintVector(ctx, {
+        ...base,
+        fillMode: "gridMesh",
+        fillMesh: selected.fillMesh,
+      });
+      const gridMesh = [
+        pixel(76, 124),
+        pixel(1, 15),
+        pixel(195, 15),
+        pixel(40, 74),
+      ];
+      ctx.clearRect(0, 0, 200, 200);
+      const pointMesh = {
+        points: [
+          { x: 0.25, y: 0.25, radius: 0.2, colour: "#ff0000", alpha: 1 },
+          { x: 0.75, y: 0.75, radius: 0.65, colour: "#00ff00", alpha: 1 },
+        ],
+      };
+      await carouselPaintVector(ctx, {
+        ...base,
+        fillMode: "pointMesh",
+        fillMesh: pointMesh,
+      });
+      const pointSamples = [
+        pixel(50, 50),
+        pixel(150, 150),
+        pixel(100, 100),
+        pixel(101, 101),
+      ];
+      const standalone = carouselDefault("gradient", {
+        x: 0,
+        y: 0,
+        w: 200,
+        h: 200,
+      });
+      studioPaintWrite(
+        standalone,
+        "fill",
+        studioPaintRead({ ...base, fillMode: "angular" }),
+      );
       ctx.clearRect(0, 0, 200, 200);
       ctx.fillStyle = await studioCanvasPaint(ctx, standalone, "fill");
       ctx.fillRect(0, 0, 200, 200);
       const standaloneAngle = [pixel(50, 170), pixel(50, 125)];
       const source = clone(snapshot());
       const blob = await MKWProjectFile.encodeZip(source);
-      const opened = await MKWProjectAssets.hydrate(await MKWProjectFile.decode(blob));
+      const opened = await MKWProjectAssets.hydrate(
+        await MKWProjectFile.decode(blob),
+      );
       validateCarousel(opened);
       const properties = opened.carousel.objects.find((o) => o.id === id);
       const invalid = [];
-      for (const values of [{ fillCentre: { x: 2, y: 0 } }, { strokeSpacing: 0 }, { fillMode: "external" }]) {
-        try { studioValidatePaint({ ...properties, ...values }); invalid.push(false); }
-        catch { invalid.push(true); }
+      for (const values of [
+        { fillCentre: { x: 2, y: 0 } },
+        { strokeSpacing: 0 },
+        { fillMode: "external" },
+        { fillMesh: { ...properties.fillMesh, rows: [0, 0.99, 1] } },
+        { fillMesh: undefined },
+      ]) {
+        try {
+          studioValidatePaint({ ...properties, ...values });
+          invalid.push(false);
+        } catch {
+          invalid.push(true);
+        }
       }
       const png = await encodedBoard(clone(p.boards[0]), {
-        format: "png", quality: 90, png8: false, colours: 256, transparent: false,
+        format: "png",
+        quality: 90,
+        png8: false,
+        colours: 256,
+        transparent: false,
       });
       const bitmap = await createImageBitmap(png.blob),
         actual = makeCanvas(bitmap.width, bitmap.height),
         expected = makeCanvas(bitmap.width, bitmap.height),
-        sample = (image) => Array.from(image.getContext("2d").getImageData(selected.x + 15, selected.y + 22, 1, 1).data);
+        sample = (image) =>
+          Array.from(
+            image
+              .getContext("2d")
+              .getImageData(selected.x + 15, selected.y + 22, 1, 1).data,
+          );
       actual.getContext("2d").drawImage(bitmap, 0, 0);
       await carouselPaint(exportContext(expected), 0);
       return {
-        radial, angle, standaloneAngle, dots, grid, invalid, actual: sample(actual), expected: sample(expected),
-        state: [properties.fillMode, properties.fillSpacing, properties.fillAngle, properties.fillCentre],
+        radial,
+        angle,
+        standaloneAngle,
+        dots,
+        grid,
+        gridMesh,
+        pointSamples,
+        invalid,
+        actual: sample(actual),
+        expected: sample(expected),
+        state: [
+          properties.fillMode,
+          properties.fillMesh,
+          properties.fillAngle,
+          properties.fillCentre,
+        ],
       };
     }, id);
     assert(evidence.radial[0][0] > 246 && evidence.radial[1][2] > 240);
@@ -102,12 +245,39 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
       assert.deepEqual(center, repeated);
     }
     assert.notDeepEqual(evidence.dots[3], evidence.grid[3]);
-    assert.deepEqual(evidence.state, ["grid", .20, 90, { x: .25, y: .75 }]);
+    assert.deepEqual(evidence.state, [
+      "gridMesh",
+      mesh,
+      90,
+      { x: 0.25, y: 0.75 },
+    ]);
+    assert(evidence.gridMesh[0][1] > 245, "mesh matches the crossing colour");
+    assert(evidence.gridMesh[1][0] > 230 && evidence.gridMesh[2][2] > 230);
+    assert(
+      evidence.gridMesh[3][0] > 40 && evidence.gridMesh[3][1] > 40,
+      "crossing colours interpolate inside the cell",
+    );
+    assert(
+      evidence.pointSamples[0][0] > 245 && evidence.pointSamples[1][1] > 245,
+    );
+    assert(
+      evidence.pointSamples[2][1] > evidence.pointSamples[2][0] * 3,
+      "larger point influences more of the design",
+    );
+    assert(
+      Math.abs(evidence.pointSamples[3][1] - evidence.pointSamples[2][1]) < 6,
+      "continuous transitions",
+    );
     assert(evidence.invalid.every(Boolean));
     assert.deepEqual(evidence.actual, evidence.expected);
     assert.deepEqual(errors, []);
-    console.log("PASS radial centre, angular paint, repeating dots/grid, MKW roundtrip, invalid settings and PNG paint parity");
+    console.log(
+      "PASS draggable gradient points, grid crossing colour and line placement, legacy patterns, MKW roundtrip and PNG parity",
+    );
   } finally {
     await browser.close();
   }
-})().catch((error) => { console.error(error); process.exitCode = 1; });
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
