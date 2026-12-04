@@ -368,6 +368,11 @@ function studioClosePicker(focus = true) {
   const anchor = studioPicker.anchor;
   studioPicker.sampling?.abort();
   studioPicker = null;
+  const palette = $("#paintRowPalette");
+  if (palette) {
+    palette.open = false;
+    palette._resetPalette();
+  }
   const el = $("#studioPaintPicker");
   el.hidePopover();
   el.hidden = true;
@@ -420,6 +425,16 @@ function studioPickerSetColour(hex) {
   studioPickerApply();
   studioRenderPicker(false);
 }
+function studioPickerUseColour(hex) {
+  const state = studioPicker;
+  if (!state || hex.toLowerCase() === studioPickerColour().colour.toLowerCase())
+    return;
+  state.editing = false;
+  studioPickerBegin();
+  state.hsv = studioRGBToHSV(hex);
+  studioPickerSetColour(hex.toLowerCase());
+  state.editing = false;
+}
 function studioPickerSample(source, button) {
   const state = studioPicker;
   if (!state || state.value.kind === "image") return;
@@ -468,16 +483,7 @@ function studioPickerSample(source, button) {
     const valid = current();
     controller.abort();
     if (!valid) return;
-    if (
-      /^#[0-9a-f]{6}$/i.test(hex || "") &&
-      hex.toLowerCase() !== stop.colour.toLowerCase()
-    ) {
-      state.editing = false;
-      studioPickerBegin();
-      state.hsv = studioRGBToHSV(hex);
-      studioPickerSetColour(hex.toLowerCase());
-      state.editing = false;
-    }
+    if (/^#[0-9a-f]{6}$/i.test(hex || "")) studioPickerUseColour(hex);
     if (studioPicker !== state) return;
     MKWFields.notice(message, notice);
     studioPositionPicker();
@@ -685,6 +691,8 @@ function studioCreatePicker() {
     samplers.append(button);
   }
   el.querySelector("#paintColourArea").append(samplers);
+  const rowPalette = MKWRowPaletteUI.bind(el);
+  rowPalette.box._resetPalette = rowPalette.reset;
   document.body.append(el);
   el.addEventListener("mkw-field-feedback", studioPositionPicker);
   $("#paintClose").onclick = () => studioClosePicker();
@@ -1040,6 +1048,8 @@ function studioRenderPicker(refreshHandles = true) {
     value.enabled ? "visible" : "hidden",
   );
   $("#paintColourArea").hidden = false;
+  $("#paintRowPalette").hidden =
+    value.kind === "image" || !!state.owner || !p.carousel;
   $("#paintScreenSample").hidden =
     value.kind === "image" || typeof window.EyeDropper !== "function";
   $("#paintArtworkSample").hidden =

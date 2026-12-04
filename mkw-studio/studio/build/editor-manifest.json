@@ -85,6 +85,8 @@
     "static/carousel-curves.js",
     "static/carousel-path-drawing.js",
     "static/paint-model.js",
+    "static/row-palette-model.js",
+    "static/row-palette.js",
     "static/paint-picker.js",
     "static/colour-inputs.js",
     "static/sponsor-library.js",

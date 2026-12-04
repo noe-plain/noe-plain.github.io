@@ -800,3 +800,45 @@
 #carouselViewport.is-paint-sampling #carouselArtwork * {
   cursor: crosshair;
 }
+
+#paintRowPalette {
+  margin-block-start: 10px;
+}
+#paintRowPalette > summary {
+  padding-block: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+#paintRowPalette > button {
+  min-height: var(--studio-control-height);
+  padding-inline: 8px;
+}
+#paintRowPaletteStatus {
+  margin: 6px 0;
+  color: var(--picker-muted);
+  font-size: 12px;
+}
+.row-palette-fields {
+  display: grid;
+  gap: 6px;
+}
+.row-palette-field {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px;
+}
+.row-palette-field > .paint-chip {
+  width: 24px;
+  height: 24px;
+  margin-bottom: 8px;
+}
+.row-palette-field input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.row-palette-field > button {
+  min-height: var(--studio-control-height);
+  padding-inline: 7px;
+}
