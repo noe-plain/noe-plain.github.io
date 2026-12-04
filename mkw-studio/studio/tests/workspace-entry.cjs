@@ -22,10 +22,12 @@ const {
     server = http.createServer(async (request, response) => {
       try {
         const url = new URL(request.url, "http://localhost"),
-          file = path.resolve(
+          prefix = "/mkw-studio/";
+        assert(url.pathname.startsWith(prefix));
+        const file = path.resolve(
             hubRoot,
             "." +
-              decodeURIComponent(url.pathname) +
+              decodeURIComponent(url.pathname.slice(prefix.length - 1)) +
               (url.pathname.endsWith("/") ? "index.html" : ""),
           );
         assert(file.startsWith(hubRoot + path.sep));
@@ -316,7 +318,8 @@ const {
       viewport: { width: 1440, height: 1000 },
     });
     hub.on("pageerror", (e) => errors.push(e.message));
-    await hub.goto(`http://127.0.0.1:${server.address().port}/`);
+    const hubURL = `http://127.0.0.1:${server.address().port}/mkw-studio/`;
+    await hub.goto(hubURL);
     assert.equal(await hub.locator(".tool-card").count(), 3);
     assert.equal(await hub.locator('[data-tool="pdf-editor"]').count(), 0);
     assert.equal(
@@ -350,6 +353,17 @@ const {
       ),
     );
     await hub.screenshot({ path: artifact("entry-hub-narrow.png") });
+    const webp = hub.getByRole("link", { name: "WebP-Konverter öffnen" });
+    await webp.focus();
+    await hub.keyboard.press("Enter");
+    await hub.waitForURL(hubURL + "webp-konverter/");
+    await hub.locator("#chooseMain").waitFor();
+    await hub.goBack();
+    await hub.getByRole("link", { name: "Signaturengenerator öffnen" }).click();
+    await hub.waitForURL(hubURL + "signaturgenerator/");
+    await hub.locator("#signatureTitle").waitFor();
+    await hub.getByRole("link", { name: "Toolübersicht", exact: true }).click();
+    await hub.waitForURL(hubURL);
     await hub.locator('[data-tool="studio"] a').click();
     await hub.locator("#startCampaignPreview:not([disabled])").waitFor();
     assert.equal(await hub.locator("html").getAttribute("data-theme"), "dark");

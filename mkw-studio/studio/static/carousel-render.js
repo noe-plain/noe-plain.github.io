@@ -139,6 +139,7 @@ async function carouselPaint(
   loadImage = image,
   project = p,
   clipArtwork = true,
+  decorations = !objects,
 ) {
   const c = project.carousel;
   if (
@@ -326,8 +327,8 @@ async function carouselPaint(
     }
     ctx.restore();
   }
-  if (project.campaign && isCurrent())
-    await MKWCampaignUI.paintDecorations(ctx, project, slide);
+  if (decorations && isCurrent())
+    await paintCarouselSponsors(ctx, project, slide, frames, decorations);
   ctx.restore();
 }
 
@@ -524,7 +525,7 @@ function carouselRender() {
    )
    .join(
      "",
-   )}</div></div><div class="studio-bar-actions"><button id="carouselExport" class="studio-action" aria-label="Export">${studioIcon("export")}<span>Export</span></button></div></nav>
+   )}</div></div><div class="studio-bar-actions">${p.campaign ? "" : `<button id="designerSponsors" class="studio-action" aria-label="Sponsorenleiste">${studioIcon("sponsors")}<span>Sponsorenleiste</span></button>`}<button id="carouselExport" class="studio-action" aria-label="Export">${studioIcon("export")}<span>Export</span></button></div></nav>
  <div id="carouselViewport" tabindex="0" aria-label="Designer-Montagefläche"><div id="carouselPasteboard"><div id="carouselArtwork"><canvas id="carouselCanvas" aria-label="Designer-Gestaltung"></canvas><div id="carouselGuides"></div><div id="carouselSnapOverlay"></div><div id="carouselSelectionOverlay"></div><div id="carouselEditingOverlay"></div><div id="carouselSlideControls"></div></div></div><canvas id="carouselOutsideCanvas" aria-hidden="true"></canvas></div>
  <aside id="carouselSidebar" aria-label="Designer-Eigenschaften und Ebenen"><h2 class="visually-hidden">Designer</h2><h3 class="visually-hidden">Eigenschaften</h3><section id="carouselProperties" aria-label="Eigenschaften"></section><section class="carousel-layers-panel"><div class="carousel-section-heading"><h3>Ebenen</h3></div><div id="carouselLayers"></div></section></aside><div class="carousel-statusbar"><span id="carouselHint" hidden></span><span id="carouselCoordinates" hidden></span><div class="carousel-zoom-controls studio-zoom-controls" role="group" aria-label="Zoom"><button id="carouselFit" aria-label="Artwork einpassen" title="Artwork einpassen">${studioIcon("fit")}</button><button id="carouselZoomOut" aria-label="Ansicht verkleinern" title="Ansicht verkleinern">${studioIcon("minus")}</button><label class="studio-zoom-value"><input id="carouselZoom" aria-label="Zoom in Prozent" type="number" min="5" max="200" step="1" value="${Math.round(MKWZoom.percent(carouselZoom, studioZoomReference(true)))}"><span aria-hidden="true">%</span></label><button id="carouselZoomIn" aria-label="Ansicht vergrössern" title="Ansicht vergrössern">${studioIcon("plus")}</button></div></div><input id="carouselFile" type="file" accept="image/*" multiple hidden>`;
   document.body.append(host);
@@ -535,6 +536,20 @@ function carouselRender() {
   host
     .querySelectorAll("button[data-tool]")
     .forEach((btn) => (btn.onclick = () => carouselTool(btn.dataset.tool)));
+  const sponsors = $("#designerSponsors");
+  if (sponsors)
+    sponsors.onclick = () => {
+      carouselEndText();
+      const i = carouselUI.slide ?? 0,
+        frame = MKWCarouselPolicy.frame(p.carousel, i),
+        board = p.boards[i];
+      if (board)
+        void openSponsorStrip(
+          [board],
+          frame.name || `Seite ${i + 1}`,
+          sponsors,
+        );
+    };
   $("#carouselExport").onclick = () => {
     carouselEndText();
     openExport();
@@ -688,7 +703,7 @@ function carouselSchedulePaint(canvas, view, immediate = false) {
       c.folders,
       c.layout,
       c.pageStructure?.groups,
-      p.campaign ? p.boards.map((b) => [b.sponsors, b.family]) : null,
+      p.boards.map((b) => [b.sponsors, p.campaign ? b.family : null]),
       view,
       carouselUI.editing?.composing ? carouselUI.editing.id : null,
       MKWTextHyphen.version,
@@ -808,6 +823,9 @@ async function carouselRunPaint() {
       job.objects,
       current,
       previewImage,
+      job.project,
+      true,
+      region || true,
     );
     if (current()) {
       carouselPublishPaint(job.canvas, job.view, carouselPaintBuffer);
@@ -849,6 +867,7 @@ function carouselRefresh() {
   const structured = MKWSpreadUI.active();
   $("#carouselEditor").classList.toggle("structured-pages", structured);
   $("#carouselExport").disabled = !c.n;
+  if ($("#designerSponsors")) $("#designerSponsors").disabled = !c.n;
   const s = carouselZoom,
     rasterScale = Math.min(
       s,

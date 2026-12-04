@@ -397,6 +397,19 @@ async function buildCarouselPSD(progress = () => {}, sourceProject = p) {
     ...ordered,
   );
 
+  for (const [i, board] of project.boards.entries()) {
+    if (!board.sponsors?.enabled || i >= c.n) continue;
+    const frame = MKWCarouselPolicy.frame(c, i);
+    const group = await MKWPSDPost.sponsors(
+      { ...board, bg: frame.bg },
+      frame.x,
+      frame.y,
+      sources,
+      project,
+    );
+    if (group) children.push(group);
+  }
+
   const slices = Array.from({ length: c.n }, (_, i) => ({
     id: i + 1,
     groupId: 1,

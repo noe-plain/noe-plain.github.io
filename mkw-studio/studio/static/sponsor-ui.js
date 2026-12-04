@@ -566,3 +566,156 @@ document.addEventListener("change", async (event) => {
     status(e, "error");
   }
 });
+
+// FD and Designer edit the same saved board configuration, not device defaults.
+async function openSponsorStrip(boards, scope, trigger) {
+  if (busy || !boards.length || $("#sponsorStripDialog")) return;
+  const project = p,
+    startingRevision = revision,
+    config = clone(boards[0].sponsors || sponsorDefaults());
+  let templates;
+  try {
+    templates = await sponsorLoadGroups();
+  } catch (error) {
+    status("Sponsorgruppen nicht geladen: " + error.message);
+    return;
+  }
+  if (
+    p !== project ||
+    revision !== startingRevision ||
+    $("#sponsorStripDialog")
+  )
+    return;
+  const groups = [
+    ...config.groups,
+    ...templates.filter(
+      (group) => !config.groups.some((saved) => saved.id === group.id),
+    ),
+  ];
+  const dialog = document.createElement("dialog");
+  dialog.id = "sponsorStripDialog";
+  dialog.className = "campaign-sponsor-dialog";
+  dialog.setAttribute("aria-labelledby", "sponsorStripTitle");
+  dialog.innerHTML = `<form><h2 id="sponsorStripTitle">Sponsorenleiste</h2>
+    <p data-scope></p>
+    <label><input type="checkbox" data-enabled ${config.enabled ? "checked" : ""}>Sponsorenleiste anzeigen</label>
+    <label>Kante<select data-edge>${options(
+      [
+        ["auto", "Automatisch"],
+        ["top", "Oben"],
+        ["right", "Rechts"],
+        ["bottom", "Unten"],
+        ["left", "Links"],
+      ],
+      config.edge || "auto",
+    )}</select></label>
+    <label><input type="checkbox" data-transparent ${config.transparent ? "checked" : ""}>Transparenter Balken</label>
+    <label>Balkenfarbe<input type="color" data-colour value="${esc(config.colour)}"></label>
+    <label>Logos und Gruppenüberschriften<select data-logo-mode>${options(
+      [
+        ["auto", "Wie bisher / automatisch"],
+        ["black", "Schwarz"],
+        ["white", "Weiss"],
+      ],
+      config.logoMode || "auto",
+    )}</select></label>
+    <label>Mindeststärke bei 1080 px<input type="number" min="120" max="600" step="any" data-height value="${config.height}" required></label>
+    <fieldset><legend>Sponsorgruppen</legend>${groups.map((g) => `<label><input type="checkbox" data-group="${esc(g.id)}" ${config.groups.some((saved) => saved.id === g.id && saved.enabled) ? "checked" : ""}>${esc(g.name)}</label>`).join("") || "<p>Lege Gruppen zuerst in den Einstellungen an.</p>"}</fieldset>
+    <p data-error role="status"></p>
+    <button type="button" data-cancel>Abbrechen</button><button type="submit" class="primary" data-apply>Übernehmen</button></form>`;
+  const field = (name) => dialog.querySelector(`[data-${name}]`);
+  field("scope").textContent = scope;
+  field("cancel").onclick = () => dialog.close();
+  field("transparent").onchange = () =>
+    (field("colour").disabled = field("transparent").checked);
+  field("transparent").onchange();
+  const details = trigger?.closest("details"),
+    rowId = trigger?.closest("[data-campaign-row]")?.dataset.campaignRow;
+  if (details) {
+    details.open = false;
+    MKWCampaignCardUI.release();
+  }
+  dialog.querySelector("form").onsubmit = async (event) => {
+    event.preventDefault();
+    const apply = field("apply");
+    if (apply.disabled) return;
+    const current = () =>
+      p === project &&
+      revision === startingRevision &&
+      boards.every((board) => p.boards.includes(board));
+    if (!current()) {
+      field("error").textContent =
+        "Das Projekt hat sich geändert. Öffne den Dialog erneut.";
+      return;
+    }
+    const next = {
+      ...config,
+      enabled: field("enabled").checked,
+      edge: field("edge").value,
+      transparent: field("transparent").checked,
+      colour: field("colour").value,
+      logoMode: field("logo-mode").value,
+      height: field("height").valueAsNumber,
+      groups: groups.flatMap((group) => {
+        const selected = dialog.querySelector(
+          `[data-group="${CSS.escape(group.id)}"]`,
+        ).checked;
+        if (!selected && !config.groups.some((saved) => saved.id === group.id))
+          return [];
+        return [
+          {
+            ...group,
+            enabled: selected,
+            logos: group.logos.map(({ thumb, ...logo }) => ({
+              ...logo,
+              mode: logo.mode ?? "auto",
+              scale: logo.scale ?? 1,
+            })),
+          },
+        ];
+      }),
+    };
+    apply.disabled = true;
+    try {
+      const assets = [
+          ...new Set(
+            next.groups.flatMap((g) => g.logos.map((logo) => logo.id)),
+          ),
+        ],
+        missing = assets.filter(
+          (id) => !p.logos.some((asset) => asset.id === id),
+        ),
+        loaded = await Promise.all(
+          missing.map((id) => MKWSponsorLibrary.logo(id)),
+        );
+      if (!current() || !dialog.open) return;
+      if (loaded.some((asset) => !asset))
+        throw Error("Sponsorlogo fehlt in der Bibliothek.");
+      const logos = [...p.logos, ...loaded.map(({ thumb, ...asset }) => asset)];
+      MKWSponsors.validate({ logos, boards: [{ sponsors: next }] });
+      checkpoint();
+      p.logos = logos;
+      for (const board of boards) board.sponsors = clone(next);
+      changed();
+      dialog.close();
+    } catch (error) {
+      field("error").textContent = error.message;
+    } finally {
+      apply.disabled = false;
+    }
+  };
+  dialog.onclose = () => {
+    dialog.remove();
+    const target = details ? details.querySelector("summary") : trigger;
+    const replacement = rowId
+      ? document.querySelector(
+          `[data-campaign-row="${CSS.escape(rowId)}"] summary`,
+        )
+      : $("#designerSponsors");
+    (target?.isConnected ? target : replacement)?.focus({
+      preventScroll: true,
+    });
+  };
+  document.body.append(dialog);
+  dialog.showModal();
+}

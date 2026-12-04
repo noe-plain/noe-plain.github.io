@@ -13,8 +13,8 @@
       href="../static/ui-theme-tokens.css?v=b86a421a3a48"
     />
     <link rel="stylesheet" href="../static/ui-theme.css?v=b86a421a3a48" />
-    <link rel="stylesheet" href="hilfe.css?v=7e444a368083" />
-    <script src="hilfe.js?v=5a760a6a5d2b" defer></script>
+    <link rel="stylesheet" href="hilfe.css?v=ecd06cc6832c" />
+    <script src="hilfe.js?v=9e348fab97fa" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#helpContent">Zum Inhalt springen</a>
@@ -76,23 +76,37 @@
       <main id="helpContent" tabindex="-1">
         <div class="intro">
           <p class="eyebrow">MKW STUDIO · HANDBUCH</p>
-          <h1>Dein erstes Design.<br />Wir gehen es gemeinsam an.</h1>
+          <h1>Dein erstes Design im MKW Studio</h1>
           <p>
-            Du brauchst weder Gestaltungswissen noch Erfahrung mit dem Studio.
-            Beginne mit <a href="#schnellstart">deinem ersten Post</a>. Wenn du
-            noch unsicher bist, was ein gutes Design ausmacht, hilft dir
-            <a href="#grundlagen">der kurze Gestaltungskurs</a>.
+            Starte mit einem Foto und einem Titel. Du brauchst kein Vorwissen.
           </p>
-          <p>
-            <strong>Gestaltungstipp</strong> erklärt dir, wie Bilder und Texte
-            gut zusammenwirken. <strong>Im Studio</strong> zeigt dir die
-            passenden Handgriffe. Zum Nachschlagen wählst du links ein Thema
-            oder suchst nach einem Wort.
-          </p>
-          <p>
-            Die Hilfe liegt über deinem Projekt. Mit Escape oder dem
-            Schliessen-Symbol kehrst du zu deiner Arbeit zurück; dein Projekt
-            bleibt geöffnet.
+          <ul class="help-start-actions">
+            <li>
+              <a href="#erster-konzertpost"
+                ><strong>Ersten Post erstellen</strong
+                ><span
+                  >Foto einsetzen, Text ergänzen, JPG herunterladen.</span
+                ></a
+              >
+            </li>
+            <li>
+              <a href="#grundlagen"
+                ><strong>Lesbar gestalten</strong
+                ><span
+                  >Mit Bildern erklärt: Ausschnitt, Kontrast und Abstand.</span
+                ></a
+              >
+            </li>
+            <li>
+              <a href="#tastatur"
+                ><strong>Tastenkürzel finden</strong
+                ><span>Nach Taste, Werkzeug oder Aufgabe suchen.</span></a
+              >
+            </li>
+          </ul>
+          <p class="help-start-hint">
+            Hilfe im Studio geöffnet? <kbd>Esc</kbd> schliesst sie. In einem
+            Suchfeld leert <kbd>Esc</kbd> zuerst die Suche.
           </p>
         </div>
         <p id="helpResults" role="status" aria-live="polite" hidden></p>
@@ -181,77 +195,61 @@
             </figcaption>
           </figure>
 
-          <h3>Welchen Modus soll ich wählen?</h3>
+          <h3>Welcher Modus passt?</h3>
           <ul>
             <li>
-              <strong>FD-Kampagnen:</strong> Du möchtest aus einem oder mehreren
-              Fotos fertige Motive erstellen. Für jedes Foto entstehen
-              automatisch die ausgewählten Formate, zum Beispiel Story und
-              Quadrat. Das Foto füllt den Rahmen. In der ersten Bildkarte
-              ergänzt du Übertitel, Titel und Untertitel; das Logo kannst du auf
-              der Fläche anpassen.
+              <strong>FD-Kampagnen:</strong> Dasselbe Foto für mehrere Formate
+              vorbereiten, etwa Story und Quadrat.
             </li>
             <li>
-              <strong>Designer:</strong> Du möchtest mehrere Seiten gestalten,
-              durch die man später in einem Beitrag blättert. Diese Seiten
-              heissen <strong>Slides</strong>. Im Studio liegen sie
-              nebeneinander; Bilder können über mehrere Slides reichen. Auch
-              eine einzelne frei gestaltete Slide ist möglich.
+              <strong>Designer:</strong> Eine Seite frei gestalten oder mehrere
+              Seiten zu einem Beitrag verbinden. Diese Seiten heissen
+              <strong>Slides</strong>.
             </li>
           </ul>
-          <h3>Übung: Ein Konzertfoto als fertigen Post gestalten</h3>
+          <h3 id="erster-konzertpost">Ein Konzertfoto als Post gestalten</h3>
           <p>
-            Du brauchst ein Foto und einen kurzen Konzerttitel. Wir beginnen mit
-            <strong>FD-Kampagnen</strong>: Das Studio legt dein Foto bereits
-            passend in die gewählten Formate.
+            Für diese Übung brauchst du ein Foto und einen kurzen Konzerttitel.
           </p>
           <ol class="wiki-lesson">
             <li>
-              <strong>Projekt anlegen.</strong> Öffne
-              <strong>FD-Kampagnen</strong> auf der Startseite. Gib einen
-              Projektnamen ein. Für diese Übung wählst du nur
-              <strong>Quadrat (1:1)</strong>; entferne das Häkchen bei Story.
-              Klicke auf <strong>Projekt erstellen</strong>.
+              <strong>Quadrat anlegen.</strong> Wähle
+              <strong>FD-Kampagnen</strong>, gib einen Projektnamen ein und lass
+              nur <strong>Quadrat (1:1)</strong> ausgewählt. Klicke auf
+              <strong>Projekt erstellen</strong>.
             </li>
             <li>
-              <strong>Foto einsetzen.</strong> Wähle dein Foto über die
-              Bildauswahl oder ziehe es in das Studio. Die Bildkarte steht
-              links, das fertige Format daneben. Wähle auf der Fläche das Foto
-              und <strong>Bildinhalt bearbeiten</strong>, falls Gesicht oder
-              Motiv abgeschnitten sind. Verschiebe den Bildinhalt, bis der
-              Ausschnitt passt; das Ausgabeformat bleibt gleich.
+              <strong>Foto einsetzen.</strong> Ziehe ein Foto ins Studio oder
+              öffne es über die Bildauswahl. Ist das Motiv abgeschnitten? Wähle
+              das Foto auf der Fläche, klicke auf
+              <strong>Bildinhalt bearbeiten</strong> und verschiebe das Foto im
+              Rahmen.
             </li>
             <li>
-              <strong>Titel eingeben.</strong> Schreibe in der ersten Bildkarte
-              bei <strong>Titel</strong> zum Beispiel «Konzert». Klicke danach
-              ausserhalb des Felds. Bei wenig Platz findest du die Felder unter
-              den <strong>drei Punkten</strong> der Karte. Übertitel und
-              Untertitel darfst du leer lassen.
+              <strong>Titel ergänzen.</strong> Schreibe in der ersten Bildkarte
+              bei <strong>Titel</strong> z. B. «Konzert». In der schmalen Karte
+              findest du das Feld unter den <strong>drei Punkten</strong>.
+              Übertitel und Untertitel sind freiwillig.
             </li>
             <li>
-              <strong>Lesbarkeit prüfen.</strong> Ist der Titel gut sichtbar?
-              Verschiebe ihn mit
-              <strong>Auswählen &amp; verschieben</strong> auf eine ruhigere
-              Bildstelle. Mit
-              <a href="#text-direkt-bearbeiten">Auf der Fläche</a> kannst du die
-              Wörter ändern; rechts änderst du ihre Gestaltung. Prüfe auch das
-              Logo auf der Fläche: Wähle es aus, um Grösse und Position
-              anzupassen.
+              <strong>Lesbarkeit prüfen.</strong> Verschiebe den Titel auf eine
+              ruhige Bildstelle. Passe das Logo an, indem du es auf der Fläche
+              auswählst. Letzten Schritt rückgängig: <kbd>Cmd/Ctrl</kbd> +
+              <kbd>Z</kbd> ausserhalb eines Textfelds.
             </li>
             <li>
-              <strong>Zum Weiterarbeiten sichern.</strong> Öffne
-              <strong>Speichern</strong> oben in der Kopfzeile und speichere
-              eine <strong>MKW-Datei</strong> auf deinem Computer. Eine
-              Browsersicherung ersetzt diese Datei nicht.
-              <a href="#speichern">Mehr zum Speicherweg</a>.
+              <strong>MKW sichern.</strong> Klicke oben auf
+              <strong>Speichern</strong> und lege eine MKW-Datei auf deinem
+              Computer ab. Die Tastenkombination <kbd>Cmd/Ctrl</kbd> +
+              <kbd>S</kbd> sichert eine verknüpfte Datei direkt, sonst öffnet
+              sie das Speicherfenster. <a href="#speichern">Speicherwege</a>
             </li>
             <li>
-              <strong>Fertiges Bild herunterladen.</strong> Öffne
-              <strong>Export</strong>, wähle <strong>JPG</strong> und prüfe dein
-              Bild unter <strong>Vorschau</strong>. Es muss mit
-              <strong>Dieses Bild exportieren</strong> ausgewählt sein. Starte
-              den Download. Bei einer ZIP-Datei entpackst du sie, um dein JPG zu
-              verwenden.
+              <strong>JPG herunterladen.</strong> Wähle
+              <strong>Export → JPG</strong> und prüfe dein Motiv in der
+              <strong>Vorschau</strong>. Aktiviere
+              <strong>Dieses Bild exportieren</strong> und starte den Download.
+              Eine ZIP-Datei entpackst du, um dein JPG zu verwenden.
             </li>
           </ol>
           <p class="wiki-check">
@@ -881,10 +879,14 @@
             <a href="#texte">Zur gemeinsamen Textanleitung</a>. Das Copyright
             aus der Bildkarte erscheint als eigene Ebene; du kannst es auf der
             Fläche verschieben und drehen. Der Bildwinkel verwendet das Foto der
-            jeweiligen Ausgabe. Er wird pro Bild eingestellt. Sponsoren
-            verwaltest du unter <strong>Einstellungen → Sponsoren</strong> und
-            fügst sie über die Bildoptionen hinzu.
+            jeweiligen Ausgabe. Er wird pro Bild eingestellt.
           </p>
+          <h3 id="sponsorenleiste">Sponsorenleiste platzieren</h3>
+          <ol>
+            <li>Lege Logos und Gruppen unter <strong>Einstellungen → Sponsoren</strong> an.</li>
+            <li>Öffne <strong>Sponsorenleiste</strong> in den Bildoptionen der FD-Bildreihe oder oben im Designer für die aktive Seite.</li>
+            <li>Wähle Gruppe, Kante und Logo-Farbe. Mit <strong>Transparenter Balken</strong> bleiben nur die Logos und Gruppenüberschriften sichtbar. Prüfe bei transparentem Balken den Kontrast zum Bild.</li>
+          </ol>
           <h3>Familienkonzert-Farben für einzelne Texte</h3>
           <p>
             Markiere die gewünschten Zeichen oder wähle Absätze/Zeilen. Öffne
@@ -1156,9 +1158,8 @@
           </p>
           <h3>Slides hinzufügen, entfernen oder umsortieren</h3>
           <p>
-            Klicke über einer Zeichenfläche auf
-            <strong>Slide 1</strong> beziehungsweise den Namen der gewünschten
-            Slide. Rechts kannst du unter
+            <strong>Erste, zusammenhängende Reihe:</strong> Klicke auf den
+            Namen einer Slide über der Zeichenfläche. Rechts kannst du unter
             <strong>Format für alle Slides</strong> die Breite und Höhe ändern.
             Stelle darunter die Schutzzone oben, unten, links und rechts ein;
             die kleine Vorschau zeigt dir den verbleibenden Bereich.
@@ -1169,12 +1170,18 @@
             Rückgängig kannst du die gesamte Änderung zurücknehmen.
           </p>
           <p>
-            Ein Design kann <strong>1 bis 20 Slides</strong> enthalten. Klicke
+            Pro Reihe sind <strong>1 bis 20 Slides</strong> möglich. Klicke
             auf das <strong>Plus</strong> neben der Gestaltung, um eine weitere
             Slide anzufügen. Ein Klick auf den Namen einer Slide öffnet rechts
             ihre Optionen: davor oder danach hinzufügen, duplizieren, nach links
             oder rechts verschieben und entfernen. Die letzte Slide kann nicht
             entfernt werden.
+          </p>
+          <p id="reihe-formatieren">
+            <strong>Mehrere Reihen:</strong> Wähle eine Slide in der gewünschten
+            Reihe. Unter <strong>Format &amp; Schutzzone</strong> wählst du
+            eine Formatvorlage oder eigene Masse. <strong>Für diese Reihe
+            übernehmen</strong> lässt die anderen Reihen unverändert.
           </p>
           <p>
             Beim Entfernen einer Slide werden ihre vollständig enthaltenen
@@ -1183,6 +1190,14 @@
             eine versehentliche Änderung zurücknehmen.
           </p>
           <h3 id="seiten-boegen">Seiten &amp; Artboards verwalten</h3>
+          <p class="wiki-tip">
+            <strong>Formate und Seiten:</strong> Klicke auf eine Miniatur, um
+            zuerst ihr Format, ihren Hintergrund oder ihre Position zu ändern.
+            Für Umbenennen oder Duplizieren öffne
+            <strong>Weitere Aktionen</strong> an der Miniatur. Wenn sie
+            fokussiert ist, benennt <kbd>F2</kbd> die Seite um;
+            <kbd>Esc</kbd> bricht ab.
+          </p>
           <p>
             <strong>Seiten verschieben:</strong> Ziehe eine Miniatur in das
             gewünschte Artboard. Am linken oder rechten Rand einer Miniatur
@@ -1676,28 +1691,32 @@
             Optionen angezeigt.
           </p>
           <p>
-            Die runde Lupe der <strong>Pipette im Studio</strong> zeigt
-            das Pixel unter dem Zeiger. Beim Bearbeiten einer Form übernimmt
-            ein Klick den Stil des Quellobjekts (Fläche und Kontur, sofern
+            Die runde Lupe der <strong>Pipette im Studio</strong> zeigt das
+            Pixel unter dem Zeiger. Beim Bearbeiten einer Form übernimmt ein
+            Klick den Stil des Quellobjekts (Fläche und Kontur, sofern
             vorhanden, inklusive Verläufen). Mit <strong>Shift-Klick</strong>
-            übernimmst du nur das einzelne deckende Pixel in die aktive
-            Farbe. Escape bricht ab. Die optionale
+            übernimmst du nur das einzelne deckende Pixel in die aktive Farbe.
+            Escape bricht ab. Die optionale
             <strong>Bildschirm-Pipette</strong> verwendet die Lupe deines
             Browsers und nimmt einzelne Pixelfarben auf.
           </p>
           <p>
             <strong>Passt zu deinem Sujet</strong> zeigt beim Öffnen des
-            Farbfelds eine kleine Vorschau mit passenden Farben für
-            Hintergrund, Text und Akzent. Klicke ein Farbfeld an, um nur die
-            gewählte Fläche, Kontur oder den aktiven Verlaufsfarbpunkt zu
-            färben. <strong>Weitere</strong> zeigt Alternativen. Unter
+            Farbfelds eine kleine Vorschau mit passenden Farben für Hintergrund,
+            Text und Akzent. Klicke ein Farbfeld an, um nur die gewählte Fläche,
+            Kontur oder den aktiven Verlaufsfarbpunkt zu färben.
+            <strong>Weitere</strong> zeigt Alternativen. Unter
             <strong>Kräftige Akzente</strong> findest du fünf auffälligere
             Farben, die beim Öffnen neu gemischt werden. Die Vorschläge
             funktionieren auch ohne Bild; die Auswertung bleibt im Browser.
           </p>
           <p>
-            Beim Verlaufswerkzeug kannst du Linear oder Radial sowie die
-            Richtung wählen. <strong>Multiplizieren</strong> wirkt abdunkelnd,
+            Im Designer öffnet
+            <strong>Verlauf auf der Fläche bearbeiten</strong> die Griffe direkt
+            auf deinem Sujet. Die äusseren Griffe ändern die Lage des Verlaufs;
+            Kreise verschieben einzelne Farbpunkte. Im Farbfeld kannst du die
+            genaue Position sowie die Verlaufsart einstellen.
+            <strong>Multiplizieren</strong> wirkt abdunkelnd,
             <strong>Negativ multiplizieren (Screen)</strong> aufhellend. Die
             Deckkraft neben dem Mischmodus betrifft das ganze Element; die
             Deckkraft eines Farbpunkts nur diesen Teil des Verlaufs. Unter

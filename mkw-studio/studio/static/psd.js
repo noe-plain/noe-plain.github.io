@@ -421,6 +421,9 @@ $("#savePSD").onclick = async () => {
       source = row
         ? {
             ...p,
+            boards: p.boards.filter((_, i) =>
+              row.ids.includes(p.carousel.artboards[i]?.id),
+            ),
             carousel: MKWRowScope.extract(
               p.carousel,
               row.page.id,
