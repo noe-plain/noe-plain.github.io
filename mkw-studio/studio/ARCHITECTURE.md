@@ -560,3 +560,15 @@ A page-local CSP permits same-origin scripts/assets, denies background connectio
 ## Legacy FD creation retirement (2 December 2026)
 
 `start-home` owns both current entry cards; `campaign-ui.install` only installs the existing explicit conversion action. `project-setup` creates current FD campaigns or Designer documents; the old `post` creation choice and default are removed. Existing legacy documents are still opened through `project-session` and rendered with the original compatibility path. No automatic conversion or destructive mutation on open is introduced. The project library and save dialog still allow an explicitly confirmed independent conversion. Do not remove the old render/edit helpers until their actual remaining compatibility responsibilities are covered. Browser tests that need the old editor use `tests/browser.cjs#openLegacyFD` to open an authentic saved-file fixture via the ordinary library input, rather than reintroducing a hidden creation route. `backup-retirement` additionally imports an unchanged gzip fixture, checks library cancellation, original identity, pixel equality and MKW-ZIP reopening.
+
+### Designer navigation without canvas hit-testing
+
+`designer-navigation.js` owns the native Designer «Seiten & Ebenen» region. It
+lists document pages and the named elements whose visible or hidden geometry
+intersects the chosen page within their content scope. It selects through the
+existing Designer commands, announces the selection, and focuses the existing
+editable text, replacement button or properties rather than introducing a second
+editing model. Folder locks are respected and navigation state is not stored in
+MKW or history. Existing layer controls retain focus when their rows rebuild.
+Keyboard browser tests cover the concert template workflow; VoiceOver/NVDA and
+freehand paths remain separate manual acceptance work.

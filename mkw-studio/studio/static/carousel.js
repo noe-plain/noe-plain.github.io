@@ -823,7 +823,17 @@ function carouselFile(target = null) {
   const input = $("#carouselFile");
   input.value = "";
   input.multiple = !target;
-  input.onchange = (ev) => carouselImport([...ev.target.files], target);
+  const origin = document.activeElement;
+  input.onchange = async (ev) => {
+    await carouselImport([...ev.target.files], target);
+    if (
+      origin?.id === "carouselReplace" &&
+      !origin.isConnected &&
+      document.activeElement === document.body &&
+      carouselSelection === target
+    )
+      $("#carouselReplace")?.focus({ preventScroll: true });
+  };
   input.click();
 }
 

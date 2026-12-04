@@ -76,6 +76,7 @@
     "static/page-preview-cache.js",
     "static/pages-panel.js",
     "static/spread-layout-ui.js",
+    "static/designer-navigation.js",
     "static/carousel-bootstrap.js",
     "static/carousel-psd-vectors.js",
     "static/psd-editable.js",

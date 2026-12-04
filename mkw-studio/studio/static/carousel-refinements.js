@@ -216,6 +216,11 @@ function carouselOpenRowMenu(button) {
   MKWUIMenu.open(menu, button);
 }
 function carouselLayerPanel() {
+  const old = document.activeElement,
+    rowBefore = old?.closest(
+      "#carouselLayers [data-layer], #carouselLayers [data-folder]",
+    ),
+    key = rowBefore && (old.dataset.action || old.dataset.folderAction);
   carouselArrangeFolders();
   carouselLegacyLayerPanel();
   for (const folder of p.carousel.folders || [])
@@ -360,6 +365,23 @@ function carouselLayerPanel() {
   carouselFolderActions(root);
   carouselBindFolderDropTargets(root);
   MKWCampaignLegacyTextUI.mount(root);
+  if (
+    rowBefore &&
+    key &&
+    !old.isConnected &&
+    (document.activeElement === document.body || !document.activeElement)
+  ) {
+    const rowKey = rowBefore.dataset.layer ? "data-layer" : "data-folder",
+      id = rowBefore.dataset.layer || rowBefore.dataset.folder,
+      buttonKey = rowBefore.dataset.layer
+        ? "data-action"
+        : "data-folder-action",
+      next = root.querySelector(
+        `[${rowKey}="${CSS.escape(id)}"] [${buttonKey}="${CSS.escape(key)}"]`,
+      );
+    if (next && !next.disabled && !next.closest("[hidden]"))
+      next.focus({ preventScroll: true });
+  }
 }
 function carouselRefinementsPanel(panel, items) {
   const o = items.at(-1),
