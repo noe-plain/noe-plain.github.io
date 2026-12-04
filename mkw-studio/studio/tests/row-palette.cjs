@@ -83,16 +83,23 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     const asHex = (rgb) => "#" + rgb.match(/\d+/g).map(
       (n) => Number(n).toString(16).padStart(2, "0"),
     ).join("");
+    const bold = suggestion.getByRole("group", { name: "Kräftige Akzente" });
+    const boldValues = () => bold.locator("button span").evaluateAll(
+      (nodes) => nodes.map((node) => node.style.backgroundColor),
+    );
     await open(ids[0]);
     const before = await colours();
     const first = await values();
+    const vivid = await boldValues();
+    assert.equal(new Set(vivid).size, 5);
+    assert(await bold.getByRole("button", { name: /Komplementärfarbe verwenden/ }).first().isVisible());
     assert.equal(new Set(first).size, 3);
     assert.equal(await options.isVisible(), false);
     assert.equal(await suggestion.locator("input").count(), 0);
     assert.doesNotMatch(await suggestion.innerText(), /#[a-f0-9]{6}/i);
     assert(await page.locator("#paintHex").isVisible());
     const height = await suggestion.boundingBox();
-    assert(height.height <= 78, "default suggestion card stays compact");
+    assert(height.height <= 115, "default suggestion card stays compact");
     const picker = page.locator("#studioPaintPicker");
     assert(await picker.evaluate((node) => node.scrollHeight <= node.clientHeight + 1),
       "solid picker does not require scrolling at the desktop test size");
@@ -110,6 +117,11 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     assert.match(await suggestion.locator("[role=status]").textContent(), /Akzent übernommen/);
     await accent.click();
     assert.deepEqual(await colours(), after, "applying the current colour is a no-op");
+    await page.locator("#paintClose").click();
+    await open(ids[0]);
+    assert.deepEqual(await values(), first, "quiet palette is not randomized");
+    assert.notDeepEqual(await boldValues(), vivid, "reopening refreshes bold accents");
+    assert.deepEqual(await colours(), after);
     await page.locator("#paintClose").click();
     await open(ids[1]);
     const one = await values();
@@ -179,6 +191,16 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     assert.deepEqual(applied.fill.stops[0], gradient.fill.stops[0]);
     assert.notEqual(applied.fill.stops[1].colour, gradient.fill.stops[1].colour);
     assert.equal(applied.undo, gradient.undo + 1);
+    const visibleBold = await boldValues();
+    const square = bold.getByRole("button", {name: "Kräftiger Akzent: Quadrat verwenden"});
+    await square.focus();
+    await page.keyboard.press("Enter");
+    const withBold = await paints();
+    assert.deepEqual(withBold.stroke, applied.stroke);
+    assert.deepEqual(withBold.fill.stops[0], applied.fill.stops[0]);
+    assert.equal(withBold.fill.stops[1].colour, asHex(visibleBold[4]));
+    assert.equal(withBold.undo, applied.undo + 1);
+    assert.deepEqual(await boldValues(), visibleBold, "applying does not reshuffle");
     assert.deepEqual(errors, []);
     console.log(
       "PASS automatic palettes, optional alternatives, no codes, FD row isolation, neutral Designer fallback, fill/stroke/gradient targeting and keyboard single-step undo",

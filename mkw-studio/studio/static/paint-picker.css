@@ -881,6 +881,28 @@
   outline: 2px solid var(--md-sys-color-primary);
   outline-offset: 1px;
 }
+.row-palette-accents:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding-top: 3px;
+  margin-top: 3px;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  color: var(--picker-muted);
+  font-size: 11px;
+}
+.row-palette-accents [role="group"] {
+  display: flex;
+  gap: 2px;
+}
+#paintRowPalette .row-palette-accents .row-palette-swatch {
+  width: 29px;
+  min-height: 30px;
+}
+.row-palette-accents .row-palette-swatch span {
+  height: 22px;
+}
 .row-palette-notice {
   position: absolute;
   width: 1px;

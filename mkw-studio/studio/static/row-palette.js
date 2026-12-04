@@ -68,10 +68,16 @@ const MKWRowPaletteUI = (() => {
       </div>
       <div class="row-palette-primary"></div>
       <div id="paintRowAlternatives" hidden></div>
+      <div class="row-palette-accents" hidden>
+        <span id="paintRowAccentsLabel">Kräftige Akzente</span>
+        <div role="group" aria-labelledby="paintRowAccentsLabel"></div>
+      </div>
       <span class="row-palette-notice" role="status"></span>`;
     const primary = box.querySelector(".row-palette-primary"),
       alternate = box.querySelector("#paintRowAlternatives"),
       button = box.querySelector("button"),
+      accentsRow = box.querySelector(".row-palette-accents"),
+      accentsGroup = accentsRow.querySelector("[role=group]"),
       status = box.querySelector("[role=status]"),
       // Keep only compact recommendations for a few recent rows, not bitmaps.
       cache = [];
@@ -80,23 +86,21 @@ const MKWRowPaletteUI = (() => {
       session = null;
       primary.replaceChildren();
       alternate.replaceChildren();
-      alternate.hidden = button.hidden = true;
+      accentsGroup.replaceChildren();
+      accentsRow.hidden = alternate.hidden = button.hidden = true;
       button.setAttribute("aria-expanded", "false");
       box.removeAttribute("aria-busy");
       status.textContent = "";
       button.textContent = "Weitere";
     }
-    function chip(set, role, label, work) {
+    function chip(colour, label, accessibleName, work) {
       const element = document.createElement("button");
       element.type = "button";
       element.className = "row-palette-swatch";
       element.title = label + " verwenden";
-      element.setAttribute(
-        "aria-label",
-        set.name + ": " + label + " verwenden",
-      );
+      element.setAttribute("aria-label", accessibleName + " verwenden");
       const face = document.createElement("span");
-      face.style.backgroundColor = set[role];
+      face.style.backgroundColor = colour;
       face.setAttribute("aria-hidden", "true");
       element.append(face);
       element.onclick = () => {
@@ -105,7 +109,7 @@ const MKWRowPaletteUI = (() => {
           return;
         }
         work.state.sampling?.abort();
-        studioPickerUseColour(set[role]);
+        studioPickerUseColour(colour);
         status.textContent = label + " übernommen.";
       };
       return element;
@@ -129,11 +133,12 @@ const MKWRowPaletteUI = (() => {
         ["text", "Text"],
         ["accent", "Akzent"],
       ])
-        swatches.append(chip(set, role, name, work));
+        swatches.append(chip(set[role], name, set.name + ": " + name, work));
       row.append(preview, swatches);
       return row;
     }
-    function show(work, sets, hasPhoto) {
+    function show(work, { sets, colours }) {
+      const hasPhoto = colours.length > 0;
       if (!alive(work)) return;
       box.removeAttribute("aria-busy");
       work.done = true;
@@ -146,6 +151,12 @@ const MKWRowPaletteUI = (() => {
         ...sets.slice(1).map((set) => tile(set, set.name, work)),
       );
       button.hidden = sets.length < 2;
+      accentsGroup.replaceChildren(
+        ...MKWRowPalette.accents(colours).map(({ colour, name }) =>
+          chip(colour, name, "Kräftiger Akzent: " + name, work),
+        ),
+      );
+      accentsRow.hidden = false;
       studioPositionPicker();
     }
     function alive(work) {
@@ -188,13 +199,13 @@ const MKWRowPaletteUI = (() => {
         const entry = {
           scope: work.scope,
           sets: MKWRowPalette.suggest(colours),
-          hasPhoto: colours.length > 0,
+          colours,
         };
         if (!hasFailure) {
           cache.unshift(entry);
           if (cache.length > 4) cache.pop();
         }
-        show(work, entry.sets, entry.hasPhoto);
+        show(work, entry);
       } finally {
         canvas.width = canvas.height = 1;
         if (session === work && !work.done) sync();
@@ -219,9 +230,9 @@ const MKWRowPaletteUI = (() => {
       const work = { state, scope, done: false };
       session = work;
       const cached = cache.find((entry) => matches(entry.scope, scope));
-      if (cached) show(work, cached.sets, cached.hasPhoto);
+      if (cached) show(work, cached);
       else if (!scope.sources.length)
-        show(work, MKWRowPalette.suggest([]), false);
+        show(work, { sets: MKWRowPalette.suggest([]), colours: [] });
       else {
         box.querySelector("strong").textContent = "Farbvorschläge";
         box.setAttribute("aria-busy", "true");

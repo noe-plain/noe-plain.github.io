@@ -70,3 +70,26 @@ test("suggestions produce distinct styles and readable foreground roles", () => 
   }
   assert.notDeepEqual(suggest(["#2ab7be"]), suggest([]));
 });
+
+test("bold accents retain five distinct harmony colours with bounded random variation", () => {
+  const { accents } = require("../static/row-palette-model.js");
+  for (const samples of [[], ["#cecaca"], ["#ab301c"], ["#158faa"], ["#1aba85"]]) {
+    const left = accents(samples, () => 0.13);
+    const right = accents(samples, () => 0.87);
+    assert.equal(left.length, 5);
+    assert.deepEqual(left.map((item) => item.name), [
+      "Komplementärfarbe",
+      "Geteilte Komplementärfarbe 1",
+      "Geteilte Komplementärfarbe 2",
+      "Dreieck",
+      "Quadrat",
+    ]);
+    assert.notDeepEqual(left, right);
+    for (const set of [left, right]) {
+      assert.equal(new Set(set.map((item) => item.colour)).size, 5);
+      assert(set.every(({ colour }) => /^#[0-9a-f]{6}$/.test(colour)));
+    }
+  }
+  assert.deepEqual(accents(["#cecaca"], () => 0.13), accents([], () => 0.13));
+  assert.notDeepEqual(accents(["#ab301c"], () => 0.13), accents([], () => 0.13));
+});

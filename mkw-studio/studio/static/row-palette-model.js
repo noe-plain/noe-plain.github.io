@@ -126,7 +126,66 @@
     return sets;
   }
 
-  const api = { analyse, suggest, maxColours };
+  function hue(hex) {
+    const [r, g, b] = channels(hex);
+    const max = Math.max(r, g, b);
+    const span = max - Math.min(r, g, b);
+    if (!span) return 0;
+    const sector =
+      max === r
+        ? (g - b) / span
+        : max === g
+          ? 2 + (b - r) / span
+          : 4 + (r - g) / span;
+    return (360 + sector * 60) % 360;
+  }
+
+  function hslColour(degrees, saturation, lightness) {
+    const amplitude = saturation * Math.min(lightness, 1 - lightness);
+    return (
+      "#" +
+      [0, 8, 4]
+        .map((offset) => {
+          const step = (offset + degrees / 30) % 12;
+          const channel =
+            lightness -
+            amplitude * Math.max(-1, Math.min(step - 3, 9 - step, 1));
+          return Math.round(channel * 255)
+            .toString(16)
+            .padStart(2, "0");
+        })
+        .join("")
+    );
+  }
+
+  function accents(samples, random = Math.random) {
+    const { valid } = colourTools();
+    const seed = samples.find((hex) => valid(hex) && chroma(hex) >= 24);
+    const base = seed ? hue(seed) : 197;
+    // Use separate sectors and bounded variation; colours never reshuffle
+    // during editing, because this runs only on a new picker snapshot.
+    const left = random() < 0.5;
+    const rules = [
+      ["Komplementärfarbe", 180],
+      ["Geteilte Komplementärfarbe 1", 150],
+      ["Geteilte Komplementärfarbe 2", 210],
+      ["Dreieck", left ? 120 : 240],
+      ["Quadrat", left ? 270 : 90],
+    ];
+    return rules.map(([name, rotation]) => {
+      const degrees = (360 + base + rotation + (random() - 0.5) * 12) % 360;
+      return {
+        name,
+        colour: hslColour(
+          degrees,
+          0.73 + random() * 0.2,
+          0.43 + random() * 0.12,
+        ),
+      };
+    });
+  }
+
+  const api = { analyse, suggest, accents, maxColours };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.MKWRowPalette = api;
 })(globalThis);
