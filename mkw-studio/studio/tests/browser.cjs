@@ -1,13 +1,32 @@
 const playwright = require(process.env.PLAYWRIGHT_PATH || "playwright");
 const fs = require("node:fs");
-async function launch() {
+// Existing narrow-viewport regression suites exercise the editor after a user
+// chooses to continue. The compatibility suite opts out and tests the real gate.
+function continueAtCompactSize() {
+  const attach = () => {
+    const overlay = document.getElementById("workspaceCompatibility");
+    if (!overlay) return;
+    untilMounted.disconnect();
+    const proceed = () => {
+      if (!overlay.open || overlay.dataset.reason !== "size") return;
+      observer.disconnect();
+      overlay.querySelector("button").click();
+    };
+    const observer = new MutationObserver(proceed);
+    observer.observe(overlay, {
+      attributes: true,
+      attributeFilter: ["open", "data-reason"],
+    });
+    proceed();
+  };
+  const untilMounted = new MutationObserver(attach);
+  untilMounted.observe(document, { subtree: true, childList: true });
+  attach();
+}
+async function launch({ observeCompatibility = false } = {}) {
   const engine = process.env.MKW_TEST_BROWSER || "chromium";
   if (!["chromium", "firefox", "webkit"].includes(engine))
     throw Error("Unknown test browser: " + engine);
-  if (engine !== "chromium")
-    return playwright[engine].launch({
-      headless: !process.env.MKW_TEST_HEADED,
-    });
   const localChrome =
       "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     executablePath =
@@ -15,10 +34,21 @@ async function launch() {
       (process.platform === "darwin" && fs.existsSync(localChrome)
         ? localChrome
         : undefined);
-  return playwright.chromium.launch({
-    headless: true,
-    ...(executablePath ? { executablePath } : {}),
+  const browser = await playwright[engine].launch({
+    headless: engine === "chromium" || !process.env.MKW_TEST_HEADED,
+    ...(engine === "chromium" && executablePath ? { executablePath } : {}),
   });
+  if (!observeCompatibility) {
+    for (const method of ["newPage", "newContext"]) {
+      const create = browser[method].bind(browser);
+      browser[method] = async (...args) => {
+        const surface = await create(...args);
+        await surface.addInitScript(continueAtCompactSize);
+        return surface;
+      };
+    }
+  }
+  return browser;
 }
 const path = require("node:path"),
   os = require("node:os");
