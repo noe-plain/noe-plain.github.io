@@ -1,4 +1,8 @@
 "use strict";
+const studioGradientKinds = ["linear", "radial", "angular", "dots", "grid"],
+  studioIsGradient = (kind) => studioGradientKinds.includes(kind),
+  studioCentredGradient = (kind) => kind === "radial" || kind === "angular",
+  studioTiledGradient = (kind) => kind === "dots" || kind === "grid";
 const studioPaintClamp = (value, min = 0, max = 1) =>
   Math.max(min, Math.min(max, value));
 const studioPaintRGBA = (hex, alpha = 1) =>
@@ -46,6 +50,8 @@ function studioPaintRead(o, channel = "fill") {
         o[channel + "EndAlpha"] ?? 1,
       ),
       angle: o[channel + "Angle"] ?? 90,
+      centre: o[channel + "Centre"],
+      spacing: o[channel + "Spacing"],
       imageId: channel === "fill" ? o.imageId : o.strokeImageId,
       scale: channel === "fill" ? o.scale || 1 : o.strokeImageScale || 1,
       panX: channel === "fill" ? o.panX || 0 : o.strokeImageX || 0,
@@ -68,6 +74,8 @@ function studioPaintRead(o, channel = "fill") {
         o.endAlpha ?? 0,
       ),
       angle: o.rotation || 0,
+      centre: o.gradientStart,
+      spacing: o.gradientSpacing,
       imageId: o.imageId,
       scale: o.scale || 1,
       panX: o.panX || 0,
@@ -104,6 +112,8 @@ function studioPaintWrite(o, channel, value) {
     o[channel + "Enabled"] = value.enabled;
     o[channel + "Stops"] = clone(value.stops);
     o[channel + "Angle"] = value.angle;
+    if (value.centre) o[channel + "Centre"] = { ...value.centre };
+    if (value.spacing !== undefined) o[channel + "Spacing"] = value.spacing;
     if (value.stops?.length) {
       o[channel + "End"] = value.stops.at(-1).colour;
       o[channel + "EndAlpha"] = value.stops.at(-1).alpha;
@@ -126,14 +136,14 @@ function studioPaintWrite(o, channel, value) {
       }
     }
   } else if (o.type === "gradient") {
-    o.gradientFillMode = ["linear", "radial"].includes(value.kind)
-      ? undefined
-      : value.kind;
-    if (["linear", "radial"].includes(value.kind)) o.kind = value.kind;
+    o.gradientFillMode = studioIsGradient(value.kind) ? undefined : value.kind;
+    if (studioIsGradient(value.kind)) o.kind = value.kind;
     o.color = value.colour;
     o.startAlpha = value.alpha;
     o.gradientStops = clone(value.stops);
     o.rotation = value.angle;
+    if (value.centre) o.gradientStart = { ...value.centre };
+    if (value.spacing !== undefined) o.gradientSpacing = value.spacing;
     if (value.stops?.length) {
       o.endColor = value.stops.at(-1).colour;
       o.endAlpha = value.stops.at(-1).alpha;
@@ -201,10 +211,22 @@ function studioPaintCSS(value) {
       ? `url("${im.data}") center / cover`
       : "linear-gradient(135deg,#a9b6c9,#e4e9f1)";
   }
-  if (["linear", "radial"].includes(value.kind))
-    return `linear-gradient(90deg,${studioGradientSamples(value.stops)
+  if (studioIsGradient(value.kind)) {
+    const stops = studioGradientSamples(value.stops)
       .map((s) => `${studioPaintRGBA(s.colour, s.alpha)} ${s.at * 100}%`)
-      .join(",")})`;
+      .join(",");
+    const { x, y } = value.centre ?? { x: 0.5, y: 0.5 },
+      centre = `${x * 100}% ${y * 100}%`;
+    if (value.kind === "angular")
+      return `conic-gradient(from ${value.angle + 90}deg at ${centre},${stops})`;
+    if (value.kind === "radial")
+      return `radial-gradient(circle at ${centre},${stops})`;
+    if (value.kind === "dots")
+      return `radial-gradient(circle closest-side,${stops}) 0 0 / 34% 34% repeat`;
+    if (value.kind === "grid")
+      return `linear-gradient(45deg,${stops}) 0 0 / 34% 34% repeat`;
+    return `linear-gradient(90deg,${stops})`;
+  }
   return studioPaintRGBA(value.colour, value.alpha);
 }
 function studioPaintSwatch(value) {
@@ -214,6 +236,46 @@ function studioPaintSwatch(value) {
     stops: value.stops?.map((s) => ({ ...s, alpha: 1 })),
   };
   return studioPaintCSS(preview);
+}
+
+// The repeat tile depends only on colours, never on slide resolution. Bound
+// the cache during live edits; fill an arbitrarily large path with one pattern.
+const studioGradientTiles = new Map();
+function studioGradientPattern(ctx, kind, stops, period) {
+  const key = JSON.stringify([kind, stops]),
+    edge = 64;
+  let tile = studioGradientTiles.get(key);
+  if (!tile) {
+    tile = makeCanvas(edge, edge);
+    const pen = tile.getContext("2d");
+    if (kind === "dots") {
+      const gradient = pen.createRadialGradient(32, 32, 0, 32, 32, 32);
+      for (const stop of studioGradientSamples(stops))
+        gradient.addColorStop(
+          stop.at,
+          studioPaintRGBA(stop.colour, stop.alpha),
+        );
+      pen.fillStyle = gradient;
+      pen.fillRect(0, 0, edge, edge);
+    } else {
+      // Disjoint one-pixel square rings preserve transparent colour stops.
+      for (let ring = 0; ring < edge / 2; ring++) {
+        const size = edge - 2 * ring,
+          stop = studioSampleStops(stops, 1 - ring / (edge / 2 - 1));
+        pen.fillStyle = studioPaintRGBA(stop.colour, stop.alpha);
+        pen.fillRect(ring, ring, size, 1);
+        pen.fillRect(ring, ring + size - 1, size, 1);
+        pen.fillRect(ring, ring + 1, 1, size - 2);
+        pen.fillRect(ring + size - 1, ring + 1, 1, size - 2);
+      }
+    }
+    if (studioGradientTiles.size === 24)
+      studioGradientTiles.delete(studioGradientTiles.keys().next().value);
+    studioGradientTiles.set(key, tile);
+  }
+  const pattern = ctx.createPattern(tile, "repeat");
+  pattern.setTransform(new DOMMatrix().scale(period / edge));
+  return pattern;
 }
 
 async function studioCanvasPaint(
@@ -241,6 +303,24 @@ async function studioCanvasPaint(
     pattern.setTransform(matrix);
     return pattern;
   }
+  if (studioTiledGradient(value.kind))
+    return studioGradientPattern(
+      ctx,
+      value.kind,
+      value.stops,
+      Math.max(2, Math.min(o.w, o.h) * (value.spacing ?? 0.25)),
+    );
+  if (value.kind === "angular") {
+    const { x, y } = value.centre ?? { x: 0.5, y: 0.5 },
+      g = ctx.createConicGradient(
+        (value.angle * Math.PI) / 180,
+        x * o.w,
+        y * o.h,
+      );
+    for (const stop of studioGradientSamples(value.stops))
+      g.addColorStop(stop.at, studioPaintRGBA(stop.colour, stop.alpha));
+    return g;
+  }
   let start, end;
   if (o.type === "gradient") ({ start, end } = carouselGradientPoints(o));
   else {
@@ -253,16 +333,12 @@ async function studioCanvasPaint(
         : { x: o.w / 2 - dx, y: o.h / 2 - dy };
     end = { x: o.w / 2 + dx, y: o.h / 2 + dy };
   }
+  const radius = Math.max(1, Math.hypot(end.x - start.x, end.y - start.y));
+  if (o.type !== "gradient" && value.kind === "radial" && value.centre)
+    start = { x: o.w * value.centre.x, y: o.h * value.centre.y };
   const g =
     value.kind === "radial"
-      ? ctx.createRadialGradient(
-          start.x,
-          start.y,
-          0,
-          start.x,
-          start.y,
-          Math.max(1, Math.hypot(end.x - start.x, end.y - start.y)),
-        )
+      ? ctx.createRadialGradient(start.x, start.y, 0, start.x, start.y, radius)
       : ctx.createLinearGradient(start.x, start.y, end.x, end.y);
   for (const stop of studioGradientSamples(value.stops))
     g.addColorStop(stop.at, studioPaintRGBA(stop.colour, stop.alpha));
@@ -289,7 +365,7 @@ function studioValidatePaint(o) {
       throw Error("Ungültige Farbsichtbarkeit.");
     if (
       o[channel + "Mode"] !== undefined &&
-      !["solid", "linear", "radial", "image"].includes(o[channel + "Mode"])
+      !["solid", "image", ...studioGradientKinds].includes(o[channel + "Mode"])
     )
       throw Error("Ungültige Farbfüllung.");
     if (
@@ -297,7 +373,22 @@ function studioValidatePaint(o) {
       !finite(o[channel + "Angle"], -360, 360)
     )
       throw Error("Ungültiger Verlaufswinkel.");
+    const centre = o[channel + "Centre"];
+    if (
+      centre !== undefined &&
+      (!centre || !finite(centre.x, 0, 1) || !finite(centre.y, 0, 1))
+    )
+      throw Error("Ungültiges Verlaufszentrum.");
   }
+  for (const key of ["fillSpacing", "strokeSpacing", "gradientSpacing"])
+    if (o[key] !== undefined && !finite(o[key], 0.05, 1))
+      throw Error("Ungültiger Verlaufsabstand.");
+  if (
+    o.type === "gradient" &&
+    o.kind !== undefined &&
+    !studioIsGradient(o.kind)
+  )
+    throw Error("Ungültige Verlaufsform.");
   for (const key of ["fillStops", "strokeStops", "gradientStops"])
     if (o[key] !== undefined) {
       const stops = o[key];

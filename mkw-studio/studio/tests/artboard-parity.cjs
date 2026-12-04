@@ -161,10 +161,9 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
     );
     const beforeCopyPixels = await bitmap(0);
     await page.evaluate(() => carouselSlideSelect(0));
-    await page.locator(".pages-board-menu").first().click();
-    await page
-      .getByRole("menuitem", { name: "Artboard duplizieren", exact: true })
-      .click();
+    await page.locator(".pages-artboard-heading").first().click();
+    await page.locator(".spread-row-actions summary").click();
+    await page.locator("[data-active-row-action=duplicate]").click();
     assert.equal(
       await page.evaluate(
         () => p.carousel.objects.filter((o) => o.name === "Panorama").length,

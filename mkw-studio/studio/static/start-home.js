@@ -57,6 +57,7 @@
   const local = document.createElement("span");
   local.textContent = "Deine Dateien bleiben auf deinem Gerät.";
   footer.append(local);
+  footer.append(MKWStartScreen.shortcut);
   if (help) footer.append(help);
   body.append(title, intro, modes, returning, status);
   if (notice) body.append(notice);

@@ -195,47 +195,87 @@
   flex-shrink: 0;
 }
 
-.studio-floating-field {
+/* Filled floating labels. Caption and value have dedicated space in a fixed
+   control box; a persistent error message can still flow below the field. */
+.studio-floating-field:not([hidden]) {
+  --floating-control-height: 44px;
   position: relative;
   display: block !important;
   min-width: 0;
 }
-.studio-floating-field textarea {
+:root[data-density="compact"] .studio-floating-field {
+  --floating-control-height: 38px;
+}
+.studio-floating-field :is(input, select, textarea).studio-floating-control {
   display: block;
+  box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  min-height: 48px;
+  min-height: var(--floating-control-height);
+  margin-block-start: 0;
+  padding-block: 16px 3px !important;
+  padding-inline-start: 10px !important;
+}
+.studio-floating-field textarea.studio-floating-control {
+  padding-block-end: 8px !important;
+}
+.campaign-title-fields .studio-floating-control {
   max-height: 144px;
   resize: vertical;
-  padding: 16px 12px 8px;
-  font: inherit;
 }
-.studio-floating-field > span {
+.studio-floating-field > .studio-floating-caption {
   position: absolute;
-  left: 10px;
-  top: 14px;
-  max-width: calc(100% - 24px);
-  padding-inline: 4px;
-  pointer-events: none;
-  font-size: 12px;
-  line-height: 18px;
-  background: var(--md-sys-color-surface-container-low);
-  color: var(--md-sys-color-on-surface-variant);
+  inset: calc(var(--floating-control-height) / 2) auto auto 10px;
+  z-index: 1;
+  transform: translateY(-50%);
   transform-origin: left center;
+  max-width: calc(100% - 22px);
+  overflow: hidden;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
   transition:
     transform var(--studio-motion-short) var(--studio-ease-effects),
     top var(--studio-motion-short) var(--studio-ease-effects);
 }
-.studio-floating-field:has(textarea:focus) > span,
-.studio-floating-field:has(textarea:not(:placeholder-shown)) > span {
-  top: 0;
-  transform: translateY(-50%) scale(0.85);
+.studio-floating-field:has(
+    .studio-floating-control:is(:focus, [data-field-error="true"], :autofill),
+    :is(input, textarea).studio-floating-control:not(:placeholder-shown),
+    select.studio-floating-control option:checked:not([value=""])
+  )
+  > .studio-floating-caption {
+  top: 3px;
+  transform: scale(0.84);
 }
-.studio-floating-field:has(textarea:focus) > span {
+.studio-floating-field:has(.studio-floating-control:focus)
+  > .studio-floating-caption {
   color: var(--md-sys-color-primary);
 }
+.studio-floating-field:has(.studio-floating-control[data-field-error="true"])
+  > .studio-floating-caption {
+  color: var(--md-sys-color-error);
+}
+.studio-floating-field:has(.studio-floating-control:disabled)
+  > .studio-floating-caption {
+  opacity: 0.7;
+}
+.studio-floating-control:placeholder-shown:not(:focus)::placeholder {
+  color: transparent;
+}
+select.studio-floating-control:has(option[value=""]:checked):not(:focus):not(
+    [data-field-error="true"]
+  ) {
+  color: transparent;
+}
+select.studio-floating-control option {
+  color: var(--md-sys-color-on-surface);
+}
 @media (prefers-reduced-motion: reduce) {
-  .studio-floating-field > span {
+  .studio-floating-field > .studio-floating-caption {
     transition: none;
   }
 }

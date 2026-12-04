@@ -38,7 +38,21 @@ const { launch, artifact } = require("./browser.cjs");
         .locator("#startSettings")
         .evaluate((el) => el === document.activeElement),
     );
-    await page.locator("#startSettings").click();
+    const shortcut = page.locator("#startBackgroundShortcut"),
+      frame = page.locator(".settings-start-background-preview"),
+      full = page.locator("#startBackgroundFull"),
+      preview = page.locator("#startBackgroundPreview");
+    assert.equal(await shortcut.textContent(), "Startbild wählen");
+    await shortcut.focus();
+    await page.keyboard.press("Enter");
+    assert(await page.locator('#settings-panel-general').isVisible());
+    assert(
+      await page.locator("#chooseStartBackground").evaluate(
+        (el) => el === document.activeElement,
+      ),
+      "startbild shortcut focuses the actual chooser without a pointer",
+    );
+    assert(await page.locator("#startBackgroundDefault").isVisible());
     const png = await page.evaluate(() => {
       const c = document.createElement("canvas");
       c.width = 3000;
@@ -73,6 +87,45 @@ const { launch, artifact } = require("./browser.cjs");
         .evaluate((el) => el.naturalHeight),
       1280,
     );
+    assert.equal(await frame.getAttribute("data-preview-mode"), "crop");
+    assert.equal(
+      await preview.evaluate((el) => getComputedStyle(el).objectFit),
+      "cover",
+    );
+    assert.match(
+      await page.locator("#startBackgroundCaption").textContent(),
+      /Startseiten-Ausschnitt.*2560 × 1280 px/,
+    );
+    const checkPreviewSize = async (width, height) => {
+      await page.waitForFunction(
+        (expected) => {
+          const r = document.querySelector(".settings-start-background-preview").getBoundingClientRect();
+          return r.width > 0 && Math.abs(r.width / r.height - expected) < 0.02;
+        },
+        width / height,
+      );
+    };
+    await checkPreviewSize(1450, 1000);
+    await full.focus();
+    await page.keyboard.press("Space");
+    assert.equal(await frame.getAttribute("data-preview-mode"), "full");
+    assert.equal(
+      await preview.evaluate((el) => getComputedStyle(el).objectFit),
+      "contain",
+    );
+    assert.match(await page.locator("#startBackgroundCaption").textContent(), /Gespeichertes Bild/);
+    await page.keyboard.press("Space");
+    await page.setViewportSize({ width: 360, height: 760 });
+    await checkPreviewSize(360, 760);
+    assert(
+      await frame.evaluate(
+        (el) => el.getBoundingClientRect().right <= window.innerWidth,
+      ),
+      "portrait preview stays within the narrow window",
+    );
+    await frame.screenshot({ path: artifact("start-image-crop-portrait.png") });
+    await page.setViewportSize({ width: 1450, height: 1000 });
+    await checkPreviewSize(1450, 1000);
     const portable = await page.evaluate(async () => {
       const s = await MKWSetupSession.capture();
       const blob = await MKWProjectFile.encodeDocument(s, {
@@ -97,6 +150,7 @@ const { launch, artifact } = require("./browser.cjs");
         .style.getPropertyValue("--studio-start-image")
         .includes("blob:"),
     );
+    assert.equal(await shortcut.textContent(), "Startbild ändern");
     const imageURL = await page
       .locator("#startDialog")
       .evaluate((el) => el.style.getPropertyValue("--studio-start-image"));
@@ -158,7 +212,9 @@ const { launch, artifact } = require("./browser.cjs");
         .style.getPropertyValue("--studio-start-image")
         .includes("blob:"),
     );
+    assert.equal(await preview.getAttribute("src"), null, "settings image remains unmounted on home");
     await page.locator("#startSettings").click();
+    assert.match(await preview.getAttribute("src"), /^blob:/);
     await page.locator("#removeStartBackground").click();
     await page.waitForFunction(() =>
       document

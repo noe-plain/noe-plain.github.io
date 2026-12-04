@@ -6,7 +6,24 @@ const MKWStartScreen = (() => {
     card = document.createElement("section"),
     notice = document.createElement("p");
   card.className = "settings-start-background";
-  card.innerHTML = `<h3>Startseite</h3><p>Ein eigenes Bild für deinen Einstieg ins Studio. Deine Designs bleiben unverändert.</p><div class="settings-start-background-preview"><span>Hintergrund aus deiner Hauptfarbe</span><img id="startBackgroundPreview" alt="Vorschau deines Startbilds" hidden decoding="async"></div><div class="settings-start-background-actions"><button id="chooseStartBackground" type="button">Bild auswählen</button><button id="removeStartBackground" type="button" disabled>Entfernen</button></div><input id="startBackgroundFile" type="file" accept="image/jpeg,image/png,image/webp" hidden><p id="startBackgroundStatus" role="status"></p>`;
+  card.innerHTML = `<h3>Startbild</h3><p>Das Bild erscheint hinter dem Startmenü. Deine Designs bleiben unverändert.</p>
+    <figure class="start-image-figure">
+      <div class="settings-start-background-preview" data-preview-mode="crop">
+        <span id="startBackgroundDefault">Standardhintergrund aus deiner Hauptfarbe</span>
+        <img id="startBackgroundPreview" alt="" hidden decoding="async">
+      </div>
+      <figcaption id="startBackgroundCaption">Startseiten-Ausschnitt im aktuellen Fenster.</figcaption>
+    </figure>
+    <div id="startBackgroundView" hidden>
+      <label><input id="startBackgroundFull" type="checkbox"> Ganzes Bild anzeigen</label>
+    </div>
+    <div class="settings-start-background-actions">
+      <button id="chooseStartBackground" type="button" aria-describedby="startBackgroundHelp">Bild auswählen</button>
+      <button id="removeStartBackground" type="button" disabled>Entfernen</button>
+    </div>
+    <small id="startBackgroundHelp">JPG, PNG oder WebP bis 32 MB.</small>
+    <input id="startBackgroundFile" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+    <p id="startBackgroundStatus" role="status"></p>`;
   document.querySelector("#settings-panel-general").append(card);
   MKWSettings.register(
     "background",
@@ -23,10 +40,26 @@ const MKWStartScreen = (() => {
   const choose = card.querySelector("#chooseStartBackground"),
     remove = card.querySelector("#removeStartBackground"),
     file = card.querySelector("#startBackgroundFile"),
-    preview = card.querySelector("img"),
+    placeholder = card.querySelector("#startBackgroundPreview"),
+    frame = placeholder.parentElement,
+    empty = card.querySelector("#startBackgroundDefault"),
+    caption = card.querySelector("#startBackgroundCaption"),
+    view = card.querySelector("#startBackgroundView"),
+    full = card.querySelector("#startBackgroundFull"),
+    shortcut = document.createElement("button"),
     status = card.querySelector("#startBackgroundStatus");
-  let currentURL = null,
+  shortcut.id = "startBackgroundShortcut";
+  shortcut.type = "button";
+  shortcut.textContent = "Startbild wählen";
+  shortcut.onclick = () => {
+    document.querySelector("#settings").onclick();
+    MKWSettings.select("general", { animate: false });
+    choose.focus();
+  };
+  let currentImage = null,
     generation = 0,
+    loaded = false,
+    loading = false,
     locks = 0,
     working = false,
     available = false,
@@ -35,7 +68,33 @@ const MKWStartScreen = (() => {
   function controls() {
     choose.disabled = working || locks > 0;
     remove.disabled = working || locks > 0 || !available;
-    choose.textContent = available ? "Ersetzen" : "Bild auswählen";
+    choose.textContent = available ? "Bild ersetzen" : "Bild auswählen";
+    shortcut.textContent = available ? "Startbild ändern" : "Startbild wählen";
+  }
+  function showPreview() {
+    if (!settings.open) return;
+    const showFull = !!currentImage && full.checked,
+      displayed = frame.querySelector("img"),
+      next = currentImage || placeholder;
+    if (displayed !== next) displayed.replaceWith(next);
+    frame.dataset.previewMode = showFull ? "full" : "crop";
+    empty.hidden = !!currentImage;
+    view.hidden = !currentImage;
+    const dimensions = currentImage
+      ? ` · ${currentImage.naturalWidth} × ${currentImage.naturalHeight} px`
+      : "";
+    caption.textContent =
+      (showFull
+        ? "Gespeichertes Bild"
+        : "Startseiten-Ausschnitt im aktuellen Fenster") +
+      dimensions +
+      ".";
+  }
+  function resizePreview() {
+    if (!settings.open) return;
+    const ratio = window.innerWidth / Math.max(1, window.innerHeight);
+    frame.style.setProperty("--start-preview-ratio", String(ratio));
+    frame.style.setProperty("--start-preview-window-width", `${ratio * 172}px`);
   }
   function message(text = "", error = false) {
     status.textContent = text;
@@ -46,34 +105,45 @@ const MKWStartScreen = (() => {
   }
   function release() {
     dialog.style.removeProperty("--studio-start-image");
-    preview.removeAttribute("src");
-    preview.hidden = true;
-    if (currentURL) URL.revokeObjectURL(currentURL);
-    currentURL = null;
+    if (currentImage) {
+      URL.revokeObjectURL(currentImage.src);
+      if (currentImage.isConnected) currentImage.replaceWith(placeholder);
+      currentImage = null;
+    }
+    showPreview();
   }
   async function refresh(force = false) {
     if (!dialog.open && !settings.open) {
       generation++;
+      loaded = loading = false;
       release();
       return;
     }
+    resizePreview();
     // Keep the same decoded image while moving between start and settings.
-    if (!force && currentURL) return;
+    if (!force && (loaded || loading)) {
+      showPreview();
+      return;
+    }
     const token = ++generation;
-    const finishLoading = MKWUIControls.loading(preview.parentElement);
-    release();
+    loading = true;
+    const finishLoading = MKWUIControls.loading(frame);
     try {
       const blob = await MKWSetupStore.background();
       if (token !== generation || (!dialog.open && !settings.open)) return;
       available = !!blob;
       controls();
-      preview.previousElementSibling.hidden = available;
-      if (!blob) return;
+      if (!blob) {
+        loaded = true;
+        release();
+        return;
+      }
       const url = URL.createObjectURL(blob);
-      // Decode the bounded stored image before making it visible.
-      preview.src = url;
+      // Decode independently. A stale request cannot overwrite the shown image.
+      const decoded = new Image();
+      decoded.src = url;
       try {
-        await preview.decode();
+        await decoded.decode();
       } catch (error) {
         URL.revokeObjectURL(url);
         throw error;
@@ -82,11 +152,20 @@ const MKWStartScreen = (() => {
         URL.revokeObjectURL(url);
         return;
       }
-      currentURL = url;
-      preview.hidden = false;
+      const previous = currentImage;
+      decoded.id = placeholder.id;
+      decoded.alt = "";
+      currentImage = decoded;
+      loaded = true;
+      showPreview();
       dialog.style.setProperty("--studio-start-image", `url("${url}")`);
+      if (previous) {
+        if (previous.isConnected) previous.replaceWith(placeholder);
+        URL.revokeObjectURL(previous.src);
+      }
     } catch {
       if (token === generation) {
+        loaded = false;
         release();
         message(
           "Das Startbild konnte nicht geladen werden. Bitte in den Einstellungen ersetzen oder entfernen.",
@@ -94,6 +173,7 @@ const MKWStartScreen = (() => {
         );
       }
     } finally {
+      if (token === generation) loading = false;
       finishLoading();
     }
   }
@@ -160,6 +240,8 @@ const MKWStartScreen = (() => {
   }
   async function edit(input) {
     if (working || locks) return;
+    const restoreChooser =
+      document.activeElement === choose || document.activeElement === remove;
     working = true;
     const finishLoading = MKWUIControls.loading("#startBackgroundStatus");
     controls();
@@ -167,6 +249,7 @@ const MKWStartScreen = (() => {
     mutation = (async () => {
       const blob = input ? await optimise(input) : null;
       await MKWSetupStore.setBackground(blob);
+      full.checked = false;
       available = !!blob;
       message(
         input
@@ -182,9 +265,17 @@ const MKWStartScreen = (() => {
         finishLoading();
         working = false;
         controls();
+        if (
+          restoreChooser &&
+          settings.open &&
+          [document.body, settings].includes(document.activeElement)
+        )
+          choose.focus();
       });
     await mutation;
   }
+  full.onchange = showPreview;
+  window.addEventListener("resize", resizePreview, { passive: true });
   choose.onclick = () => file.click();
   remove.onclick = () => edit(null);
   file.onchange = () => {
@@ -205,6 +296,7 @@ const MKWStartScreen = (() => {
     return checked(await (await fetch(items[0].data)).blob());
   }
   return Object.freeze({
+    shortcut,
     refresh,
     settled: () => mutation,
     pause: () => {

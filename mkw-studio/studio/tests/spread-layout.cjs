@@ -42,7 +42,7 @@ const {launch,artifact,waitForProjectReady,openLatestProject}=require('./browser
   const moved=await page.evaluate(()=>p.carousel.artboards[0].id);assert.notEqual(moved,JSON.parse(snapshot.c).artboards[0].id);
   await page.evaluate(()=>undo());
   // Inline title, numbering, safe gap validation.
-  await rows.nth(0).dblclick();await page.locator('input[aria-label="Seite umbenennen"]').fill('Titelseite');await page.keyboard.press('Enter');
+  await rows.nth(0).click();await page.locator('#spreadPages').press('F2');await page.locator('input[aria-label="Seite umbenennen"]').fill('Titelseite');await page.keyboard.press('Enter');
   assert.equal(await page.evaluate(()=>p.carousel.artboards[0].name),'Titelseite');
   await page.locator('.spread-advanced summary').click();await page.locator('#spreadNumber').fill('10');await page.locator('#spreadNumber').press('Tab');
   assert.equal(await page.evaluate(()=>p.carousel.pageStructure.startNumber),10);
@@ -71,16 +71,18 @@ const {launch,artifact,waitForProjectReady,openLatestProject}=require('./browser
   // Each digital spread can be configured separately; drafts/cancel preserve content.
   await page.locator('#spreadPages [data-page]').first().click();
   const groupBaseline=await page.evaluate(()=>({n:p.carousel.n,h:history.length,objects:JSON.stringify(p.carousel.objects)}));
-  await page.locator('[data-spread-action=edit-spread]').click();await page.locator('[data-bogen=count]').fill('21');assert(await page.locator('[data-bogen-apply]').isDisabled());
+  await page.locator('[data-row-slides]').click();await page.locator('[data-bogen=count]').fill('21');assert(await page.locator('[data-bogen-apply]').isDisabled());
   await page.locator('[data-bogen=count]').fill('20');assert.equal(await page.evaluate(()=>p.carousel.n),groupBaseline.n);await page.locator('[data-bogen-cancel]').click();
   assert.deepEqual(await page.evaluate(()=>({n:p.carousel.n,h:history.length,objects:JSON.stringify(p.carousel.objects)})),groupBaseline);
-  await page.locator('[data-spread-action=edit-spread]').click();await page.locator('[data-bogen=count]').fill('20');await page.locator('[data-bogen-apply]').click();
+  await page.locator('[data-row-slides]').click();await page.locator('[data-bogen=count]').fill('20');await page.locator('[data-bogen-apply]').click();
   assert.equal(await page.evaluate(()=>p.carousel.n),groupBaseline.n+19);assert.equal(await page.evaluate(()=>p.carousel.pageStructure.groups[0].length),20);assert.equal(await page.evaluate(()=>history.length),groupBaseline.h+1);
   await page.evaluate(()=>undo());assert.equal(await page.evaluate(()=>p.carousel.n),groupBaseline.n);
   // Virtualization and viewport raster bounds at 120 pages, no external image copies.
   assert(await page.evaluate(()=>MKWSpreadUI.commit({type:'add',count:117},'Test: 120 Seiten')));
   assert.equal(await page.evaluate(()=>p.carousel.n),120);
-  assert((await page.locator('#spreadPages [data-page]').count())<15);
+  assert.equal(await page.locator('#spreadPages [data-page]').count(),120);
+  assert(await page.locator('#spreadPages').evaluate(el=>[el,...el.querySelectorAll('.pages-strip')].every(n=>!['auto','scroll'].includes(getComputedStyle(n).overflowY))));
+  assert((await page.locator('#spreadPages canvas[width="1"]').count())>100);
   await page.locator('#spreadPages').focus();await page.keyboard.press('End');assert.equal(await page.locator('#spreadPages [data-page]').last().getAttribute('data-page'),await page.evaluate(()=>p.carousel.artboards[119].id));
   await page.evaluate(()=>{carouselUI.slide=119;carouselSlideCenter(119);carouselSetZoom(.35);});
   await page.waitForTimeout(100);await page.evaluate(()=>carouselWaitForPaint());
@@ -89,7 +91,7 @@ const {launch,artifact,waitForProjectReady,openLatestProject}=require('./browser
   await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});const a11y=await page.evaluate(async()=>{const r=await axe.run('#carouselSidebar');return r.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.html)}));});assert.deepEqual(a11y,[]);
   await page.evaluate(()=>studioSetTheme('dark'));await page.waitForTimeout(350);assert.deepEqual(await page.evaluate(async()=>(await axe.run('#carouselSidebar')).violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>({html:n.html,failure:n.failureSummary}))}))),[]);await page.evaluate(()=>studioSetTheme('light'));
   await page.screenshot({path:artifact('spread-layout-120-pages.png')});
-  await page.locator('[data-spread-action=edit-spread]').click();await page.locator('#spreadEditDialog').evaluate(async el=>{await Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished.catch(()=>{})));});assert.deepEqual(await page.evaluate(async()=>(await axe.run('#spreadEditDialog')).violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>({html:n.html,failure:n.failureSummary}))}))),[]);await page.locator('[data-bogen-cancel]').click();
+  await page.locator('[data-row-slides]').click();await page.locator('#spreadEditDialog').evaluate(async el=>{await Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished.catch(()=>{})));});assert.deepEqual(await page.evaluate(async()=>(await axe.run('#spreadEditDialog')).violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>({html:n.html,failure:n.failureSummary}))}))),[]);await page.locator('[data-bogen-cancel]').click();
   // Portable backup and migration/validation.
   await page.evaluate(()=>{validate(p);validateCarousel(p);});await page.evaluate(()=>autosave());await page.reload();await openLatestProject(page);assert.equal(await page.evaluate(()=>p.carousel.n),120);
   await page.evaluate(()=>{carouselSlideSelect(0);});

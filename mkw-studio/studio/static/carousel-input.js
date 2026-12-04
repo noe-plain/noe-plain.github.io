@@ -210,7 +210,8 @@ function carouselPointer(ev) {
   }
   if (tool === "gradient" && hit?.type === "gradient") {
     carouselSelect([hit.id]);
-    carouselGradientDrag(ev, hit);
+    if (["linear", "radial"].includes(studioPaintRead(hit).kind))
+      carouselGradientDrag(ev, hit);
     return;
   }
   if (["text", "image", "gradient", "angle"].includes(tool)) {

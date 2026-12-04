@@ -383,6 +383,7 @@
 .picker-gradient-kind {
   display: flex;
   gap: 6px;
+  flex-wrap: wrap;
   align-items: end;
 }
 .picker-gradient-kind button {
@@ -390,9 +391,17 @@
   min-width: 0;
   padding: 8px 12px;
 }
-.picker-gradient-kind label {
-  width: 76px;
-  margin-left: auto;
+.picker-gradient-geometry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.picker-gradient-geometry > label {
+  width: 90px;
+}
+.picker-gradient-geometry > label[hidden] {
+  display: none;
 }
 #paintGradientTrack {
   height: 65px;

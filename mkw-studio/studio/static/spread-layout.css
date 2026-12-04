@@ -39,13 +39,12 @@
   min-height: 44px;
 }
 .spread-pages {
-  position: relative;
-  height: 280px;
-  overflow: auto;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
-  overscroll-behavior: contain;
 }
 .spread-actions,
 .spread-fields {
@@ -238,12 +237,8 @@
 #spreadEditError {
   color: var(--md-sys-color-error);
 }
-.pages-tree-space {
-  pointer-events: none;
-}
 .pages-artboard {
-  position: absolute;
-  inset-inline: 4px;
+  min-width: 0;
   padding: 8px;
   border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: 16px;
@@ -269,10 +264,13 @@
 .pages-board-name {
   flex: 1;
   min-width: 0;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  overflow: hidden;
+  overflow-wrap: anywhere;
   font-size: 12px;
+}
+.pages-board-name span {
+  display: block;
+  font-size: 10px;
+  color: var(--md-sys-color-on-surface-variant);
 }
 .pages-board-count {
   font-size: 11px;
@@ -281,15 +279,13 @@
   display: flex;
   align-items: flex-end;
   gap: 0;
-  overflow: auto;
-  height: 116px;
-  padding: 12px 0 4px;
-  scrollbar-width: thin;
+  flex-wrap: wrap;
+  padding: 4px 0;
 }
 .pages-thumb {
   position: relative;
   flex: 0 0 72px;
-  min-height: 100px;
+  min-height: 88px;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -551,4 +547,59 @@
   background: var(--md-sys-color-surface);
   color: var(--md-sys-color-on-surface);
   font: inherit;
+}
+
+#carouselProperties .spread-active-row {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin-block: 8px 12px;
+  padding: 12px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 12px;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+.spread-active-row :is(h5, p) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.spread-active-row h5 {
+  font-size: 14px;
+}
+.spread-active-row p {
+  color: inherit;
+}
+#spreadAppend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.spread-row-actions summary {
+  display: list-item;
+  align-content: center;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.spread-row-actions div,
+.spread-scope-actions {
+  display: grid;
+  gap: 6px;
+}
+#carouselProperties .spread-active-row :focus-visible {
+  outline-color: var(--md-sys-color-on-secondary-container);
+}
+
+.pages-artboard-heading[aria-current="true"] .pages-board-name span {
+  color: var(--md-sys-color-primary);
+  font-weight: 700;
+}
+.spread-slide-actions summary {
+  align-content: center;
+  cursor: pointer;
+  min-height: 44px;
+}
+.carousel-row-format h5 {
+  margin: 0 0 6px;
 }

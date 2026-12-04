@@ -24,6 +24,29 @@ const assert = require("node:assert/strict"),
       [2, 1],
     );
     assert(!(await page.locator(".spread-compat").evaluate((el) => el.open)));
+    await page.locator("#spreadActiveRowName").filter({ hasText: "Reihe 2" }).waitFor();
+    const rowIds = await page.evaluate(() => p.carousel.pageStructure.artboardInfo.map((a) => a.id));
+    await page.locator("[data-row-preset]").selectOption("1080x1920");
+    await page.locator("[data-row-format=top]").fill("70");
+    await page.locator("#spreadActiveRowChoice").selectOption(rowIds[0]);
+    assert.equal(await page.locator("[data-row-format=w]").inputValue(), "600");
+    assert.equal(await page.evaluate(() => p.carousel.artboards.at(-1).w), 600);
+    await page.locator("#spreadActiveRowChoice").selectOption(rowIds[1]);
+    await page.locator("[data-row-format=w]").fill("800");
+    await page.locator("[data-row-reset]").click();
+    assert.equal(await page.locator("[data-row-format=w]").inputValue(), "600");
+    await page.locator("[data-row-preset]").selectOption("1080x1920");
+    await page.locator("[data-row-format=top]").fill("70");
+    await page.locator("[data-row-apply]").click();
+    assert.deepEqual(await page.evaluate(() => p.carousel.artboards.map((a) => [a.w, a.h])), [[600,750],[600,750],[1080,1920]]);
+    assert.equal(await page.evaluate(() => p.carousel.artboards.at(-1).top), 70);
+    await page.locator(".spread-row-actions summary").click();
+    await page.locator("[data-active-row-action=earlier]").click();
+    assert.deepEqual(await page.evaluate(() => p.carousel.pageStructure.artboardInfo.map((a) => a.id)), [...rowIds].reverse());
+    await page.evaluate(() => undo());
+    assert.deepEqual(await page.evaluate(() => p.carousel.pageStructure.artboardInfo.map((a) => a.id)), rowIds);
+    assert(await page.locator("#spreadPages").evaluate(el=>[el,...el.querySelectorAll(".pages-strip")].every(n=>!["auto","scroll"].includes(getComputedStyle(n).overflowY))));
+
     await page.evaluate(() => {
       carouselSlideSelect(0);
       carouselObject("shape", {
@@ -53,6 +76,7 @@ const assert = require("node:assert/strict"),
       ),
       2,
     );
+    await page.locator(".spread-slide-actions summary").click();
     await page.locator("[data-row-slide=right]").click();
     assert.equal(await page.evaluate(() => carouselUI.slide), 2);
     const state = () =>
@@ -64,6 +88,7 @@ const assert = require("node:assert/strict"),
         revision,
       }));
     const before = await state();
+    await page.locator(".spread-slide-actions summary").click();
     await page.locator("[data-row-slide=remove]").click();
     await page
       .locator("#studioFeedbackDialog")

@@ -10,11 +10,14 @@ function studioPaintKindName(v) {
     solid: "Farbe",
     linear: "Linearer Verlauf",
     radial: "Radialer Verlauf",
+    angular: "Winkelverlauf",
+    dots: "Punktverlauf",
+    grid: "Rasterverlauf",
     image: "Bildfüllung",
   }[v.kind];
   return (
     name +
-    (["linear", "radial"].includes(v.kind)
+    (studioIsGradient(v.kind)
       ? v.stops.some((s) => s.alpha < 1)
         ? " · Transparenz"
         : ""
@@ -288,7 +291,7 @@ function studioHSVToHex({ h, s, v }) {
 }
 function studioPickerColour() {
   const state = studioPicker;
-  return ["linear", "radial"].includes(state.value.kind)
+  return studioIsGradient(state.value.kind)
     ? state.value.stops[state.stop]
     : state.value;
 }
@@ -417,7 +420,7 @@ function studioPickerAction(action) {
 function studioPickerSetColour(hex) {
   const colour = studioPickerColour();
   colour.colour = hex;
-  if (["linear", "radial"].includes(studioPicker.value.kind)) {
+  if (studioIsGradient(studioPicker.value.kind)) {
     studioPicker.value.colour = studioPicker.value.stops[0].colour;
     studioPicker.value.alpha = studioPicker.value.stops[0].alpha;
   } else studioPicker.value.colour = hex;
@@ -460,6 +463,15 @@ function studioPickerObjectPaint(state, event) {
       enabled: value.enabled,
       stops: value.stops,
       angle: value.angle,
+      ...(studioCentredGradient(value.kind) && {
+        centre: {
+          x: studioPaintClamp(value.centre?.x ?? 0.5),
+          y: studioPaintClamp(value.centre?.y ?? 0.5),
+        },
+      }),
+      ...(studioTiledGradient(value.kind) && {
+        spacing: value.spacing ?? 0.25,
+      }),
     };
   };
   const paints = channels.map((channel) => [channel, style(source, channel)]);
@@ -804,7 +816,7 @@ function studioCreatePicker() {
  <div id="paintChannels" role="group" aria-label="Fläche oder Kontur"><button type="button" data-picker-channel="fill">Fläche</button><button type="button" data-picker-channel="stroke">Kontur</button></div><div class="picker-mode"><label>Füllung<select id="paintMode"><option value="solid">Farbe</option><option value="gradient">Verlauf</option><option value="image">Bild</option></select></label><button id="paintEnabled" class="icon-button" title="Ein- oder ausblenden" aria-label="Farbe ein- oder ausblenden">${studioIcon("visible")}</button></div>
  <div id="paintColourArea"><div class="picker-colour-space"><div id="paintHue" role="slider" tabindex="0" aria-label="Farbton" aria-valuemin="0" aria-valuemax="359" aria-orientation="vertical"><span></span></div><div id="paintSV" role="group" tabindex="0" aria-describedby="paintSVHelp" aria-label="Sättigung und Helligkeit"><span></span></div><div class="picker-opacity"><span aria-hidden="true">100</span><input id="paintAlphaSlider" type="range" min="0" max="100" step="1" aria-label="Deckkraft · oben 100 Prozent, unten 0 Prozent" aria-orientation="vertical"><span aria-hidden="true">0</span></div></div>
  <span id="paintSVHelp" class="visually-hidden">Links und rechts ändern die Sättigung, oben und unten die Helligkeit.</span><div class="picker-colour-values"><span id="paintPreview" class="paint-chip"></span><label>HEX<input id="paintHex" type="text" maxlength="7" pattern="#?[0-9a-fA-F]{6}" title="Bitte sechs Farbzeichen eingeben, zum Beispiel #3B7A71." spellcheck="false" aria-label="HEX-Farbwert"></label><label>Transparenz<span class="picker-unit"><input id="paintAlpha" type="number" min="0" max="100" aria-label="Transparenz"><span>%</span></span></label></div></div>
- <div id="paintGradientPanel"><div class="picker-gradient-kind" role="group" aria-label="Verlaufsform"><button data-gradient-kind="linear">Linear</button><button data-gradient-kind="radial">Radial</button><label>Winkel<span class="picker-unit"><input id="paintAngle" type="number" min="-360" max="360" aria-label="Verlaufswinkel"><span>°</span></span></label></div><div id="paintGradientTrack" role="group" aria-label="Verlaufsfarbwerte"><div id="paintGradientBar"></div><div id="paintGradientHandles"></div></div><div class="picker-stop-options"><label>Position<span class="picker-unit"><input id="paintStopPosition" type="number" min="0" max="100" step=".1" aria-label="Position des Farbwertes"><span>%</span></span></label><label>Mitte<span class="picker-unit"><input id="paintMidPosition" type="number" min="5" max="95" step="1" aria-label="Verlaufsmitte"><span>%</span></span></label><button id="paintDeleteStop" class="icon-button" title="Farbwert entfernen" aria-label="Farbwert entfernen">${studioIcon("trash")}</button></div></div>
+ <div id="paintGradientPanel"><div class="picker-gradient-kind" role="group" aria-label="Verlaufsform"><button type="button" data-gradient-kind="linear">Linear</button><button type="button" data-gradient-kind="radial">Radial</button><button type="button" data-gradient-kind="angular">Winkel</button><button type="button" data-gradient-kind="dots">Punkte</button><button type="button" data-gradient-kind="grid">Raster</button></div><div class="picker-gradient-geometry"><label>Winkel<span class="picker-unit"><input id="paintAngle" type="number" required min="-360" max="360" aria-label="Verlaufswinkel"><span>°</span></span></label><label>Zentrum X<span class="picker-unit"><input id="paintCentreX" type="number" required min="0" max="100" step=".01" aria-label="Verlaufszentrum X"><span>%</span></span></label><label>Zentrum Y<span class="picker-unit"><input id="paintCentreY" type="number" required min="0" max="100" step=".01" aria-label="Verlaufszentrum Y"><span>%</span></span></label><label>Abstand<span class="picker-unit"><input id="paintSpacing" type="number" required min="5" max="100" aria-label="Abstand der Wiederholung"><span>%</span></span></label></div><div id="paintGradientTrack" role="group" aria-label="Verlaufsfarbwerte"><div id="paintGradientBar"></div><div id="paintGradientHandles"></div></div><div class="picker-stop-options"><label>Position<span class="picker-unit"><input id="paintStopPosition" type="number" min="0" max="100" step=".1" aria-label="Position des Farbwertes"><span>%</span></span></label><label>Mitte<span class="picker-unit"><input id="paintMidPosition" type="number" min="5" max="95" step="1" aria-label="Verlaufsmitte"><span>%</span></span></label><button id="paintDeleteStop" class="icon-button" title="Farbwert entfernen" aria-label="Farbwert entfernen">${studioIcon("trash")}</button></div></div>
  <div id="paintImagePanel"><div id="paintImagePreview"></div><button id="paintPlaceImage" class="primary">Bild auswählen / ersetzen</button></div><p id="paintMessage" role="status"></p>`;
   const familyButton = document.createElement("button");
   familyButton.id = "paintFamilyText";
@@ -872,7 +884,7 @@ function studioCreatePicker() {
       value.kind = mode === "gradient" ? "linear" : mode;
       if (
         mode === "gradient" &&
-        !["linear", "radial"].includes(previous) &&
+        !studioIsGradient(previous) &&
         value.stops?.length
       ) {
         value.stops[0].colour = value.colour;
@@ -920,7 +932,7 @@ function studioCreatePicker() {
       if (!Number.isFinite(n) || n < 0 || n > 100) return;
       studioPickerBegin();
       studioPickerColour().alpha = 1 - n / 100;
-      if (["linear", "radial"].includes(studioPicker.value.kind))
+      if (studioIsGradient(studioPicker.value.kind))
         studioPicker.value.alpha = studioPicker.value.stops[0].alpha;
       studioPickerApply();
       studioRenderPicker(false);
@@ -930,6 +942,9 @@ function studioCreatePicker() {
     "paintAlpha",
     "paintAlphaSlider",
     "paintAngle",
+    "paintCentreX",
+    "paintCentreY",
+    "paintSpacing",
     "paintStopPosition",
     "paintMidPosition",
   ]) {
@@ -948,12 +963,32 @@ function studioCreatePicker() {
     studioPickerBegin();
     studioPicker.value.angle = n;
     const o = studioPicker.object;
-    if (o.type === "gradient") {
+    if (o.type === "gradient" && studioPicker.value.kind === "linear") {
+      delete studioPicker.value.centre;
       delete o.gradientStart;
       delete o.gradientEnd;
     }
     studioPickerApply();
   };
+  for (const [id, axis] of [
+    ["paintCentreX", "x"],
+    ["paintCentreY", "y"],
+    ["paintSpacing", null],
+  ]) {
+    $("#" + id).oninput = (event) => {
+      if (!MKWFields.validate(event.target, true)) return;
+      const ratio = event.target.valueAsNumber / 100;
+      if (!Number.isFinite(ratio) || ratio < (axis ? 0 : 0.05) || ratio > 1)
+        return;
+      studioPickerBegin();
+      const value = studioPicker.value;
+      if (axis) {
+        value.centre = { x: 0.5, y: 0.5, ...value.centre, [axis]: ratio };
+      } else value.spacing = ratio;
+      studioPickerApply();
+      studioRenderPicker(false);
+    };
+  }
   el.querySelectorAll("[data-gradient-kind]").forEach(
     (button) =>
       (button.onclick = () =>
@@ -1042,9 +1077,7 @@ function studioCreatePicker() {
                 359,
               );
       studioPickerColour().colour = studioHSVToHex(studioPicker.hsv);
-      studioPicker.value.colour = ["linear", "radial"].includes(
-        studioPicker.value.kind,
-      )
+      studioPicker.value.colour = studioIsGradient(studioPicker.value.kind)
         ? studioPicker.value.stops[0].colour
         : studioPickerColour().colour;
     });
@@ -1060,9 +1093,7 @@ function studioCreatePicker() {
       if (event.key === "ArrowUp") h.v = studioPaintClamp(h.v + d);
       if (event.key === "ArrowDown") h.v = studioPaintClamp(h.v - d);
       studioPickerColour().colour = studioHSVToHex(h);
-      studioPicker.value.colour = ["linear", "radial"].includes(
-        studioPicker.value.kind,
-      )
+      studioPicker.value.colour = studioIsGradient(studioPicker.value.kind)
         ? studioPicker.value.stops[0].colour
         : studioPickerColour().colour;
     });
@@ -1167,7 +1198,7 @@ function studioRenderPicker(refreshHandles = true) {
   const state = studioPicker;
   if (!state) return;
   const value = state.value,
-    gradient = ["linear", "radial"].includes(value.kind),
+    gradient = studioIsGradient(value.kind),
     colour = studioPickerColour(),
     vector =
       carouselIsVector(state.object) || state.object === carouselVectorColours;
@@ -1258,8 +1289,33 @@ function studioRenderPicker(refreshHandles = true) {
   );
   $("#paintAlphaSlider").value = transparency;
   $("#paintAlphaSlider").style.setProperty("--alpha-colour", colour.colour);
-  if (document.activeElement !== $("#paintAngle"))
-    $("#paintAngle").value = value.angle;
+  for (const [id, visible, number] of [
+    [
+      "paintAngle",
+      value.kind === "linear" || value.kind === "angular",
+      value.angle,
+    ],
+    [
+      "paintCentreX",
+      studioCentredGradient(value.kind),
+      (value.centre?.x ?? 0.5) * 100,
+    ],
+    [
+      "paintCentreY",
+      studioCentredGradient(value.kind),
+      (value.centre?.y ?? 0.5) * 100,
+    ],
+    [
+      "paintSpacing",
+      studioTiledGradient(value.kind),
+      (value.spacing ?? 0.25) * 100,
+    ],
+  ]) {
+    const input = $("#" + id);
+    input.closest("label").hidden = !visible;
+    if (visible && document.activeElement !== input)
+      input.value = Math.round(number * 100) / 100;
+  }
   MKWFields.notice(
     $("#paintMessage"),
     vector &&
@@ -1273,6 +1329,7 @@ function studioRenderPicker(refreshHandles = true) {
     elGradientKind();
     $("#paintGradientBar").style.background = studioPaintCSS({
       ...value,
+      kind: "linear",
       enabled: true,
     });
     const stop = value.stops[state.stop];
