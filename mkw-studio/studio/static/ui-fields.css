@@ -243,7 +243,7 @@
 .studio-floating-field:has(
     .studio-floating-control:is(:focus, [data-field-error="true"], :autofill),
     :is(input, textarea).studio-floating-control:not(:placeholder-shown),
-    select.studio-floating-control option:checked:not([value=""])
+    select.studio-floating-control
   )
   > .studio-floating-caption {
   top: 3px;
@@ -262,11 +262,6 @@
   opacity: 0.7;
 }
 .studio-floating-control:placeholder-shown:not(:focus)::placeholder {
-  color: transparent;
-}
-select.studio-floating-control:has(option[value=""]:checked):not(:focus):not(
-    [data-field-error="true"]
-  ) {
   color: transparent;
 }
 select.studio-floating-control option {

@@ -107,8 +107,23 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
       true,
       "date segments leave the label room",
     );
-    assert.equal((await caption(prefix + "select")).floated, false);
-    await field(prefix + "select").selectOption("test");
+    const select = field(prefix + "select");
+    assert.equal(await select.inputValue(), "");
+    const emptySelect = await caption(prefix + "select");
+    assert.equal(emptySelect.floated, true, "empty selects stay floated");
+    assert.equal(emptySelect.text, "Auswahl");
+    assert.equal(
+      await select.evaluate((el) => getComputedStyle(el).color),
+      await select.evaluate((el) => getComputedStyle(el.options[0]).color),
+      "a named empty option remains visible",
+    );
+    await select.focus();
+    assert.equal((await caption(prefix + "select")).floated, true);
+    await select.selectOption("test");
+    await select.blur();
+    assert.equal((await caption(prefix + "select")).floated, true);
+    await select.selectOption("");
+    await select.evaluate((el) => (el.disabled = true));
     assert.equal((await caption(prefix + "select")).floated, true);
     const num = field(prefix + '[type="number"]');
     assert.equal((await caption(prefix + '[type="number"]')).floated, true);
@@ -117,7 +132,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
     assert.equal(await num.evaluate((el) => el.validity.rangeOverflow), true);
     assert.equal((await caption(prefix + '[type="number"]')).floated, true);
     assert.equal((await caption(prefix + "[readonly]")).floated, true);
-    assert.equal((await caption(prefix + "[disabled]")).floated, false);
+    assert.equal((await caption(prefix + "input[disabled]")).floated, false);
     assert.equal(
       await field(
         prefix +
@@ -139,9 +154,9 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
     assert.equal(await draft.inputValue(), "Noch in Bearbeitung");
     await draft.blur();
     assert.equal((await caption("#floatingFocusedDraft")).text, "Entwurf");
-    const light = (await caption(prefix + "[disabled]")).color;
+    const light = (await caption(prefix + "input[disabled]")).color;
     await page.evaluate(() => studioSetTheme("dark"));
-    assert.notEqual((await caption(prefix + "[disabled]")).color, light);
+    assert.notEqual((await caption(prefix + "input[disabled]")).color, light);
     await page.screenshot({ path: artifact("floating-labels-dark.png") });
     assert.deepEqual(errors, []);
     console.log(
