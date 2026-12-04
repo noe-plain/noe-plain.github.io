@@ -65,52 +65,123 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
         }),
         ids,
       );
-    const open = async (id) => {
+    const suggestion = page.locator("#paintRowPalette");
+    const fromImage = suggestion.getByText("Passt zu deinem Sujet");
+    const neutral = suggestion.getByText("Neutrale Vorschläge");
+    const primary = suggestion.locator(".row-palette-primary");
+    const options = suggestion.locator("#paintRowAlternatives");
+    const accent = primary.getByRole("button", { name: "Empfohlen: Akzent verwenden" });
+    const open = async (id, expected = fromImage) => {
       await page.evaluate((id) => carouselSelect([id]), id);
       await page.locator("[data-paint-channel=fill]").first().click();
-      await page.locator("#paintRowPalette > summary").click();
-      await page.waitForFunction(
-        () =>
-          Array.from(
-            document.querySelectorAll(".row-palette-field input"),
-          ).every((f) => !f.disabled) && !$("#paintRowAnalyze").disabled,
-      );
+      await expected.waitFor({state: "visible"});
+      await accent.waitFor({state: "visible"});
     };
-    const status = page.locator("#paintRowPaletteStatus");
-    const values = () =>
-      page
-        .locator(".row-palette-field input")
-        .evaluateAll((nodes) => nodes.map((n) => n.value));
+    const values = () => primary.locator("button span").evaluateAll(
+      (nodes) => nodes.map((n) => n.style.backgroundColor),
+    );
+    const asHex = (rgb) => "#" + rgb.match(/\d+/g).map(
+      (n) => Number(n).toString(16).padStart(2, "0"),
+    ).join("");
     await open(ids[0]);
     const before = await colours();
-    assert.deepEqual(
-      new Set(await values()),
-      new Set(["#F01414", "#14F014", "#1414F0", "#E1E114", "#E114E1"]),
-    );
+    const first = await values();
+    assert.equal(new Set(first).size, 3);
+    assert.equal(await options.isVisible(), false);
+    assert.equal(await suggestion.locator("input").count(), 0);
+    assert.doesNotMatch(await suggestion.innerText(), /#[a-f0-9]{6}/i);
+    assert(await page.locator("#paintHex").isVisible());
+    const height = await suggestion.boundingBox();
+    assert(height.height <= 78, "default suggestion card stays compact");
+    const picker = page.locator("#studioPaintPicker");
+    assert(await picker.evaluate((node) => node.scrollHeight <= node.clientHeight + 1),
+      "solid picker does not require scrolling at the desktop test size");
+    await picker.screenshot({path: require("./browser.cjs").artifact("mkw-compact-colours.png")});
     assert.deepEqual(await colours(), before);
-    const first = page.getByRole("textbox", { name: "Vorschlag 1 als HEX" });
-    const apply = page.getByRole("button", { name: "Farbe 1 übernehmen" });
-    await first.fill("wrong");
-    assert(await apply.isDisabled());
-    await first.fill("#DDAA99");
-    assert.deepEqual(await colours(), before);
-    await apply.click();
+    const more = suggestion.getByRole("button", { name: "Weitere" });
+    await more.click();
+    assert.equal(await options.getByRole("button").count(), 6);
+    await suggestion.getByRole("button", { name: "Weniger" }).click();
+    await accent.focus();
+    await page.keyboard.press("Enter");
     const after = await colours();
-    assert.deepEqual(after.values, ["#ddaa99", "#335577", "#335577"]);
+    assert.deepEqual(after.values, [asHex(first[2]), "#335577", "#335577"]);
     assert.equal(after.undo, before.undo + 1);
-    assert.match(await status.textContent(), /Farbe übernommen/);
+    assert.match(await suggestion.locator("[role=status]").textContent(), /Akzent übernommen/);
+    await accent.click();
+    assert.deepEqual(await colours(), after, "applying the current colour is a no-op");
     await page.locator("#paintClose").click();
     await open(ids[1]);
-    assert.deepEqual(await values(), ["#2AB7BE", "", "", "", ""]);
+    const one = await values();
+    assert.notDeepEqual(one, first);
+    assert.deepEqual(await colours(), after);
+    // A replacement image can race a click while the previous recommendation
+    // is still visible. The stale swatch must not affect the active object.
+    await page.evaluate(() => {
+      const source = p.images.find((asset) => asset.id === p.campaign.rows[1].imageId);
+      const canvas = makeCanvas(80, 80);
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#da9b40";
+      ctx.fillRect(0, 0, 80, 80);
+      source.data = canvas.toDataURL();
+      document.querySelector(".row-palette-primary button:last-child").click();
+    });
+    assert.deepEqual(await colours(), after);
+    await page.waitForFunction(
+      (previous) => {
+        const swatch = document.querySelector(".row-palette-primary button:last-child span");
+        return swatch && swatch.style.backgroundColor !== previous;
+      }, one[2],
+    );
+    await page.locator("#paintClose").click();
+    await open(ids[2], neutral);
+    assert.notDeepEqual(await values(), one);
     assert.deepEqual(await colours(), after);
     await page.locator("#paintClose").click();
-    await open(ids[2]);
-    assert.deepEqual(await values(), ["", "", "", "", ""]);
-    assert.match(await status.textContent(), /Keine geeigneten/);
-    assert.deepEqual(await colours(), after);
+
+    await page.reload();
+    await page.locator("#startDesigner").click();
+    await page.locator("#setupName").fill("Farben im Designer");
+    await page.locator("#createProject").click();
+    await waitForProjectReady(page);
+    const designer = await page.evaluate(() => {
+      const frame = p.carousel.artboards?.[0] || { x: 0, y: 0 };
+      const object = carouselObject("shape", {
+        x: frame.x + 80, y: frame.y + 100, w: 155, h: 90,
+        fill: "#335577", stroke: "#111111", strokeWidth: 4,
+      });
+      carouselSelect([object.id]);
+      return object.id;
+    });
+    const paints = () => page.evaluate((id) => {
+      const object = p.carousel.objects.find((o) => o.id === id);
+      return {
+        fill: studioPaintRead(object, "fill"),
+        stroke: studioPaintRead(object, "stroke"),
+        undo: history.length,
+      };
+    }, designer);
+    await open(designer, neutral);
+    const plain = await paints();
+    await page.locator('[data-picker-channel="stroke"]').click();
+    await accent.click();
+    const stroke = await paints();
+    assert.deepEqual(stroke.fill, plain.fill);
+    assert.notEqual(stroke.stroke.colour, plain.stroke.colour);
+    assert.equal(stroke.undo, plain.undo + 1);
+    await page.locator('[data-picker-channel="fill"]').click();
+    await page.locator("#paintMode").selectOption("gradient");
+    await page.locator('[data-picker-stop="1"]').click();
+    const gradient = await paints();
+    await accent.click();
+    const applied = await paints();
+    assert.deepEqual(applied.stroke, gradient.stroke);
+    assert.deepEqual(applied.fill.stops[0], gradient.fill.stops[0]);
+    assert.notEqual(applied.fill.stops[1].colour, gradient.fill.stops[1].colour);
+    assert.equal(applied.undo, gradient.undo + 1);
     assert.deepEqual(errors, []);
     console.log(
-      "PASS five editable fields, transparent and large sources, active row isolation, invalid HEX, no automatic styling and explicit one-step apply",
+      "PASS automatic palettes, optional alternatives, no codes, FD row isolation, neutral Designer fallback, fill/stroke/gradient targeting and keyboard single-step undo",
     );
   } finally {
     await browser.close();

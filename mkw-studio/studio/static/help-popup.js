@@ -1,5 +1,5 @@
 "use strict";
-const studioHelpURL = "hilfe/?v=746358302063";
+const studioHelpURL = "hilfe/?v=6b2cf63f081c";
 let studioHelpPopup = null;
 function studioOpenHelp(trigger) {
   if (!studioHelpPopup) {

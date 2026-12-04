@@ -46,3 +46,27 @@ test("row palette keeps a deterministic maximum of five real groups", () => {
   ]);
   assert.deepEqual(analyse([]), []);
 });
+
+test("suggestions produce distinct styles and readable foreground roles", () => {
+  const { suggest } = require("../static/row-palette-model.js");
+  const { contrast } = require("../static/ui-colour-model.js");
+  for (const colours of [
+    [],
+    ["#eeeeee"],
+    ["#030303"],
+    ["#2ab7be"],
+    ["#3d0618", "#ecba26", "#fefefe"],
+    ["#f01414", "#14f014", "#1414f0", "#e1e114", "#e114e1"],
+  ]) {
+    const sets = suggest(colours);
+    assert.deepEqual(sets, suggest(colours));
+    assert(sets.length >= 2 && sets.length <= 3);
+    for (const { background, text, accent } of sets) {
+      assert(contrast(background, text) >= 4.5);
+      assert(contrast(background, accent) >= 3);
+      assert.equal(new Set([background, text, accent]).size, 3);
+    }
+    assert(contrast(sets[0].background, sets[1].background) >= 4.5);
+  }
+  assert.notDeepEqual(suggest(["#2ab7be"]), suggest([]));
+});

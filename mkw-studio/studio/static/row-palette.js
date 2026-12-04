@@ -4,12 +4,26 @@ const MKWRowPaletteUI = (() => {
   const maxSources = 20,
     sampleEdge = 96;
   function context() {
+    if (!p.carousel) return null;
     const row = carouselRow();
-    if (!row) return null;
-    const sourceRow = MKWCampaignDocument.rowFor(row.page.id);
+    const slide = row
+      ? null
+      : (carouselUI.slide ??
+        MKWCarouselPolicy.frames(p.carousel).findIndex(
+          (_, index) =>
+            studioPicker?.object &&
+            carouselImageOnSlide(studioPicker.object, index),
+        ));
+    const activeSlide = Math.max(0, slide ?? 0);
+    const sourceRow = row && MKWCampaignDocument.rowFor(row.page.id);
     const ids = new Set(sourceRow ? [sourceRow.imageId] : []);
-    for (const object of carouselRowObjects()) {
-      if (carouselObjectVisible(object) && carouselHasImage(object))
+    const candidates = row ? carouselRowObjects() : p.carousel.objects;
+    for (const object of candidates) {
+      if (
+        carouselObjectVisible(object) &&
+        carouselHasImage(object) &&
+        (row || carouselImageOnSlide(object, activeSlide))
+      )
         ids.add(object.imageId);
     }
     ids.delete(undefined);
@@ -17,7 +31,8 @@ const MKWRowPaletteUI = (() => {
     const sources = [
       ...new Set([...ids].map((id) => assets.get(id)?.data).filter(Boolean)),
     ];
-    return { project: p, signature: JSON.stringify(row.ids), sources };
+    const signature = row ? JSON.stringify(row.ids) : "slide:" + activeSlide;
+    return { project: p, signature, sources };
   }
 
   function matches(a, b) {
@@ -43,95 +58,113 @@ const MKWRowPaletteUI = (() => {
   }
 
   function bind(picker) {
-    const box = document.createElement("details");
+    const box = document.createElement("section");
     box.id = "paintRowPalette";
-    box.innerHTML = `<summary>Farben aus der Bildreihe</summary>
-      <button id="paintRowAnalyze" type="button">Bildreihe analysieren</button>
-      <p id="paintRowPaletteStatus" role="status"></p>
-      <div class="row-palette-fields"></div>`;
-    const list = box.querySelector(".row-palette-fields"),
-      analyseButton = box.querySelector("#paintRowAnalyze"),
-      message = box.querySelector("#paintRowPaletteStatus"),
-      fields = [];
+    box.setAttribute("aria-labelledby", "paintRowPaletteLabel");
+    box.innerHTML = `<div class="row-palette-header">
+        <strong id="paintRowPaletteLabel">Passt zu deinem Sujet</strong>
+        <button type="button" aria-controls="paintRowAlternatives"
+          aria-expanded="false" hidden>Weitere</button>
+      </div>
+      <div class="row-palette-primary"></div>
+      <div id="paintRowAlternatives" hidden></div>
+      <span class="row-palette-notice" role="status"></span>`;
+    const primary = box.querySelector(".row-palette-primary"),
+      alternate = box.querySelector("#paintRowAlternatives"),
+      button = box.querySelector("button"),
+      status = box.querySelector("[role=status]"),
+      // Keep only compact recommendations for a few recent rows, not bitmaps.
+      cache = [];
     let session = null;
-    const notice = (value) => {
-      MKWFields.notice(message, value);
-      studioPositionPicker();
-    };
-    function hex(raw) {
-      const value = raw.trim().replace(/^#/, "");
-      return /^[a-f0-9]{6}$/i.test(value) ? "#" + value.toLowerCase() : "";
-    }
-    function refresh(field) {
-      const colour = hex(field.input.value);
-      field.swatch.style.backgroundColor = colour;
-      field.use.disabled = !colour || !session?.context || !!session.loading;
-      field.input.setAttribute(
-        "aria-invalid",
-        String(!!field.input.value && !colour),
-      );
-    }
     function reset() {
       session = null;
-      analyseButton.disabled = false;
-      for (const field of fields) {
-        field.input.value = "";
-        field.input.disabled = true;
-        refresh(field);
-      }
-      notice("");
+      primary.replaceChildren();
+      alternate.replaceChildren();
+      alternate.hidden = button.hidden = true;
+      button.setAttribute("aria-expanded", "false");
+      box.removeAttribute("aria-busy");
+      status.textContent = "";
+      button.textContent = "Weitere";
     }
-    for (let number = 1; number <= MKWRowPalette.maxColours; number++) {
-      const line = document.createElement("div");
-      line.className = "row-palette-field";
-      line.innerHTML = `<span class="paint-chip" aria-hidden="true"></span>
-        <label>Farbe ${number}<input maxlength="7" type="text" spellcheck="false" placeholder="#RRGGBB" aria-label="Vorschlag ${number} als HEX"></label>
-        <button type="button" aria-label="Farbe ${number} übernehmen">Übernehmen</button>`;
-      const field = {
-        input: line.querySelector("input"),
-        swatch: line.querySelector("span"),
-        use: line.querySelector("button"),
-      };
-      field.input.oninput = () => refresh(field);
-      field.use.onclick = () => {
-        const colour = hex(field.input.value);
-        if (!colour || !session || !currentTarget(session.state)) return;
-        if (!matches(session.context, context())) {
-          reset();
-          notice("Die Bildreihe hat sich geändert. Bitte erneut analysieren.");
+    function chip(set, role, label, work) {
+      const element = document.createElement("button");
+      element.type = "button";
+      element.className = "row-palette-swatch";
+      element.title = label + " verwenden";
+      element.setAttribute(
+        "aria-label",
+        set.name + ": " + label + " verwenden",
+      );
+      const face = document.createElement("span");
+      face.style.backgroundColor = set[role];
+      face.setAttribute("aria-hidden", "true");
+      element.append(face);
+      element.onclick = () => {
+        if (!alive(work)) {
+          sync();
           return;
         }
-        studioPicker.sampling?.abort();
-        studioPickerUseColour(colour);
-        notice("Farbe übernommen.");
+        work.state.sampling?.abort();
+        studioPickerUseColour(set[role]);
+        status.textContent = label + " übernommen.";
       };
-      fields.push(field);
-      list.append(line);
+      return element;
     }
-    async function analyse() {
-      const state = studioPicker;
-      if (!state || state.sampling || !currentTarget(state)) return;
-      reset();
-      const scope = context();
-      const work = { state, context: scope, loading: true };
-      session = work;
-      if (!scope) {
-        notice("Wähle zuerst eine Bildreihe aus.");
-        return;
-      }
-      analyseButton.disabled = true;
-      notice("Bildreihe wird lokal analysiert …");
-      const alive = () =>
-        session === work && currentTarget(state) && matches(scope, context());
+    function tile(set, label, work) {
+      const row = document.createElement("div");
+      row.className = "row-palette-choice";
+      const preview = document.createElement("span");
+      preview.className = "row-palette-preview";
+      preview.textContent = "Dein Sujet";
+      preview.setAttribute("aria-hidden", "true");
+      preview.style.setProperty("--suggestion-bg", set.background);
+      preview.style.setProperty("--suggestion-text", set.text);
+      preview.style.setProperty("--suggestion-accent", set.accent);
+      const swatches = document.createElement("div");
+      swatches.className = "row-palette-swatches";
+      swatches.setAttribute("role", "group");
+      swatches.setAttribute("aria-label", label);
+      for (const [role, name] of [
+        ["background", "Hintergrund"],
+        ["text", "Text"],
+        ["accent", "Akzent"],
+      ])
+        swatches.append(chip(set, role, name, work));
+      row.append(preview, swatches);
+      return row;
+    }
+    function show(work, sets, hasPhoto) {
+      if (!alive(work)) return;
+      box.removeAttribute("aria-busy");
+      work.done = true;
+      const label = hasPhoto ? "Empfohlen" : "Neutrale Vorschläge";
+      box.querySelector("strong").textContent = hasPhoto
+        ? "Passt zu deinem Sujet"
+        : "Neutrale Vorschläge";
+      primary.replaceChildren(tile(sets[0], label, work));
+      alternate.replaceChildren(
+        ...sets.slice(1).map((set) => tile(set, set.name, work)),
+      );
+      button.hidden = sets.length < 2;
+      studioPositionPicker();
+    }
+    function alive(work) {
+      return (
+        session === work &&
+        currentTarget(work.state) &&
+        matches(work.scope, context())
+      );
+    }
+    async function analyse(work) {
       const canvas = document.createElement("canvas"),
         pixels = [];
-      let unreadable = 0;
+      let hasFailure = false;
       try {
-        for (const source of scope.sources.slice(0, maxSources)) {
-          if (!alive()) return;
+        for (const source of work.scope.sources.slice(0, maxSources)) {
+          if (!alive(work)) return;
           try {
-            const bitmap = await previewImage(source, scope.project);
-            if (!alive()) return;
+            const bitmap = await previewImage(source, work.scope.project);
+            if (!alive(work)) return;
             const scale = Math.min(
               1,
               sampleEdge / Math.max(bitmap.width, bitmap.height),
@@ -147,55 +180,63 @@ const MKWRowPaletteUI = (() => {
               ctx.getImageData(0, 0, canvas.width, canvas.height).data,
             );
           } catch {
-            unreadable++;
+            hasFailure = true;
           }
         }
-        if (!alive()) return;
+        if (!alive(work)) return;
         const colours = MKWRowPalette.analyse(pixels);
-        work.loading = false;
-        fields.forEach((field, i) => {
-          field.input.value = colours[i]?.toUpperCase() || "";
-          field.input.disabled = false;
-          refresh(field);
-        });
-        const details = [];
-        if (!scope.sources.length)
-          details.push("Keine Bilder in dieser Reihe.");
-        else if (!colours.length)
-          details.push("Keine geeigneten Bildfarben gefunden.");
-        else if (colours.length < fields.length)
-          details.push("Weniger als fünf unterschiedliche Farben gefunden.");
-        if (unreadable)
-          details.push("Einzelne Bilder konnten nicht gelesen werden.");
-        if (scope.sources.length > maxSources)
-          details.push(
-            "Die ersten 20 verschiedenen Bilder wurden ausgewertet.",
-          );
-        if (colours.length < fields.length)
-          details.push("Leere Felder kannst du selbst ausfüllen.");
-        notice(
-          details.join(" ") || "Vorschläge bearbeiten oder einzeln übernehmen.",
-        );
+        const entry = {
+          scope: work.scope,
+          sets: MKWRowPalette.suggest(colours),
+          hasPhoto: colours.length > 0,
+        };
+        if (!hasFailure) {
+          cache.unshift(entry);
+          if (cache.length > 4) cache.pop();
+        }
+        show(work, entry.sets, entry.hasPhoto);
       } finally {
         canvas.width = canvas.height = 1;
-        if (session === work) {
-          analyseButton.disabled = false;
-          if (work.loading && studioPicker === state) {
-            reset();
-            notice(
-              "Die Bildreihe hat sich geändert. Bitte erneut analysieren.",
-            );
-          }
-        }
+        if (session === work && !work.done) sync();
       }
     }
-    analyseButton.onclick = analyse;
-    box.addEventListener("toggle", () => {
-      if (box.open && !session && studioPicker) void analyse();
-      else studioPositionPicker();
-    });
+    function sync() {
+      const state = studioPicker;
+      if (box.hidden || !state || !currentTarget(state)) {
+        if (session) reset();
+        return;
+      }
+      const scope = context();
+      if (!scope) {
+        box.hidden = true;
+        reset();
+        return;
+      }
+      if (session?.state === state && matches(session.scope, scope)) return;
+      reset();
+      if (cache.length && cache[0].scope.project !== scope.project)
+        cache.length = 0;
+      const work = { state, scope, done: false };
+      session = work;
+      const cached = cache.find((entry) => matches(entry.scope, scope));
+      if (cached) show(work, cached.sets, cached.hasPhoto);
+      else if (!scope.sources.length)
+        show(work, MKWRowPalette.suggest([]), false);
+      else {
+        box.querySelector("strong").textContent = "Farbvorschläge";
+        box.setAttribute("aria-busy", "true");
+        primary.textContent = "Farben werden geladen …";
+        void analyse(work);
+      }
+    }
+    button.onclick = () => {
+      alternate.hidden = !alternate.hidden;
+      button.setAttribute("aria-expanded", String(!alternate.hidden));
+      button.textContent = alternate.hidden ? "Weitere" : "Weniger";
+      studioPositionPicker();
+    };
     picker.querySelector("#paintColourArea").append(box);
-    return { reset, box };
+    return { reset, sync, box };
   }
   return { bind };
 })();

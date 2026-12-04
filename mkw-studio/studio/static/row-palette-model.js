@@ -50,7 +50,83 @@
     );
   }
 
-  const api = { analyse, maxColours };
+  const colourTools = () =>
+    typeof module === "object" && module.exports
+      ? require("./ui-colour-model.js")
+      : root.MKWUIColor;
+  const channels = (hex) =>
+    [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16));
+  const mix = (a, b, portion) => {
+    const other = channels(b);
+    return (
+      "#" +
+      channels(a)
+        .map((value, i) =>
+          Math.round(value * (1 - portion) + other[i] * portion)
+            .toString(16)
+            .padStart(2, "0"),
+        )
+        .join("")
+    );
+  };
+  const chroma = (hex) => {
+    const rgb = channels(hex);
+    return Math.max(...rgb) - Math.min(...rgb);
+  };
+  const distance = (a, b) => {
+    const other = channels(b);
+    return Math.hypot(...channels(a).map((value, i) => value - other[i]));
+  };
+
+  function readable(background, colour, minimum) {
+    const { contrast } = colourTools();
+    if (contrast(background, colour) >= minimum) return colour;
+    const end =
+      contrast(background, "#ffffff") > contrast(background, "#000000")
+        ? "#ffffff"
+        : "#000000";
+    for (let step = 1; step < 10; step++) {
+      const candidate = mix(colour, end, step / 10);
+      if (contrast(background, candidate) >= minimum) return candidate;
+    }
+    return end;
+  }
+  function suggest(samples) {
+    const { valid } = colourTools();
+    const colours = samples.filter(valid).slice(0, maxColours);
+    const dominant = colours[0] || "#8f897a";
+    // Prefer the first reasonably colourful recurring hue, not a white or grey background.
+    const lead = colours.find((hex) => chroma(hex) >= 24) || dominant;
+    const second = colours.find(
+      (hex) => chroma(hex) >= 32 && distance(hex, lead) >= 109,
+    );
+    const highlight = second || (chroma(lead) >= 24 ? lead : "#496860");
+    const paper = mix("#fcfaf6", dominant, 0.13);
+    const ink = mix("#15212a", lead, 0.38);
+    const night = mix("#121923", lead, 0.24);
+    const style = (name, background, text, accent) => ({
+      name,
+      background,
+      text: readable(background, text, 4.5),
+      accent: readable(background, accent, 3),
+    });
+    const sets = [
+      style("Empfohlen", paper, ink, mix(highlight, "#101920", 0.22)),
+      style("Dunkel", night, "#f9f6ef", mix(highlight, "#fff3cf", 0.36)),
+    ];
+    if (second)
+      sets.push(
+        style(
+          "Ausdrucksstark",
+          mix("#fff3de", second, 0.37),
+          mix("#0c1822", second, 0.25),
+          mix(lead, "#0d1822", 0.25),
+        ),
+      );
+    return sets;
+  }
+
+  const api = { analyse, suggest, maxColours };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.MKWRowPalette = api;
 })(globalThis);

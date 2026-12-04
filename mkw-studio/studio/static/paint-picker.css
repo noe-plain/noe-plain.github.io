@@ -802,45 +802,91 @@
 }
 
 #paintRowPalette {
-  margin-block-start: 10px;
+  margin-block-start: 8px;
+  padding: 4px 8px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 12px;
+  background: var(--md-sys-color-surface-container-low);
 }
-#paintRowPalette > summary {
-  padding-block: 8px;
-  cursor: pointer;
-  font-weight: 600;
+.row-palette-header,
+.row-palette-choice,
+.row-palette-swatches {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
-#paintRowPalette > button {
-  min-height: var(--studio-control-height);
-  padding-inline: 8px;
+.row-palette-header,
+.row-palette-choice {
+  justify-content: space-between;
 }
-#paintRowPaletteStatus {
-  margin: 6px 0;
+.row-palette-header {
+  min-height: 32px;
+  font-size: 12px;
+}
+.row-palette-header button:not([hidden]) {
+  border: 0;
+  background: transparent;
+  color: var(--md-sys-color-primary);
+  min-height: 32px;
+  padding: 2px 4px;
+  white-space: nowrap;
+  box-shadow: none;
+}
+.row-palette-primary {
+  min-height: 32px;
   color: var(--picker-muted);
   font-size: 12px;
 }
-.row-palette-fields {
+.row-palette-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--suggestion-text);
+  background: var(--suggestion-bg);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 5px;
+  padding: 3px 6px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.row-palette-preview::before {
+  content: "";
+  background: var(--suggestion-accent);
+  width: 4px;
+  height: 12px;
+  border-radius: 2px;
+}
+#paintRowPalette .row-palette-swatch {
   display: grid;
-  gap: 6px;
+  place-items: center;
+  width: 32px;
+  min-height: 32px;
+  padding: 3px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
 }
-.row-palette-field {
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 6px;
-}
-.row-palette-field > .paint-chip {
-  width: 24px;
-  height: 24px;
-  margin-bottom: 8px;
-}
-.row-palette-field input {
+.row-palette-swatch span {
   width: 100%;
-  min-width: 0;
+  height: 24px;
   box-sizing: border-box;
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: 6px;
 }
-.row-palette-field > button {
-  min-height: var(--studio-control-height);
-  padding-inline: 7px;
+#paintRowPalette .row-palette-swatch:hover {
+  background: var(--md-sys-color-surface-container-high);
+}
+#paintRowPalette button:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 1px;
+}
+.row-palette-notice {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .picker-samplers button:not([hidden]) {

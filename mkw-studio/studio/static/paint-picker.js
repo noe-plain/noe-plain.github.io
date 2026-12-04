@@ -370,7 +370,6 @@ function studioClosePicker(focus = true) {
   studioPicker = null;
   const palette = $("#paintRowPalette");
   if (palette) {
-    palette.open = false;
     palette._resetPalette();
   }
   const el = $("#studioPaintPicker");
@@ -852,6 +851,7 @@ function studioCreatePicker() {
   el.querySelector("#paintColourArea").append(samplers);
   const rowPalette = MKWRowPaletteUI.bind(el);
   rowPalette.box._resetPalette = rowPalette.reset;
+  rowPalette.box._syncPalette = rowPalette.sync;
   document.body.append(el);
   el.addEventListener("mkw-field-feedback", studioPositionPicker);
   $("#paintClose").onclick = () => studioClosePicker();
@@ -1207,8 +1207,9 @@ function studioRenderPicker(refreshHandles = true) {
     value.enabled ? "visible" : "hidden",
   );
   $("#paintColourArea").hidden = false;
-  $("#paintRowPalette").hidden =
-    value.kind === "image" || !!state.owner || !p.carousel;
+  const palette = $("#paintRowPalette");
+  palette.hidden = value.kind === "image" || !!state.owner || !p.carousel;
+  if (refreshHandles) palette._syncPalette();
   $("#paintScreenSample").hidden =
     value.kind === "image" || typeof window.EyeDropper !== "function";
   $("#paintArtworkSample").hidden =
