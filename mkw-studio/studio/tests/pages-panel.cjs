@@ -3,6 +3,30 @@ const assert=require('node:assert/strict');const {launch,artifact,waitForProject
  const page=await browser.newPage({viewport:{width:1500,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.stack));await page.goto(process.env.STUDIO_URL);await page.locator('#startDesigner').click();await page.locator('#setupName').fill('Seiten und Artboards');await page.locator('#cn').fill('3');await page.locator('#createProject').click();await waitForProjectReady(page);
  await page.evaluate(()=>{carouselObject('gradient',{x:0,y:0,w:1080,h:1350,color:'#ff9933',endColor:'#dd2233',opacity:1});carouselSlideSelect(0);});await page.locator('#spreadEnable').click();await page.locator('.spread-compat summary').first().click();await page.locator('.spread-modes label').first().click();
  await page.locator('#spreadPages[role=tree]').waitFor();assert.equal(await page.locator('.pages-artboard').count(),3);
+ for (const viewport of [{width:1500,height:1000},{width:820,height:560}]) {
+  await page.setViewportSize(viewport);
+  const tree=page.locator('#spreadPages'), target=page.locator('.pages-thumb').last(), menu=page.locator('#spreadContextMenu');
+  await target.click({button:'right'});
+  await menu.waitFor({state:'visible'});
+  const pointerActions=await menu.getByRole('menuitem').allTextContents();
+  assert(pointerActions.includes('Slide duplizieren'));
+  await page.keyboard.press('Escape');
+  await tree.focus();
+  await page.keyboard.press('End');
+  const id=await target.getAttribute('id');
+  assert.equal(await tree.getAttribute('aria-activedescendant'),id);
+  await page.keyboard.press(viewport.width===820?'ContextMenu':'Shift+F10');
+  await menu.waitFor({state:'visible'});
+  assert.deepEqual(await menu.getByRole('menuitem').allTextContents(),pointerActions);
+  assert(await menu.locator('[role=menuitem]').first().evaluate(el=>el===document.activeElement));
+  await page.keyboard.press('Escape');
+  assert(await tree.evaluate(el=>el===document.activeElement));
+  assert.equal(await tree.getAttribute('aria-activedescendant'),id);
+  const prev=await page.locator('#spreadError').innerText();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#spreadError').innerText(),prev,'Do not announce cancelled move if no move was started');
+ }
+ await page.setViewportSize({width:1500,height:1000});
  const vertical=await page.evaluate(()=>p.carousel.artboards.map(a=>[a.x,a.y]));assert.deepEqual(vertical.map(a=>a[0]),[0,0,0]);assert(vertical[1][1]>vertical[0][1]);
  await page.waitForFunction(()=>MKWPagePreviewCache.stats().entries>=2&&MKWPagePreviewCache.stats().pending===0);const cached=await page.evaluate(()=>MKWPagePreviewCache.stats().entries);
  await page.locator('.pages-artboard-heading').first().click();await page.locator('.spread-row-actions summary').click();await page.locator('[data-active-row-action=rename]').click();await page.locator('#artboardNameInput').fill('Sommerreihe');await page.locator('[data-board-apply]').click();assert.equal(await page.evaluate(()=>p.carousel.pageStructure.artboardInfo[0].name),'Sommerreihe');

@@ -25,7 +25,7 @@ const MKWUIMenu = (() => {
         focus(menu, event.key === "ArrowUp" ? -1 : 0);
     });
   }
-  function open(menu, button) {
+  function open(menu, button, returnFocus = button) {
     trigger(button);
     button.setAttribute("aria-controls", menu.id);
     for (const item of items(menu)) {
@@ -73,8 +73,8 @@ const MKWUIMenu = (() => {
         if (event.key === "Escape") event.preventDefault();
         event.stopPropagation();
         menu.hidePopover();
-        if (button.isConnected && button.getClientRects().length)
-          button.focus();
+        if (returnFocus.isConnected && returnFocus.getClientRects().length)
+          returnFocus.focus({ preventScroll: returnFocus !== button });
       } else if (event.key.length === 1 && event.key.trim()) {
         event.preventDefault();
         event.stopPropagation();

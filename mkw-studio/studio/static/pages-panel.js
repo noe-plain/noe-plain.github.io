@@ -133,6 +133,14 @@
         );
       else run();
     }
+    function openPageActions(event, node, keyboard = false) {
+      if (!node.isConnected) return;
+      const id = node.dataset.page;
+      if (!selected.has(id)) api.choose(id, keyboard ? {} : event);
+      focused = id;
+      state();
+      api.pageMenu(event, id, node, false, keyboard ? box : undefined);
+    }
     function selectPage(id, e) {
       api.choose(id, e);
       focused = id;
@@ -249,13 +257,7 @@
         };
         node.ondblclick = () => api.renamePage(id);
         node.oncontextmenu = (e) =>
-          contextAction(e, () => {
-            if (!node.isConnected) return;
-            if (!selected.has(id)) api.choose(id, e);
-            focused = id;
-            state();
-            api.pageMenu(e, id, node);
-          });
+          contextAction(e, () => openPageActions(e, node));
         node.ondragstart = (e) => {
           if (!selected.has(id)) api.choose(id, e);
           drag = {
@@ -360,6 +362,18 @@
         ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() !== "a")
       )
         return;
+      if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) {
+        const node = box.querySelector(
+          `[data-page="${CSS.escape(focused || "")}"]`,
+        );
+        if (!node) return;
+        e.preventDefault();
+        e.stopPropagation();
+        ensure(focused);
+        openPageActions(e, node, true);
+        return;
+      }
+      if (e.key === "Escape" && !moving) return;
       const keys = [
         "ArrowUp",
         "ArrowDown",
