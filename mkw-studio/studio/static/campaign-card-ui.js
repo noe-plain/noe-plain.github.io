@@ -35,15 +35,20 @@ const MKWCampaignCardUI = (() => {
   function bind(card, onToggle) {
     const details = card.querySelector("details"),
       panel = card.querySelector(".campaign-card-popover"),
-      summary = details.querySelector("summary");
-    let clean = null;
+      summary = details.querySelector("summary"),
+      closeButton = panel.querySelector("[data-card-close]");
+    let clean = null,
+      openingFromTrigger = false;
     const close = () => {
       onToggle(false);
       details.open = false;
       if (panel.matches(":popover-open")) panel.hidePopover();
     };
-    summary.addEventListener("click", () => onToggle(!details.open));
-    panel.querySelector("[data-card-close]").onclick = () => {
+    summary.addEventListener("click", () => {
+      openingFromTrigger = !details.open;
+      onToggle(openingFromTrigger);
+    });
+    closeButton.onclick = () => {
       close();
       summary.focus({ preventScroll: true });
     };
@@ -88,6 +93,11 @@ const MKWCampaignCardUI = (() => {
         };
       panel.showPopover();
       position();
+      if (openingFromTrigger) {
+        openingFromTrigger = false;
+        panel.scrollTop = 0;
+        closeButton.focus({ preventScroll: true });
+      }
       const observer = new ResizeObserver(resize);
       observer.observe(viewport);
       window.addEventListener("resize", resize);

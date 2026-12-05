@@ -178,10 +178,17 @@
   box-shadow: 0 8px 24px #0002;
   overflow: auto;
   overscroll-behavior: contain;
+  scroll-padding-block-start: 68px;
   font: inherit;
   pointer-events: auto;
 }
 .campaign-card-popover-heading {
+  position: sticky;
+  top: -20px;
+  z-index: 1;
+  margin-block-start: -20px;
+  padding-block-start: 20px;
+  background: var(--md-sys-color-surface-container-high);
   display: flex;
   justify-content: space-between;
   align-items: center;

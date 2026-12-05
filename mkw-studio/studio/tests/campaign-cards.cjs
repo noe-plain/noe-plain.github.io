@@ -158,6 +158,40 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
       })),
     );
     assert.deepEqual(violations, []);
+    await page.keyboard.press("Escape");
+    for (const [width, height] of [
+      [820, 560],
+      [761, 520],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const trigger = page.locator(".campaign-card").first().locator("summary");
+      const panel = page.locator(".campaign-card-popover:popover-open");
+      await trigger.focus();
+      await page.keyboard.press("Enter");
+      await panel.waitFor();
+      const close = panel.locator("[data-card-close]");
+      assert(await close.evaluate((el) => el === document.activeElement));
+      await panel.evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+      });
+      const scroll = await panel.evaluate((el) => el.scrollTop);
+      assert(scroll > 0);
+      const button = await close.boundingBox();
+      const dialog = await panel.boundingBox();
+      assert(
+        button.y >= dialog.y &&
+          button.y + button.height <= dialog.y + dialog.height,
+      );
+      await page.keyboard.press("Escape");
+      assert(await trigger.evaluate((el) => el === document.activeElement));
+      await page.keyboard.press("Enter");
+      await panel.waitFor();
+      assert.equal(await panel.evaluate((el) => el.scrollTop), 0);
+      assert(await close.evaluate((el) => el === document.activeElement));
+      await close.click();
+      assert(await panel.isHidden());
+      assert.equal(await core(), before);
+    }
     assert.deepEqual(errors, []);
     console.log(
       "PASS fixed-width card without internal overflow, compact/tiny zoom layouts, long filenames, all actions, stable artwork, popup containment and axe",
