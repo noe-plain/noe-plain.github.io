@@ -858,21 +858,14 @@ a:focus-visible {
 }
 #startDialog {
   border-radius: var(--studio-shape-dialog);
-  --studio-start-wash: color-mix(
-    in srgb,
-    var(--studio-shell-background) 55%,
-    transparent
-  );
   width: min(650px, calc(100vw - 32px));
   padding: clamp(25px, 6vw, 65px);
   text-align: left;
   box-shadow: 0 30px 100px #182c5720;
 }
 #startDialog::backdrop {
-  background:
-    linear-gradient(var(--studio-start-wash), var(--studio-start-wash)),
-    var(--studio-start-image, none) center / cover no-repeat,
-    var(--studio-shell-background);
+  background: var(--studio-shell-background);
+  backdrop-filter: none;
 }
 #startSettings {
   width: 48px;

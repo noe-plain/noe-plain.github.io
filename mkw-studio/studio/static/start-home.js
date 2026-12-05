@@ -13,6 +13,7 @@
     notice = $("#startBackgroundNotice"),
     header = document.createElement("div"),
     body = document.createElement("div"),
+    image = document.createElement("div"),
     modes = document.createElement("section"),
     returning = document.createElement("section"),
     footer = document.createElement("div"),
@@ -62,5 +63,7 @@
   body.append(title, intro, modes, returning, status);
   if (notice) body.append(notice);
   body.append(footer);
-  dialog.replaceChildren(header, body);
+  image.className = "start-home-image";
+  image.setAttribute("aria-hidden", "true");
+  dialog.replaceChildren(header, image, body);
 })();

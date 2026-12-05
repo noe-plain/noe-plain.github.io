@@ -6,16 +6,16 @@ const MKWStartScreen = (() => {
     card = document.createElement("section"),
     notice = document.createElement("p");
   card.className = "settings-start-background";
-  card.innerHTML = `<h3>Startbild</h3><p>Das Bild erscheint hinter dem Startmenü. Deine Designs bleiben unverändert.</p>
+  card.innerHTML = `<h3>Startbild</h3><p>Das ganze Bild erscheint neben dem Startmenü oder bei schmalen Fenstern darüber. Deine Designs bleiben unverändert.</p>
     <figure class="start-image-figure">
-      <div class="settings-start-background-preview" data-preview-mode="crop">
+      <div class="settings-start-background-preview" data-preview-mode="layout">
         <span id="startBackgroundDefault">Standardhintergrund aus deiner Hauptfarbe</span>
         <img id="startBackgroundPreview" alt="" hidden decoding="async">
       </div>
-      <figcaption id="startBackgroundCaption">Startseiten-Ausschnitt im aktuellen Fenster.</figcaption>
+      <figcaption id="startBackgroundCaption">Bildfläche auf der Startseite.</figcaption>
     </figure>
     <div id="startBackgroundView" hidden>
-      <label><input id="startBackgroundFull" type="checkbox"> Ganzes Bild anzeigen</label>
+      <label><input id="startBackgroundFull" type="checkbox"> Grössere Bildvorschau</label>
     </div>
     <div class="settings-start-background-actions">
       <button id="chooseStartBackground" type="button" aria-describedby="startBackgroundHelp">Bild auswählen</button>
@@ -30,7 +30,7 @@ const MKWStartScreen = (() => {
     "general",
     ".settings-start-background",
     "Startbild",
-    "Ein Hintergrundbild für die Startseite auswählen oder entfernen.",
+    "Ein Bild für die Startseite auswählen oder entfernen.",
     "hintergrund foto bild startseite",
   );
   notice.id = "startBackgroundNotice";
@@ -77,22 +77,23 @@ const MKWStartScreen = (() => {
       displayed = frame.querySelector("img"),
       next = currentImage || placeholder;
     if (displayed !== next) displayed.replaceWith(next);
-    frame.dataset.previewMode = showFull ? "full" : "crop";
+    frame.dataset.previewMode = showFull ? "full" : "layout";
     empty.hidden = !!currentImage;
     view.hidden = !currentImage;
     const dimensions = currentImage
       ? ` · ${currentImage.naturalWidth} × ${currentImage.naturalHeight} px`
       : "";
     caption.textContent =
-      (showFull
-        ? "Gespeichertes Bild"
-        : "Startseiten-Ausschnitt im aktuellen Fenster") +
+      (showFull ? "Gespeichertes Bild" : "Bildfläche auf der Startseite") +
       dimensions +
       ".";
   }
   function resizePreview() {
     if (!settings.open) return;
-    const ratio = window.innerWidth / Math.max(1, window.innerHeight);
+    const area = dialog
+        .querySelector(".start-home-image")
+        ?.getBoundingClientRect(),
+      ratio = area?.width && area.height ? area.width / area.height : 1.5;
     frame.style.setProperty("--start-preview-ratio", String(ratio));
     frame.style.setProperty("--start-preview-window-width", `${ratio * 172}px`);
   }
@@ -105,6 +106,7 @@ const MKWStartScreen = (() => {
   }
   function release() {
     dialog.style.removeProperty("--studio-start-image");
+    dialog.classList.remove("has-start-image");
     if (currentImage) {
       URL.revokeObjectURL(currentImage.src);
       if (currentImage.isConnected) currentImage.replaceWith(placeholder);
@@ -159,6 +161,8 @@ const MKWStartScreen = (() => {
       loaded = true;
       showPreview();
       dialog.style.setProperty("--studio-start-image", `url("${url}")`);
+      dialog.classList.add("has-start-image");
+      resizePreview();
       if (previous) {
         if (previous.isConnected) previous.replaceWith(placeholder);
         URL.revokeObjectURL(previous.src);
