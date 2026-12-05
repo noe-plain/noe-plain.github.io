@@ -85,6 +85,47 @@ const { launch, artifact } = require("./browser.cjs");
     await page.screenshot({
       path: artifact("template-fill-redesign-dark.png"),
     });
+    for (const [width, height] of [
+      [761, 520],
+      [820, 560],
+      [834, 1194],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const input = page.locator("[data-template-text]").last();
+      await input.fill("Konzert am Abend");
+      await page.keyboard.press("End");
+      await page.waitForFunction(() => {
+        const header = document.querySelector(
+          "#templateGallery .dialog-heading",
+        );
+        const footer = document.querySelector(
+          "#templateGallery .template-footer",
+        );
+        const field = document.activeElement;
+        const preview = document.querySelector(".template-artwork-track");
+        const navigation = document.querySelector(
+          ".template-preview-navigation",
+        );
+        const top = header.getBoundingClientRect().bottom;
+        const bottom = footer.getBoundingClientRect().top;
+        const rect = field.getBoundingClientRect();
+        const previewRect = preview.getBoundingClientRect();
+        return (
+          field.matches("[data-template-text]") &&
+          rect.top >= top &&
+          rect.bottom <= bottom &&
+          previewRect.top >= top &&
+          navigation.getBoundingClientRect().bottom <= bottom &&
+          previewRect.left > rect.right
+        );
+      });
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Shift+Tab");
+      assert.equal(await input.inputValue(), "Konzert am Abend");
+      assert(await input.evaluate((el) => el === document.activeElement));
+      assert(await page.locator("#templateCreate").isVisible());
+      await page.screenshot({ path: artifact(`template-fill-${width}.png`) });
+    }
     await page.setViewportSize({ width: 500, height: 900 });
     await page.screenshot({
       path: artifact("template-fill-redesign-mobile.png"),

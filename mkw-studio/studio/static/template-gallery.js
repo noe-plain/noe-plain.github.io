@@ -467,6 +467,24 @@ const MKWTemplateGallery = (() => {
           ? "auto"
           : "smooth",
       });
+    // Native focus scrolling can leave controls underneath the sticky chrome.
+    $("#templateFill").addEventListener("focusin", ({ target }) => {
+      requestAnimationFrame(() => {
+        if (!dialog.open || document.activeElement !== target) return;
+        const bounds = target.getBoundingClientRect();
+        const top =
+          dialog.querySelector(".dialog-heading").getBoundingClientRect()
+            .bottom + 6;
+        const bottom =
+          dialog.querySelector(".template-footer").getBoundingClientRect().top -
+          6;
+        const offset =
+          bounds.top < top
+            ? bounds.top - top
+            : Math.min(bounds.bottom - bottom, bounds.top - top);
+        if (bounds.top < top || offset > 0) dialog.scrollTop += offset;
+      });
+    });
     $("#templateFill").onsubmit = (e) => {
       e.preventDefault();
       create();

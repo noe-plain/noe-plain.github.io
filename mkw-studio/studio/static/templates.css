@@ -877,3 +877,39 @@ html[data-theme="dark"] .template-instagram-header img {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Keep the preview beside the inputs at the supported desktop minimum. */
+@media (761px <= width <= 820px) {
+  #templateFill:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr) 240px;
+  }
+  #templateLivePreview {
+    position: sticky;
+    top: 100px;
+    grid-row: auto;
+    justify-self: stretch;
+  }
+  #templateLayers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 761px) and (max-height: 700px) {
+  #templateGallery {
+    scroll-padding-block: 100px 100px;
+  }
+  #templateLivePreview {
+    gap: 8px;
+    top: 90px;
+  }
+  #templateLivePreview .template-artwork-track {
+    max-height: clamp(120px, calc(90dvh - 320px), 44dvh);
+    margin-inline: auto;
+  }
+  #templateLivePreview .template-instagram-header {
+    padding: 8px 12px;
+  }
+  #templateLivePreview .template-preview-navigation {
+    padding: 2px 6px;
+  }
+}
