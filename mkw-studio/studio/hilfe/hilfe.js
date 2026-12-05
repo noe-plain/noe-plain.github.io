@@ -4,6 +4,7 @@ const search = document.getElementById("helpSearch"),
   links = [...document.querySelectorAll("nav a")],
   results = document.getElementById("helpResults"),
   clear = document.getElementById("helpSearchClear"),
+  intro = document.querySelector("main > .intro"),
   chapterLinks = new Map(links.map((link) => [link.hash.slice(1), link])),
   normalize = (text) =>
     text
@@ -164,7 +165,11 @@ search.hidden = false;
 document.getElementById("searchHint").hidden = false;
 search.addEventListener("input", () => {
   const words = queryWords(search.value),
-    groups = wordGroups(words);
+    groups = wordGroups(words),
+    searching = words.length > 0,
+    enteringSearch = searching && !intro.hidden;
+  intro.hidden = searching;
+  document.body.classList.toggle("wiki-search-active", searching);
   clear.hidden = !search.value;
   let count = 0;
   for (const section of sections) {
@@ -188,6 +193,7 @@ search.addEventListener("input", () => {
   results.textContent = count
     ? `${count} ${count === 1 ? "passendes Kapitel" : "passende Kapitel"}`
     : "Keine Treffer. Versuche zum Beispiel «Bild zuschneiden», «Textgrösse» oder «Speichern».";
+  if (enteringSearch) window.scrollTo({ top: 0, behavior: "instant" });
 });
 clear.addEventListener("click", () => {
   search.value = "";
