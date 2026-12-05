@@ -1,0 +1,321 @@
+{
+  "title": "Irland",
+  "startImageId": "irland-30",
+  "images": [
+    {
+      "id": "irland-1",
+      "name": "jim-petkiewicz-B6kEp2yqGhc-unsplash.jpg",
+      "src": "./images/diashow/irland/jim-petkiewicz-B6kEp2yqGhc-unsplash.webp",
+      "thumb": "./images/diashow/irland/jim-petkiewicz-B6kEp2yqGhc-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 2400,
+      "alt": "Weisses Haus mit Reetdach zwischen grünen Bäumen"
+    },
+    {
+      "id": "irland-2",
+      "name": "hannah-M87gaY34Ac4-unsplash.jpg",
+      "src": "./images/diashow/irland/hannah-M87gaY34Ac4-unsplash.webp",
+      "thumb": "./images/diashow/irland/hannah-M87gaY34Ac4-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 2530,
+      "alt": "Weisses Haus über einer Küstenlandschaft"
+    },
+    {
+      "id": "irland-3",
+      "name": "mert-kuzu-c5RClDsVJuw-unsplash.jpg",
+      "src": "./images/diashow/irland/mert-kuzu-c5RClDsVJuw-unsplash.webp",
+      "thumb": "./images/diashow/irland/mert-kuzu-c5RClDsVJuw-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 2400,
+      "alt": "Rotes Backsteingebäude mit Türmen"
+    },
+    {
+      "id": "irland-4",
+      "name": "mark-de-jong-P8TK5WPyFQY-unsplash.jpg",
+      "src": "./images/diashow/irland/mark-de-jong-P8TK5WPyFQY-unsplash.webp",
+      "thumb": "./images/diashow/irland/mark-de-jong-P8TK5WPyFQY-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 2133,
+      "alt": "Haus an einem See vor grünen Bergen"
+    },
+    {
+      "id": "irland-5",
+      "name": "mick-haupt-8l-AK3QYFLE-unsplash.jpg",
+      "src": "./images/diashow/irland/mick-haupt-8l-AK3QYFLE-unsplash.webp",
+      "thumb": "./images/diashow/irland/mick-haupt-8l-AK3QYFLE-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 2133,
+      "alt": "Burgruine auf einer grünen Wiese"
+    },
+    {
+      "id": "irland-6",
+      "name": "sam-carter-GHOiyov2TSQ-unsplash.jpg",
+      "src": "./images/diashow/irland/sam-carter-GHOiyov2TSQ-unsplash.webp",
+      "thumb": "./images/diashow/irland/sam-carter-GHOiyov2TSQ-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 2402,
+      "alt": "Schafe auf einer Weide"
+    },
+    {
+      "id": "irland-7",
+      "name": "k-mitch-hodge-pEUP5ExVzcI-unsplash.jpg",
+      "src": "./images/diashow/irland/k-mitch-hodge-pEUP5ExVzcI-unsplash.webp",
+      "thumb": "./images/diashow/irland/k-mitch-hodge-pEUP5ExVzcI-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 1800,
+      "alt": "Steinmonument unter einem bewölkten Himmel"
+    },
+    {
+      "id": "irland-8",
+      "name": "brian-kelly-9uDmQ-iTUls-unsplash.jpg",
+      "src": "./images/diashow/irland/brian-kelly-9uDmQ-iTUls-unsplash.webp",
+      "thumb": "./images/diashow/irland/brian-kelly-9uDmQ-iTUls-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 2133,
+      "alt": "Grüne Ebene mit Fluss und Bergen"
+    },
+    {
+      "id": "irland-9",
+      "name": "andre-ouellet-Y-s3HMJeGR8-unsplash.jpg",
+      "src": "./images/diashow/irland/andre-ouellet-Y-s3HMJeGR8-unsplash.webp",
+      "thumb": "./images/diashow/irland/andre-ouellet-Y-s3HMJeGR8-unsplash-thumb.webp",
+      "width": 3000,
+      "height": 2000,
+      "alt": "Landschaft am Wasser mit Bergen im Hintergrund"
+    },
+    {
+      "id": "irland-10",
+      "name": "wynand-van-poortvliet-4AmyOdXZAQc-unsplash.jpg",
+      "src": "./images/diashow/irland/wynand-van-poortvliet-4AmyOdXZAQc-unsplash.webp",
+      "thumb": "./images/diashow/irland/wynand-van-poortvliet-4AmyOdXZAQc-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 2133,
+      "alt": "Zwei Papageitaucher an der Küste"
+    },
+    {
+      "id": "irland-11",
+      "name": "philipp-baumann-jNQZCfwsJ8M-unsplash.jpg",
+      "src": "./images/diashow/irland/philipp-baumann-jNQZCfwsJ8M-unsplash.webp",
+      "thumb": "./images/diashow/irland/philipp-baumann-jNQZCfwsJ8M-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 2134,
+      "alt": "Sonnenlicht über einer grasbewachsenen Landschaft"
+    },
+    {
+      "id": "irland-12",
+      "name": "yoshihiro-7NKBCb-WAaU-unsplash.jpg",
+      "src": "./images/diashow/irland/yoshihiro-7NKBCb-WAaU-unsplash.webp",
+      "thumb": "./images/diashow/irland/yoshihiro-7NKBCb-WAaU-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 2132,
+      "alt": "Stiller See zwischen Bergen"
+    },
+    {
+      "id": "irland-13",
+      "name": "mark-lawson-L4MQ23NOH8E-unsplash.jpg",
+      "src": "./images/diashow/irland/mark-lawson-L4MQ23NOH8E-unsplash.webp",
+      "thumb": "./images/diashow/irland/mark-lawson-L4MQ23NOH8E-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 2400,
+      "alt": "Kleiner See zwischen grünen Hügeln"
+    },
+    {
+      "id": "irland-14",
+      "name": "leighton-smith-tH98roWsbt4-unsplash.jpg",
+      "src": "./images/diashow/irland/leighton-smith-tH98roWsbt4-unsplash.webp",
+      "thumb": "./images/diashow/irland/leighton-smith-tH98roWsbt4-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 1799,
+      "alt": "Wellen an einer felsigen Küste"
+    },
+    {
+      "id": "irland-15",
+      "name": "k-mitch-hodge-kRZF4n8Eeyw-unsplash.jpg",
+      "src": "./images/diashow/irland/k-mitch-hodge-kRZF4n8Eeyw-unsplash.webp",
+      "thumb": "./images/diashow/irland/k-mitch-hodge-kRZF4n8Eeyw-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 1800,
+      "alt": "Grüne Klippen über dem Meer"
+    },
+    {
+      "id": "irland-16",
+      "name": "jocelyn-allen-egLsD-pKekA-unsplash.jpg",
+      "src": "./images/diashow/irland/jocelyn-allen-egLsD-pKekA-unsplash.webp",
+      "thumb": "./images/diashow/irland/jocelyn-allen-egLsD-pKekA-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 2133,
+      "alt": "Dunkle Steinsäulen an einer Felsküste"
+    },
+    {
+      "id": "irland-17",
+      "name": "j-schiemann-g-O9LQV51Qc-unsplash.jpg",
+      "src": "./images/diashow/irland/j-schiemann-g-O9LQV51Qc-unsplash.webp",
+      "thumb": "./images/diashow/irland/j-schiemann-g-O9LQV51Qc-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 2129,
+      "alt": "Schafe auf einer Wiese"
+    },
+    {
+      "id": "irland-18",
+      "name": "alona-aldushyna-WNdIE1mzg8A-unsplash.jpg",
+      "src": "./images/diashow/irland/alona-aldushyna-WNdIE1mzg8A-unsplash.webp",
+      "thumb": "./images/diashow/irland/alona-aldushyna-WNdIE1mzg8A-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 2133,
+      "alt": "Bucht mit Sandstrand und grünen Hügeln"
+    },
+    {
+      "id": "irland-19",
+      "name": "savino-minerva-iD4XYo0jso0-unsplash.jpg",
+      "src": "./images/diashow/irland/savino-minerva-iD4XYo0jso0-unsplash.webp",
+      "thumb": "./images/diashow/irland/savino-minerva-iD4XYo0jso0-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 1421,
+      "alt": "Leuchtturm an einer Mole im blauen Meer"
+    },
+    {
+      "id": "irland-20",
+      "name": "matteo-paonessa-4sQWbna4AHo-unsplash.jpg",
+      "src": "./images/diashow/irland/matteo-paonessa-4sQWbna4AHo-unsplash.webp",
+      "thumb": "./images/diashow/irland/matteo-paonessa-4sQWbna4AHo-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 2058,
+      "alt": "Steinerne Burg unter grauen Wolken"
+    },
+    {
+      "id": "irland-21",
+      "name": "andrew-ridley-Kt5hRENuotI-unsplash.jpg",
+      "src": "./images/diashow/irland/andrew-ridley-Kt5hRENuotI-unsplash.webp",
+      "thumb": "./images/diashow/irland/andrew-ridley-Kt5hRENuotI-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 2400,
+      "alt": "Grüne Klippenlandschaft am Meer"
+    },
+    {
+      "id": "irland-22",
+      "name": "ainars-djatlevskis-gJQLVTyQfgQ-unsplash.jpg",
+      "src": "./images/diashow/irland/ainars-djatlevskis-gJQLVTyQfgQ-unsplash.webp",
+      "thumb": "./images/diashow/irland/ainars-djatlevskis-gJQLVTyQfgQ-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 2134,
+      "alt": "Sonne über einer weiten grünen Landschaft"
+    },
+    {
+      "id": "irland-23",
+      "name": "davide-boscolo-bo3oyzjPkG0-unsplash.jpg",
+      "src": "./images/diashow/irland/davide-boscolo-bo3oyzjPkG0-unsplash.webp",
+      "thumb": "./images/diashow/irland/davide-boscolo-bo3oyzjPkG0-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 2206,
+      "alt": "Felsen über türkisfarbenem Wasser"
+    },
+    {
+      "id": "irland-24",
+      "name": "philip-davenport-kJWlJ2dL3Sc-unsplash.jpg",
+      "src": "./images/diashow/irland/philip-davenport-kJWlJ2dL3Sc-unsplash.webp",
+      "thumb": "./images/diashow/irland/philip-davenport-kJWlJ2dL3Sc-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 2134,
+      "alt": "Schild an einer mit Efeu bewachsenen Fassade"
+    },
+    {
+      "id": "irland-25",
+      "name": "wallace-bentt-KViyTyPUsl8-unsplash.jpg",
+      "src": "./images/diashow/irland/wallace-bentt-KViyTyPUsl8-unsplash.webp",
+      "thumb": "./images/diashow/irland/wallace-bentt-KViyTyPUsl8-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 2133,
+      "alt": "Burg auf einer grünen Wiese im Abendlicht"
+    },
+    {
+      "id": "irland-26",
+      "name": "marian-brandt-WVEBqXRGcy8-unsplash.jpg",
+      "src": "./images/diashow/irland/marian-brandt-WVEBqXRGcy8-unsplash.webp",
+      "thumb": "./images/diashow/irland/marian-brandt-WVEBqXRGcy8-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 2133,
+      "alt": "Weg über grünen Klippen am Meer"
+    },
+    {
+      "id": "irland-27",
+      "name": "els-lavina-11xBCib-jLw-unsplash.jpg",
+      "src": "./images/diashow/irland/els-lavina-11xBCib-jLw-unsplash.webp",
+      "thumb": "./images/diashow/irland/els-lavina-11xBCib-jLw-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 2133,
+      "alt": "Steinturm vor einem rosa Abendhimmel"
+    },
+    {
+      "id": "irland-28",
+      "name": "brian-kelly-1dI4MZMBj6Q-unsplash.jpg",
+      "src": "./images/diashow/irland/brian-kelly-1dI4MZMBj6Q-unsplash.webp",
+      "thumb": "./images/diashow/irland/brian-kelly-1dI4MZMBj6Q-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 2133,
+      "alt": "Leuchtturm an einer schmalen Küstenbucht"
+    },
+    {
+      "id": "irland-29",
+      "name": "eileen-photography-mpZFuXyTfEo-unsplash.jpg",
+      "src": "./images/diashow/irland/eileen-photography-mpZFuXyTfEo-unsplash.webp",
+      "thumb": "./images/diashow/irland/eileen-photography-mpZFuXyTfEo-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 1800,
+      "alt": "Leuchtturm auf einer Klippe über dem Meer"
+    },
+    {
+      "id": "irland-30",
+      "name": "maria-voss--V-ENAd192g-unsplash.jpg",
+      "src": "./images/diashow/irland/maria-voss--V-ENAd192g-unsplash.webp",
+      "thumb": "./images/diashow/irland/maria-voss--V-ENAd192g-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 2133,
+      "alt": "Gemütlicher Innenraum eines Pubs"
+    },
+    {
+      "id": "irland-31",
+      "name": "alex-houque-Twke63oNYM0-unsplash.jpg",
+      "src": "./images/diashow/irland/alex-houque-Twke63oNYM0-unsplash.webp",
+      "thumb": "./images/diashow/irland/alex-houque-Twke63oNYM0-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 1836,
+      "alt": "Geschwungene Strasse zwischen grünen Feldern"
+    },
+    {
+      "id": "irland-32",
+      "name": "henrique-craveiro-ezJhm4xrHAM-unsplash.jpg",
+      "src": "./images/diashow/irland/henrique-craveiro-ezJhm4xrHAM-unsplash.webp",
+      "thumb": "./images/diashow/irland/henrique-craveiro-ezJhm4xrHAM-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 2400,
+      "alt": "Hohe Küstenklippen über dem Meer"
+    },
+    {
+      "id": "irland-33",
+      "name": "aestelle-IjLzNwC3Xs0-unsplash.jpg",
+      "src": "./images/diashow/irland/aestelle-IjLzNwC3Xs0-unsplash.webp",
+      "thumb": "./images/diashow/irland/aestelle-IjLzNwC3Xs0-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 2133,
+      "alt": "Kleines Steinhaus über einem Küstenstrand"
+    },
+    {
+      "id": "irland-34",
+      "name": "heather-mount-BUkgxEF2q7c-unsplash.jpg",
+      "src": "./images/diashow/irland/heather-mount-BUkgxEF2q7c-unsplash.webp",
+      "thumb": "./images/diashow/irland/heather-mount-BUkgxEF2q7c-unsplash-thumb.webp",
+      "width": 3200,
+      "height": 2134,
+      "alt": "Haus zwischen Bäumen und Sträuchern"
+    },
+    {
+      "id": "irland-35",
+      "name": "ulrike-r-donohue-oUGdTJyfXSs-unsplash.jpg",
+      "src": "./images/diashow/irland/ulrike-r-donohue-oUGdTJyfXSs-unsplash.webp",
+      "thumb": "./images/diashow/irland/ulrike-r-donohue-oUGdTJyfXSs-unsplash-thumb.webp",
+      "width": 3008,
+      "height": 2000,
+      "alt": "Steinerner Turm auf einer grünen Küstenwiese"
+    }
+  ]
+}

@@ -1,0 +1,366 @@
+import { DEFAULT_DURATION, MAX_IMAGES, MAX_PIXELS, durationValue, wrap, moveImage, scheduleTime, clockLabel, pointerTravelled, imageFileError, Playback } from './model.mjs';
+
+const $ = id => document.getElementById(id);
+const state = { images: [], defaults: [], custom: false, startIndex: 0, previewIndex: 0, seconds: DEFAULT_DURATION, fit: 'cover', scheduledAt: null, playback: null, presenting: false, previewReady: false, importing: false, importVersion: 0, controlsVisible: false, lastIndex: -1 };
+let previewVersion = 0;
+let controlsTimer, motionOrigin = null, lastPointer = null, wakeLock = null, touchOrigin = null, suppressClick = false, preload = [], closing = false;
+const ownedURLs = new Set();
+const dialog = $('presentation-dialog'), presenter = $('presenter'), surface = $('presentation-surface'), controls = $('presentation-controls');
+const text = (element, value) => { if (element.textContent !== value) element.textContent = value; };
+
+function viewport(element, onError) {
+  const layers = [...element.querySelectorAll('img')]; let active = 0, version = 0, loaded = '';
+  return {
+    fit(value) { for (const layer of layers) layer.style.objectFit = value; },
+    async show(image, index, count) {
+      if (!image) return false;
+      if (loaded === image.src) return true;
+      const request = ++version, target = layers[1 - active];
+      target.classList.remove('is-current'); target.setAttribute('aria-hidden', 'true'); target.alt = image.alt || `${state.custom ? 'Eigenes Bild' : 'Irland'}, Bild ${index + 1} von ${count}`; target.src = image.src;
+      try {
+        await target.decode();
+        if (request !== version || !target.naturalWidth) return false;
+        layers[active].classList.remove('is-current'); layers[active].setAttribute('aria-hidden', 'true'); target.setAttribute('aria-hidden', 'false'); target.classList.add('is-current'); active = 1 - active; loaded = image.src;
+        return true;
+      } catch {
+        if (request === version) onError?.(image, index);
+        return false;
+      }
+    }
+  };
+}
+const previewView = viewport($('preview-viewport'), () => {
+  $('preview-loading').hidden = false; text($('preview-loading'), 'Dieses Bild konnte nicht geladen werden. Wähle ein anderes Bild.');
+});
+const presentationView = viewport($('presenter-viewport'), () => {
+  text($('presentation-announcement'), 'Dieses Bild konnte nicht geladen werden. Mit der rechten Pfeiltaste kannst du es überspringen.');
+});
+
+function notice(message = '', error = false) { text($('import-status'), message); $('import-status').classList.toggle('is-error', error); }
+function canLaunch() { return state.images.length > 0 && state.previewReady && !state.importing && durationValue($('duration').value) !== null && (!$('scheduled').checked || state.scheduledAt !== null); }
+function updateAvailability() {
+  $('launch').disabled = !canLaunch(); $('choose-start').disabled = state.images.length === 0 || state.importing;
+  $('preview-prev').disabled = $('preview-next').disabled = state.images.length < 2 || state.importing;
+  $('upload-button').disabled = $('restore-defaults').disabled = state.importing;
+}
+function rememberSettings() {
+  try { localStorage.setItem('noe.diashow.settings.v1', JSON.stringify({ seconds: state.seconds, fit: state.fit })); } catch {}
+}
+function restoreSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('noe.diashow.settings.v1') || '{}');
+    state.seconds = durationValue(saved.seconds) || DEFAULT_DURATION; state.fit = saved.fit === 'contain' ? 'contain' : 'cover';
+  } catch {}
+  $('duration').value = state.seconds; document.querySelector(`input[name="fit"][value="${state.fit}"]`).checked = true;
+  updateDuration(); updateFit();
+}
+function updateDuration() {
+  const value = durationValue($('duration').value), valid = value !== null;
+  $('duration').setAttribute('aria-invalid', String(!valid));
+  $('duration-note').classList.toggle('sr-only', valid); $('duration-note').classList.toggle('field-note', !valid); $('duration-note').classList.toggle('is-error', !valid);
+  text($('duration-note'), !valid ? 'Bitte 1 bis 3600 Sekunden eingeben.' : value === 60 ? '1 Minute pro Bild' : value % 60 === 0 ? `${value / 60} Minuten pro Bild` : `${value} Sekunden pro Bild`);
+  if (valid) { state.seconds = value; rememberSettings(); }
+  updateAvailability();
+}
+function updateFit() {
+  state.fit = document.querySelector('input[name="fit"]:checked').value;
+  previewView.fit(state.fit); presentationView.fit(state.fit);
+  text($('fit-note'), state.fit === 'cover' ? 'Füllt die Fläche. Bildränder können abgeschnitten werden.' : 'Zeigt das ganze Bild. Freie Flächen bleiben weiss.');
+  rememberSettings();
+}
+function updateSchedule() {
+  const enabled = $('scheduled').checked; $('schedule-field').hidden = !enabled;
+  state.scheduledAt = enabled ? scheduleTime($('start-time').value) : null;
+  const valid = !enabled || state.scheduledAt !== null;
+  $('start-time').setAttribute('aria-invalid', String(!valid)); $('schedule-note').classList.toggle('is-error', !valid);
+  if (!enabled) text($('schedule-note'), 'Startet direkt beim Öffnen.');
+  else if (!valid) text($('schedule-note'), 'Bitte eine Startuhrzeit wählen.');
+  else {
+    const today = new Date().toDateString() === new Date(state.scheduledAt).toDateString();
+    text($('schedule-day'), today ? 'Heute' : 'Morgen');
+    text($('schedule-note'), `${today ? 'Heute' : 'Morgen'} um ${clockLabel(state.scheduledAt)}. Grossansicht vorher öffnen.`);
+  }
+  updateAvailability();
+}
+function preloadNext(index) {
+  preload = [];
+  for (let n = 1; n <= Math.min(2, state.images.length - 1); n++) {
+    const image = new Image(); image.decoding = 'async'; image.src = state.images[wrap(index + n, state.images.length)].src; image.decode().catch(() => {}); preload.push(image);
+  }
+}
+async function showPreview(index = state.previewIndex) {
+  if (!state.images.length) return;
+  const request = ++previewVersion;
+  state.previewIndex = wrap(index, state.images.length); const selected = state.previewIndex;
+  state.previewReady = false; updateAvailability();
+  text($('preview-position'), `${String(selected + 1).padStart(2, '0')} / ${String(state.images.length).padStart(2, '0')}`);
+  $('preview-position').setAttribute('aria-label', `Vorschau: Bild ${selected + 1} von ${state.images.length}`);
+  const ready = await previewView.show(state.images[selected], selected, state.images.length);
+  if (request !== previewVersion) return;
+  state.previewReady = ready; if (ready) $('preview-loading').hidden = true;
+  updateAvailability(); if (ready) preloadNext(selected);
+}
+function updateStartImage() {
+  const image = state.images[state.startIndex];
+  if (!image) return;
+  $('start-thumb').src = image.thumb; text($('start-image-text'), `Bild ${state.startIndex + 1} auswählen`);
+}
+function useCollection(images, custom) {
+  state.images = [...images]; state.custom = custom;
+  state.startIndex = state.previewIndex = custom ? 0 : Math.max(0, images.findIndex(image => image.id === state.defaultStartId));
+  text($('collection-name'), custom ? 'Deine Bilder' : 'Bilder aus Irland');
+  text($('collection-count'), `${images.length} ${images.length === 1 ? 'Bild' : 'Bilder'}`);
+  text($('collection-note'), custom ? 'Bleiben auf deinem Gerät. Neuladen setzt sie auf Irland zurück.' : 'Schon bereit. Du kannst direkt loslegen.');
+  $('restore-defaults').hidden = !custom; updateStartImage(); showPreview();
+}
+
+function renderPicker() {
+  const grid = $('picker-grid'); grid.replaceChildren();
+  for (const [index, image] of state.images.entries()) {
+    const button = document.createElement('button'); button.type = 'button'; button.className = 'picker-image'; button.dataset.index = index;
+    button.setAttribute('aria-label', `Bild ${index + 1} als Startbild wählen: ${image.alt || image.name}`); button.setAttribute('aria-pressed', String(index === state.startIndex));
+    const img = new Image(); img.src = image.thumb; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.draggable = false;
+    const label = document.createElement('span'); label.textContent = `Bild ${String(index + 1).padStart(2, '0')}`; button.append(img, label);
+    button.addEventListener('click', () => { state.startIndex = index; updateStartImage(); showPreview(index); $('image-picker').close(); });
+    const card = document.createElement('div'); card.className = 'picker-card'; card.dataset.index = index;
+    const handle = document.createElement('button'); handle.type = 'button'; handle.className = 'reorder-handle'; handle.dataset.index = index;
+    handle.setAttribute('aria-label', `Bild ${index + 1} verschieben`); handle.setAttribute('aria-describedby', 'reorder-help');
+    handle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01"/></svg>';
+    card.append(button, handle); grid.append(card);
+  }
+}
+function openPicker() {
+  renderPicker(); $('image-picker').showModal();
+  $('picker-grid').children[state.startIndex]?.querySelector('.picker-image').focus({ preventScroll: true });
+  $('picker-grid').children[state.startIndex]?.scrollIntoView({ block: 'nearest' });
+}
+function reorder(from, to) {
+  if (from === to) return;
+  const start = state.images[state.startIndex], preview = state.images[state.previewIndex];
+  state.images = moveImage(state.images, from, to);
+  state.startIndex = state.images.indexOf(start); state.previewIndex = state.images.indexOf(preview);
+  updateStartImage(); showPreview(); renderPicker();
+  const handle = $('picker-grid').children[to]?.querySelector('.reorder-handle');
+  handle?.focus({ preventScroll: true }); handle?.scrollIntoView({ block: 'nearest' });
+  text($('reorder-status'), `Bild von Position ${from + 1} auf Position ${to + 1} verschoben. Das Startbild bleibt erhalten.`);
+}
+$('picker-grid').addEventListener('keydown', event => {
+  if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+  const cards = [...$('picker-grid').children], card = document.activeElement.closest('.picker-card'), index = cards.indexOf(card); if (index < 0) return;
+  const columns = getComputedStyle($('picker-grid')).gridTemplateColumns.split(' ').length;
+  const offset = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns }[event.key];
+  const target = event.key === 'Home' ? 0 : event.key === 'End' ? cards.length - 1 : Math.min(cards.length - 1, Math.max(0, index + offset));
+  event.preventDefault();
+  if (document.activeElement.matches('.reorder-handle')) reorder(index, target);
+  else cards[target]?.querySelector('.picker-image').focus();
+});
+let sorting = null;
+function clearSort() {
+  sorting = null;
+  $('picker-grid').querySelectorAll('.is-dragging,.is-drop-target').forEach(card => card.classList.remove('is-dragging', 'is-drop-target'));
+}
+$('picker-grid').addEventListener('pointerdown', event => {
+  const handle = event.target.closest('.reorder-handle'); if (!handle || event.button !== 0) return;
+  sorting = { pointerId: event.pointerId, from: Number(handle.dataset.index), to: null, x: event.clientX, y: event.clientY, moved: false };
+  handle.setPointerCapture(event.pointerId);
+});
+$('picker-grid').addEventListener('pointermove', event => {
+  if (!sorting || sorting.pointerId !== event.pointerId) return;
+  if (!sorting.moved && Math.hypot(event.clientX - sorting.x, event.clientY - sorting.y) < 5) return;
+  sorting.moved = true; event.preventDefault();
+  const grid = $('picker-grid'); grid.children[sorting.from]?.classList.add('is-dragging');
+  grid.querySelectorAll('.is-drop-target').forEach(card => card.classList.remove('is-drop-target'));
+  const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('.picker-card');
+  sorting.to = target && grid.contains(target) ? Number(target.dataset.index) : null;
+  if (sorting.to !== null && sorting.to !== sorting.from) target.classList.add('is-drop-target');
+  const bounds = $('image-picker').getBoundingClientRect();
+  if (event.clientY < bounds.top + 65) $('image-picker').scrollBy(0, -18);
+  else if (event.clientY > bounds.bottom - 45) $('image-picker').scrollBy(0, 18);
+});
+$('picker-grid').addEventListener('pointerup', event => {
+  if (!sorting || sorting.pointerId !== event.pointerId) return;
+  const { from, to, moved } = sorting; clearSort();
+  if (moved && to !== null && from !== to) reorder(from, to);
+});
+$('picker-grid').addEventListener('pointercancel', clearSort);
+$('picker-grid').addEventListener('lostpointercapture', clearSort);
+$('image-picker').addEventListener('close', clearSort);
+
+async function loadDefaults() {
+  try {
+    const response = await fetch(new URL('./images.json', import.meta.url)); if (!response.ok) throw Error();
+    const data = await response.json();
+    if (!Array.isArray(data.images) || !data.images.length || data.images.length > MAX_IMAGES) throw Error();
+    const allowed = new URL('./images/diashow/irland/', location.href);
+    const images = data.images.map(item => {
+      const source = new URL(item.src, location.href), thumb = new URL(item.thumb, location.href);
+      if (source.origin !== allowed.origin || thumb.origin !== allowed.origin || !source.pathname.startsWith(allowed.pathname) || !thumb.pathname.startsWith(allowed.pathname)) throw Error();
+      return { ...item, src: source.href, thumb: thumb.href };
+    });
+    state.defaultStartId = data.startImageId;
+    state.defaults = images; if (!state.custom && !state.importing) useCollection(images, false);
+  } catch {
+    text($('preview-loading'), 'Die Standardbilder konnten nicht geladen werden.'); notice('Du kannst stattdessen eigene Bilder auswählen.', true); updateAvailability();
+  }
+}
+function newURL(blob) { const url = URL.createObjectURL(blob); ownedURLs.add(url); return url; }
+function releaseURL(url) { if (ownedURLs.delete(url)) URL.revokeObjectURL(url); }
+async function importImages(files) {
+  if (!files.length || state.importing) return;
+  if (files.length > MAX_IMAGES) { notice('Bitte höchstens 500 Bilder auf einmal auswählen.', true); return; }
+  const version = ++state.importVersion, accepted = [], errors = [], seen = new Set(); state.importing = true; updateAvailability();
+  $('import-progress').hidden = false; $('import-progress').max = files.length; $('import-progress').value = 0;
+  for (const [index, file] of files.entries()) {
+    if (version !== state.importVersion) break;
+    notice(`Bilder vorbereiten · ${index + 1} von ${files.length}`);
+    const key = `${file.name}:${file.size}:${file.lastModified}`;
+    const invalid = imageFileError(file);
+    if (invalid) errors.push(`${file.name.slice(0, 100)}: ${invalid}`);
+    else if (!seen.has(key)) {
+      let source, thumb, img;
+      try {
+        seen.add(key); source = newURL(file); img = new Image(); img.src = source; await img.decode();
+        if (!img.naturalWidth || !img.naturalHeight || img.naturalWidth * img.naturalHeight > MAX_PIXELS) throw Error('Das Bild ist zu gross oder nicht lesbar.');
+        const canvas = document.createElement('canvas'), scale = Math.min(1, 480 / img.naturalWidth, 270 / img.naturalHeight);
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * scale)); canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', .8)); if (!blob) throw Error('Vorschaubild konnte nicht erstellt werden.');
+        thumb = newURL(blob); accepted.push({ id: `upload-${index}`, name: file.name, src: source, thumb, width: img.naturalWidth, height: img.naturalHeight });
+        canvas.width = canvas.height = 1;
+      } catch (error) { if (source) releaseURL(source); if (thumb) releaseURL(thumb); errors.push(`${file.name.slice(0, 100)}: ${error.message || 'Dieses Bild konnte nicht geöffnet werden.'}`); }
+      finally { img?.removeAttribute('src'); }
+    }
+    $('import-progress').value = index + 1; await new Promise(resolve => setTimeout(resolve, 0));
+  }
+  state.importing = false; $('import-progress').hidden = true;
+  if (version !== state.importVersion) { for (const item of accepted) { releaseURL(item.src); releaseURL(item.thumb); } updateAvailability(); return; }
+  if (accepted.length) {
+    const previous = state.custom ? state.images : []; useCollection(accepted, true);
+    for (const image of previous) { releaseURL(image.src); releaseURL(image.thumb); }
+    notice(errors.length ? `${accepted.length} Bilder bereit. ${errors.length} ${errors.length === 1 ? 'Datei wurde' : 'Dateien wurden'} übersprungen. ${errors[0]}` : '', !!errors.length);
+  } else { if (!state.images.length && state.defaults.length) useCollection(state.defaults, false); notice(errors[0] || 'Es wurden keine neuen Bilder ausgewählt. Deine bisherige Auswahl bleibt erhalten.', true); }
+  updateAvailability();
+}
+
+function hideControls() {
+  clearTimeout(controlsTimer); state.controlsVisible = false; presenter.classList.remove('controls-visible'); controls.inert = true; controls.setAttribute('aria-hidden', 'true');
+  if (controls.contains(document.activeElement)) surface.focus({ preventScroll: true });
+}
+function revealControls() {
+  if (!state.presenting) return;
+  clearTimeout(controlsTimer); state.controlsVisible = true; presenter.classList.add('controls-visible'); controls.inert = false; controls.setAttribute('aria-hidden', 'false');
+  controlsTimer = setTimeout(hideControls, 2500);
+}
+function clockRemaining(ms) { const seconds = Math.ceil(ms / 1000); return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`; }
+function tick() {
+  if (!state.presenting || !state.playback) return;
+  const snapshot = state.playback.snapshot();
+  text($('presentation-position'), `Bild ${snapshot.index + 1} von ${state.images.length}`);
+  text($('presentation-state'), snapshot.waiting ? `Start ${clockLabel(state.playback.anchor)} · noch ${clockRemaining(snapshot.untilStart)}` : snapshot.paused ? 'Pausiert' : `${Math.ceil(snapshot.remaining / 1000)} s bis zum nächsten Bild`);
+  $('start-now').hidden = !snapshot.waiting; $('pause').disabled = snapshot.waiting;
+  $('presentation-prev').disabled = $('presentation-next').disabled = state.images.length < 2;
+  $('pause').setAttribute('aria-label', snapshot.paused ? 'Diashow fortsetzen' : 'Diashow pausieren');
+  $('pause-symbol').querySelector('path').setAttribute('d', snapshot.paused ? 'm9 5 10 7-10 7Z' : 'M9 5v14M15 5v14');
+  if (snapshot.index !== state.lastIndex && !document.hidden) {
+    state.lastIndex = snapshot.index; presentationView.show(state.images[snapshot.index], snapshot.index, state.images.length); preloadNext(snapshot.index);
+    text($('presentation-announcement'), `Bild ${snapshot.index + 1} von ${state.images.length}`);
+  }
+}
+function next(amount = 1) {
+  if (!state.playback) return;
+  if (state.playback.snapshot().waiting) state.playback.startNow(); else state.playback.step(amount);
+  tick();
+}
+function pause() {
+  const snapshot = state.playback?.togglePause(); if (!snapshot || snapshot.waiting) return;
+  tick(); text($('presentation-announcement'), snapshot.paused ? 'Diashow pausiert.' : 'Diashow läuft weiter.');
+}
+async function requestWakeLock() {
+  if (!state.presenting || !navigator.wakeLock || document.hidden) return;
+  try { const lock = await navigator.wakeLock.request('screen'); if (!state.presenting) await lock.release(); else wakeLock = lock; } catch {}
+}
+function openPresentation(event) {
+  if (!canLaunch() || state.presenting) return;
+  const now = Date.now(); state.playback = new Playback(state.images.length, { startIndex: state.startIndex, seconds: state.seconds, startAt: Math.max(now, state.scheduledAt ?? now) });
+  state.presenting = true; state.lastIndex = -1; motionOrigin = lastPointer || (event.detail ? { x: event.screenX, y: event.screenY } : null);
+  hideControls(); dialog.showModal(); surface.focus({ preventScroll: true }); document.body.style.overflow = 'hidden'; tick();
+  // Native fullscreen is optional; the same image-only view fills the browser if unavailable.
+  if (presenter.requestFullscreen && document.fullscreenEnabled) presenter.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+  requestWakeLock();
+}
+function closePresentation() {
+  if (!state.presenting || closing) return;
+  closing = true;
+  const index = state.playback.snapshot().index; state.presenting = false; state.playback = null; hideControls();
+  if (dialog.open) dialog.close(); document.body.style.overflow = ''; wakeLock?.release().catch(() => {}); wakeLock = null;
+  if (document.fullscreenElement === presenter) document.exitFullscreen().catch(() => {});
+  state.startIndex = index; updateStartImage(); showPreview(index); $('launch').focus({ preventScroll: true }); closing = false;
+}
+document.addEventListener('pointermove', event => {
+  if (event.pointerType && event.pointerType !== 'mouse') return;
+  const point = { x: event.screenX, y: event.screenY }; lastPointer = point;
+  if (!state.presenting) return;
+  if (!motionOrigin) { motionOrigin = point; return; }
+  if (pointerTravelled(motionOrigin, point, 50)) { motionOrigin = point; revealControls(); }
+});
+surface.addEventListener('pointerdown', event => {
+  if (!['touch', 'pen'].includes(event.pointerType)) return;
+  touchOrigin = { x: event.clientX, y: event.clientY };
+  if (!state.controlsVisible) { revealControls(); suppressClick = true; }
+});
+surface.addEventListener('pointerup', event => {
+  if (!['touch', 'pen'].includes(event.pointerType) || !touchOrigin) return;
+  const delta = event.clientX - touchOrigin.x;
+  if (Math.abs(delta) > 50) { next(delta < 0 ? 1 : -1); hideControls(); suppressClick = true; }
+  touchOrigin = null;
+});
+surface.addEventListener('click', () => { if (suppressClick) { suppressClick = false; return; } next(); });
+controls.addEventListener('pointerdown', () => { if (state.controlsVisible) revealControls(); });
+document.addEventListener('keydown', event => {
+  if (!state.presenting || event.isComposing) return;
+  // Keyboard use never exposes controls, including Tab focus and pause commands.
+  hideControls(); motionOrigin = lastPointer ? { ...lastPointer } : null;
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  if (['ArrowRight', 'ArrowDown', ' ', 'Spacebar', 'ArrowLeft', 'ArrowUp', 'Home', 'End', 'p', 'P', 'Escape', 'Tab'].includes(event.key)) event.preventDefault();
+  if (['ArrowRight', 'ArrowDown', ' ', 'Spacebar'].includes(event.key)) next(1);
+  else if (['ArrowLeft', 'ArrowUp'].includes(event.key)) next(-1);
+  else if (event.key.toLowerCase() === 'p' && !event.repeat) pause();
+  else if (event.key === 'Home') { const current = state.playback.snapshot().index; state.playback.step(-current); tick(); }
+  else if (event.key === 'End') { const current = state.playback.snapshot().index; state.playback.step(state.images.length - 1 - current); tick(); }
+  else if (event.key === 'Escape') closePresentation();
+  else if (event.key === 'Tab') surface.focus({ preventScroll: true });
+}, true);
+dialog.addEventListener('cancel', event => { event.preventDefault(); closePresentation(); });
+dialog.addEventListener('close', () => { if (state.presenting) closePresentation(); });
+document.addEventListener('fullscreenchange', () => { if (state.presenting && !document.fullscreenElement) closePresentation(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && state.presenting) { tick(); requestWakeLock(); } });
+$('launch').addEventListener('click', openPresentation); $('exit').addEventListener('click', closePresentation);
+$('pause').addEventListener('click', pause); $('presentation-prev').addEventListener('click', () => next(-1)); $('presentation-next').addEventListener('click', () => next(1));
+$('start-now').addEventListener('click', () => { state.playback?.startNow(); tick(); });
+$('duration').addEventListener('input', updateDuration); document.querySelectorAll('input[name="fit"]').forEach(input => input.addEventListener('change', updateFit));
+$('scheduled').addEventListener('change', () => {
+  if ($('scheduled').checked && !$('start-time').value) { const future = new Date(Date.now() + 60000); $('start-time').value = `${String(future.getHours()).padStart(2, '0')}:${String(future.getMinutes()).padStart(2, '0')}`; }
+  updateSchedule();
+});
+$('start-time').addEventListener('input', updateSchedule);
+function choosePreview(amount) { state.startIndex = wrap(state.previewIndex + amount, state.images.length); updateStartImage(); showPreview(state.startIndex); }
+$('preview-prev').addEventListener('click', () => choosePreview(-1)); $('preview-next').addEventListener('click', () => choosePreview(1));
+$('open-help').addEventListener('click', () => $('help-dialog').showModal()); $('close-help').addEventListener('click', () => $('help-dialog').close());
+$('choose-start').addEventListener('click', openPicker); $('close-picker').addEventListener('click', () => $('image-picker').close());
+$('image-picker').addEventListener('click', event => { if (event.target !== $('image-picker')) return; const rect = event.target.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) event.target.close(); });
+$('image-picker').addEventListener('close', () => $('choose-start').focus({ preventScroll: true }));
+$('upload-button').addEventListener('click', () => $('image-files').click());
+$('image-files').addEventListener('change', event => { importImages([...event.target.files]); event.target.value = ''; });
+$('restore-defaults').addEventListener('click', async () => {
+  if (!state.defaults.length) await loadDefaults();
+  if (!state.defaults.length) { notice('Die Irland-Bilder sind gerade nicht verfügbar. Deine eigenen Bilder bleiben erhalten.', true); return; }
+  const previous = state.custom ? state.images : []; useCollection(state.defaults, false); for (const image of previous) { releaseURL(image.src); releaseURL(image.thumb); } notice();
+});
+let dragDepth = 0;
+document.addEventListener('dragover', event => { if ([...event.dataTransfer.types].includes('Files')) event.preventDefault(); });
+document.addEventListener('drop', event => { if ([...event.dataTransfer.types].includes('Files')) event.preventDefault(); });
+$('dropzone').addEventListener('dragenter', event => { if (![...event.dataTransfer.types].includes('Files') || state.presenting) return; event.preventDefault(); dragDepth++; $('dropzone').classList.add('is-dragging'); });
+$('dropzone').addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('dropzone').classList.remove('is-dragging'); } });
+$('dropzone').addEventListener('drop', event => { event.preventDefault(); dragDepth = 0; $('dropzone').classList.remove('is-dragging'); importImages([...event.dataTransfer.files]); });
+window.addEventListener('pagehide', () => { wakeLock?.release().catch(() => {}); wakeLock = null; });
+restoreSettings(); loadDefaults(); setInterval(tick, 250);
