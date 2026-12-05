@@ -6,16 +6,16 @@ const MKWStartScreen = (() => {
     card = document.createElement("section"),
     notice = document.createElement("p");
   card.className = "settings-start-background";
-  card.innerHTML = `<h3>Startbild</h3><p>Das ganze Bild erscheint neben dem Startmenü oder bei schmalen Fenstern darüber. Deine Designs bleiben unverändert.</p>
+  card.innerHTML = `<h3>Startbild</h3><p>Das Bild füllt die Fläche neben dem Startmenü oder bei schmalen Fenstern darüber. Der Ausschnitt bleibt mittig. Deine Designs bleiben unverändert.</p>
     <figure class="start-image-figure">
       <div class="settings-start-background-preview" data-preview-mode="layout">
         <span id="startBackgroundDefault">Standardhintergrund aus deiner Hauptfarbe</span>
         <img id="startBackgroundPreview" alt="" hidden decoding="async">
       </div>
-      <figcaption id="startBackgroundCaption">Bildfläche auf der Startseite.</figcaption>
+      <figcaption id="startBackgroundCaption">Mittiger Ausschnitt auf der Startseite.</figcaption>
     </figure>
     <div id="startBackgroundView" hidden>
-      <label><input id="startBackgroundFull" type="checkbox"> Grössere Bildvorschau</label>
+      <label><input id="startBackgroundFull" type="checkbox"> Ganzes Bild anzeigen</label>
     </div>
     <div class="settings-start-background-actions">
       <button id="chooseStartBackground" type="button" aria-describedby="startBackgroundHelp">Bild auswählen</button>
@@ -84,7 +84,9 @@ const MKWStartScreen = (() => {
       ? ` · ${currentImage.naturalWidth} × ${currentImage.naturalHeight} px`
       : "";
     caption.textContent =
-      (showFull ? "Gespeichertes Bild" : "Bildfläche auf der Startseite") +
+      (showFull
+        ? "Gespeichertes Bild"
+        : "Mittiger Ausschnitt auf der Startseite") +
       dimensions +
       ".";
   }

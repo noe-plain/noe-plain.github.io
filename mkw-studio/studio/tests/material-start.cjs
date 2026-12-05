@@ -90,11 +90,11 @@ const { launch, artifact } = require("./browser.cjs");
     assert.equal(await frame.getAttribute("data-preview-mode"), "layout");
     assert.equal(
       await preview.evaluate((el) => getComputedStyle(el).objectFit),
-      "contain",
+      "cover",
     );
     assert.match(
       await page.locator("#startBackgroundCaption").textContent(),
-      /Bildfläche auf der Startseite.*2560 × 1280 px/,
+      /Mittiger Ausschnitt auf der Startseite.*2560 × 1280 px/,
     );
     const checkPreviewSize = async () => {
       await page.waitForFunction(
@@ -185,15 +185,23 @@ const { launch, artifact } = require("./browser.cjs");
       });
       const { visual, header, primary, panel } = layout;
       assert(layout.scrollFits);
-      assert.equal(layout.fit.split(",")[0], "contain");
+      assert.equal(layout.fit.split(",")[0], "cover");
       assert.equal(layout.position.split(",")[0], "50% 50%");
       assert.match(layout.photo, /blob:/);
       assert.doesNotMatch(layout.backdrop, /blob:/);
       assert(visual.width > 100 && visual.height > 100);
+      assert.equal(panel.left, 0);
+      assert.equal(panel.top, 0);
+      assert.equal(panel.width, width);
+      assert.equal(panel.height, height);
+      assert(visual.right >= width - 1);
       if (stacked) {
+        assert.equal(visual.left, 0);
         assert(visual.top >= header.bottom && visual.bottom <= primary.top);
         assert(primary.top + 44 < panel.bottom, "first action remains usable on compact screens");
       } else {
+        assert.equal(visual.top, 0);
+        assert.equal(visual.bottom, height);
         assert(visual.width >= 330 && primary.right < visual.left);
         assert(visual.top < primary.top && visual.bottom > primary.bottom);
       }
