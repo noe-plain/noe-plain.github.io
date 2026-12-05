@@ -130,7 +130,9 @@ const { launch, artifact } = require("./browser.cjs");
         path: artifact(`export-panel-${mode}-mobile.png`),
       });
       await page.setViewportSize({ width: 1500, height: 1050 });
-      await page.locator("#exportFields").evaluate(el => el.closest("details").open = true);
+      await page
+        .locator("#exportFields")
+        .evaluate((el) => (el.closest("details").open = true));
       await page.locator("#deselectAllExports").click();
       assert(await page.locator("#zip").isDisabled());
       assert.match(
@@ -160,6 +162,53 @@ const { launch, artifact } = require("./browser.cjs");
           await page.locator("#zip").innerText(),
           "PDF herunterladen",
         );
+      }
+      if (mode === "carousel") {
+        await page.setViewportSize({ width: 761, height: 520 });
+        await page.locator("[data-export-format=webp]").click();
+        await page.locator(".export-settings-scroll").evaluate((el) => {
+          el.scrollTop = 0;
+        });
+        const visible = await page.locator("#exportDialog").evaluate((el) => {
+          const list = el.querySelector("#exportNames");
+          const quality = el.querySelector("#exportQuality");
+          const footer = el.querySelector(".export-task-footer");
+          const check = list.querySelector("[data-export-id]");
+          return (
+            list.clientHeight >= 100 &&
+            list.getBoundingClientRect().bottom >=
+              check.getBoundingClientRect().bottom &&
+            quality.getBoundingClientRect().bottom <=
+              footer.getBoundingClientRect().top
+          );
+        });
+        assert(
+          visible,
+          "Selection and quality are usable in the supported short window",
+        );
+        await page.locator("#exportQuality").focus();
+        const start = Number(await page.locator("#exportQuality").inputValue());
+        await page.keyboard.press("ArrowLeft");
+        assert.equal(
+          Number(await page.locator("#exportQuality").inputValue()),
+          start - 1,
+        );
+        await page.locator("#deselectAllExports").click();
+        const first = page.locator("[data-export-id]").first();
+        await first.focus();
+        await page.keyboard.press("Space");
+        assert(await first.isChecked());
+        assert.equal(await page.locator("[data-export-id]:checked").count(), 1);
+        assert(await page.locator("#exportProgress").isHidden());
+        const download = page.waitForEvent("download");
+        await page.locator("#zip").click();
+        assert.match((await download).suggestedFilename(), /\.zip$/i);
+        await page.locator("#exportProgress").waitFor();
+        assert.equal(
+          await page.locator("#progressPercent").innerText(),
+          "100 %",
+        );
+        await fits();
       }
       await page.locator("#closeExport").click();
     }

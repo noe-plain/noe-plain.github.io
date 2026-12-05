@@ -1118,3 +1118,55 @@ html.studio-theme-changing #exportDialog .export-card {
 #exportDialog .export-images.is-preview #reviewPosition {
   max-height: 40px;
 }
+
+/* Leave room for selection and quality controls in short desktop dialogs. */
+@media (min-width: 761px) and (max-height: 700px) {
+  #exportDialog > .dialog-heading {
+    padding-block: 12px;
+  }
+  #exportDialog .export-images {
+    gap: 12px;
+    padding-block: 16px;
+  }
+  #exportDialog .export-settings-scroll {
+    padding-block: 16px;
+  }
+  #exportDialog .export-settings-card {
+    padding: 16px;
+  }
+  #exportDialog #exportNames {
+    grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr));
+    gap: 10px;
+  }
+  #exportDialog .export-card {
+    padding: 8px;
+  }
+  #exportDialog .export-card > :is(input, input + small) {
+    order: -1;
+  }
+  #exportDialog .export-preview {
+    height: 80px;
+  }
+  #exportDialog .export-preview img {
+    max-height: 80px;
+  }
+  #exportDialog .export-task-footer {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: 12px;
+    gap: 8px 16px;
+  }
+  #exportDialog .export-task-footer .export-download-buttons {
+    grid-column: 2;
+  }
+  #exportDialog .export-task-footer .export-download-buttons button {
+    min-width: 0;
+    padding-inline: 16px;
+  }
+  #exportDialog #exportProgress {
+    grid-row: 1;
+    grid-column: 1 / -1;
+  }
+  #exportDialog #exportProgress:not(.is-running):has(progress[value="0"]) {
+    display: none;
+  }
+}
