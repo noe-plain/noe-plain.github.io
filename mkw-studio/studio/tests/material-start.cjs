@@ -12,6 +12,40 @@ const { launch, artifact } = require("./browser.cjs");
     await page.waitForFunction(
       () => !document.querySelector("#startCampaignPreview").disabled,
     );
+    for (const viewport of [
+      { width: 820, height: 560 },
+      { width: 761, height: 520 },
+    ]) {
+      await page.setViewportSize(viewport);
+      const access = await page.locator("#startDialog").evaluate((dialog) => {
+        const bounds = dialog.getBoundingClientRect();
+        return [
+          "#startCampaignPreview",
+          "#startDesigner",
+          "#startTemplates",
+          "#startOpen",
+          "#startHelp",
+        ].map((selector) => {
+          const action = dialog.querySelector(selector);
+          const box = action.getBoundingClientRect();
+          return [
+            selector,
+            box.width > 0 &&
+              box.height > 0 &&
+              box.top >= bounds.top &&
+              box.bottom <= bounds.bottom &&
+              box.left >= bounds.left &&
+              box.right <= bounds.right,
+          ];
+        });
+      });
+      assert(
+        access.every(([, visible]) => visible),
+        JSON.stringify({ viewport, access }),
+      );
+    }
+    await page.screenshot({ path: artifact("mkw-start-short-window.png") });
+    await page.setViewportSize({ width: 1450, height: 1000 });
     const startBackground = () =>
       page
         .locator("#startDialog")

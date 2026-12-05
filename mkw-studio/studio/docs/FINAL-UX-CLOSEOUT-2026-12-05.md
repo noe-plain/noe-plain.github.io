@@ -24,3 +24,18 @@ Je Route: Element → direktes HTML-Parent → Gruppe → Panel → Gesamtablauf
 - **Bestätigter Ausgangsbefund:** Chromium/Axe meldete im dunklen Dialog zwei Caption-Kontraste von 2,87:1 und zwei Auswahlkontraste von 4,34:1. Nach der Korrektur meldete derselbe Test in Chromium bei 1366 × 768 hell und 900 × 650 dunkel keine Verstösse in diesem Dialog. Das ist keine vollständige WCAG-Abnahme.
 
 Die manuelle Abnahme mit VoiceOver/NVDA, physischem Touch/Stift und einer Person ohne Studio-Vorkenntnisse bleibt separat. Keine Original-Altdateien oder neue Vorlagen voraussetzen.
+
+## Einstieg auf einem kurzen Desktopfenster
+
+Bei 820 × 560 endete der sichtbare Startdialog bei y=544. «Designer» reichte von y=459 bis 689, «Mit Vorlage starten» und «Projekt öffnen» begannen bei y=705. Das Fenster wurde unterstützt, aber drei Wege waren erst nach dem Scrollen ganz sichtbar.
+
+- **Element / Parent:** Karten behalten Titel, Erklärung und Klick-/Tastaturfunktion. «Hilfe & How-to» erhält eine 44 px hohe Klickfläche. Die programmgesteuert fokussierte Überschrift bleibt für die Orientierung fokussierbar, sieht aber nicht mehr wie ein Eingabefeld aus.
+- **Gruppe / Panel:** Bei kurzer Desktop-Höhe bleiben die zwei Modi nebeneinander. Die zwei anderen Starts stehen direkt darunter. Die kompakte Variante gilt nur ohne eigenes Startbild.
+- **Gesamtablauf:** Die Varianten 761 × 520 und 820 × 560 prüfen alle vier Einstiege und die Hilfe im sichtbaren Dialog. Nachbarprüfungen decken Tastaturführung, Auswahl, Öffnen/Bibliothek, Projektisolation, Browserhinweise und die Bildvariante ab.
+- **Fünf Perspektiven:** Die neue Nutzerin kann beide Modi vergleichen; der erfahrene Nutzer findet Vorlage und Öffnen sofort; aus UX/UI-Sicht bleibt die Hierarchie klar; für Barrierefreiheit bleiben echte Schaltflächen und Namen bestehen; QA schützt die Schmal-/Breit-, Foto- und Projektzustände.
+
+### Vorlagen und Export · beobachteter Arbeitsablauf
+
+Bei 1366 × 850, 834 × 1194 und 820 × 560 in Chromium: Einstieg über «Mit Vorlage starten», Vorlage «Konzertauftakt» wählen, Testbild und Konzerttitel einsetzen, im Designer öffnen, Exportdialog aufrufen. Die Galerie zeigt Name/Seitenzahl noch vor geladenem Vorschaubild. Bildplatz und Text sind getrennt beschriftet. «Im Designer öffnen» bleibt im festen Fuss sichtbar. Bei 820 × 560 liegt die Vorschau beim Editieren oberhalb des sichtbaren Ausschnitts; zu vertiefen bleibt, wie man zur Vorschau und zurück gelangt, ohne die aktuelle Eingabestelle zu verlieren. Im Export sind Qualität, Format und Zielreihe sichtbar; die Warnung bietet einen Weg zur betroffenen Ebene. Das ersetzt noch keine vollständige visuelle Prüfung der Exportvarianten.
+
+D35: Im aktuellen Sponsor-Kandidaten wurden sechs isolierte Chromium-Kontexte ausgeführt. Beim Hin- und Rückwechsel blieben UI-Funktionen identisch, es war je ein aktiver Editor, Arbeitsbereich und eine Seitenleiste vorhanden, und es wurden keine weiteren UI-Scripts oder -Styles angefragt. Wiki war vor explizitem Öffnen nicht geladen.
