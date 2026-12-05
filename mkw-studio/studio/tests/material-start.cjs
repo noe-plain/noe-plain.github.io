@@ -87,25 +87,26 @@ const { launch, artifact } = require("./browser.cjs");
         .evaluate((el) => el.naturalHeight),
       1280,
     );
-    assert.equal(await frame.getAttribute("data-preview-mode"), "crop");
+    assert.equal(await frame.getAttribute("data-preview-mode"), "layout");
     assert.equal(
       await preview.evaluate((el) => getComputedStyle(el).objectFit),
-      "cover",
+      "contain",
     );
     assert.match(
       await page.locator("#startBackgroundCaption").textContent(),
-      /Startseiten-Ausschnitt.*2560 × 1280 px/,
+      /Bildfläche auf der Startseite.*2560 × 1280 px/,
     );
-    const checkPreviewSize = async (width, height) => {
+    const checkPreviewSize = async () => {
       await page.waitForFunction(
-        (expected) => {
-          const r = document.querySelector(".settings-start-background-preview").getBoundingClientRect();
-          return r.width > 0 && Math.abs(r.width / r.height - expected) < 0.02;
+        () => {
+          const preview = document.querySelector(".settings-start-background-preview").getBoundingClientRect();
+          const image = document.querySelector(".start-home-image").getBoundingClientRect();
+          return preview.width > 0 && image.width > 0 &&
+            Math.abs(preview.width / preview.height - image.width / image.height) < .03;
         },
-        width / height,
       );
     };
-    await checkPreviewSize(1450, 1000);
+    await checkPreviewSize();
     await full.focus();
     await page.keyboard.press("Space");
     assert.equal(await frame.getAttribute("data-preview-mode"), "full");
@@ -116,16 +117,16 @@ const { launch, artifact } = require("./browser.cjs");
     assert.match(await page.locator("#startBackgroundCaption").textContent(), /Gespeichertes Bild/);
     await page.keyboard.press("Space");
     await page.setViewportSize({ width: 360, height: 760 });
-    await checkPreviewSize(360, 760);
+    await checkPreviewSize();
     assert(
       await frame.evaluate(
         (el) => el.getBoundingClientRect().right <= window.innerWidth,
       ),
       "portrait preview stays within the narrow window",
     );
-    await frame.screenshot({ path: artifact("start-image-crop-portrait.png") });
+    await frame.screenshot({ path: artifact("start-image-preview-portrait.png") });
     await page.setViewportSize({ width: 1450, height: 1000 });
-    await checkPreviewSize(1450, 1000);
+    await checkPreviewSize();
     const portable = await page.evaluate(async () => {
       const s = await MKWSetupSession.capture();
       const blob = await MKWProjectFile.encodeDocument(s, {
@@ -163,15 +164,47 @@ const { launch, artifact } = require("./browser.cjs");
       imageURL,
       "opening/closing settings reuses the decoded start image",
     );
-    const backdrop = await page
-      .locator("#startDialog")
-      .evaluate((el) => getComputedStyle(el, "::backdrop").backgroundImage);
-    assert(
-      backdrop.includes("blob:"),
-      "the actual backdrop must paint the stored image",
-    );
-    // After restoring focus from Settings, the hint is immediately readable,
-    // including its first visible frame over a customised backdrop.
+    const testLayout = async (width, height, stacked) => {
+      await page.setViewportSize({ width, height });
+      const layout = await page.evaluate(() => {
+        const image = document.querySelector(".start-home-image"),
+          dialog = document.querySelector("#startDialog"),
+          card = document.querySelector("#startCampaignPreview"),
+          settings = document.querySelector("#startSettings"),
+          visual = image.getBoundingClientRect(),
+          primary = card.getBoundingClientRect(),
+          header = settings.getBoundingClientRect(),
+          panel = dialog.getBoundingClientRect(),
+          css = getComputedStyle(image);
+        return {
+          visual: visual.toJSON(), primary: primary.toJSON(), header: header.toJSON(),
+          fit: css.backgroundSize, position: css.backgroundPosition,
+          photo: css.backgroundImage, backdrop: getComputedStyle(dialog, "::backdrop").backgroundImage,
+          panel: panel.toJSON(), scrollFits: dialog.scrollWidth <= dialog.clientWidth + 1,
+        };
+      });
+      const { visual, header, primary, panel } = layout;
+      assert(layout.scrollFits);
+      assert.equal(layout.fit.split(",")[0], "contain");
+      assert.equal(layout.position.split(",")[0], "50% 50%");
+      assert.match(layout.photo, /blob:/);
+      assert.doesNotMatch(layout.backdrop, /blob:/);
+      assert(visual.width > 100 && visual.height > 100);
+      if (stacked) {
+        assert(visual.top >= header.bottom && visual.bottom <= primary.top);
+        assert(primary.top + 44 < panel.bottom, "first action remains usable on compact screens");
+      } else {
+        assert(visual.width >= 330 && primary.right < visual.left);
+        assert(visual.top < primary.top && visual.bottom > primary.bottom);
+      }
+      await page.screenshot({ path: artifact(`start-image-layout-${width}.png`) });
+    };
+    await testLayout(1450, 1000, false);
+    await testLayout(1280, 720, false);
+    await testLayout(834, 1194, true);
+    await testLayout(360, 760, true);
+    await testLayout(1450, 1000, false);
+    // The keyboard hint must stay readable in the customised start layout.
     await page.locator("#startDesigner").focus();
     await page.locator("#startSettings").focus();
     const hint = page.locator("#startDialog #studioTooltip");
@@ -404,7 +437,7 @@ const { launch, artifact } = require("./browser.cjs");
     }
     assert.deepEqual(errors, []);
     console.log(
-      "PASS start settings/focus, mirrored action rows, bounded single image, actual backdrop, persistence, setup portability/legacy/rollback, invalid/quota protection, clean removal and document isolation",
+      "PASS start settings/focus, mirrored action rows, bounded single image, dedicated centred start image, persistence, setup portability/legacy/rollback, invalid/quota protection, clean removal and document isolation",
     );
   } finally {
     await browser.close();
