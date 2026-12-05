@@ -263,8 +263,8 @@ function studioRenderMeshPicker() {
     canvas.meshBitmap = bitmap;
   }
   $("#paintMeshHelp").textContent = points
-    ? "Punkte verschieben und ihre Grösse einstellen. Die gewählte Farbe gilt für den markierten Punkt."
-    : "Linien setzen und verschieben. Die gewählte Farbe gilt für die markierte Kreuzung.";
+    ? "Verschiebe die Punkte. Die Farbe gilt für den gewählten Punkt."
+    : "Setze und verschiebe Linien. Die Farbe gilt für die gewählte Kreuzung.";
   $("#paintPointTools").hidden = !points;
   $("#paintGridTools").hidden = !!points;
   const nodes = points || m.nodes;

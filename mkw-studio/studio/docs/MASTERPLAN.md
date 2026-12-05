@@ -372,7 +372,7 @@ Alle folgenden Einträge haben genau diesen Status. Ein noch leeres Abschlusskä
 
 | ID | Bereits umgesetzt / vorhandener Stand | Nochmals prüfen für Abschluss | Endkontrolle |
 | --- | --- | --- | --- |
-| D01 | Material-3-Grundgestaltung: Start/Bento, Flächen, Header/Toolbars, Sidebar/Ebenen, FD-Karten/Optionen, Einrichten/Vorlagen, Einstellungen, Bibliothek/Speichern/Export, Picker und Wiki | Gleiche Aktionen/States/Abstände, schmale Fenster und UI-/Artwork-Trennung am letzten Gesamtstand; nur belegte Restbefunde korrigieren. | [ ] |
+| D01 | Material-3-Grundgestaltung: Start/Bento, Flächen, Header/Toolbars, Sidebar/Ebenen, FD-Karten/Optionen, Einrichten/Vorlagen, Einstellungen, Bibliothek/Speichern/Export, Picker und Wiki | Gleiche Aktionen/States/Abstände, schmale Fenster und UI-/Artwork-Trennung am letzten Gesamtstand; nur belegte Restbefunde korrigieren. Verlaufsform und Vorschau stehen direkt unter dem Modus, der Farbwert folgt. | [ ] |
 | D02 | Kontrast, zugängliche Namen, Fokus-/Popupgrenzen, Fehlermeldungen, Löschdialoge und übrige abgeschlossene Material-Auditpunkte A01–A10/F01/F02/R01 | Keine Rückkehr früherer Fehler; Grenzen manueller AT-Prüfung bleiben bei A11Y01 offen. | [ ] |
 | D03 | Einheitliche Werkzeuge ohne Advanced-Funktionssperre; kompakte Affinity-artige Fläche/Kontur mit Tausch/Ein-Aus | Vollständiger Zugriff in beiden verbleibenden Modi, sichtbare aktive Kanäle, Tastatur/Touch und keine Überlagerung. | [ ] |
 | D04 | Mehrere freie Artboards/Reihen, 1–20 Slides je Reihe, Format/Schutzzonen, lokale Nummerierung und Ebenen-/Ordnerscope | Vorhandene Grundlagen erhalten; durchgehende Semantik im normalen Ablauf unter D30 gezielt abgenommen. | [ ] |

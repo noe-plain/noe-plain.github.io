@@ -29,6 +29,37 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
         }).id,
     );
     await page.locator("[data-paint-channel=fill]").click();
+    await page.setViewportSize({ width: 761, height: 520 });
+    await page.locator("#paintMode").selectOption("gradient");
+    const picker = page.locator("#studioPaintPicker");
+    const position = await picker.evaluate((root) => {
+      const limits = root.getBoundingClientRect();
+      const type = root
+        .querySelector("[data-gradient-kind=pointMesh]")
+        .getBoundingClientRect();
+      const mode = root.querySelector("#paintMode").getBoundingClientRect();
+      return {
+        visible: type.top >= mode.bottom && type.bottom < limits.bottom,
+        top: root.scrollTop,
+      };
+    });
+    assert(position.visible && position.top === 0);
+    await page.locator("[data-gradient-kind=pointMesh]").click();
+    assert(await page.locator("#paintActiveColour").isVisible());
+    await picker.evaluate((root) => {
+      root.scrollTop = root.scrollHeight;
+    });
+    assert(
+      await picker.evaluate((root) => {
+        const close = root.querySelector("#paintClose").getBoundingClientRect();
+        const bounds = root.getBoundingClientRect();
+        return close.top >= bounds.top && close.bottom <= bounds.bottom;
+      }),
+    );
+    await page.keyboard.press("Escape");
+    assert(await picker.isHidden());
+    await page.setViewportSize({ width: 1500, height: 1000 });
+    await page.locator("[data-paint-channel=fill]").click();
     const setKind = async (kind) => {
       await page.locator(`[data-gradient-kind=${kind}]`).click();
       assert.equal(
