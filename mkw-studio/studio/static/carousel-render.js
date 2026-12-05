@@ -546,7 +546,7 @@ function carouselRender() {
       if (board)
         void openSponsorStrip(
           [board],
-          frame.name || `Seite ${i + 1}`,
+          `Gilt nur für diese Seite: ${frame.name || `Seite ${i + 1}`}.`,
           sponsors,
         );
     };
