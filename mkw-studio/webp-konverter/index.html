@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Musikkollegium Winterthur · Bild Studio</title>
+  <title>WebP-Konverter · Musikkollegium Winterthur</title>
   <link rel="stylesheet" href="style.css">
   <script src="assets/webp-codec.js" defer></script>
   <script src="app.js" defer></script>
@@ -12,37 +12,38 @@
   <header class="topbar">
     <div class="brand" aria-label="Musikkollegium Winterthur">MUSIKKOLLEGIUM<br>WINTERTHUR</div>
     <div class="header-divider"></div>
-    <div class="header-title"><span>WERKZEUG</span><strong>Bild Studio</strong></div>
+    <div class="header-title"><strong>WebP-Konverter</strong></div>
     <div class="header-spacer"></div>
-    <div class="header-tag">JPG + WEBP</div>
+    <a class="hub-link" href="../">Zur Toolübersicht</a>
   </header>
 
   <div class="workspace">
     <main class="stage" id="dropArea" aria-label="Bildvorschau und Import">
       <div id="emptyState" class="empty-state">
         <div class="picture-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><rect x="5" y="6" width="22" height="20" rx="3" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="13" r="2" stroke="currentColor" stroke-width="1.7"/><path d="m6 23 7-7 5 5 3-3 5 5" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></div>
-        <h1>Deine Bilder.<br>Dein Format.</h1>
-        <p>Ein Bild oder gleich eine ganze Serie.<br>Hier ablegen, Format wählen und herunterladen.</p>
+        <h1>Bilder in WebP umwandeln</h1>
+        <p>Wähle ein Bild oder lege mehrere hier ab. Lade sie in Originalgrösse herunter oder passe Grösse und Ausschnitt an.</p>
         <button id="chooseMain" type="button" class="button primary">Bilder auswählen</button>
-        <span class="empty-formats">IMPORT: JPG · PNG · WEBP</span>
+        <span class="empty-formats">JPG, PNG oder WebP hinein. WebP oder JPG heraus.</span>
       </div>
+      <p id="status" class="status stage-feedback" role="status" aria-live="polite"></p>
       <div id="previewState" class="artboard-workspace" hidden>
-        <div class="workspace-heading"><div><span class="eyebrow">DEINE ARBEITSFLÄCHE</span><h1 id="workspaceTitle">Zeichenflächen</h1></div><div class="workspace-heading-actions"><span id="artboardCount" class="preview-badge">0 ZEICHENFLÄCHEN</span></div></div>
-        <p class="workspace-hint" id="canvasHint">Ein Bild auswählen, Zeichenflächen hinzufügen und jeden Ausschnitt einzeln anpassen.</p>
+        <div class="workspace-heading"><div><h1 id="workspaceTitle">Deine Bilder</h1></div><div class="workspace-heading-actions"><span id="artboardCount" class="preview-badge">0 Dateien</span><button id="workflowExport" class="button primary" type="button" disabled>Zum Export</button></div></div>
+        <p class="workspace-hint" id="canvasHint">Originalgrösse ist voreingestellt. Weitere Grössen und den Ausschnitt stellst du pro Bild ein.</p>
         <div id="artboardGrid" class="artboard-grid" aria-label="Alle Bilder und Zielgrössen"></div>
         <button id="addImages" type="button" class="add-image-card"><span class="add-image-symbol" aria-hidden="true">＋</span><span><strong>Bilder hinzufügen</strong><small>JPG, PNG oder WebP · Bestehende Zeichenflächen bleiben erhalten</small></span></button>
       </div>
       <div id="dragOverlay" class="drag-overlay" hidden>Bilder hier ablegen</div>
-      <nav class="workflow" aria-label="Workflow"><button id="workflowEdit" type="button" class="workflow-item current" aria-current="step"><span class="step-icon" aria-hidden="true">▧</span>Bilder bearbeiten <span id="workflowCount" class="workflow-count"></span></button><span class="workflow-arrow" aria-hidden="true">›</span><button id="workflowExport" type="button" class="workflow-item"><span class="step-icon" aria-hidden="true">↗</span>Export</button></nav>
+
     </main>
 
     <aside class="tools" aria-label="Konvertierungswerkzeuge">
-      <div class="tools-head"><span class="eyebrow">WERKZEUGE</span><h2 id="toolsTitle">Bilder bearbeiten</h2><p id="toolsSubtitle">Zeichenflächen pro Bild anlegen.</p></div>
+      <div class="tools-head"><h2 id="toolsTitle">Grösse und Ausschnitt</h2></div>
       <div class="tools-body">
         <section class="tool-section" id="sizeSection">
           <div class="section-title"><h3>Zeichenflächen</h3></div>
           <div class="selected-image" aria-live="polite"><span class="eyebrow">AUSGEWÄHLTES BILD</span><div class="selected-image-heading"><span id="selectedImageNumber" class="image-number">–</span><strong id="sizeImageName">Zuerst ein Bild auswählen</strong></div><small id="selectedImageMeta">Wähle ein Bild auf der Arbeitsfläche.</small></div>
-          <div class="mode-switch" role="group" aria-label="Grösse wählen"><button id="modeOriginal" type="button" class="selected" aria-pressed="true">Original</button><button id="modeResize" type="button" aria-pressed="false">Resize</button></div>
+          <div class="mode-switch" role="group" aria-label="Grösse wählen"><button id="modeOriginal" type="button" class="selected" aria-pressed="true">Originalgrösse</button><button id="modeResize" type="button" aria-pressed="false">Grösse ändern</button></div>
           <p class="microcopy" id="sizeExplanation">Originalmasse beibehalten. Das Bild wird im gewählten Format exportiert.</p>
           <div id="resizeControls" hidden>
             <div class="sizes-heading"><span>Zielgrössen</span><span id="sizeCount">1 Grösse</span></div>
@@ -62,14 +63,13 @@
         </section>
 
       </div>
-      <p id="status" class="status tool-status" role="status" aria-live="polite">Wähle zuerst ein Bild aus.</p>
       <div class="workspace-zoom"><div class="zoom-heading"><strong>Arbeitsfläche</strong><span>Nur die Ansicht</span></div><div class="view-control"><button id="viewZoomOut" type="button" aria-label="Arbeitsfläche verkleinern">−</button><button id="viewZoomReset" type="button" title="Auf 100 % zurücksetzen">100 %</button><button id="viewZoomIn" type="button" aria-label="Arbeitsfläche vergrössern">＋</button></div><label class="sr-only" for="viewZoom">Zoom der Arbeitsfläche</label><input id="viewZoom" type="range" min="25" max="200" step="5" value="100"></div>
       <div class="tools-foot"><span class="local-dot">●</span> Lokal in deinem Browser<br><span class="subtle">Bilder werden nicht hochgeladen.</span></div>
     </aside>
   </div>
   <footer class="statusbar"><span>● Lokal in deinem Browser</span><span id="formatSummary">JPG / PNG / WEBP → WEBP</span></footer>
   <dialog id="exportDialog" aria-labelledby="exportTitle">
-    <div class="dialog-heading"><div><span class="eyebrow">BILD STUDIO · EXPORT</span><h2 id="exportTitle">Bereit für den Download.</h2><p>Zeichenflächen auswählen, Dateinamen prüfen und als WebP oder JPG exportieren.</p></div><button id="closeExport" type="button" class="dialog-close" aria-label="Zurück zur Bearbeitung">×</button></div>
+    <div class="dialog-heading"><div><span class="eyebrow">WEBP-KONVERTER</span><h2 id="exportTitle">Bilder exportieren</h2><p>Prüfe Format, Dateinamen und Pixelmasse vor dem Download.</p></div><button id="closeExport" type="button" class="dialog-close" aria-label="Zurück zur Bearbeitung">×</button></div>
     <div class="export-layout">        <section class="tool-section" id="exportSection">
 
           <div class="format-options" role="group" aria-label="Exportformat">

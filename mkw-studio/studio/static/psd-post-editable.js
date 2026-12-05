@@ -106,13 +106,13 @@ const MKWPSDPost = (() => {
       };
     return MKWPSD.text(o, e.styled || carouselTextLayout(o), left, top);
   }
-  async function sponsors(b, left, top, registry) {
+  async function sponsors(b, left, top, registry, project = p) {
     const r = MKWSponsors.layout(b);
     if (!r) return null;
     const world = (x, y) =>
         r.vertical
-          ? { x: left + r.content.w + y, y: top + b.h - x }
-          : { x: left + x, y: top + r.content.h + y },
+          ? { x: left + r.x + y, y: top + b.h - x }
+          : { x: left + x, y: top + r.y + y },
       corners = (x, y, w, h) =>
         [
           [x, y],
@@ -122,25 +122,27 @@ const MKWPSDPost = (() => {
         ].map(([x, y]) => world(x, y)),
       mask = MKWPSD.polygon(corners(0, 0, r.width, r.height)),
       children = [];
-    const bar = makeCanvas(
-        r.vertical ? r.height : r.width,
-        r.vertical ? r.width : r.height,
-      ),
-      g = exportContext(bar);
-    g.fillStyle = r.colour;
-    g.fillRect(0, 0, bar.width, bar.height);
-    children.push(
-      MKWPSD.fill(
-        {
-          name: "Balkenfarbe",
-          left: left + r.content.w * (r.vertical ? 1 : 0),
-          top: top + r.content.h * (r.vertical ? 0 : 1),
-          canvas: bar,
-        },
-        r.colour,
-        mask,
-      ),
-    );
+    if (!r.transparent) {
+      const bar = makeCanvas(
+          r.vertical ? r.height : r.width,
+          r.vertical ? r.width : r.height,
+        ),
+        g = exportContext(bar);
+      g.fillStyle = r.colour;
+      g.fillRect(0, 0, bar.width, bar.height);
+      children.push(
+        MKWPSD.fill(
+          {
+            name: "Balkenfarbe",
+            left: left + r.x * (r.vertical ? 1 : 0),
+            top: top + r.y * (r.vertical ? 0 : 1),
+            canvas: bar,
+          },
+          r.colour,
+          mask,
+        ),
+      );
+    }
     for (const group of r.groups) {
       const entries = [],
         label = makeCanvas(Math.max(1, group.w), 40 * r.unit),
@@ -148,8 +150,7 @@ const MKWPSDPost = (() => {
         size = 24 * r.unit;
       ctx.font = `${size}px ${fontFamily("Replica LL")}`;
       ctx.textBaseline = "top";
-      ctx.fillStyle =
-        MKWSponsors.foreground(r.colour) === "white" ? "#ffffff" : "#000000";
+      ctx.fillStyle = MKWSponsors.labelColour(r, b.bg);
       const measure = ctx.measureText(group.name),
         labelWidth = Math.min(measure.width, group.w),
         bearing =
@@ -185,15 +186,17 @@ const MKWPSDPost = (() => {
         c.rotate(-Math.PI / 2);
         c.drawImage(label, 0, 0);
         labelLayer.canvas = rotated;
-        labelLayer.left = left + r.content.w + group.y;
+        labelLayer.left = left + r.x + group.y;
         labelLayer.top = top + b.h - group.x - group.w;
       }
       entries.push(labelLayer);
       for (const logo of group.logos) {
-        const asset = p.logos.find((a) => a.id === logo.id);
+        const asset = project.logos.find((a) => a.id === logo.id);
         if (!asset) continue;
-        const mode = MKWSponsors.mode(logo, r.colour),
-          bitmap = await sponsorBitmap(asset, mode, r.colour),
+        const colour = r.transparent ? b.bg || r.colour : r.colour,
+          mode = MKWSponsors.mode(logo, colour, r),
+          blend = MKWSponsors.composite(mode, colour, r),
+          bitmap = await sponsorBitmap(asset, mode, colour, r),
           full = makeCanvas(asset.width, asset.height);
         exportContext(full).drawImage(bitmap, 0, 0, full.width, full.height);
         const prepared = {
@@ -217,16 +220,13 @@ const MKWPSDPost = (() => {
             left: Math.min(...coords.map((p) => p.x)),
             top: Math.min(...coords.map((p) => p.y)),
             canvas: raster,
-            blendMode:
-              MKWSponsors.composite(mode, r.colour) === "source-over"
-                ? "normal"
-                : MKWSponsors.composite(mode, r.colour),
+            blendMode: blend === "source-over" ? "normal" : blend,
           },
           registry,
           prepared,
           coords.flatMap((p) => [p.x, p.y]),
           mask,
-          `sponsor:${asset.id}:${mode}:${MKWSponsors.composite(mode, r.colour)}`,
+          `sponsor:${asset.id}:${mode}:${blend}:${mode === "gray" && r.transparent ? colour : ""}`,
         );
         if (mode === "original") entries.push(layer);
         else {

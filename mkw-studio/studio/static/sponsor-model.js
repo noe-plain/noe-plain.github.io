@@ -1,6 +1,8 @@
 /* Pure sponsor geometry/validation. No editor state, image decoding or persistence. */
 (function (root) {
   "use strict";
+  const edges = ["auto", "top", "right", "bottom", "left"];
+  const logoModes = ["auto", "black", "white"];
   const modes = [
       "auto",
       "black",
@@ -18,14 +20,20 @@
       l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
     return (l + 0.05) / 0.05 >= 1.05 / (l + 0.05) ? "black" : "white";
   }
-  function mode(logo, colour) {
+  function mode(logo, colour, layout) {
+    if (logoModes.includes(layout?.logoMode) && layout.logoMode !== "auto")
+      return layout.logoMode;
+    if (layout?.transparent && (!logo.mode || logo.mode === "auto"))
+      return foreground(colour);
     return logo.mode && logo.mode !== "auto"
       ? logo.mode
       : foreground(colour) === "black"
         ? "multiply"
         : "screen";
   }
-  function composite(renderedMode, colour) {
+  function composite(renderedMode, colour, layout) {
+    if (layout?.transparent || (layout?.logoMode && layout.logoMode !== "auto"))
+      return "source-over";
     if (renderedMode === "original") return "source-over";
     if (renderedMode === "black" || renderedMode === "multiply")
       return "multiply";
@@ -64,7 +72,13 @@
       (g) => g.enabled !== false && g.logos.some((l) => l.enabled !== false),
     );
     if (!groups.length) return null;
-    const vertical = board.w >= board.h,
+    const edge =
+        s.edge && s.edge !== "auto"
+          ? s.edge
+          : board.w >= board.h
+            ? "right"
+            : "bottom",
+      vertical = edge === "left" || edge === "right",
       u = Math.min(board.w, board.h) / 1080,
       L = vertical ? board.h : board.w,
       padding = Math.min((100 * board.w) / 1080, L * 0.15),
@@ -144,13 +158,21 @@
     const requested = Math.max((s.height || 180) * u, y + rowHeight + 30 * u),
       maxThickness = (vertical ? board.w : board.h) * 0.6,
       thickness = Math.min(requested, maxThickness),
+      overlay = s.transparent || (s.edge && s.edge !== "auto"),
       content = {
-        w: board.w - (vertical ? thickness : 0),
-        h: board.h - (vertical ? 0 : thickness),
+        w: board.w - (!overlay && vertical ? thickness : 0),
+        h: board.h - (!overlay && !vertical ? thickness : 0),
       };
+    const barX = edge === "right" ? board.w - thickness : 0,
+      barY = edge === "bottom" ? board.h - thickness : 0;
     return {
+      edge,
+      x: barX,
+      y: barY,
       vertical,
       thickness,
+      transparent: !!s.transparent,
+      logoMode: s.logoMode || "auto",
       content,
       width: L,
       height: thickness,
@@ -163,12 +185,21 @@
           : "",
     };
   }
+  function labelColour(layout, background) {
+    const mode =
+      layout.logoMode === "auto"
+        ? foreground(
+            layout.transparent ? background || layout.colour : layout.colour,
+          )
+        : layout.logoMode;
+    return mode === "white" ? "#ffffff" : "#000000";
+  }
   function hit(board, point) {
     const r = layout(board);
     if (!r) return null;
     const p = r.vertical
-      ? { x: board.h - point.y, y: point.x - r.content.w }
-      : { x: point.x, y: point.y - r.content.h };
+      ? { x: board.h - point.y, y: point.x - r.x }
+      : { x: point.x - r.x, y: point.y - r.y };
     if (p.x < 0 || p.x > r.width || p.y < 0 || p.y > r.height) return null;
     for (const g of r.groups)
       for (const l of g.logos)
@@ -216,6 +247,9 @@
         !Number.isFinite(s.height) ||
         s.height < 120 ||
         s.height > 600 ||
+        (s.edge !== undefined && !edges.includes(s.edge)) ||
+        (s.transparent !== undefined && typeof s.transparent !== "boolean") ||
+        (s.logoMode !== undefined && !logoModes.includes(s.logoMode)) ||
         !Array.isArray(s.groups) ||
         s.groups.length > 20
       )
@@ -275,7 +309,18 @@
     }
     return project;
   }
-  const api = { layout, hit, mode, composite, foreground, validate, moveLogo };
+  const api = {
+    layout,
+    hit,
+    mode,
+    composite,
+    foreground,
+    validate,
+    moveLogo,
+    edges,
+    logoModes,
+    labelColour,
+  };
   if (typeof module !== "undefined") module.exports = api;
   else root.MKWSponsors = api;
 })(globalThis);

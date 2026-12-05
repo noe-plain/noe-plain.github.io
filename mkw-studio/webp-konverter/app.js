@@ -18,9 +18,9 @@
   let codecPromise;
 
   function status(message, error = false) {
-    $('status').textContent = message;
+    $('status').textContent = s.step === 'edit' ? message : '';
     $('status').classList.toggle('error', error);
-    $('dialogStatus').textContent = message; $('dialogStatus').classList.toggle('error', error);
+    $('dialogStatus').textContent = s.step === 'export' ? message : ''; $('dialogStatus').classList.toggle('error', error);
   }
   function validSize({ w, h }) {
     return Number.isInteger(w) && Number.isInteger(h) && w > 0 && h > 0 && w <= 10000 && h <= 10000 && w * h <= maxPixels;
@@ -105,8 +105,7 @@
   function updateControls() {
     const count = s.items.length, outputs = selectedJobs().length;
     const error = sizeError(), label = formats[s.format].label;
-    $('workflowCount').textContent = count ? `${count}` : '';
-    $('artboardCount').textContent = `${outputs} ${outputs === 1 ? 'ZEICHENFLÄCHE' : 'ZEICHENFLÄCHEN'}`;
+    $('artboardCount').textContent = `${outputs} ${outputs === 1 ? 'Datei' : 'Dateien'}`;
     $('exportSummary').textContent = count
       ? `${count} ${count === 1 ? 'Bild' : 'Bilder'} → ${outputs} ${outputs === 1 ? 'Datei' : 'Dateien'} · ${label}${outputs > 1 ? ' · ZIP' : ''}`
       : 'Wähle Bilder für den Export aus.';
@@ -120,8 +119,6 @@
     $('workflowExport').disabled = busy() || !count;
     document.querySelectorAll('[data-add-board], [data-replace-board]').forEach(button => { button.hidden = s.step !== 'edit'; });
     $('addImages').hidden = s.step !== 'edit';
-    $('workflowEdit').setAttribute('aria-current', s.step === 'edit' ? 'step' : 'false');
-    $('workflowExport').setAttribute('aria-current', s.step === 'export' ? 'step' : 'false');
     $('download').disabled = s.step !== 'export' || busy() || !outputs || !canExport() || !!error;
     $('exportSelectionCount').textContent = `${outputs} von ${jobs().length} ausgewählt`;
     $('viewZoomOut').disabled = busy() || s.viewZoom <= 25; $('viewZoomIn').disabled = busy() || s.viewZoom >= 200;
@@ -131,7 +128,7 @@
     if (busy()) return;
     if (!canExport()) status('Der lokale WebP-Encoder konnte nicht geladen werden. Bitte das gesamte Tool entpacken.', true);
     else if (sizeError()) status(sizeError(), true);
-    else status(s.items.length ? (s.step === 'edit' ? 'Bereit. Über die Workflow-Leiste zum Export wechseln.' : 'Alle Zeichenflächen sind bereit für den Export.') : 'Wähle zuerst Bilder aus.');
+    else status(s.items.length ? (s.step === 'edit' ? '' : 'Wähle aus, welche Dateien du herunterladen möchtest.') : '');
   }
   function geometry(image, w, h, crop) {
     const scale = Math.max(w / image.naturalWidth, h / image.naturalHeight) * crop.zoom;
@@ -269,7 +266,7 @@
       const title = element('strong', '', 'Format'), dimensions = element('span', 'artboard-dimensions');
       select.append(title, dimensions); select.setAttribute('aria-label', `${s.items[job.imageIndex].file.name}, ${job.w} × ${job.h} Pixel bearbeiten`);
       const body = element('div', 'artboard-body'), frame = element('div', 'board-frame'); frame.tabIndex = 0;
-      frame.setAttribute('aria-label', 'Bild auswählen; im Resize-Modus ziehen oder mit Pfeiltasten verschieben');
+      frame.setAttribute('aria-label', 'Bild auswählen; bei geänderter Grösse ziehen oder mit Pfeiltasten verschieben');
       const canvas = element('canvas'), guides = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       guides.setAttribute('class', 'guides'); guides.setAttribute('viewBox', '0 0 100 100'); guides.setAttribute('preserveAspectRatio', 'none'); guides.setAttribute('aria-hidden', 'true');
       frame.append(canvas, guides);
@@ -361,18 +358,12 @@
     s.step = step; s.drag = null;
     $('sizeSection').hidden = step === 'export';
     $('exportSection').hidden = step !== 'export';
-    $('workflowEdit').classList.toggle('current', step === 'edit');
-    $('workflowExport').classList.toggle('current', step === 'export');
-    $('toolsTitle').textContent = step === 'edit' ? 'Bilder bearbeiten' : 'Export vorbereiten';
-    $('toolsSubtitle').textContent = step === 'edit' ? 'Zeichenflächen pro Bild anlegen.' : 'Alle Zeichenflächen gemeinsam exportieren.';
-    $('workspaceTitle').textContent = step === 'edit' ? 'Zeichenflächen' : 'Exportübersicht';
-    $('canvasHint').textContent = step === 'edit' ? 'Ein Bild auswählen, Zeichenflächen hinzufügen und jeden Ausschnitt einzeln anpassen.' : 'Alle Zeichenflächen und Dateinamen im Überblick. Wähle Format und Qualität für den Export.';
+    $('toolsTitle').textContent = 'Grösse und Ausschnitt';
     s.boards.forEach(drawBoard);
     if (step === 'export') { renderExportCards(); if (!$('exportDialog').open) $('exportDialog').showModal(); }
-    else if ($('exportDialog').open) $('exportDialog').close();
+    else if ($('exportDialog').open) { $('exportDialog').close(); $('workflowExport').focus(); }
     ready();
   }
-  $('workflowEdit').addEventListener('click', () => setStep('edit'));
   $('workflowExport').addEventListener('click', () => setStep('export'));
   function setFormat(format) {
     if (busy()) return;

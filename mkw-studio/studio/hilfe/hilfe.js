@@ -106,17 +106,16 @@ function renderQuickResults(words, groups) {
     .filter((topic) => matchesGroups(topic.normalized, groups))
     .map((topic) => ({
       topic,
-      score:
-        groups.reduce(
-          (score, group, index) =>
-            score +
-            (topic.titleWords.includes(words[index])
-              ? 12
-              : group.some((word) => topic.titleWords.includes(word))
-                ? 8
-                : 1),
-          0,
-        ),
+      score: groups.reduce(
+        (score, group, index) =>
+          score +
+          (topic.titleWords.includes(words[index])
+            ? 12
+            : group.some((word) => topic.titleWords.includes(word))
+              ? 8
+              : 1),
+        0,
+      ),
     }))
     .sort(
       (a, b) => b.score - a.score || a.topic.body.length - b.topic.body.length,
@@ -210,7 +209,10 @@ function markSection(hash = location.hash || "#schnellstart") {
     reference.open = true;
     reference = reference.parentElement.closest("details");
   }
-  if (target && (wasHidden || expanded)) target.scrollIntoView();
+  // When a search result reveals a chapter, the scroll-spy must start
+  // at the revealed anchor rather than change the current chapter mid-jump.
+  if (target && (wasHidden || expanded))
+    target.scrollIntoView({ behavior: "instant" });
   activateChapter(section);
   scheduleReadingChapter();
 }

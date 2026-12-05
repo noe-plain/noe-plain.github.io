@@ -50,12 +50,38 @@ const { launch, artifact } = require("./browser.cjs");
     );
     await help.locator("#helpSearch").fill("Rahmenpunkte");
     assert(await help.locator("#einzelposts").isHidden());
+    await help.evaluate(() => {
+      window.helpChapterFrames = new Promise((resolve) => {
+        document.addEventListener(
+          "click",
+          () => {
+            const chapters = [];
+            const record = () => {
+              chapters.push(
+                document
+                  .querySelector('nav [aria-current="location"]')
+                  ?.getAttribute("href"),
+              );
+              if (chapters.length < 12) requestAnimationFrame(record);
+              else resolve(chapters);
+            };
+            requestAnimationFrame(record);
+          },
+          { once: true },
+        );
+      });
+    });
     await help.locator('#carousels a[href="#advanced-typografie"]').click();
     assert(await help.locator("#advanced-typografie").isVisible());
     assert.equal(await help.locator("#helpSearch").inputValue(), "");
     assert.equal(
       await help.locator('nav [aria-current="location"]').getAttribute("href"),
       "#texte",
+    );
+    assert.deepEqual(
+      await help.evaluate(() => window.helpChapterFrames),
+      Array(12).fill("#texte"),
+      "Revealed deep link keeps the reader indicator stable during its first frames",
     );
     await help.locator("#helpSearch").fill("Rahmenpunkte");
     await help.locator('#carousels a[href="#advanced-typografie"]').click();

@@ -9,11 +9,17 @@ function pruneSponsorRasters() {
       sponsorRasterBytes -= v.bytes;
     }
 }
-async function sponsorBitmap(asset, mode, colour = "#ffffff") {
+async function sponsorBitmap(asset, mode, colour = "#ffffff", layout) {
   const source = await image(asset.data);
   if (mode === "original") return source;
-  const blend = MKWSponsors.composite(mode, colour),
-    key = asset.id + ":" + mode + ":" + blend,
+  const blend = MKWSponsors.composite(mode, colour, layout),
+    light =
+      mode === "screen" ||
+      (mode === "gray" &&
+        (blend === "screen" ||
+          (layout?.transparent === true &&
+            MKWSponsors.foreground(colour) === "white"))),
+    key = asset.id + ":" + mode + ":" + light,
     old = sponsorRasters.get(key);
   if (old && old.data === asset.data) {
     sponsorRasters.delete(key);
@@ -32,7 +38,7 @@ async function sponsorBitmap(asset, mode, colour = "#ffffff") {
   if (["gray", "multiply", "screen"].includes(mode)) {
     MKWSponsorPixels.tones(
       d,
-      blend === "screen",
+      light,
       asset.matte ||
         (asset.background === "light"
           ? [255, 255, 255]
@@ -46,7 +52,7 @@ async function sponsorBitmap(asset, mode, colour = "#ffffff") {
       const lum = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
       if (asset.background === "light") d[i + 3] *= 1 - lum / 255;
       else if (asset.background === "dark") d[i + 3] *= lum / 255;
-      d[i] = d[i + 1] = d[i + 2] = blend === "screen" ? 255 : 0;
+      d[i] = d[i + 1] = d[i + 2] = mode === "white" ? 255 : 0;
     }
   ctx.putImageData(pixels, 0, 0);
   const bytes = c.width * c.height * 4;
@@ -71,16 +77,17 @@ async function paintSponsors(ctx, b, opts = {}) {
   if (!r || (opts.only && opts.only !== "sponsors")) return;
   ctx.save();
   if (r.vertical) {
-    ctx.translate(r.content.w, b.h);
+    ctx.translate(r.x, b.h);
     ctx.rotate(-Math.PI / 2);
-  } else ctx.translate(0, r.content.h);
+  } else ctx.translate(r.x, r.y);
   ctx.beginPath();
   ctx.rect(0, 0, r.width, r.height);
   ctx.clip();
-  ctx.fillStyle = r.colour;
-  ctx.fillRect(0, 0, r.width, r.height);
-  ctx.fillStyle =
-    MKWSponsors.foreground(r.colour) === "white" ? "#ffffff" : "#000000";
+  if (!r.transparent) {
+    ctx.fillStyle = r.colour;
+    ctx.fillRect(0, 0, r.width, r.height);
+  }
+  ctx.fillStyle = MKWSponsors.labelColour(r, b.bg);
   ctx.font = `${24 * r.unit}px ${fontFamily("Replica LL")}`;
   ctx.textBaseline = "top";
   for (const group of r.groups) {
@@ -94,12 +101,37 @@ async function paintSponsors(ctx, b, opts = {}) {
     for (const logo of group.logos) {
       const asset = (opts.project || p).logos.find((a) => a.id === logo.id);
       if (!asset) continue;
-      const mode = MKWSponsors.mode(logo, r.colour),
-        bitmap = await sponsorBitmap(asset, mode, r.colour);
-      ctx.globalCompositeOperation = MKWSponsors.composite(mode, r.colour);
+      const colour = r.transparent ? b.bg || r.colour : r.colour,
+        mode = MKWSponsors.mode(logo, colour, r),
+        bitmap = await sponsorBitmap(asset, mode, colour, r);
+      ctx.globalCompositeOperation = MKWSponsors.composite(mode, colour, r);
       ctx.drawImage(bitmap, logo.x, logo.y, logo.w, logo.h);
       ctx.globalCompositeOperation = "source-over";
     }
   }
   ctx.restore();
+}
+
+function carouselSponsorBoards(project, frames) {
+  if (!project.campaign) return frames.map((_, i) => project.boards[i]);
+  const byPage = new Map(
+    project.boards.map((board) => [board.campaignPage, board]),
+  );
+  return frames.map((frame) => byPage.get(frame.id));
+}
+
+async function paintCarouselSponsors(ctx, project, slide, frames, region) {
+  const boards = carouselSponsorBoards(project, frames);
+  const indices = slide === null ? frames.keys() : [slide];
+  for (const i of indices) {
+    const board = boards[i];
+    if (!board?.sponsors?.enabled) continue;
+    const frame = frames[i];
+    if (region !== true && !MKWCarouselPolicy.intersects(frame, region))
+      continue;
+    ctx.save();
+    ctx.translate(frame.x, frame.y);
+    await paintSponsors(ctx, { ...board, bg: frame.bg }, { project });
+    ctx.restore();
+  }
 }

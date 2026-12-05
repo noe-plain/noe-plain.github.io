@@ -346,3 +346,60 @@ test("light-background logo sizes are the fixed reference across background brig
     }
   }
 });
+
+test("explicit sponsor edges anchor paint without moving old artwork or changing optical size", () => {
+  const logos = [
+    {
+      id: "one",
+      name: "One",
+      width: 140,
+      height: 50,
+      density: 0.2,
+      darkDensity: 0.1,
+      gray: false,
+      complex: false,
+      mode: "auto",
+      scale: 1,
+      enabled: true,
+    },
+  ];
+  const b = {
+    w: 1080,
+    h: 1350,
+    bg: "#345678",
+    sponsors: {
+      enabled: true,
+      colour: "#ffffff",
+      height: 180,
+      groups: [{ id: "g", name: "Partner", enabled: true, logos }],
+    },
+  };
+  const old = S.layout(b);
+  assert.equal(old.edge, "bottom");
+  assert.equal(old.content.h, old.y);
+  for (const edge of ["top", "left", "bottom", "right"]) {
+    b.sponsors.edge = edge;
+    b.sponsors.transparent = true;
+    b.sponsors.logoMode = "white";
+    const next = S.layout(b),
+      logo = next.groups[0].logos[0];
+    assert.deepEqual(next.content, { w: b.w, h: b.h });
+    assert.equal(next.x, edge === "right" ? b.w - next.thickness : 0);
+    assert.equal(next.y, edge === "bottom" ? b.h - next.thickness : 0);
+    assert.equal(logo.w, old.groups[0].logos[0].w);
+    assert.equal(S.mode(logo, b.bg, next), "white");
+    assert.equal(S.composite("white", b.bg, next), "source-over");
+    assert.equal(S.labelColour(next, b.bg), "#ffffff");
+    const x = logo.x + logo.w / 2,
+      y = logo.y + logo.h / 2;
+    assert.deepEqual(
+      S.hit(
+        b,
+        next.vertical
+          ? { x: next.x + y, y: b.h - x }
+          : { x: next.x + x, y: next.y + y },
+      ),
+      { groupId: "g", logoId: "one" },
+    );
+  }
+});

@@ -1368,3 +1368,43 @@ li.shortcut-entry {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* First visit: three short entry points, the full reference stays searchable. */
+.help-start-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+  margin-block: 20px;
+}
+.help-start-actions li {
+  min-width: 0;
+  margin: 0;
+}
+.help-start-actions a {
+  display: grid;
+  align-content: start;
+  box-sizing: border-box;
+  height: 100%;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: 12px;
+  background: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface);
+  text-decoration: none;
+}
+.help-start-actions a:hover {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+.help-start-actions strong {
+  text-decoration: underline;
+}
+.help-start-actions span {
+  font-size: 0.875rem;
+}
+.help-start-hint {
+  font-size: 0.875rem;
+}

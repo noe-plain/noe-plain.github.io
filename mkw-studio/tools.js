@@ -17,8 +17,7 @@ window.MKW_TOOLS = [
     icon: "image",
     path: "./webp-konverter/",
     status: "available",
-    note: "Verfügbar · Redesign geplant",
-    features: ["JPG & PNG", "Bildausschnitt", "Mehrere Bilder"],
+    features: ["WebP & JPG", "Bildausschnitt", "Stapel als ZIP"],
   },
   {
     id: "signaturgenerator",

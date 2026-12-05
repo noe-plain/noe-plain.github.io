@@ -67,9 +67,21 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
         .evaluate((el) => getComputedStyle(el).flexDirection),
       "column",
     );
-    await page
-      .locator('[data-setup-artboard="0"]')
-      .dragTo(page.locator('[data-setup-artboard="2"]'));
+    const firstCard = page.locator('[data-setup-artboard="0"]'),
+      lastCard = page.locator('[data-setup-artboard="2"]');
+    // Bring the complete strip into view before dragging; send two pointer
+    // moves over the target so both engines deliver dragover before mouseup.
+    await page.locator("#carouselSetupStrip").scrollIntoViewIfNeeded();
+    await firstCard.hover();
+    await page.mouse.down();
+    await lastCard.hover({ position: { x: 12, y: 12 } });
+    await lastCard.hover({ position: { x: 18, y: 15 } });
+    await page.mouse.up();
+    await page.waitForFunction(
+      () =>
+        document.querySelector("#carouselSetupStrip [data-setup-artboard]")
+          ?.dataset.setupArtboard === "1",
+    );
     assert.deepEqual(
       await page
         .locator("[data-setup-artboard]")
@@ -113,8 +125,12 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     const beforeOrder = await page.evaluate(() =>
       p.carousel.artboards.map((board) => board.id),
     );
-    await page.locator('.pages-thumb').first().click();
-    await page.locator('#spreadPages').focus();await page.keyboard.press('Space');await page.keyboard.press('ArrowDown');await page.keyboard.press('ArrowDown');await page.keyboard.press('Enter');
+    await page.locator(".pages-thumb").first().click();
+    await page.locator("#spreadPages").focus();
+    await page.keyboard.press("Space");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
     assert.deepEqual(
       await page.evaluate(() => p.carousel.artboards.map((board) => board.id)),
       [beforeOrder[1], beforeOrder[0], beforeOrder[2]],
@@ -123,7 +139,9 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
       await page.evaluate((value) => studioSetTheme(value), theme);
       await audit("#carouselSidebar");
     }
-    await page.locator(".spread-page-details").evaluate(el=>el.open=true);
+    await page
+      .locator(".spread-page-details")
+      .evaluate((el) => (el.open = true));
     const snap = page.locator("#designerSnapArtboards");
     await snap.uncheck();
     assert.equal(await page.evaluate(() => carouselUI.snap), false);

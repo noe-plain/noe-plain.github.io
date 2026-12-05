@@ -406,7 +406,15 @@ const MKWCampaignUI = (() => {
             else if (action === "remove") removeRow(row);
             else if (action === "replace") replacePhoto(row);
             else if (action === "format") addFormat(row, button);
-            else sponsors(row);
+            else {
+              const boards = p.boards.filter((b) =>
+                row.pages.includes(b.campaignPage),
+              );
+              const index = p.campaign.rows.findIndex(
+                (item) => item.imageId === row.imageId,
+              );
+              void openSponsorStrip(boards, `Bildreihe ${index + 1}`, button);
+            }
           }),
       );
     });
@@ -1005,85 +1013,6 @@ const MKWCampaignUI = (() => {
     document.body.append(dialog);
     dialog.showModal();
   }
-  async function sponsors(row) {
-    const project = p;
-    const groups = await sponsorLoadGroups(),
-      b = p.boards.find((b) => row.pages.includes(b.campaignPage)),
-      config = clone(b.sponsors || sponsorDefaults()),
-      dialog = document.createElement("dialog");
-    if (p !== project) return;
-    dialog.className = "campaign-sponsor-dialog";
-    dialog.innerHTML = `<h2>Sponsorenleiste</h2><label><input type="checkbox" data-enabled ${config.enabled ? "checked" : ""}>Sponsorenleiste anzeigen</label><label>Balkenfarbe<input type="color" data-colour value="${esc(config.colour)}"></label><label>Höhe<input type="number" min="120" max="600" data-height value="${config.height}"></label><fieldset><legend>Sponsorgruppen</legend>${groups.map((g) => `<label><input type="checkbox" data-group="${esc(g.id)}" ${config.groups.some((v) => v.id === g.id) ? "checked" : ""}>${esc(g.name)}</label>`).join("") || "<p>Lege Gruppen zuerst in den Einstellungen an.</p>"}</fieldset><button data-cancel>Abbrechen</button><button data-apply>Übernehmen</button>`;
-    dialog.querySelector("[data-cancel]").onclick = () => dialog.close();
-    dialog.querySelector("[data-apply]").onclick = async () => {
-      const height = +dialog.querySelector("[data-height]").value;
-      if (!Number.isFinite(height) || height < 120 || height > 600) return;
-      const selectedGroups = groups.filter(
-        (g) =>
-          dialog.querySelector(`[data-group="${CSS.escape(g.id)}"]`).checked,
-      );
-      const assets = await Promise.all(
-        selectedGroups.flatMap((g) =>
-          g.logos.map((l) => MKWSponsorLibrary.logo(l.id)),
-        ),
-      );
-      if (p !== project || !dialog.open) return;
-      if (assets.some((a) => !a)) {
-        status("Sponsorlogo fehlt in der Bibliothek.");
-        return;
-      }
-      change(() => {
-        for (const asset of assets)
-          if (!p.logos.some((a) => a.id === asset.id)) {
-            const { thumb, ...portable } = asset;
-            p.logos.push(portable);
-          }
-        const next = {
-          ...config,
-          enabled: dialog.querySelector("[data-enabled]").checked,
-          colour: dialog.querySelector("[data-colour]").value,
-          height,
-          groups: groups
-            .filter(
-              (g) =>
-                dialog.querySelector(`[data-group="${CSS.escape(g.id)}"]`)
-                  .checked,
-            )
-            .map((g) => ({
-              ...clone(g),
-              enabled: true,
-              logos: g.logos.map(({ thumb, ...l }) => ({
-                ...l,
-                mode: "auto",
-                scale: 1,
-              })),
-            })),
-        };
-        for (const page of row.pages)
-          p.boards.find((b) => b.campaignPage === page).sponsors = clone(next);
-      });
-      dialog.close();
-    };
-    dialog.onclose = () => dialog.remove();
-    document.body.append(dialog);
-    dialog.showModal();
-  }
-  async function paintDecorations(ctx, project, slide) {
-    if (!project.campaign) return;
-    const artboards = project.carousel.artboards;
-    const boards = new Map(
-      project.boards.map((board) => [board.campaignPage, board]),
-    );
-    const frames = slide === null ? artboards : [artboards[slide]];
-    for (const a of frames) {
-      const b = boards.get(a?.id);
-      if (!b?.sponsors?.enabled) continue;
-      ctx.save();
-      ctx.translate(a.x, a.y);
-      await paintSponsors(ctx, b, { project });
-      ctx.restore();
-    }
-  }
   return {
     releaseCards,
     active,
@@ -1099,6 +1028,5 @@ const MKWCampaignUI = (() => {
     transferLogo,
     textChoice,
     decorate,
-    paintDecorations,
   };
 })();
