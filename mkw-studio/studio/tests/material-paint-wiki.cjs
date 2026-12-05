@@ -278,6 +278,30 @@ const { launch, artifact } = require("./browser.cjs");
         animations: "disabled",
       });
     }
+    await page.setViewportSize({ width: 820, height: 560 });
+    const search = help.locator("#helpSearch");
+    await search.fill("Rückgängig");
+    assert(await help.locator(".intro").isHidden());
+    const topResult = help.locator("#helpQuickResults ol a").first();
+    assert(
+      await topResult.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return r.top >= 0 && r.bottom <= innerHeight;
+      }),
+      "A search result appears in the short help window without scrolling",
+    );
+    assert(await search.evaluate((el) => el === document.activeElement));
+    await page.keyboard.press("Escape");
+    assert.equal(await search.inputValue(), "");
+    assert(await help.locator(".intro").isVisible());
+    assert(await help.locator("nav").isVisible());
+    await search.fill("keinpassendeskapitel123");
+    assert(
+      await help
+        .locator("#helpResults")
+        .evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight),
+    );
+    await help.locator("#helpSearchClear").click();
     await help.locator("#helpSearch").focus();
     await page.keyboard.press("Escape");
     assert(await page.locator("#studioHelpDialog").isHidden());

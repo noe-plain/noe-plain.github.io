@@ -177,6 +177,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright"),
         w: 800,
         h: 650,
         size: 40,
+        color: "#ffffff", // Explicit paint for the exact reference pixels below.
         text: "RÜCKBLICK\nDIE VERWANDLUNG\nDANKE!",
       }),
     );

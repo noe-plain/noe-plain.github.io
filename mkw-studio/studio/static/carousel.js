@@ -785,6 +785,20 @@ function carouselObject(type, rect = {}) {
   checkpoint();
   const o = carouselDefault(type, rect);
   carouselAssignArtboard(o);
+  if (type === "text" && !p.campaign && rect.color === undefined) {
+    const c = p.carousel,
+      index = c.artboards?.findIndex((frame) => frame.id === o.pageId),
+      background = MKWCarouselPolicy.frame(
+        c,
+        index >= 0 ? index : MKWCarouselPolicy.nearest(c, o),
+      ).bg,
+      base = MKWUIColor.valid(background) ? background : "#ffffff";
+    o.color =
+      MKWUIColor.contrast(base, "#000000") >=
+      MKWUIColor.contrast(base, "#ffffff")
+        ? "#000000"
+        : "#ffffff";
+  }
   carouselUI.slide = null;
   carouselUI.framePoints = false;
   if (type === "angle" && !rect.w) {
