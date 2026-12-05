@@ -71,25 +71,35 @@ export class PresentationSession {
     if (!Number.isInteger(imageCount) || imageCount < 0) throw new RangeError('Ungültige Bilder.');
     if (!Number.isInteger(textCount) || textCount < 0) throw new RangeError('Ungültige Textfolien.');
     this.images = imageCount > 0 ? new Playback(imageCount, options) : null;
-    this.textCount = textCount; this.textIndex = wrap(textIndex, textCount); this.mode = 'images';
+    this.textCount = textCount; this.textIndex = wrap(textIndex, textCount); this.mode = 'images'; this.textsVisited = false;
     if (mode === 'texts' || !this.images) this.switchMode('texts', now);
     if (!this.images && !textCount) throw new RangeError('Keine Folien vorhanden.');
   }
   switchMode(mode, now = Date.now()) {
     if (!['images', 'texts'].includes(mode) || mode === this.mode || mode === 'images' && !this.images || mode === 'texts' && !this.textCount) return false;
     if (mode === 'texts') this.images?.suspend(now); else this.images?.resume(now);
+    if (mode === 'texts') this.textsVisited = true;
     this.mode = mode; return true;
+  }
+  textAction(now = Date.now(), { restart = false, resume = false } = {}) {
+    if (!this.textCount) return false;
+    if (!restart && !resume && this.textsVisited && this.textIndex === this.textCount - 1) return false;
+    const previous = this.textIndex, wasText = this.mode === 'texts';
+    if (restart || !this.textsVisited) this.textIndex = 0;
+    else if (!resume) this.textIndex = Math.min(this.textCount - 1, this.textIndex + 1);
+    if (!wasText) this.switchMode('texts', now);
+    return !wasText || previous !== this.textIndex || restart || resume;
   }
   snapshot(now = Date.now()) {
     return this.mode === 'images' ? { ...this.images.snapshot(now), mode: 'images', count: this.images.count, manual: false } : { mode: 'texts', index: this.textIndex, count: this.textCount, manual: true, paused: false, waiting: false };
   }
   step(amount, now = Date.now()) {
-    if (this.mode === 'texts') this.textIndex = wrap(this.textIndex + amount, this.textCount);
+    if (this.mode === 'texts') this.textIndex = Math.max(0, Math.min(this.textCount - 1, this.textIndex + amount));
     else if (this.images.snapshot(now).waiting) this.images.startNow(now);
     else this.images.step(amount, now);
   }
   seek(index, now = Date.now()) {
-    if (this.mode === 'texts') this.textIndex = wrap(index, this.textCount);
+    if (this.mode === 'texts') this.textIndex = Math.max(0, Math.min(this.textCount - 1, index));
     else this.images.step(index - this.images.snapshot(now).index, now);
   }
   togglePause(now = Date.now()) { return this.mode === 'images' ? this.images.togglePause(now) : null; }

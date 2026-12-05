@@ -43,6 +43,7 @@
     <section class="settings" aria-label="Einstellungen für die Diashow">
       <section class="setting-group" aria-labelledby="image-settings-title"><h2 id="image-settings-title">Bild</h2><div class="group-fields">
         <div class="setting"><span id="start-image-label" class="setting-label">Startbild</span><button id="choose-start" class="start-image-button" type="button" aria-labelledby="start-image-label start-image-text" aria-haspopup="dialog" disabled><img id="start-thumb" alt=""><span id="start-image-text">Bild 1 auswählen</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg></button></div>
+        <div class="setting text-editor-entry"><button id="open-text-editor" class="secondary-button" type="button" aria-haspopup="dialog">Text-Slides</button></div>
         <fieldset class="setting"><legend>Darstellung</legend><div class="segmented"><label><input type="radio" name="fit" value="cover" checked><span>Füllen</span></label><label><input type="radio" name="fit" value="contain"><span>Einpassen</span></label></div><p id="fit-note" class="sr-only">Füllt die Fläche. Bildränder können abgeschnitten werden.</p></fieldset>
       </div></section>
       <section class="setting-group" aria-labelledby="time-settings-title"><h2 id="time-settings-title">Zeit</h2><div class="group-fields">
@@ -55,28 +56,29 @@
       <button id="launch" class="primary-button" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg>Grossansicht öffnen</button>
       <p id="launch-note" class="sr-only">Die Diashow wechselt automatisch. Die Bedienung bleibt ausgeblendet.</p>
     </section>
-    <section class="text-slides-section" aria-labelledby="text-slides-title">
-      <div class="text-section-heading"><h2 id="text-slides-title">Textfolien</h2><div class="text-section-actions"><button id="open-text-help" class="help-button" type="button" aria-label="Anleitung für Textfolien öffnen">?</button><button id="add-text-slide" class="secondary-button" type="button">+ Folie hinzufügen</button></div></div>
-      <p id="text-empty" class="sr-only">Füge deine erste Textfolie hinzu.</p>
+    <noscript><p class="status is-error">Bitte JavaScript aktivieren, um die Diashow zu verwenden.</p></noscript>
+  </main>
+
+  <dialog id="text-editor-dialog" class="text-editor-dialog" aria-labelledby="text-slides-title">
+      <div class="text-section-heading"><h2 id="text-slides-title">Text-Slides</h2><div class="text-section-actions"><button id="open-text-help" class="help-button" type="button" aria-label="Anleitung für Textfolien öffnen">?</button><button id="add-text-slide" class="secondary-button" type="button">+ Folie hinzufügen</button><button id="close-text-editor" class="icon-button" type="button" aria-label="Text-Slides schliessen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div></div>
+      <p id="text-empty" class="picker-help">Füge deine erste Textfolie hinzu. Deine Texte bleiben automatisch in diesem Browser gespeichert.</p>
       <p id="text-storage-error" class="status is-error" hidden>Die Texte können in diesem Browser gerade nicht gespeichert werden. Bitte vor dem Schliessen kopieren.</p>
       <div id="text-collection" hidden><div id="text-slide-list" class="text-slide-list" role="group" aria-label="Textfolien auswählen"></div></div>
       <div id="text-editor-fields" hidden>
         <div class="text-editor-toolbar"><h3 id="text-editor-position" class="eyebrow"></h3><div class="text-edit-actions"><button id="text-earlier" class="text-button" type="button" aria-label="Textfolie früher einordnen">Früher</button><button id="text-later" class="text-button" type="button" aria-label="Textfolie später einordnen">Später</button><button id="delete-text-slide" class="text-button" type="button">Löschen</button></div></div>
-        <div id="text-preview" class="text-preview" aria-label="Vorschau der Textfolie"><div id="text-preview-content" class="text-slide" hidden></div><img id="text-preview-image" alt="" hidden></div>
+        <div class="text-editor-layout"><div id="text-preview" class="text-preview" aria-label="Vorschau der Textfolie"><div id="text-preview-content" class="text-slide" hidden></div><img id="text-preview-image" alt="" hidden></div>
         <div class="text-inputs"><div><label for="text-title">Titel <span>(optional)</span></label><input id="text-title" type="text" maxlength="300" autocomplete="off"></div><div><label for="text-body">Text</label><textarea id="text-body" rows="6" maxlength="12000" aria-describedby="text-input-help"></textarea><span id="text-input-help" class="sr-only">Enter erzeugt einen Absatz, Shift und Enter einen weichen Zeilenumbruch. Nur Bild und eine Nummer zeigt dieses Bild.</span></div></div>
-        <p id="text-reference-error" class="status is-error" role="status" hidden></p>
-        <div class="text-launch"><button id="launch-texts" class="secondary-button" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg>Textfolien öffnen</button></div>
+        </div><p id="text-reference-error" class="status is-error" role="status" hidden></p>
+
       </div>
       <button id="undo-text-delete" class="text-button" type="button" hidden>Löschen rückgängig machen</button>
-    </section>
-    <noscript><p class="status is-error">Bitte JavaScript aktivieren, um die Diashow zu verwenden.</p></noscript>
-  </main>
+    <div class="text-editor-footer"><div class="text-launch"><button id="launch-texts" class="secondary-button" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg>Diese Folie zeigen</button></div><button id="finish-text-editor" class="secondary-button" type="button">Fertig</button></div></dialog>
 
   <dialog id="text-help-dialog" class="help-dialog" aria-labelledby="text-help-title">
     <div class="picker-heading"><h2 id="text-help-title">Textfolien</h2><button id="close-text-help" class="icon-button" type="button" aria-label="Textfolien-Anleitung schliessen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
     <h3>Schreiben</h3><p>Füge eine Folie hinzu und schreibe einen Titel, einen Text oder beides. Enter beginnt einen neuen Absatz mit etwas Abstand. Shift + Enter macht einen weichen Zeilenumbruch. Die Schrift passt sich automatisch an den Platz an. Auch &amp;shy; für bedingte Worttrennungen funktioniert.</p>
     <h3>Ein Bild als Textfolie</h3><p>Schreibe ausschliesslich «Bild 30» in eines der Felder und lasse das andere leer. Dann erscheint Bild 30 aus deiner aktuellen Bildreihenfolge mit derselben Darstellung wie in der Bild-Diashow. Das funktioniert mit jeder vorhandenen Bildnummer.</p>
-    <h3>Präsentieren</h3><p>Mit B wechselst du zu Bildern, mit T zu Textfolien. Dieselben Schalter findest du in der kurz eingeblendeten Bedienleiste. Beide Modi behalten ihre Position. Die Bildlaufzeit wird während der Textfolien angehalten. Textfolien wechselst du mit Leertaste, Pfeiltasten oder einem Mausklick; sie bleiben sonst stehen.</p>
+    <h3>Präsentieren</h3><p>Mit B wechselst du zu Bildern, mit T zu Textfolien. Dieselben Schalter findest du in der kurz eingeblendeten Bedienleiste. Beim ersten T nach dem Öffnen der Grossansicht beginnt Textfolie 1. T zeigt danach die nächste Textfolie, auch aus dem Bildmodus heraus. Shift + T zeigt die zuletzt gezeigte Textfolie erneut, ohne weiterzublättern. Mit «Erste Textfolie» startest du bewusst von vorne. Am Ende geht T nicht weiter. Mit Shift + T kannst du die letzte Textfolie erneut anzeigen. Die Bildlaufzeit wird während der Textfolien angehalten. Textfolien wechselst du mit Leertaste, Pfeiltasten oder einem Mausklick; sie bleiben sonst stehen.</p>
     <h3>Aufbewahren</h3><p>Deine Texte werden automatisch in diesem Browser auf diesem Gerät gespeichert. Sie werden nicht auf den Server geladen. Leere Folien werden beim Präsentieren übersprungen. Bis zu 100 Folien sind möglich.</p>
   </dialog>
 
@@ -85,7 +87,7 @@
     <h3>Bilder</h3><p>Die 35 Irland-Bilder sind bereits bereit. Bild 30 ist als Startbild voreingestellt. Du kannst stattdessen bis zu 500 eigene Bilder auswählen oder in die Vorschau ziehen. JPG, PNG, WebP und AVIF werden unterstützt, bis zu 50 MB pro Bild. Eigene Bilder bleiben auf deinem Gerät und werden beim Neuladen zurückgesetzt.</p>
     <h3>Bild und Zeit</h3><p>In der Bildauswahl ziehst du Bilder am Griff in die gewünschte Reihenfolge. Der Griff lässt sich auch mit den Pfeiltasten bedienen. Dein gewähltes Startbild bleibt dabei erhalten. Die Vorschau zeigt dein Startbild. «Füllen» nutzt die ganze Fläche und kann Ränder abschneiden. «Einpassen» zeigt das ganze Bild mit weissen Freiflächen. Standardmässig wechselt das Bild jede Minute.</p><p>Ohne Startuhrzeit läuft die Diashow sofort los. Mit Uhrzeit öffnest du die Grossansicht vorher: Das Startbild bleibt bis dahin stehen. Eine bereits vergangene Uhrzeit gilt für morgen.</p>
     <h3>Grossansicht</h3><p>Normalerweise siehst du nur das Bild. Bewege die Maus mindestens 50 Pixel, um die Bedienung kurz einzublenden. Nach 2,5 Sekunden verschwindet sie wieder. Tastaturbefehle blenden nichts ein.</p>
-    <dl class="shortcut-list"><div><dt>Leertaste / →</dt><dd>Nächstes Bild</dd></div><div><dt>←</dt><dd>Vorheriges Bild</dd></div><div><dt>B / T</dt><dd>Bilder / Textfolien</dd></div><div><dt>P</dt><dd>Pause / Fortsetzen</dd></div><div><dt>Esc</dt><dd>Zurück zur Startansicht</dd></div></dl><p>Ein Mausklick auf das Bild schaltet weiter. Auf Touchgeräten blendet einmaliges Tippen die Bedienung ein; Wischen wechselt das Bild.</p>
+    <dl class="shortcut-list"><div><dt>Leertaste / →</dt><dd>Nächstes Bild</dd></div><div><dt>←</dt><dd>Vorheriges Bild</dd></div><div><dt>B</dt><dd>Letztes Bild fortsetzen</dd></div><div><dt>T</dt><dd>Erste / nächste Textfolie</dd></div><div><dt>Shift + T</dt><dd>Letzte Textfolie erneut zeigen</dd></div><div><dt>P</dt><dd>Pause / Fortsetzen</dd></div><div><dt>Esc</dt><dd>Zurück zur Startansicht</dd></div></dl><p>Ein Mausklick auf das Bild schaltet weiter. Auf Touchgeräten blendet einmaliges Tippen die Bedienung ein; Wischen wechselt das Bild.</p>
   </dialog>
 
   <dialog id="image-picker" class="image-picker" aria-labelledby="picker-title">
@@ -96,9 +98,19 @@
   <dialog id="presentation-dialog" class="presentation-dialog" aria-label="Diashow in Grossansicht. Pfeiltasten oder Leertaste wechseln das Bild. B zeigt Bilder, T zeigt Texte. P pausiert die Bilder. Escape beendet."><div id="presenter" class="presenter">
     <div id="presentation-surface" class="presentation-surface" tabindex="-1"><div id="presenter-viewport" class="image-viewport"><img class="slide-layer" alt="" decoding="async" draggable="false"><img class="slide-layer" alt="" decoding="async" draggable="false"></div><div id="presenter-text" class="text-slide" hidden></div></div>
     <div id="presentation-controls" class="presentation-controls" inert aria-hidden="true">
-      <div class="presentation-info"><span id="presentation-position"></span><span id="presentation-state"></span></div>
-      <div class="presentation-modes" role="group" aria-label="Präsentationsmodus"><button id="mode-images" class="mode-button" type="button" aria-keyshortcuts="b" aria-pressed="true"><span class="shortcut-initial">B</span>ilder</button><button id="mode-texts" class="mode-button" type="button" aria-keyshortcuts="t" aria-pressed="false"><span class="shortcut-initial">T</span>exte</button></div>
-      <div class="presentation-buttons"><button id="presentation-prev" class="icon-button" type="button" aria-label="Vorheriges Bild"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><button id="pause" class="icon-button" type="button" aria-label="Diashow pausieren"><svg id="pause-symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg></button><button id="presentation-next" class="icon-button" type="button" aria-label="Nächstes Bild"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button><button id="start-now" class="control-text-button" type="button" hidden>Jetzt starten</button><span class="control-divider" aria-hidden="true"></span><button id="exit" class="control-text-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>Beenden</button></div>
+      <div class="presentation-toolbar-top">
+        <div class="presentation-modes" role="group" aria-label="Präsentationsmodus">
+          <button id="mode-images" class="mode-button" type="button" aria-keyshortcuts="b" aria-pressed="true"><span class="mode-label"><span class="shortcut-initial">B</span>ilder</span><span id="image-mode-note" class="mode-note"></span></button>
+          <button id="mode-texts" class="mode-button" type="button" aria-keyshortcuts="t" aria-pressed="false"><span class="mode-label"><span class="shortcut-initial">T</span>exte</span><span id="text-mode-note" class="mode-note"></span></button>
+        </div>
+        <button id="exit" class="icon-button exit-presentation" type="button" aria-label="Grossansicht beenden" title="Beenden (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+      </div>
+      <div class="presentation-toolbar-main">
+        <div class="presentation-info"><span id="presentation-position"></span><span id="presentation-state"></span></div>
+        <div class="presentation-buttons"><button id="presentation-prev" class="icon-button" type="button" aria-label="Vorherige Folie" title="Zurück (←)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><button id="pause" class="icon-button" type="button" aria-label="Diashow pausieren"><svg id="pause-symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg></button><button id="presentation-next" class="icon-button" type="button" aria-label="Nächste Folie" title="Weiter (→ / Leertaste)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button></div>
+        <button id="start-now" class="control-text-button" type="button" hidden>Jetzt starten</button>
+      </div>
+      <div id="text-return-actions" class="text-return-actions"><button id="resume-texts" class="control-text-button" type="button" aria-keyshortcuts="Shift+t"><span id="resume-text-label">Letzte Textfolie</span><kbd>⇧ T</kbd></button><button id="restart-texts" class="control-text-button" type="button" title="Textfolien bewusst von vorne beginnen">Erste Textfolie</button></div>
     </div>
     <p id="presentation-announcement" class="sr-only" aria-live="polite"></p>
   </div></dialog>

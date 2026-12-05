@@ -24,7 +24,7 @@ export function createTextEditor(onChange) {
     $('text-reference-error').hidden = data.kind !== 'image' || !!image;
     if (data.kind === 'image' && !image) $('text-reference-error').textContent = `Bild ${data.number} ist nicht verfügbar. Verwende eine Bildnummer von 1 bis ${images.length}. Diese Folie wird übersprungen.`;
     if (data.kind === 'text') view.show(slide);
-    $('launch-texts').disabled = !slides.some(item => { const x = textSlideContent(item); return x.kind === 'text' || x.kind === 'image' && !!images[x.index]; });
+    $('launch-texts').disabled = !(data.kind === 'text' || data.kind === 'image' && !!image);
   }
   function renderList() {
     const list = $('text-slide-list'); list.replaceChildren();
@@ -77,7 +77,19 @@ export function createTextEditor(onChange) {
   });
   $('open-text-help').addEventListener('click', () => $('text-help-dialog').showModal());
   $('close-text-help').addEventListener('click', () => $('text-help-dialog').close());
+  function open() {
+    render();
+    if (!$('text-editor-dialog').open) $('text-editor-dialog').showModal();
+    (slides.length ? $('text-title') : $('add-text-slide')).focus({ preventScroll: true });
+  }
+  function close() { if ($('text-editor-dialog').open) $('text-editor-dialog').close(); }
+  $('open-text-editor').addEventListener('click', open);
+  $('close-text-editor').addEventListener('click', close);
+  $('finish-text-editor').addEventListener('click', close);
+  $('text-editor-dialog').addEventListener('close', () => {
+    if (!$('presentation-dialog').open) $('open-text-editor').focus({ preventScroll: true });
+  });
   // Delay initial notification until the caller has received this editor handle.
   queueMicrotask(render);
-  return { get slides() { return slides; }, get selectedSlide() { return slides[selected]; }, setImages(value, imageFit) { images = value; fit = imageFit; preview(); }, setSelected(slide) { const index = slides.indexOf(slide); if (index >= 0) { selected = index; render(); } } };
+  return { open, close, get isOpen() { return $('text-editor-dialog').open; }, get slides() { return slides; }, get selectedSlide() { return slides[selected]; }, setImages(value, imageFit) { images = value; fit = imageFit; preview(); }, setSelected(slide) { const index = slides.indexOf(slide); if (index >= 0) { selected = index; render(); } } };
 }

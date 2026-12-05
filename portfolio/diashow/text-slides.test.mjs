@@ -3,6 +3,38 @@ import assert from 'node:assert/strict';
 import { PresentationSession } from './model.mjs';
 import { paragraphs, textSlideContent, normalizeTextSlides, playableTextSlides, MAX_BODY } from './text-model.mjs';
 
+test('T starts first and advances from either mode; Shift+T returns to the held text slide', () => {
+  const session = new PresentationSession(35, 3, { startAt: 0, now: 0, startIndex: 29, textIndex: 2 });
+  session.textAction(20000); assert.equal(session.snapshot().index, 0);
+  session.textAction(30000); assert.equal(session.snapshot().index, 1);
+  session.switchMode('images', 90000);
+  assert.equal(session.snapshot(90000).index, 29); assert.equal(session.snapshot(90000).remaining, 40000);
+  session.textAction(100000, { resume: true }); assert.equal(session.snapshot().index, 1);
+  session.switchMode('images', 100500);
+  session.textAction(110000); assert.equal(session.snapshot().index, 2);
+  assert.equal(session.textAction(120000), false); assert.equal(session.snapshot().index, 2);
+  session.step(1); assert.equal(session.snapshot().index, 2);
+  session.textAction(130000, { restart: true }); assert.equal(session.snapshot().index, 0);
+  session.step(-1); assert.equal(session.snapshot().index, 0);
+});
+test('Shift+T never advances and T cannot silently wrap or leave images when the text deck is finished', () => {
+  const session = new PresentationSession(3, 2, { startAt: 0, now: 0, textIndex: 1 });
+  session.textAction(1000, { resume: true }); assert.equal(session.textIndex, 0);
+  session.textAction(2000, { resume: true }); assert.equal(session.textIndex, 0);
+  session.switchMode('images', 3000); session.textAction(4000); assert.equal(session.textIndex, 1);
+  session.switchMode('images', 5000); assert.equal(session.textAction(6000), false); assert.equal(session.mode, 'images');
+  session.textAction(7000, { resume: true }); assert.equal(session.mode, 'texts'); assert.equal(session.textIndex, 1);
+});
+test('Explicit restart can enter texts from images, while each new full-screen session starts fresh', () => {
+  const session = new PresentationSession(3, 4, { startAt: 0, now: 0 });
+  session.textAction(10000); session.step(3); session.switchMode('images', 100000);
+  session.textAction(110000, { restart: true }); assert.equal(session.snapshot().index, 0);
+  session.step(2); session.switchMode('images', 120000);
+  const reopened = new PresentationSession(3, 4, { startAt: 0, now: 0 });
+  reopened.textAction(1); assert.equal(reopened.snapshot().index, 0);
+  assert.equal(session.textIndex, 2);
+});
+
 test('Image time freezes in text mode and both modes resume on their own slide', () => {
   const session = new PresentationSession(35, 4, { startAt: 0, now: 0, startIndex: 29 });
   session.step(1, 1000); // picture 31
