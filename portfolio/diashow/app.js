@@ -4,8 +4,8 @@ import { createTextView } from './text-view.mjs';
 import { createTextEditor } from './text-editor.mjs';
 
 const $ = id => document.getElementById(id);
-const state = { images: [], defaults: [], custom: false, startIndex: 0, previewIndex: 0, seconds: DEFAULT_DURATION, fit: 'cover', scheduledAt: null, playback: null, presenting: false, previewReady: false, importing: false, importVersion: 0, controlsVisible: false, lastIndex: -1, textDeck: [], activeTextDeck: [], textIndex: 0, mode: 'images', returnToEditor: false };
-let previewVersion = 0;
+const state = { images: [], defaults: [], custom: false, startIndex: 0, previewIndex: 0, seconds: DEFAULT_DURATION, fit: 'cover', scheduledAt: null, playback: null, presenting: false, startReady: false, previewReady: false, importing: false, importVersion: 0, controlsVisible: false, lastIndex: -1, textDeck: [], activeTextDeck: [], textIndex: 0, mode: 'images', returnToEditor: false };
+let previewVersion = 0, startVersion = 0, startAsset = null;
 let controlsTimer, motionOrigin = null, lastPointer = null, wakeLock = null, touchOrigin = null, suppressClick = false, preload = [], closing = false;
 const ownedURLs = new Set();
 const dialog = $('presentation-dialog'), presenter = $('presenter'), surface = $('presentation-surface'), controls = $('presentation-controls');
@@ -43,7 +43,7 @@ const presentationView = viewport($('presenter-viewport'), () => {
 });
 
 function notice(message = '', error = false) { text($('import-status'), message); $('import-status').classList.toggle('is-error', error); }
-function canLaunch(mode = 'images') { if (mode === 'texts') return state.textDeck.length > 0 && !state.importing; return state.images.length > 0 && state.previewReady && !state.importing && durationValue($('duration').value) !== null && (!$('scheduled').checked || state.scheduledAt !== null); }
+function canLaunch(mode = 'images') { if (mode === 'texts') return state.textDeck.length > 0 && !state.importing; return state.images.length > 0 && state.startReady && !state.importing && durationValue($('duration').value) !== null && (!$('scheduled').checked || state.scheduledAt !== null); }
 function updateAvailability() {
   state.textDeck = playableTextSlides(textEditor?.slides || [], state.images.length);
   textEditor?.setImages(state.images, state.fit);
@@ -113,14 +113,27 @@ async function showPreview(index = state.previewIndex) {
   state.previewReady = ready; if (ready) $('preview-loading').hidden = true;
   updateAvailability(); if (ready) preloadNext(selected);
 }
-function updateStartImage() {
+async function updateStartImage() {
   const image = state.images[state.startIndex];
   if (!image) return;
   $('start-thumb').src = image.thumb; text($('start-image-text'), `Bild ${state.startIndex + 1} auswählen`);
+  if (state.startReady && startAsset?.src === image.src) { updateAvailability(); return; }
+  const request = ++startVersion;
+  state.startReady = false; $('start-image-error').hidden = true; $('choose-start').removeAttribute('aria-describedby'); updateAvailability();
+  const asset = new Image(); asset.decoding = 'async'; asset.src = image.src; startAsset = asset;
+  try {
+    await asset.decode();
+    if (request !== startVersion) return;
+    state.startReady = asset.naturalWidth > 0;
+  } catch { if (request !== startVersion) return; state.startReady = false; }
+  $('start-image-error').hidden = state.startReady;
+  if (!state.startReady) $('choose-start').setAttribute('aria-describedby', 'start-image-error');
+  updateAvailability();
 }
 function useCollection(images, custom) {
   state.images = [...images]; state.custom = custom;
-  state.startIndex = state.previewIndex = custom ? 0 : Math.max(0, images.findIndex(image => image.id === state.defaultStartId));
+  state.startIndex = custom ? 0 : Math.max(0, images.findIndex(image => image.id === state.defaultStartId));
+  state.previewIndex = state.startIndex;
   text($('collection-name'), custom ? 'Deine Bilder' : 'Bilder aus Irland');
   text($('collection-count'), `${images.length} ${images.length === 1 ? 'Bild' : 'Bilder'}`);
   text($('collection-note'), custom ? 'Bleiben auf deinem Gerät. Neuladen setzt sie auf Irland zurück.' : 'Schon bereit. Du kannst direkt loslegen.');
@@ -134,7 +147,7 @@ function renderPicker() {
     button.setAttribute('aria-label', `Bild ${index + 1} als Startbild wählen: ${image.alt || image.name}`); button.setAttribute('aria-pressed', String(index === state.startIndex));
     const img = new Image(); img.src = image.thumb; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.draggable = false;
     const label = document.createElement('span'); label.textContent = `Bild ${String(index + 1).padStart(2, '0')}`; button.append(img, label);
-    button.addEventListener('click', () => { state.startIndex = index; updateStartImage(); showPreview(index); $('image-picker').close(); });
+    button.addEventListener('click', () => { state.startIndex = index; updateStartImage(); $('image-picker').close(); });
     const card = document.createElement('div'); card.className = 'picker-card'; card.dataset.index = index;
     const handle = document.createElement('button'); handle.type = 'button'; handle.className = 'reorder-handle'; handle.dataset.index = index;
     handle.setAttribute('aria-label', `Bild ${index + 1} verschieben`); handle.setAttribute('aria-describedby', 'reorder-help');
@@ -281,7 +294,7 @@ function tick() {
   text($('text-mode-note'), textNote);
   $('mode-texts').setAttribute('aria-label', `Texte: ${textNote}. Taste T.`);
   $('mode-images').setAttribute('aria-label', `Bilder: ${$('image-mode-note').textContent}. Taste B.`);
-  $('text-return-actions').hidden = !state.playback.textCount;
+  $('text-return-actions').hidden = !state.playback.textCount || !state.playback.textsVisited;
   $('resume-texts').disabled = !state.playback.textCount;
   text($('resume-text-label'), state.playback.textsVisited ? `Folie ${state.playback.textIndex + 1} erneut zeigen` : 'Erste Textfolie zeigen');
 
@@ -341,11 +354,10 @@ function openPresentation(event, mode = 'images') {
 function closePresentation() {
   if (!state.presenting || closing) return;
   closing = true;
-  const session = state.playback, imageIndex = session.images?.snapshot().index;
+  const session = state.playback;
   state.textIndex = session.textIndex; state.presenting = false; state.playback = null; hideControls();
   if (dialog.open) dialog.close(); document.body.style.overflow = ''; wakeLock?.release().catch(() => {}); wakeLock = null;
   if (document.fullscreenElement === presenter) document.exitFullscreen().catch(() => {});
-  if (imageIndex !== undefined) { state.startIndex = imageIndex; updateStartImage(); showPreview(imageIndex); }
   textEditor?.setSelected(state.activeTextDeck[state.textIndex]);
   if (state.returnToEditor) textEditor.open(); else $('launch').focus({ preventScroll: true });
   state.returnToEditor = false; closing = false;
@@ -403,7 +415,7 @@ $('scheduled').addEventListener('change', () => {
   updateSchedule();
 });
 $('start-time').addEventListener('input', updateSchedule);
-function choosePreview(amount) { state.startIndex = wrap(state.previewIndex + amount, state.images.length); updateStartImage(); showPreview(state.startIndex); }
+function choosePreview(amount) { showPreview(state.previewIndex + amount); }
 $('preview-prev').addEventListener('click', () => choosePreview(-1)); $('preview-next').addEventListener('click', () => choosePreview(1));
 $('open-help').addEventListener('click', () => $('help-dialog').showModal()); $('close-help').addEventListener('click', () => $('help-dialog').close());
 $('choose-start').addEventListener('click', openPicker); $('close-picker').addEventListener('click', () => $('image-picker').close());
