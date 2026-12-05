@@ -2,9 +2,12 @@ import { DEFAULT_DURATION, MAX_IMAGES, MAX_PIXELS, durationValue, wrap, moveImag
 import { playableTextSlides, textSlideContent } from './text-model.mjs';
 import { createTextView } from './text-view.mjs';
 import { createTextEditor } from './text-editor.mjs';
+import { readRecord, writeRecord } from './storage.mjs';
 
 const $ = id => document.getElementById(id);
-const state = { images: [], defaults: [], custom: false, startIndex: 0, previewIndex: 0, seconds: DEFAULT_DURATION, fit: 'cover', scheduledAt: null, playback: null, presenting: false, startReady: false, previewReady: false, importing: false, importVersion: 0, controlsVisible: false, lastIndex: -1, textDeck: [], activeTextDeck: [], textIndex: 0, mode: 'images', returnToEditor: false };
+const state = { restoring: true, collectionId: 'irland-v1', images: [], defaults: [], custom: false, startIndex: 0, previewIndex: 0, seconds: DEFAULT_DURATION, fit: 'cover', scheduledAt: null, playback: null, presenting: false, startReady: false, previewReady: false, importing: false, importVersion: 0, controlsVisible: false, lastIndex: -1, textDeck: [], activeTextDeck: [], activeTextNumbers: [], textIndex: 0, mode: 'images', returnToEditor: false };
+let mediaRevision = 0, layoutRevision = 0, mediaSaving = false, mediaDirty = false, fullMediaSave = false, mediaSaveBlocked = false;
+let controlsHovered = false, controlsPressed = false;
 let previewVersion = 0, startVersion = 0, startAsset = null;
 let controlsTimer, motionOrigin = null, lastPointer = null, wakeLock = null, touchOrigin = null, suppressClick = false, preload = [], closing = false;
 const ownedURLs = new Set();
@@ -43,10 +46,10 @@ const presentationView = viewport($('presenter-viewport'), () => {
 });
 
 function notice(message = '', error = false) { text($('import-status'), message); $('import-status').classList.toggle('is-error', error); }
-function canLaunch(mode = 'images') { if (mode === 'texts') return state.textDeck.length > 0 && !state.importing; return state.images.length > 0 && state.startReady && !state.importing && durationValue($('duration').value) !== null && (!$('scheduled').checked || state.scheduledAt !== null); }
+function canLaunch(mode = 'images') { if (mode === 'texts') return state.textDeck.length > 0 && !state.importing && !state.restoring; return state.images.length > 0 && state.startReady && !state.importing && !state.restoring && durationValue($('duration').value) !== null && (!$('scheduled').checked || state.scheduledAt !== null); }
 function updateAvailability() {
-  state.textDeck = playableTextSlides(textEditor?.slides || [], state.images.length);
-  textEditor?.setImages(state.images, state.fit);
+  state.textDeck = playableTextSlides(textEditor?.slides || [], state.images.length, state.collectionId);
+  textEditor?.setImages(state.images, state.fit, state.collectionId);
   $('launch-texts').disabled = !canLaunch('texts') || !state.textDeck.includes(textEditor?.selectedSlide);
   if (state.presenting && !state.playback.images && state.images.length && canLaunch()) {
     state.playback.images = new Playback(state.images.length, { startIndex: state.startIndex, seconds: state.seconds, startAt: Math.max(Date.now(), state.scheduledAt ?? 0) });
@@ -54,7 +57,7 @@ function updateAvailability() {
   }
   $('launch').disabled = !canLaunch(); $('choose-start').disabled = state.images.length === 0 || state.importing;
   $('preview-prev').disabled = $('preview-next').disabled = state.images.length < 2 || state.importing;
-  $('upload-button').disabled = $('restore-defaults').disabled = state.importing;
+  $('upload-button').disabled = $('restore-defaults').disabled = state.importing || state.restoring;
 }
 function rememberSettings() {
   try { localStorage.setItem('noe.diashow.settings.v1', JSON.stringify({ seconds: state.seconds, fit: state.fit })); } catch {}
@@ -79,13 +82,15 @@ function updateFit() {
   state.fit = document.querySelector('input[name="fit"]:checked').value;
   previewView.fit(state.fit); presentationView.fit(state.fit);
   text($('fit-note'), state.fit === 'cover' ? 'Füllt die Fläche. Bildränder können abgeschnitten werden.' : 'Zeigt das ganze Bild. Freie Flächen bleiben weiss.');
-  rememberSettings(); textEditor?.setImages(state.images, state.fit);
+  rememberSettings(); textEditor?.setImages(state.images, state.fit, state.collectionId);
 }
 function updateSchedule() {
   const enabled = $('scheduled').checked; $('schedule-field').hidden = !enabled;
   state.scheduledAt = enabled ? scheduleTime($('start-time').value) : null;
   const valid = !enabled || state.scheduledAt !== null;
   $('start-time').setAttribute('aria-invalid', String(!valid)); $('schedule-note').classList.toggle('is-error', !valid);
+  $('schedule-note').classList.toggle('sr-only', valid); $('schedule-note').classList.toggle('field-note', !valid);
+  if (!valid) text($('schedule-day'), '');
   if (!enabled) text($('schedule-note'), 'Startet direkt beim Öffnen.');
   else if (!valid) text($('schedule-note'), 'Bitte eine Startuhrzeit wählen.');
   else {
@@ -108,12 +113,14 @@ async function showPreview(index = state.previewIndex) {
   state.previewReady = false; updateAvailability();
   text($('preview-position'), `${String(selected + 1).padStart(2, '0')} / ${String(state.images.length).padStart(2, '0')}`);
   $('preview-position').setAttribute('aria-label', `Vorschau: Bild ${selected + 1} von ${state.images.length}`);
+  scheduleMediaSave();
   const ready = await previewView.show(state.images[selected], selected, state.images.length);
   if (request !== previewVersion) return;
   state.previewReady = ready; if (ready) $('preview-loading').hidden = true;
   updateAvailability(); if (ready) preloadNext(selected);
 }
 async function updateStartImage() {
+  scheduleMediaSave();
   const image = state.images[state.startIndex];
   if (!image) return;
   $('start-thumb').src = image.thumb; text($('start-image-text'), `Bild ${state.startIndex + 1} auswählen`);
@@ -130,14 +137,19 @@ async function updateStartImage() {
   if (!state.startReady) $('choose-start').setAttribute('aria-describedby', 'start-image-error');
   updateAvailability();
 }
-function useCollection(images, custom) {
+function useCollection(images, custom, { id = custom ? crypto.randomUUID() : 'irland-v1', startId, previewId, save = true } = {}) {
+  state.collectionId = id; mediaSaveBlocked = false;
+  $('media-storage-error').hidden = true;
   state.images = [...images]; state.custom = custom;
   state.startIndex = custom ? 0 : Math.max(0, images.findIndex(image => image.id === state.defaultStartId));
-  state.previewIndex = state.startIndex;
+  if (startId) state.startIndex = Math.max(0, images.findIndex(image => image.id === startId));
+  state.previewIndex = previewId ? Math.max(0, images.findIndex(image => image.id === previewId)) : state.startIndex;
   text($('collection-name'), custom ? 'Deine Bilder' : 'Bilder aus Irland');
+  text($('upload-label'), custom ? 'Bilder ersetzen' : 'Eigene Bilder wählen');
   text($('collection-count'), `${images.length} ${images.length === 1 ? 'Bild' : 'Bilder'}`);
-  text($('collection-note'), custom ? 'Bleiben auf deinem Gerät. Neuladen setzt sie auf Irland zurück.' : 'Schon bereit. Du kannst direkt loslegen.');
+  text($('collection-note'), custom ? 'Werden in diesem Browser auf deinem Gerät gespeichert.' : 'Schon bereit. Du kannst direkt loslegen.');
   $('restore-defaults').hidden = !custom; updateStartImage(); showPreview();
+  if (save && !state.restoring) scheduleMediaSave(true);
 }
 
 function renderPicker() {
@@ -224,15 +236,67 @@ async function loadDefaults() {
       return { ...item, src: source.href, thumb: thumb.href };
     });
     state.defaultStartId = data.startImageId;
-    state.defaults = images; if (!state.custom && !state.importing) useCollection(images, false);
+    state.defaults = images; if (!state.custom && !state.importing && !state.restoring) useCollection(images, false);
   } catch {
     text($('preview-loading'), 'Die Standardbilder konnten nicht geladen werden.'); notice('Du kannst stattdessen eigene Bilder auswählen.', true); updateAvailability();
   }
+}
+function scheduleMediaSave(full = false) {
+  if (state.restoring || mediaSaveBlocked || !state.images.length) return;
+  mediaDirty = true; fullMediaSave ||= full;
+  queueMicrotask(saveMedia);
+}
+async function saveMedia() {
+  if (mediaSaving || !mediaDirty || state.restoring || mediaSaveBlocked) return;
+  mediaSaving = true;
+  try {
+    while (mediaDirty) {
+      mediaDirty = false;
+      const id = state.collectionId, snapshot = [...state.images], custom = state.custom;
+      const startId = snapshot[state.startIndex]?.id, previewId = snapshot[state.previewIndex]?.id;
+      if (fullMediaSave) {
+        fullMediaSave = false;
+        const data = { id, custom, images: snapshot.map(({ id, name, alt, width, height, file, thumbnail }) => ({ id, name, alt, width, height, file, thumbnail })) };
+        const saved = await writeRecord('media', data, mediaRevision); mediaRevision = saved.revision;
+        const layout = await readRecord(`layout-${id}`); layoutRevision = layout?.revision || 0;
+      }
+      const data = { collectionId: id, order: snapshot.map(image => image.id), startId, previewId };
+      const saved = await writeRecord(`layout-${id}`, data, layoutRevision); layoutRevision = saved.revision;
+      if (id !== state.collectionId) { mediaDirty = true; fullMediaSave = true; }
+    }
+    if (state.custom) text($('collection-name'), 'Deine Bilder · gespeichert');
+  } catch {
+    mediaSaveBlocked = true; $('media-storage-error').hidden = false;
+    text($('media-storage-error'), 'Diese Auswahl konnte nicht dauerhaft gespeichert werden. Möglicherweise ist der Browserspeicher voll oder ein anderer Tab hat den Stand geändert. Die Bilder bleiben für diese Präsentation verfügbar.');
+  } finally { mediaSaving = false; }
+}
+async function initializeMedia() {
+  const results = await Promise.allSettled([loadDefaults(), readRecord('media')]);
+  let saved = results[1].status === 'fulfilled' ? results[1].value : null;
+  try {
+    mediaRevision = saved?.revision || 0;
+    let images = state.defaults, custom = false, id = 'irland-v1';
+    if (saved?.data?.custom && Array.isArray(saved.data.images) && saved.data.images.length <= MAX_IMAGES) {
+      if (!saved.data.images.every(image => image.file instanceof Blob && image.thumbnail instanceof Blob && typeof image.id === 'string')) throw Error();
+      images = saved.data.images.map(image => ({ ...image, src: newURL(image.file), thumb: newURL(image.thumbnail) })); custom = true; id = saved.data.id;
+    }
+    const layout = await readRecord(`layout-${id}`); layoutRevision = layout?.revision || 0;
+    if (layout?.data?.collectionId === id) {
+      const byId = new Map(images.map(image => [image.id, image]));
+      const ordered = (layout.data.order || []).map(key => byId.get(key)).filter(Boolean);
+      images = [...new Set([...ordered, ...images])];
+    }
+    if (images.length) useCollection(images, custom, { id, startId: layout?.data?.startId, previewId: layout?.data?.previewId, save: false });
+  } catch {
+    if (state.defaults.length) useCollection(state.defaults, false, { save: false });
+    $('media-storage-error').hidden = false; text($('media-storage-error'), 'Gespeicherte Bilder konnten nicht geladen werden. Bildverweise auf andere Sammlungen müssen vor der Wiedergabe neu bestätigt werden.');
+  } finally { state.restoring = false; updateAvailability(); }
 }
 function newURL(blob) { const url = URL.createObjectURL(blob); ownedURLs.add(url); return url; }
 function releaseURL(url) { if (ownedURLs.delete(url)) URL.revokeObjectURL(url); }
 async function importImages(files) {
   if (!files.length || state.importing) return;
+  if (files.reduce((sum, file) => sum + file.size, 0) > 2 * 1024 ** 3) { notice('Bitte höchstens 2 GB Bilder auf einmal auswählen.', true); return; }
   if (files.length > MAX_IMAGES) { notice('Bitte höchstens 500 Bilder auf einmal auswählen.', true); return; }
   const version = ++state.importVersion, accepted = [], errors = [], seen = new Set(); state.importing = true; updateAvailability();
   $('import-progress').hidden = false; $('import-progress').max = files.length; $('import-progress').value = 0;
@@ -251,9 +315,15 @@ async function importImages(files) {
         canvas.width = Math.max(1, Math.round(img.naturalWidth * scale)); canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
         canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
         const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', .8)); if (!blob) throw Error('Vorschaubild konnte nicht erstellt werden.');
-        thumb = newURL(blob); accepted.push({ id: `upload-${index}`, name: file.name, src: source, thumb, width: img.naturalWidth, height: img.naturalHeight });
+        thumb = newURL(blob);
+        const displayScale = Math.min(1, 3840 / img.naturalWidth, 3840 / img.naturalHeight);
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * displayScale)); canvas.height = Math.max(1, Math.round(img.naturalHeight * displayScale));
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        const display = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', .92)); if (!display) throw Error('Das Bild konnte nicht vorbereitet werden.');
+        releaseURL(source); source = newURL(display);
+        accepted.push({ id: crypto.randomUUID(), name: file.name, src: source, thumb, file: display, thumbnail: blob, width: canvas.width, height: canvas.height });
         canvas.width = canvas.height = 1;
-      } catch (error) { if (source) releaseURL(source); if (thumb) releaseURL(thumb); errors.push(`${file.name.slice(0, 100)}: ${error.message || 'Dieses Bild konnte nicht geöffnet werden.'}`); }
+      } catch (error) { if (source) releaseURL(source); if (thumb) releaseURL(thumb); errors.push(`${file.name.slice(0, 100)}: Die Datei ist beschädigt, zu gross oder konnte nicht als Bild geöffnet werden.`); }
       finally { img?.removeAttribute('src'); }
     }
     $('import-progress').value = index + 1; await new Promise(resolve => setTimeout(resolve, 0));
@@ -263,40 +333,45 @@ async function importImages(files) {
   if (accepted.length) {
     const previous = state.custom ? state.images : []; useCollection(accepted, true);
     for (const image of previous) { releaseURL(image.src); releaseURL(image.thumb); }
-    notice(errors.length ? `${accepted.length} Bilder bereit. ${errors.length} ${errors.length === 1 ? 'Datei wurde' : 'Dateien wurden'} übersprungen. ${errors[0]}` : '', !!errors.length);
+    notice(errors.length ? `${accepted.length} Bilder bereit. ${errors.length} ${errors.length === 1 ? 'Datei wurde' : 'Dateien wurden'} übersprungen. ${errors.join(' · ')}` : '', !!errors.length);
   } else { if (!state.images.length && state.defaults.length) useCollection(state.defaults, false); notice(errors[0] || 'Es wurden keine neuen Bilder ausgewählt. Deine bisherige Auswahl bleibt erhalten.', true); }
   updateAvailability();
 }
 
-function hideControls() {
-  clearTimeout(controlsTimer); state.controlsVisible = false; presenter.classList.remove('controls-visible'); controls.inert = true; controls.setAttribute('aria-hidden', 'true');
+function hideControls(immediate = false) {
+  // Keyboard commands must remove an already visible toolbar without a fade-out.
+  controls.style.transition = immediate ? 'none' : '';
+  clearTimeout(controlsTimer); state.controlsVisible = false; controlsHovered = controlsPressed = false; presenter.classList.remove('controls-visible'); controls.inert = true; controls.setAttribute('aria-hidden', 'true');
   if (controls.contains(document.activeElement)) surface.focus({ preventScroll: true });
 }
 function revealControls() {
   if (!state.presenting) return;
+  controls.style.transition = '';
   clearTimeout(controlsTimer); state.controlsVisible = true; presenter.classList.add('controls-visible'); controls.inert = false; controls.setAttribute('aria-hidden', 'false');
-  controlsTimer = setTimeout(hideControls, 2500);
+  if (!controlsHovered && !controlsPressed) controlsTimer = setTimeout(hideControls, 2500);
 }
 function clockRemaining(ms) { const seconds = Math.ceil(ms / 1000); return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`; }
 function tick() {
   if (!state.presenting || !state.playback) return;
   const snapshot = state.playback.snapshot(), isText = snapshot.mode === 'texts';
-  text($('presentation-position'), `${isText ? 'Textfolie' : 'Bild'} ${snapshot.index + 1} von ${snapshot.count}`);
+  const editorNumber = index => state.activeTextNumbers[index] || index + 1;
+  const slideNumber = isText ? editorNumber(snapshot.index) : snapshot.index + 1;
+  text($('presentation-position'), isText ? `Textfolie ${slideNumber} · ${snapshot.index + 1} von ${snapshot.count} bereit` : `Bild ${snapshot.index + 1} von ${snapshot.count}`);
   text($('presentation-state'), isText ? (snapshot.index === snapshot.count - 1 ? 'Letzte Folie' : 'T oder →: weiter') : snapshot.waiting ? `Start ${clockLabel(state.playback.images.anchor)} · noch ${clockRemaining(snapshot.untilStart)}` : snapshot.paused ? 'Pausiert' : `${Math.ceil(snapshot.remaining / 1000)} s bis zum nächsten Bild`);
   $('start-now').hidden = !snapshot.waiting; $('pause').hidden = isText; $('pause').disabled = snapshot.waiting;
-  $('presentation-prev').disabled = snapshot.count < 2 || isText && snapshot.index === 0;
-  $('presentation-next').disabled = snapshot.count < 2 || isText && snapshot.index === snapshot.count - 1;
+  $('presentation-prev').disabled = snapshot.waiting || snapshot.count < 2 || isText && snapshot.index === 0;
+  $('presentation-next').disabled = snapshot.waiting || snapshot.count < 2 || isText && snapshot.index === snapshot.count - 1;
   $('mode-images').disabled = !state.playback.images; $('mode-texts').disabled = !state.playback.textCount || state.playback.textsVisited && state.playback.textIndex === state.playback.textCount - 1;
   $('mode-images').setAttribute('aria-pressed', String(!isText)); $('mode-texts').setAttribute('aria-pressed', String(isText));
   const heldImage = state.playback.images?.snapshot();
   text($('image-mode-note'), !heldImage ? 'Keine Bilder' : heldImage.waiting ? `Start ${clockLabel(state.playback.images.anchor)}` : `Bild ${heldImage.index + 1} · ${Math.ceil(heldImage.remaining / 1000)} s übrig`);
-  const textNote = !state.playback.textCount ? 'Keine Textfolien' : !state.playback.textsVisited ? 'Starten · Folie 1' : state.playback.textIndex === state.playback.textCount - 1 ? 'Keine weitere Folie' : `Weiter zu Folie ${state.playback.textIndex + 2}`;
+  const textNote = !state.playback.textCount ? 'Keine Textfolien' : !state.playback.textsVisited ? `Starten · Folie ${editorNumber(0)}` : state.playback.textIndex === state.playback.textCount - 1 ? 'Keine weitere Folie' : `Weiter zu Folie ${editorNumber(state.playback.textIndex + 1)}`;
   text($('text-mode-note'), textNote);
   $('mode-texts').setAttribute('aria-label', `Texte: ${textNote}. Taste T.`);
   $('mode-images').setAttribute('aria-label', `Bilder: ${$('image-mode-note').textContent}. Taste B.`);
   $('text-return-actions').hidden = !state.playback.textCount || !state.playback.textsVisited;
   $('resume-texts').disabled = !state.playback.textCount;
-  text($('resume-text-label'), state.playback.textsVisited ? `Folie ${state.playback.textIndex + 1} erneut zeigen` : 'Erste Textfolie zeigen');
+  text($('resume-text-label'), state.playback.textsVisited ? `Folie ${editorNumber(state.playback.textIndex)} erneut zeigen` : 'Erste Textfolie zeigen');
 
   $('pause').setAttribute('aria-label', snapshot.paused ? 'Diashow fortsetzen' : 'Diashow pausieren');
   $('pause-symbol').querySelector('path').setAttribute('d', snapshot.paused ? 'm9 5 10 7-10 7Z' : 'M9 5v14M15 5v14');
@@ -315,7 +390,7 @@ function tick() {
       presentationView.show(image, index, state.images.length); preloadNext(index);
       surface.setAttribute('aria-label', image?.alt || image?.name || `Bild ${index + 1}`);
     }
-    text($('presentation-announcement'), `${isText ? 'Textfolie' : 'Bild'} ${snapshot.index + 1} von ${snapshot.count}`);
+    text($('presentation-announcement'), isText ? `Textfolie ${slideNumber} · ${snapshot.index + 1} von ${snapshot.count} bereit` : `Bild ${snapshot.index + 1} von ${snapshot.count}`);
   }
 }
 function next(amount = 1) { if (state.playback) { state.playback.step(amount); tick(); } }
@@ -339,9 +414,11 @@ async function requestWakeLock() {
   try { const lock = await navigator.wakeLock.request('screen'); if (!state.presenting) await lock.release(); else wakeLock = lock; } catch {}
 }
 function openPresentation(event, mode = 'images') {
+  updateSchedule();
   if (!canLaunch(mode) || state.presenting) return;
   const now = Date.now();
   state.activeTextDeck = [...state.textDeck];
+  state.activeTextNumbers = state.activeTextDeck.map(slide => textEditor.slides.indexOf(slide) + 1);
   const selectedIndex = mode === 'texts' ? state.activeTextDeck.indexOf(textEditor?.selectedSlide) : 0;
   state.returnToEditor = textEditor?.isOpen || false;
   if (state.returnToEditor) textEditor.close();
@@ -381,14 +458,18 @@ surface.addEventListener('pointerup', event => {
   touchOrigin = null;
 });
 surface.addEventListener('click', () => { if (suppressClick) { suppressClick = false; return; } next(); });
-controls.addEventListener('pointerdown', () => { if (state.controlsVisible) revealControls(); });
+controls.addEventListener('pointerenter', () => { if (state.controlsVisible) { controlsHovered = true; clearTimeout(controlsTimer); } });
+controls.addEventListener('pointerleave', () => { controlsHovered = false; if (state.controlsVisible && !controlsPressed) controlsTimer = setTimeout(hideControls, 2500); });
+controls.addEventListener('pointerdown', () => { if (state.controlsVisible) { controlsPressed = true; clearTimeout(controlsTimer); } });
+for (const eventName of ['pointerup', 'pointercancel']) document.addEventListener(eventName, () => { if (controlsPressed) { controlsPressed = false; if (state.controlsVisible) revealControls(); } });
 document.addEventListener('keydown', event => {
   if (!state.presenting || event.isComposing) return;
   // Keyboard use never exposes controls, including Tab focus and pause commands.
-  hideControls(); motionOrigin = lastPointer ? { ...lastPointer } : null;
+  hideControls(true); motionOrigin = lastPointer ? { ...lastPointer } : null;
   if (event.metaKey || event.ctrlKey || event.altKey) return;
-  if (['ArrowRight', 'ArrowDown', ' ', 'Spacebar', 'ArrowLeft', 'ArrowUp', 'Home', 'End', 'p', 'P', 'Escape', 'Tab', 'b', 'B', 't', 'T'].includes(event.key)) event.preventDefault();
-  if (event.key.toLowerCase() === 'b') switchMode('images');
+  if (['ArrowRight', 'ArrowDown', ' ', 'Spacebar', 'ArrowLeft', 'ArrowUp', 'Home', 'End', 'p', 'P', 'Escape', 'Tab', 'b', 'B', 't', 'T', 'Enter'].includes(event.key)) event.preventDefault();
+  if (event.key === 'Enter' && event.shiftKey && state.playback.snapshot().waiting) { state.playback.startNow(); tick(); }
+  else if (event.key.toLowerCase() === 'b') switchMode('images');
   else if (event.key.toLowerCase() === 't' && !event.repeat) activateTexts({ resume: event.shiftKey });
   else if (['ArrowRight', 'ArrowDown', ' ', 'Spacebar'].includes(event.key)) next(1);
   else if (['ArrowLeft', 'ArrowUp'].includes(event.key)) next(-1);
@@ -435,5 +516,8 @@ $('dropzone').addEventListener('dragenter', event => { if (![...event.dataTransf
 $('dropzone').addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('dropzone').classList.remove('is-dragging'); } });
 $('dropzone').addEventListener('drop', event => { event.preventDefault(); dragDepth = 0; $('dropzone').classList.remove('is-dragging'); importImages([...event.dataTransfer.files]); });
 window.addEventListener('pagehide', () => { wakeLock?.release().catch(() => {}); wakeLock = null; });
+window.addEventListener('beforeunload', event => {
+  if (state.importing || mediaSaving || mediaDirty && !mediaSaveBlocked) { event.preventDefault(); event.returnValue = ''; }
+});
 textEditor = createTextEditor(() => updateAvailability());
-restoreSettings(); loadDefaults(); setInterval(tick, 250);
+restoreSettings(); initializeMedia(); setInterval(tick, 250);

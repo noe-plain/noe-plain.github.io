@@ -95,12 +95,12 @@ export class PresentationSession {
   }
   step(amount, now = Date.now()) {
     if (this.mode === 'texts') this.textIndex = Math.max(0, Math.min(this.textCount - 1, this.textIndex + amount));
-    else if (this.images.snapshot(now).waiting) this.images.startNow(now);
+    else if (this.images.snapshot(now).waiting) return false;
     else this.images.step(amount, now);
   }
   seek(index, now = Date.now()) {
     if (this.mode === 'texts') this.textIndex = Math.max(0, Math.min(this.textCount - 1, index));
-    else this.images.step(index - this.images.snapshot(now).index, now);
+    else if (!this.images.snapshot(now).waiting) this.images.step(index - this.images.snapshot(now).index, now);
   }
   togglePause(now = Date.now()) { return this.mode === 'images' ? this.images.togglePause(now) : null; }
   startNow(now = Date.now()) { if (this.mode === 'images') this.images.startNow(now); }

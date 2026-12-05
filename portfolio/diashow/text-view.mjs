@@ -1,7 +1,7 @@
 import { textSlideContent } from './text-model.mjs';
 
 // Render only text nodes: pasted HTML stays literal text, including in the projection.
-export function createTextView(element) {
+export function createTextView(element, onFit) {
   const content = document.createElement('div'); content.className = 'text-slide-content';
   element.replaceChildren(content);
   let current = null, frame = 0;
@@ -18,6 +18,7 @@ export function createTextView(element) {
         if (content.scrollHeight <= height && content.scrollWidth <= width + 1) low = size; else high = size;
       }
       content.style.fontSize = `${Math.max(.1, low - .1)}px`;
+      onFit?.({ size: Math.max(.1, low - .1), relativeSize: (low / element.clientWidth) * 1280 });
     });
   }
   const observer = new ResizeObserver(fit); observer.observe(element);

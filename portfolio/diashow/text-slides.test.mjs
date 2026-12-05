@@ -1,7 +1,34 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PresentationSession } from './model.mjs';
-import { paragraphs, textSlideContent, normalizeTextSlides, playableTextSlides, MAX_BODY } from './text-model.mjs';
+import { paragraphs, textSlideContent, normalizeTextSlides, playableTextSlides, referenceValid, MAX_BODY } from './text-model.mjs';
+
+test('Scheduled presentations ignore navigation and pause until deliberate start or the deadline', () => {
+  const session = new PresentationSession(35, 2, { startAt: 120000, startIndex: 29, now: 0 });
+  session.step(1, 10000); session.step(-1, 20000); session.seek(0, 30000); session.seek(34, 40000); session.togglePause(50000);
+  assert.deepEqual(session.snapshot(60000), { index: 29, waiting: true, paused: false, untilStart: 60000, remaining: 60000, mode: 'images', count: 35, manual: false });
+  session.textAction(65000); session.switchMode('images', 70000);
+  assert.equal(session.snapshot(70000).untilStart, 50000);
+  session.startNow(80000); assert.equal(session.snapshot(80000).waiting, false);
+  assert.equal(session.snapshot(80000).index, 29); assert.equal(session.snapshot(140000).index, 30);
+});
+
+test('A photograph reference is bound to its collection and legacy or replaced collections require confirmation', () => {
+  const slides = [{ id: 'a', body: 'Bild 1', collectionId: 'own-a' }, { id: 'b', body: 'Bild 30', collectionId: 'irland-v1' }, { id: 'legacy', body: 'Bild 1' }, { id: 'text', body: 'Hello' }];
+  assert.deepEqual(playableTextSlides(slides, 2, 'own-a'), [slides[0], slides[3]]);
+  assert.deepEqual(playableTextSlides(slides, 35, 'irland-v1'), [slides[1], slides[3]]);
+  assert.deepEqual(playableTextSlides(slides, 35, 'own-b'), [slides[3]]);
+  assert.equal(referenceValid(slides[2], 35, 'irland-v1'), false);
+  assert.equal(referenceValid({ body: 'Bild 36', collectionId: 'irland-v1' }, 35, 'irland-v1'), false);
+});
+
+test('Slide IDs survive reload and remain unique even with duplicate or conflicting imported IDs', () => {
+  const input = [{ body: 'A' }, { id: 'text-0', body: 'B' }, { id: 'text-0', body: 'C' }, { id: '', body: 'D' }];
+  const normalized = normalizeTextSlides(input);
+  assert.equal(new Set(normalized.map(slide => slide.id)).size, 4);
+  assert.equal(normalized[1].id, 'text-0');
+  assert.deepEqual(normalizeTextSlides(JSON.parse(JSON.stringify(normalized))), normalized);
+});
 
 test('T starts first and advances from either mode; Shift+T returns to the held text slide', () => {
   const session = new PresentationSession(35, 3, { startAt: 0, now: 0, startIndex: 29, textIndex: 2 });

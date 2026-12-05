@@ -1,95 +1,154 @@
-import { MAX_TEXT_SLIDES, MAX_TITLE, MAX_BODY, normalizeTextSlides, textSlideContent } from './text-model.mjs';
+import { MAX_TEXT_SLIDES, MAX_TITLE, MAX_BODY, normalizeTextSlides, textSlideContent, referenceValid, playableTextSlides } from './text-model.mjs';
 import { createTextView } from './text-view.mjs';
+import { EditHistory } from './history.mjs';
+import { readRecord, writeRecord, subscribeRecords } from './storage.mjs';
 
-const STORAGE = 'noe.diashow.texts.v1';
+const LEGACY = 'noe.diashow.texts.v1', DRAFT = 'noe.diashow.text-draft.v2';
 export function createTextEditor(onChange) {
   const $ = id => document.getElementById(id);
-  let slides = [], selected = 0, removed = null, storageFailed = false;
-  try { slides = normalizeTextSlides(JSON.parse(localStorage.getItem(STORAGE) || '[]')); } catch {}
-  const view = createTextView($('text-preview-content'));
-  let images = [], fit = 'cover';
-  function persist() {
-    try { localStorage.setItem(STORAGE, JSON.stringify(slides)); storageFailed = false; }
-    catch { storageFailed = true; }
-    $('text-storage-error').hidden = !storageFailed;
+  let slides = [], selected = 0, images = [], fit = 'cover', collectionId = '', revision = 0;
+  let history = new EditHistory({ slides, selected }), saving = false, dirty = false, blocked = false, timer, restoredDraft = false, ready = false;
+  const view = createTextView($('text-preview-content'), result => { $('text-readability-warning').hidden = result.relativeSize >= 24; });
+  function snapshot() { return { slides, selected }; }
+  function status(message, error = false) { $('text-save-state').textContent = message; $('text-save-state').classList.toggle('is-error', error); }
+  function backup() { try { sessionStorage.setItem(DRAFT, JSON.stringify(slides)); } catch {} }
+  async function flush() {
+    clearTimeout(timer);
+    if (!ready || saving || !dirty || blocked) return;
+    saving = true; dirty = false; const savingSlides = structuredClone(slides);
+    try {
+      const result = await writeRecord('texts', savingSlides, revision); revision = result.revision;
+      if (!dirty) { status('In diesem Browser gespeichert'); if (!restoredDraft) { try { sessionStorage.removeItem(DRAFT); } catch {} } }
+    } catch (error) {
+      blocked = true; dirty = true; backup(); $('text-conflict').hidden = false;
+      $('text-conflict-message').textContent = error.name === 'RevisionConflict' ? 'Ein anderer Tab hat einen neueren Stand gespeichert. Dein Entwurf bleibt in diesem Tab gesichert.' : 'Speichern ist gerade nicht möglich. Dein Entwurf bleibt in diesem Tab. Lade zur Sicherheit eine Kopie herunter.';
+      status('Entwurf noch nicht gemeinsam gespeichert', true);
+    } finally { saving = false; if (dirty && !blocked) timer = setTimeout(flush, 150); }
+  }
+  function changed(group = null) {
+    history.push(snapshot(), { group }); dirty = true; backup(); $('text-storage-error').hidden = true;
+    status(blocked ? 'Dein Entwurf ist separat gesichert' : 'Wird gespeichert …', blocked);
+    clearTimeout(timer); timer = setTimeout(flush, 150);
+    preview(); renderList(); historyButtons(); onChange?.(slides, slides[selected]);
+  }
+  function downloadDeck() {
+    const blob = new Blob([JSON.stringify({ format: 'noe-diashow-texts', version: 2, slides }, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = 'diashow-textfolien.json'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+  function referenceState(slide) {
+    const data = slide ? textSlideContent(slide) : { kind: 'empty' };
+    const candidate = data.kind === 'image' ? images[data.index] : null;
+    return { data, candidate, valid: !!slide && referenceValid(slide, images.length, collectionId) };
   }
   function preview() {
-    const slide = slides[selected], data = slide ? textSlideContent(slide) : { kind: 'empty' };
-    const image = data.kind === 'image' && images[data.index];
+    const slide = slides[selected], { data, candidate, valid } = referenceState(slide);
+    $('text-readability-warning').hidden = true;
     $('text-preview-content').hidden = data.kind !== 'text';
-    $('text-preview-image').hidden = !image;
+    $('text-preview-image').hidden = !candidate;
     $('text-preview-image').style.objectFit = fit;
-    if (image) { $('text-preview-image').src = image.src; $('text-preview-image').alt = image.alt || image.name; }
+    if (candidate) { $('text-preview-image').src = candidate.src; $('text-preview-image').alt = candidate.alt || candidate.name; }
     else { $('text-preview-image').removeAttribute('src'); $('text-preview-image').alt = ''; }
-    $('text-reference-error').hidden = data.kind !== 'image' || !!image;
-    if (data.kind === 'image' && !image) $('text-reference-error').textContent = `Bild ${data.number} ist nicht verfügbar. Verwende eine Bildnummer von 1 bis ${images.length}. Diese Folie wird übersprungen.`;
-    if (data.kind === 'text') view.show(slide);
-    $('launch-texts').disabled = !(data.kind === 'text' || data.kind === 'image' && !!image);
+    $('text-reference-check').hidden = !(candidate && !valid);
+    $('confirm-image-reference').hidden = !(candidate && !valid);
+    $('text-reference-error').hidden = data.kind !== 'image' || valid;
+    if (data.kind === 'image' && !valid) $('text-reference-error').textContent = candidate ? 'Dieser Bildverweis gehört zu einer anderen oder noch nicht bestätigten Bildsammlung. Prüfe die Vorschau und bestätige das richtige Bild.' : `Bild ${data.number} ist nicht verfügbar. Wähle eine Nummer von 1 bis ${images.length}. Diese Folie ist noch nicht bereit.`;
+    if (data.kind === 'text' && $('text-editor-dialog').open) view.show(slide);
+    $('launch-texts').disabled = !ready || !(data.kind === 'text' || valid);
   }
   function renderList() {
-    const list = $('text-slide-list'); list.replaceChildren();
+    const list = $('text-slide-list'); list.replaceChildren(); let empty = 0, invalid = 0;
     slides.forEach((slide, index) => {
+      const { data, valid } = referenceState(slide); const issue = data.kind === 'empty' ? 'Leer' : data.kind === 'image' && !valid ? 'Prüfen' : '';
+      if (issue === 'Leer') empty++; if (issue === 'Prüfen') invalid++;
       const button = document.createElement('button'); button.type = 'button'; button.className = 'text-slide-tab';
-      button.setAttribute('aria-label', `Textfolie ${index + 1}: ${slide.title || slide.body.slice(0, 60) || 'Leer'}`);
-      button.setAttribute('aria-pressed', String(index === selected));
-      const number = document.createElement('span'); number.className = 'text-tab-number'; number.textContent = String(index + 1).padStart(2, '0');
+      button.setAttribute('aria-label', `Textfolie ${index + 1}: ${slide.title || slide.body.slice(0, 60) || 'Leer'}${issue ? `, ${issue}` : ''}`); button.setAttribute('aria-pressed', String(index === selected));
+      const number = document.createElement('span'); number.className = 'text-tab-number'; number.textContent = `Folie ${index + 1}${issue ? ` · ${issue}` : ''}`;
       const label = document.createElement('span'); label.className = 'text-tab-label'; label.textContent = slide.title || slide.body || 'Neue Folie';
       button.append(number, label); button.addEventListener('click', () => { selected = index; render(); }); list.append(button);
     });
+    const count = playableTextSlides(slides, images.length, collectionId).length;
+    $('text-ready-summary').textContent = `${count} von ${slides.length} Folien bereit${empty ? ` · ${empty} leer` : ''}${invalid ? ` · ${invalid} Bildverweise prüfen` : ''}`;
   }
+  function historyButtons() { $('undo-text-delete').disabled = !history.canUndo; $('redo-text-edit').disabled = !history.canRedo; }
   function render() {
     selected = Math.max(0, Math.min(selected, slides.length - 1)); renderList();
-    $('text-editor-fields').hidden = !slides.length; $('text-empty').hidden = !!slides.length;
-    $('text-collection').hidden = !slides.length; $('add-text-slide').disabled = slides.length >= MAX_TEXT_SLIDES;
-    $('undo-text-delete').hidden = !removed;
+    $('text-editor-fields').hidden = !slides.length; $('text-empty').hidden = !!slides.length; $('text-collection').hidden = !slides.length;
+    $('add-text-slide').disabled = !ready || slides.length >= MAX_TEXT_SLIDES;
     $('text-earlier').disabled = selected <= 0; $('text-later').disabled = selected >= slides.length - 1;
     $('text-title').value = slides[selected]?.title || ''; $('text-body').value = slides[selected]?.body || '';
     $('text-editor-position').textContent = `Folie ${selected + 1} von ${slides.length}`;
-    preview(); onChange?.(slides, slides[selected]);
+    historyButtons(); preview(); onChange?.(slides, slides[selected]);
   }
-  function changed() { persist(); preview(); renderList(); onChange?.(slides, slides[selected]); }
+  function bindReference(slide) { slide.collectionId = textSlideContent(slide).kind === 'image' ? collectionId : null; }
   $('text-title').maxLength = MAX_TITLE; $('text-body').maxLength = MAX_BODY;
   for (const [id, field] of [['text-title', 'title'], ['text-body', 'body']]) $(id).addEventListener('input', () => {
-    if (!slides[selected]) return; slides[selected][field] = $(id).value; changed();
+    if (!slides[selected]) return; slides[selected][field] = $(id).value; bindReference(slides[selected]); changed(`${slides[selected].id}:${field}`);
   });
   $('text-body').addEventListener('keydown', event => {
     if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
     event.preventDefault(); const input = event.currentTarget;
     if (input.value.length - (input.selectionEnd - input.selectionStart) + 2 > MAX_BODY) return;
-    input.setRangeText('\n\n', input.selectionStart, input.selectionEnd, 'end');
-    slides[selected].body = input.value; changed();
+    input.setRangeText('\n\n', input.selectionStart, input.selectionEnd, 'end'); slides[selected].body = input.value; bindReference(slides[selected]); changed();
   });
   $('add-text-slide').addEventListener('click', () => {
-    if (slides.length >= MAX_TEXT_SLIDES) return;
-    slides.push({ id: crypto.randomUUID(), title: '', body: '' }); selected = slides.length - 1; persist(); render(); $('text-title').focus();
+    if (!ready || slides.length >= MAX_TEXT_SLIDES) return;
+    slides.push({ id: crypto.randomUUID(), title: '', body: '', collectionId: null }); selected = slides.length - 1; changed(); render(); $('text-title').focus();
   });
-  $('delete-text-slide').addEventListener('click', () => {
-    if (!slides.length) return;
-    removed = { slide: slides[selected], index: selected }; slides.splice(selected, 1); persist(); render(); $('add-text-slide').focus({ preventScroll: true });
-  });
-  $('undo-text-delete').addEventListener('click', () => {
-    if (!removed || slides.length >= MAX_TEXT_SLIDES) return;
-    selected = Math.min(removed.index, slides.length); slides.splice(selected, 0, removed.slide); removed = null; persist(); render(); $('text-title').focus();
+  $('delete-text-slide').addEventListener('click', () => { if (slides.length) { slides.splice(selected, 1); changed(); render(); $('add-text-slide').focus({ preventScroll: true }); } });
+  function undo(redo = false) {
+    if (!(redo ? history.canRedo : history.canUndo)) return;
+    const previous = redo ? history.redo() : history.undo(); slides = previous.slides; selected = previous.selected;
+    dirty = true; backup(); render(); status('Wird gespeichert …'); clearTimeout(timer); timer = setTimeout(flush, 150);
+  }
+  $('undo-text-delete').addEventListener('click', () => undo()); $('redo-text-edit').addEventListener('click', () => undo(true));
+  $('text-editor-dialog').addEventListener('keydown', event => {
+    if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+    if (event.key.toLowerCase() === 'z' || event.key.toLowerCase() === 'y') { event.preventDefault(); undo(event.shiftKey || event.key.toLowerCase() === 'y'); }
   });
   for (const [id, amount] of [['text-earlier', -1], ['text-later', 1]]) $(id).addEventListener('click', () => {
     const target = selected + amount; if (target < 0 || target >= slides.length) return;
-    const [slide] = slides.splice(selected, 1); slides.splice(target, 0, slide); selected = target; persist(); render(); $(id).focus();
+    const [slide] = slides.splice(selected, 1); slides.splice(target, 0, slide); selected = target; changed(); render(); $(id).focus();
   });
-  $('open-text-help').addEventListener('click', () => $('text-help-dialog').showModal());
-  $('close-text-help').addEventListener('click', () => $('text-help-dialog').close());
-  function open() {
-    render();
-    if (!$('text-editor-dialog').open) $('text-editor-dialog').showModal();
-    (slides.length ? $('text-title') : $('add-text-slide')).focus({ preventScroll: true });
-  }
-  function close() { if ($('text-editor-dialog').open) $('text-editor-dialog').close(); }
-  $('open-text-editor').addEventListener('click', open);
-  $('close-text-editor').addEventListener('click', close);
-  $('finish-text-editor').addEventListener('click', close);
-  $('text-editor-dialog').addEventListener('close', () => {
-    if (!$('presentation-dialog').open) $('open-text-editor').focus({ preventScroll: true });
+  $('confirm-image-reference').addEventListener('click', () => { if (slides[selected]) { slides[selected].collectionId = collectionId; changed(); render(); } });
+  $('import-text-slides').addEventListener('click', () => $('text-deck-file').click());
+  $('text-deck-file').addEventListener('change', async event => {
+    const file = event.target.files[0]; event.target.value = ''; if (!file || !ready) return;
+    try {
+      if (file.size > 3 * 1024 * 1024) throw Error('Die Textdatei ist zu gross.');
+      const data = JSON.parse(await file.text());
+      if (data.format !== 'noe-diashow-texts' || !Array.isArray(data.slides)) throw Error('Bitte eine mit diesem Tool gesicherte Textdatei verwenden.');
+      if (data.slides.length + slides.length > MAX_TEXT_SLIDES) throw Error('Zusammen sind höchstens 100 Folien möglich.');
+      const imported = normalizeTextSlides(data.slides).map(slide => ({ ...slide, id: crypto.randomUUID() }));
+      slides.push(...imported); selected = Math.max(0, slides.length - imported.length); changed(); render();
+      status(`${imported.length} Folien hinzugefügt. Wird gespeichert …`);
+    } catch (error) { $('text-storage-error').hidden = false; $('text-storage-error').textContent = error instanceof SyntaxError ? 'Diese Datei ist keine gültige Textfolien-Datei.' : error.message; }
   });
-  // Delay initial notification until the caller has received this editor handle.
-  queueMicrotask(render);
-  return { open, close, get isOpen() { return $('text-editor-dialog').open; }, get slides() { return slides; }, get selectedSlide() { return slides[selected]; }, setImages(value, imageFit) { images = value; fit = imageFit; preview(); }, setSelected(slide) { const index = slides.indexOf(slide); if (index >= 0) { selected = index; render(); } } };
+  $('export-text-slides').addEventListener('click', downloadDeck); $('export-conflict').addEventListener('click', downloadDeck);
+  $('reload-text-slides').addEventListener('click', async () => {
+    try { const saved = await readRecord('texts'); slides = normalizeTextSlides(saved?.data || []); revision = saved?.revision || 0; blocked = dirty = false; $('text-conflict').hidden = true; restoredDraft = false; history = new EditHistory(snapshot()); status('Gespeicherten Stand geladen. Dein vorheriger Entwurf bleibt separat gesichert.'); render(); $('restore-text-draft').hidden = false; } catch { status('Der gespeicherte Stand konnte nicht geladen werden.', true); }
+  });
+  $('restore-text-draft').addEventListener('click', () => {
+    try { const draft = normalizeTextSlides(JSON.parse(sessionStorage.getItem(DRAFT) || '[]')); if (draft.length) { slides = draft; selected = 0; restoredDraft = true; blocked = true; dirty = true; history = new EditHistory(snapshot()); $('text-conflict').hidden = false; $('text-conflict-message').textContent = 'Dein gesicherter Entwurf ist geöffnet. Du kannst ihn herunterladen oder wieder den gemeinsam gespeicherten Stand laden.'; render(); } } catch {}
+  });
+  $('open-text-help').addEventListener('click', () => $('text-help-dialog').showModal()); $('close-text-help').addEventListener('click', () => $('text-help-dialog').close());
+  function open() { if (!$('text-editor-dialog').open) $('text-editor-dialog').showModal(); render(); (slides.length ? $('text-title') : $('add-text-slide')).focus({ preventScroll: true }); }
+  function close() { flush(); if ($('text-editor-dialog').open) $('text-editor-dialog').close(); }
+  $('open-text-editor').addEventListener('click', open); $('close-text-editor').addEventListener('click', close); $('finish-text-editor').addEventListener('click', close);
+  $('text-editor-dialog').addEventListener('close', () => { if (!$('presentation-dialog').open) $('open-text-editor').focus({ preventScroll: true }); });
+  window.addEventListener('beforeunload', event => { if (dirty || saving) { backup(); event.preventDefault(); event.returnValue = ''; } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+  subscribeRecords(async key => {
+    if (key !== 'texts' || !ready || saving) return;
+    try { const saved = await readRecord('texts'); if (!saved || saved.revision === revision) return; if (dirty || blocked) { blocked = true; backup(); $('text-conflict').hidden = false; $('text-conflict-message').textContent = 'Ein anderer Tab hat einen neueren Stand gespeichert. Dein Entwurf ist separat gesichert.'; status('Bitte Fassungen prüfen', true); } else { slides = normalizeTextSlides(saved.data); revision = saved.revision; history = new EditHistory(snapshot()); render(); status('Änderungen aus anderem Tab übernommen'); } } catch {}
+  });
+  (async () => {
+    try {
+      let saved = await readRecord('texts');
+      if (!saved) { let legacy = []; try { legacy = normalizeTextSlides(JSON.parse(localStorage.getItem(LEGACY) || '[]')); } catch {} try { saved = await writeRecord('texts', legacy, 0); } catch (error) { if (error.current) saved = error.current; else throw error; } }
+      slides = normalizeTextSlides(saved.data); revision = saved.revision; status('In diesem Browser gespeichert');
+    } catch { try { slides = normalizeTextSlides(JSON.parse(localStorage.getItem(LEGACY) || '[]')); } catch {} blocked = true; $('text-conflict').hidden = false; $('text-conflict-message').textContent = 'Der Browserspeicher ist nicht verfügbar. Lade eine Kopie deiner Textfolien herunter.'; status('Nur in diesem Tab verfügbar', true); }
+    try { const draft = normalizeTextSlides(JSON.parse(sessionStorage.getItem(DRAFT) || '[]')); if (draft.length) { $('restore-text-draft').hidden = false; } } catch {}
+    ready = true; history = new EditHistory(snapshot()); render();
+  })();
+  return { open, close, flush, get slides() { return slides; }, get selectedSlide() { return slides[selected]; }, get isOpen() { return $('text-editor-dialog').open; }, setImages(value, imageFit, id) { images = value; fit = imageFit; collectionId = id; if ($('text-editor-dialog').open) { preview(); renderList(); } }, setSelected(slide) { const index = slides.indexOf(slide); if (index >= 0) { selected = index; render(); } } };
 }
