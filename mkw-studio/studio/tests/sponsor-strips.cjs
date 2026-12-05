@@ -73,7 +73,59 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
       name: "Sponsorenleiste",
       exact: true,
     });
-    assert.match(await dialog.locator("[data-scope]").textContent(), /2/);
+    await dialog.waitFor({ state: "visible" });
+    assert.match(
+      await dialog.locator("[data-scope]").textContent(),
+      /^Gilt nur für diese Seite: .*2/,
+    );
+    assert.equal(
+      await dialog.getAttribute("aria-describedby"),
+      "sponsorStripScope",
+    );
+    assert.equal(await dialog.locator("#sponsorStripScope").count(), 1);
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((value) => studioSetTheme(value), theme);
+      await dialog.locator(".studio-floating-caption").first().waitFor();
+      const ratios = await dialog.evaluate((panel) => {
+        const luminance = (colour) => {
+          const channels = colour.match(/\d+(?:\.\d+)?/g).slice(0, 3);
+          return channels
+            .map((channel) => {
+              const value = Number(channel) / 255;
+              return value <= 0.04045
+                ? value / 12.92
+                : ((value + 0.055) / 1.055) ** 2.4;
+            })
+            .reduce(
+              (sum, value, index) =>
+                sum + value * [0.2126, 0.7152, 0.0722][index],
+              0,
+            );
+        };
+        return [...panel.querySelectorAll("select")].flatMap((select) => {
+          const field = getComputedStyle(select);
+          const caption = select.parentElement.querySelector(
+            ".studio-floating-caption",
+          );
+          const background = luminance(field.backgroundColor);
+          return [field.color, getComputedStyle(caption).color].map(
+            (colour) => {
+              const foreground = luminance(colour);
+              return (
+                (Math.max(background, foreground) + 0.05) /
+                (Math.min(background, foreground) + 0.05)
+              );
+            },
+          );
+        });
+      });
+      assert.equal(ratios.length, 4);
+      assert(
+        ratios.every((ratio) => ratio >= 4.5),
+        `${theme} sponsor field contrast: ${ratios}`,
+      );
+    }
+    await page.evaluate(() => studioSetTheme("light"));
     async function apply(edge, transparent, mode) {
       await dialog.getByText("Sponsorenleiste anzeigen").check();
       await dialog.getByRole("combobox", { name: "Kante" }).selectOption(edge);
@@ -171,7 +223,7 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
       .click();
     assert.equal(
       await dialog.locator("[data-scope]").textContent(),
-      "Bildreihe 1",
+      "Gilt für alle Formate in Bildreihe 1.",
     );
     await apply("top", false, "black");
     assert.deepEqual(await checkBoard(0), {

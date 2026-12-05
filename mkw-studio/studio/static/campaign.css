@@ -89,10 +89,21 @@
   margin-block: 16px;
 }
 .campaign-resize-mode label,
-.campaign-sponsor-dialog fieldset label {
+.campaign-sponsor-dialog label:has(> input[type="checkbox"]) {
   display: flex;
   align-items: center;
   min-height: 44px;
+}
+.campaign-sponsor-dialog label > input[type="checkbox"] {
+  margin: 0;
+  flex: none;
+}
+.campaign-sponsor-dialog select {
+  background-color: var(--md-sys-color-surface);
+}
+.campaign-sponsor-dialog [data-scope] {
+  color: var(--md-sys-color-on-surface-variant);
+  overflow-wrap: anywhere;
 }
 .campaign-resize-mode label {
   margin-block: 0;
