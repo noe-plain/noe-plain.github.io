@@ -30,7 +30,18 @@ const { launch, artifact, startTestProject } = require("./browser.cjs");
     assert(exportBounds.y >= 0 && exportBounds.y + exportBounds.height <= 520);
     await desktop.keyboard.press("Escape");
     await exportDialog.waitFor({ state: "hidden" });
+    // A resize intentionally dismisses tooltips. Finish the resize before
+    // focusing the button so a late resize cannot dismiss the new tooltip.
+    await desktop.evaluate(() => {
+      window.testResizeSettled = new Promise((resolve) => {
+        window.addEventListener("resize", () => {
+          requestAnimationFrame(() => requestAnimationFrame(resolve));
+        }, { once: true });
+      });
+    });
     await desktop.setViewportSize(nominal);
+    await desktop.evaluate(() => window.testResizeSettled);
+    await desktop.mouse.move(0, 0);
     const before = await snapshot();
     await desktop.locator("#settings").focus();
     const settingsHint = desktop.locator("header #studioTooltip");

@@ -17,7 +17,14 @@
   grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
   grid-template-rows: auto 1fr;
   grid-template-areas: "header image" "content image";
-  width: min(1260px, calc(100vw - 48px));
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 #startDialog.has-start-image .start-home-header {
   grid-area: header;
@@ -25,32 +32,34 @@
 #startDialog.has-start-image .start-home-content {
   grid-area: content;
 }
+#startDialog.has-start-image :is(.start-home-header, .start-home-content) {
+  justify-self: center;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 680px;
+}
+@media (min-width: 981px) {
+  #startDialog.has-start-image .start-home-header {
+    padding-block-start: max(28px, calc((100dvh - 680px) / 2));
+  }
+}
 #startDialog.has-start-image .start-home-image {
   grid-area: image;
   display: block;
   min-width: 0;
   min-height: 0;
-  margin: 16px 16px 16px 0;
-  border-radius: calc(var(--studio-shape-dialog) - 8px);
   background:
-    var(--studio-start-image) center / contain no-repeat,
+    var(--studio-start-image) center / cover no-repeat,
     var(--md-sys-color-surface-container);
 }
 @media (max-width: 980px) {
   #startDialog.has-start-image[open] {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto auto;
+    grid-template-rows: auto auto minmax(min-content, 1fr);
     grid-template-areas: "header" "image" "content";
-    width: min(680px, calc(100vw - 24px));
   }
   #startDialog.has-start-image .start-home-image {
-    margin: 0 24px 4px;
     height: clamp(132px, 26dvh, 245px);
-  }
-}
-@media (max-width: 600px) {
-  #startDialog.has-start-image .start-home-image {
-    margin-inline: 20px;
   }
 }
 #startDialog .start-home-header {
@@ -264,7 +273,7 @@ body:has(
   visibility: hidden;
 }
 
-/* The preview uses the same contained image as the start page. */
+/* The default preview shows the centred crop used on the start page. */
 #settingsDialog .start-image-figure {
   min-width: 0;
   margin: 0 0 10px;
@@ -292,7 +301,7 @@ body:has(
   inset: 0;
   height: 100%;
   max-height: none;
-  object-fit: contain;
+  object-fit: cover;
   object-position: center;
 }
 #settingsDialog .settings-start-background-preview[data-preview-mode="full"] {
