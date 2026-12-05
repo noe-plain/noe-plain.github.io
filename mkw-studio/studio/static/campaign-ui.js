@@ -413,7 +413,11 @@ const MKWCampaignUI = (() => {
               const index = p.campaign.rows.findIndex(
                 (item) => item.imageId === row.imageId,
               );
-              void openSponsorStrip(boards, `Bildreihe ${index + 1}`, button);
+              void openSponsorStrip(
+                boards,
+                `Gilt für alle Formate in Bildreihe ${index + 1}.`,
+                button,
+              );
             }
           }),
       );

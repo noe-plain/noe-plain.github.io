@@ -596,8 +596,9 @@ async function openSponsorStrip(boards, scope, trigger) {
   dialog.id = "sponsorStripDialog";
   dialog.className = "campaign-sponsor-dialog";
   dialog.setAttribute("aria-labelledby", "sponsorStripTitle");
+  dialog.setAttribute("aria-describedby", "sponsorStripScope");
   dialog.innerHTML = `<form><h2 id="sponsorStripTitle">Sponsorenleiste</h2>
-    <p data-scope></p>
+    <p id="sponsorStripScope" data-scope></p>
     <label><input type="checkbox" data-enabled ${config.enabled ? "checked" : ""}>Sponsorenleiste anzeigen</label>
     <label>Kante<select data-edge>${options(
       [
@@ -619,7 +620,7 @@ async function openSponsorStrip(boards, scope, trigger) {
       ],
       config.logoMode || "auto",
     )}</select></label>
-    <label>Mindeststärke bei 1080 px<input type="number" min="120" max="600" step="any" data-height value="${config.height}" required></label>
+    <label>Mindestdicke der Leiste (bei 1080 px)<input type="number" min="120" max="600" step="any" data-height value="${config.height}" required></label>
     <fieldset><legend>Sponsorgruppen</legend>${groups.map((g) => `<label><input type="checkbox" data-group="${esc(g.id)}" ${config.groups.some((saved) => saved.id === g.id && saved.enabled) ? "checked" : ""}>${esc(g.name)}</label>`).join("") || "<p>Lege Gruppen zuerst in den Einstellungen an.</p>"}</fieldset>
     <p data-error role="status"></p>
     <button type="button" data-cancel>Abbrechen</button><button type="submit" class="primary" data-apply>Übernehmen</button></form>`;
