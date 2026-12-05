@@ -791,3 +791,10 @@
   button {
   min-height: 44px;
 }
+
+/* In short Designer windows the Design shortcut should expose both font fields. */
+@media (max-height: 620px) {
+  #carouselProperties .typography-inspector [data-typo-page="character"] {
+    gap: 7px;
+  }
+}

@@ -96,18 +96,21 @@
       const heading = section.querySelector(
           ":scope > h3,:scope > h4,:scope > .type-section-heading h4",
         ),
-        name = section.classList.contains("typography-inspector")
-          ? "Typografie"
-          : heading?.textContent || "Inhalt",
-        category = group(name);
+        typography = section.classList.contains("typography-inspector"),
+        name = typography ? "Typografie" : heading?.textContent || "Inhalt",
+        category = group(name),
+        shortcut = typography
+          ? section.querySelector(':scope > [data-typo-page="character"] > h4')
+          : null;
       if (section.dataset.inspectorGroup !== category)
         section.dataset.inspectorGroup = category;
       if (!state.targets.has(category))
         state.targets.set(
           category,
-          heading?.classList.contains("visually-hidden")
-            ? section
-            : heading || section,
+          shortcut ||
+            (heading?.classList.contains("visually-hidden")
+              ? section
+              : heading || section),
         );
     }
     if (layers)

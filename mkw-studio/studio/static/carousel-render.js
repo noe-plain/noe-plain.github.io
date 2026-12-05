@@ -451,6 +451,10 @@ function carouselRender() {
   if (carouselUI.drag?.shape) carouselUI.drag.cancel();
   const previous = $("#carouselEditor"),
     oldViewport = $("#carouselViewport"),
+    layerFocus =
+      previous?.dataset.project === p.projectId
+        ? carouselCaptureLayerFocus()
+        : null,
     retainedView =
       previous?.dataset.project === p.projectId && oldViewport
         ? {
@@ -632,6 +636,7 @@ function carouselRender() {
       c.scrollY ?? (viewport.scrollHeight - viewport.clientHeight) / 2;
   }
   studioSetSidebar(studioSidebarOpen);
+  carouselRestoreLayerFocus(layerFocus, false);
   return true;
 }
 

@@ -13,8 +13,8 @@
       href="../static/ui-theme-tokens.css?v=b86a421a3a48"
     />
     <link rel="stylesheet" href="../static/ui-theme.css?v=b86a421a3a48" />
-    <link rel="stylesheet" href="hilfe.css?v=ecd06cc6832c" />
-    <script src="hilfe.js?v=9e348fab97fa" defer></script>
+    <link rel="stylesheet" href="hilfe.css?v=46736881c1de" />
+    <script src="hilfe.js?v=b36c900ce9ec" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#helpContent">Zum Inhalt springen</a>
@@ -109,6 +109,9 @@
             Suchfeld leert <kbd>Esc</kbd> zuerst die Suche.
           </p>
         </div>
+        <h1 id="helpSearchTitle" class="visually-hidden" hidden>
+          Wiki durchsuchen
+        </h1>
         <p id="helpResults" role="status" aria-live="polite" hidden></p>
         <div
           id="helpQuickResults"
@@ -848,12 +851,12 @@
           <p>
             Alte MKW-Dateien und vorhandene Browsersicherungen öffnest du über
             <strong>Projekt öffnen</strong>. Das Studio wandelt das Altprojekt
-            automatisch um und öffnet die Kopie direkt in FD-Kampagnen.
-            Das Original bleibt unverändert. Über-, Konzert- und Untertitel
-            werden als gemeinsames bearbeitbares Textfeld übernommen. Copyright
-            bleibt eine eigene Ebene; Formate und Schutzzonen werden nicht
-            verkleinert. Wenn die Umwandlung scheitert, bleibt das bisherige
-            Projekt offen. <a href="#fd-umwandlung-hilfe">Hilfe zur Umwandlung</a>.
+            automatisch um und öffnet die Kopie direkt in FD-Kampagnen. Das
+            Original bleibt unverändert. Über-, Konzert- und Untertitel werden
+            als gemeinsames bearbeitbares Textfeld übernommen. Copyright bleibt
+            eine eigene Ebene; Formate und Schutzzonen werden nicht verkleinert.
+            Wenn die Umwandlung scheitert, bleibt das bisherige Projekt offen.
+            <a href="#fd-umwandlung-hilfe">Hilfe zur Umwandlung</a>.
           </p>
           <h3>Ausgeblendete Texte aus einer Altdatei übernehmen</h3>
           <p>
@@ -868,10 +871,9 @@
             Ebenen und das Originalprojekt bleiben erhalten. Mit
             <strong>Rückgängig</strong> lässt sich das Einfügen zurücknehmen.
             Wenn eine ältere Kopie diesen Bereich nicht zeigt, öffne das
-            ursprüngliche Altprojekt erneut. Bei 500 Ebenen
-            muss zuerst eine Ebene entfernt werden. Kann eine alte Formatierung
-            nicht übernommen werden, bleibt der gespeicherte Ausgangstext
-            erhalten.
+            ursprüngliche Altprojekt erneut. Bei 500 Ebenen muss zuerst eine
+            Ebene entfernt werden. Kann eine alte Formatierung nicht übernommen
+            werden, bleibt der gespeicherte Ausgangstext erhalten.
           </p>
           <p>
             <strong>Im Studio:</strong> Du kannst Text direkt auf der Fläche
@@ -883,9 +885,20 @@
           </p>
           <h3 id="sponsorenleiste">Sponsorenleiste platzieren</h3>
           <ol>
-            <li>Lege Logos und Gruppen unter <strong>Einstellungen → Sponsoren</strong> an.</li>
-            <li>Öffne <strong>Sponsorenleiste</strong> in den Bildoptionen der FD-Bildreihe oder oben im Designer für die aktive Seite.</li>
-            <li>Wähle Gruppe, Kante und Logo-Farbe. Mit <strong>Transparenter Balken</strong> bleiben nur die Logos und Gruppenüberschriften sichtbar. Prüfe bei transparentem Balken den Kontrast zum Bild.</li>
+            <li>
+              Lege Logos und Gruppen unter
+              <strong>Einstellungen → Sponsoren</strong> an.
+            </li>
+            <li>
+              Öffne <strong>Sponsorenleiste</strong> in den Bildoptionen der
+              FD-Bildreihe oder oben im Designer für die aktive Seite.
+            </li>
+            <li>
+              Wähle Gruppe, Kante und Logo-Farbe. Mit
+              <strong>Transparenter Balken</strong> bleiben nur die Logos und
+              Gruppenüberschriften sichtbar. Prüfe bei transparentem Balken den
+              Kontrast zum Bild.
+            </li>
           </ol>
           <h3>Familienkonzert-Farben für einzelne Texte</h3>
           <p>
@@ -960,17 +973,19 @@
             einzeln, statt die Schrift einfach kleiner zu machen.
           </p>
           <details class="wiki-reference" id="fd-umwandlung-hilfe">
-            <summary>Wenn sich eine alte MKW-Datei nicht umwandeln lässt</summary>
+            <summary>
+              Wenn sich eine alte MKW-Datei nicht umwandeln lässt
+            </summary>
             <h3 id="mkw-umwandlungsfehler">Prompt kopieren</h3>
             <p>
               Lies zuerst die Fehlermeldung. Das Studio verändert die
               Originaldatei nicht. Für weitere Hilfe kannst du die Anleitung
-              über <strong>Prompt kopieren</strong> übernehmen und in
-              ChatGPT, Claude oder Gemini einfügen, sofern du die Datei mit
-              diesem Dienst teilen darfst. Wenn die Umwandlung auch dort
-              nicht gelingt, gibt es im Studio keinen weiteren Weg, diese Datei
-              zu öffnen. Vergleiche eine erstellte Kopie vor dem Export mit
-              deiner bisherigen Ausgabe.
+              über <strong>Prompt kopieren</strong> übernehmen und in ChatGPT,
+              Claude oder Gemini einfügen, sofern du die Datei mit diesem Dienst
+              teilen darfst. Wenn die Umwandlung auch dort nicht gelingt, gibt
+              es im Studio keinen weiteren Weg, diese Datei zu öffnen.
+              Vergleiche eine erstellte Kopie vor dem Export mit deiner
+              bisherigen Ausgabe.
             </p>
           </details>
         </section>
@@ -1158,8 +1173,8 @@
           </p>
           <h3>Slides hinzufügen, entfernen oder umsortieren</h3>
           <p>
-            <strong>Erste, zusammenhängende Reihe:</strong> Klicke auf den
-            Namen einer Slide über der Zeichenfläche. Rechts kannst du unter
+            <strong>Erste, zusammenhängende Reihe:</strong> Klicke auf den Namen
+            einer Slide über der Zeichenfläche. Rechts kannst du unter
             <strong>Format für alle Slides</strong> die Breite und Höhe ändern.
             Stelle darunter die Schutzzone oben, unten, links und rechts ein;
             die kleine Vorschau zeigt dir den verbleibenden Bereich.
@@ -1170,8 +1185,8 @@
             Rückgängig kannst du die gesamte Änderung zurücknehmen.
           </p>
           <p>
-            Pro Reihe sind <strong>1 bis 20 Slides</strong> möglich. Klicke
-            auf das <strong>Plus</strong> neben der Gestaltung, um eine weitere
+            Pro Reihe sind <strong>1 bis 20 Slides</strong> möglich. Klicke auf
+            das <strong>Plus</strong> neben der Gestaltung, um eine weitere
             Slide anzufügen. Ein Klick auf den Namen einer Slide öffnet rechts
             ihre Optionen: davor oder danach hinzufügen, duplizieren, nach links
             oder rechts verschieben und entfernen. Die letzte Slide kann nicht
@@ -1179,9 +1194,10 @@
           </p>
           <p id="reihe-formatieren">
             <strong>Mehrere Reihen:</strong> Wähle eine Slide in der gewünschten
-            Reihe. Unter <strong>Format &amp; Schutzzone</strong> wählst du
-            eine Formatvorlage oder eigene Masse. <strong>Für diese Reihe
-            übernehmen</strong> lässt die anderen Reihen unverändert.
+            Reihe. Unter <strong>Format &amp; Schutzzone</strong> wählst du eine
+            Formatvorlage oder eigene Masse.
+            <strong>Für diese Reihe übernehmen</strong> lässt die anderen Reihen
+            unverändert.
           </p>
           <p>
             Beim Entfernen einer Slide werden ihre vollständig enthaltenen
@@ -1347,11 +1363,10 @@
           </p>
           <h3>Ein Bild platzieren und zuschneiden</h3>
           <p>
-            SVG-Dateien mit statischen Formen lassen sich wie Bilder
-            platzieren oder ersetzen. Transparenz bleibt erhalten.
-            Das Studio speichert die Grafik als Pixelbild, nicht als
-            bearbeitbare Pfade. Wandle Text vorher in Pfade um oder
-            exportiere komplexe Grafiken als PNG.
+            SVG-Dateien mit statischen Formen lassen sich wie Bilder platzieren
+            oder ersetzen. Transparenz bleibt erhalten. Das Studio speichert die
+            Grafik als Pixelbild, nicht als bearbeitbare Pfade. Wandle Text
+            vorher in Pfade um oder exportiere komplexe Grafiken als PNG.
           </p>
           <figure class="wiki-figure" id="grafik-bildausschnitt">
             <div class="wiki-diagram-grid">
@@ -2406,11 +2421,11 @@
           </p>
           <h2>Speichern &amp; übergeben</h2>
           <p>
-            Nutze das Studio am Computer mit Chrome, Edge oder Firefox.
-            Ist das Browserfenster zu klein, vergrössere es, damit die
-            Werkzeuge Platz haben. Du kannst den Hinweis überspringen;
-            auf kleinen Geräten oder in anderen Browsern können Funktionen
-            eingeschränkt sein oder fehlen.
+            Nutze das Studio am Computer mit Chrome, Edge oder Firefox. Ist das
+            Browserfenster zu klein, vergrössere es, damit die Werkzeuge Platz
+            haben. Du kannst den Hinweis überspringen; auf kleinen Geräten oder
+            in anderen Browsern können Funktionen eingeschränkt sein oder
+            fehlen.
           </p>
           <p class="note">
             <strong>Wichtig:</strong> „Im Browser gesichert“ ist nicht dasselbe
@@ -2845,8 +2860,8 @@
             <strong>Smartobjekte</strong> enthalten. Das sind austauschbare
             Bildinhalte. Der Beschnitt liegt bei Fotos und Winkeln als separate
             Maske darüber. In FD-Kampagnen werden die Ausgabeformate als Slices
-            in einer zusammenhängenden Gestaltung exportiert. Der genaue Ebenenaufbau hängt vom Element und
-            seinen Effekten ab.
+            in einer zusammenhängenden Gestaltung exportiert. Der genaue
+            Ebenenaufbau hängt vom Element und seinen Effekten ab.
           </p>
           <ol>
             <li>

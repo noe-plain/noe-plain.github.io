@@ -215,7 +215,27 @@ function carouselOpenRowMenu(button) {
   document.body.append(menu);
   MKWUIMenu.open(menu, button);
 }
+function carouselCaptureLayerFocus() {
+  const focused = document.activeElement,
+    row = focused?.closest(
+      "#carouselLayers [data-folder], #carouselLayers [data-layer]",
+    );
+  if (!row) return null;
+  const folder = !!row.dataset.folder,
+    rowKey = folder ? "data-folder" : "data-layer",
+    actionKey = folder ? "data-folder-action" : "data-action",
+    action = focused.getAttribute(actionKey);
+  if (action === null) return null;
+  return `#carouselLayers [${rowKey}="${CSS.escape(row.getAttribute(rowKey))}"] [${actionKey}="${CSS.escape(action)}"]`;
+}
+function carouselRestoreLayerFocus(selector, preserveScroll = true) {
+  if (!selector || document.activeElement !== document.body) return;
+  const next = document.querySelector(selector);
+  if (next?.getClientRects().length && !next.disabled)
+    next.focus({ preventScroll: preserveScroll });
+}
 function carouselLayerPanel() {
+  const focus = carouselCaptureLayerFocus();
   carouselArrangeFolders();
   carouselLegacyLayerPanel();
   for (const folder of p.carousel.folders || [])
@@ -230,7 +250,17 @@ function carouselLayerPanel() {
     b.id = "carouselNewFolder";
     b.innerHTML = studioIcon("folder") + "<span>Ordner</span>";
     b.title = "Ordner erstellen · gewählte Ebenen werden einsortiert";
-    b.onclick = carouselCreateFolder;
+    b.onclick = () => {
+      const before = carouselUI.folder;
+      carouselCreateFolder();
+      const id = carouselUI.folder;
+      if (id && id !== before)
+        document
+          .querySelector(
+            `#carouselLayers [data-folder="${CSS.escape(id)}"] [data-folder-action=select]`,
+          )
+          ?.focus();
+    };
     heading.append(b);
   }
   const row = scope.ids ? carouselRow() : null,
@@ -360,6 +390,7 @@ function carouselLayerPanel() {
   carouselFolderActions(root);
   carouselBindFolderDropTargets(root);
   MKWCampaignLegacyTextUI.mount(root);
+  carouselRestoreLayerFocus(focus);
 }
 function carouselRefinementsPanel(panel, items) {
   const o = items.at(-1),

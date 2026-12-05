@@ -69,3 +69,31 @@ D35: Im aktuellen Sponsor-Kandidaten wurden sechs isolierte Chromium-Kontexte au
 - **Bestätigt:** Über ein frisch gezeichnetes Rechteck den Flächenverlauf geöffnet. Bei 761 × 520 musste man mehr als ein sichtbares Farbfenster hinunterscrollen, um von «Verlauf» zu «Punkte» zu kommen. Danach lagen der Titel und die Schliessen-Schaltfläche rund 474 px oberhalb des sichtbaren Bereichs. Derselbe Umweg trat bei 820 × 560 auf.
 - **Korrektur:** Auf «Verlauf» folgen die fünf Verlaufsformen und die passende Vorschau. Der darunter beschriftete Farbteil bearbeitet den aktiven Farbwert; bei einer einfarbigen Fläche bleibt der Farbteil an seiner gewohnten Stelle. In kurzen Fenstern ist weniger Leerraum. Die Kopfzeile und «Schliessen» bleiben sichtbar.
 - **Fünf Perspektiven:** Einsteigerinnen sehen sofort die Verlaufsarten; geübte Gestaltende erreichen den Typ direkt nach dem Moduswechsel; UX/UI trennt Geometrie und Farbe; der Fokus folgt der tatsächlichen Reihenfolge; QA prüft Punkt- und Rasterbedienung, alte Verläufe, Pipette und Datei-/Exporttreue.
+
+### Designer-Text · beim ersten Schreiben sichtbar und schneller zur Schrift
+
+- **Bestätigt:** Auf einer neuen weissen Zeichenfläche wurde Text standardmässig weiss angelegt. Der Text war im Projekt vorhanden, beim Schreiben war aber nur der Rahmen erkennbar. Bei 820 × 560 sprang «Design» ausserdem an den Anfang des Textpanels statt zu den Schriftfeldern.
+- **Korrektur:** Neu gezeichneter Designer-Text startet auf dem einfarbigen Seitenhintergrund mit der kontrastreicheren der beiden Farben Schwarz und Weiss. Das ändert weder bestehenden Text noch explizit gewählte Farben oder FD-Vorgaben. «Design» bringt den Fokus zu «Schrift & Farbe»; Schriftfamilie und Schriftgrösse sind auch in kurzen unterstützten Fenstern direkt erreichbar.
+- **Fünf Perspektiven:** Neue Gestaltende sehen sofort, was sie geschrieben haben. Geübte erreichen Schriftfamilie und -grösse mit einem Sprung. UX/UI unterscheidet Inhalt und Gestaltung. Der Tastaturfokus landet an der sichtbaren Zielüberschrift. QA prüft helle und dunkle Zeichenflächen, unveränderte bestehende Texte und dass der reine Panelsprung nichts im Projekt oder Verlauf ändert.
+
+### Wiki-Suche und Datei-Rundlauf aus einer frischen Arbeit
+
+- **Bestätigt:** Aus einer neuen Gestaltung die Hilfe geöffnet und «Rückgängig» gesucht. Bei 820 × 560 waren nach der Eingabe nur Suchfeld, Kapitelnavigation und Anfang der Einleitung sichtbar; die Treffer lagen darunter. Kein Fehler beim Suchindex, sondern ein Problem der Platzierung.
+- **Korrektur:** Sobald ein Suchbegriff aktiv ist, nehmen die Treffer den Platz der Einleitung ein. In schmalen Fenstern tritt die Kapitelnavigation zurück; nach Leeren der Suche erscheint sie zusammen mit dem Einstieg wieder. Das Suchfeld bleibt fokussiert. Escape leert zuerst das Suchfeld und schliesst danach die Hilfe wie bisher.
+- **Fünf Perspektiven:** Einsteiger sehen die Treffer ohne Such-Scrollen; geübte Nutzer behalten Enter und Escape; UX/UI rückt die Aufgabe vor die Einführung; Fokus und Trefferstatus bleiben für die Tastatur verfügbar; QA prüft leere Suche, Treffer, keine Treffer und das unveränderte Projekt.
+- **Unabhängiger Rundlauf:** Über den tatsächlichen Download-Button als MKW gesichert und aus einem neuen Kontext wieder geöffnet. Name, Text und Textfarbe stimmten bei 1366 × 850 und 820 × 560. Keine Änderung an Dateiformat oder Sicherungslogik aus diesem Befund.
+
+Die vollständige Browser-Matrix hielt zwei Punkte zurück: Die Wiki-Suche braucht auch ohne sichtbare Einleitung eine Hauptüberschrift. Der PNG-Pixeltest setzt die bisher implizit weisse Testschrift jetzt ausdrücklich; er vergleicht weiter dieselben exakten Referenzpixel. Die kontrastabhängige Vorgabe bleibt separat durch tatsächliches Zeichnen und Schreiben auf heller und dunkler Fläche geprüft.
+
+### Ebenen und Ordner · Tastaturfokus bleibt an der Aktion
+
+- **Bestätigt:** In Designer und FD bei 820 × 560 einen Ordner erstellt und mit Leertaste gesperrt, aufgeklappt und ausgeblendet. Die Zustände wurden korrekt geändert, aber der Fokus sprang jedes Mal zurück an den Dokumentanfang. Dasselbe geschah am Schloss einer einzelnen Ebene.
+- **Korrektur:** Beim Neuaufbau der Ebenenliste bleibt der Fokus am selben sichtbaren Bedienelement. Ein bewusst per Schaltfläche erstellter Ordner wird direkt in der Liste fokussiert. Die Reihen- und Modellauswahl sowie die Regeln für gesperrte Ebenen bleiben unverändert.
+- **Fünf Perspektiven:** Ein neuer Ordner ist sofort auffindbar. Geübte können Aktionen wiederholen, ohne zur Maus zu greifen. UX/UI und Tastaturperspektive behalten die Orientierung. QA prüft Fokus und Zustände in beiden Editoren, Umbenennen und Rückgängig.
+
+### Abschluss der Browser-Runde und Grenzen
+
+- **Ebenen:** Rückgängig/Wiederholen hat die Sichtbarkeit eines Ordners im Prüflauf wiederhergestellt und anschliessend erneut umgeschaltet. Dieselbe Schaltfläche blieb in FD und Designer fokussiert, auch wenn der gesamte Editor neu aufgebaut wurde.
+- **Regression:** Beim Farbfenster überprüfte der Browser-Test nach einer Fensteränderung zunächst nur die sofort wirksame vertikale Zentrierung. Er wartet jetzt auch auf die horizontale Neuverankerung und verlangt an beiden Seiten mindestens 11 px Abstand. Die unveränderte Platzierung neben der Werkzeugleiste wird weiterhin separat geprüft.
+- **Gesamtweg:** Start, FD und Designer, Bild- und Textbearbeitung, Vorlagen, Seiten und Ebenen, Farbfenster, Speichern, Öffnen, Export und Wiki wurden im Browser geprüft. Die [Baseline](FINAL-UX-BASELINE-2026-12-04.md) enthält die Zuordnung D01–D28/D35; die Befunde dieses Berichts ergänzen sie. Grün in der Browser-Matrix ist keine native Abnahme.
+- **Separat:** VoiceOver/NVDA, physische Eingabegeräte und der Durchlauf mit einer echten neuen Nutzerin bleiben offen. IDML ersetzt PSD erst nach der separaten InDesign-Abnahme und Freigabe.
