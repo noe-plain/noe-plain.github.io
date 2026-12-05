@@ -1,11 +1,16 @@
-import { DEFAULT_DURATION, MAX_IMAGES, MAX_PIXELS, durationValue, wrap, moveImage, scheduleTime, clockLabel, pointerTravelled, imageFileError, Playback } from './model.mjs';
+import { DEFAULT_DURATION, MAX_IMAGES, MAX_PIXELS, durationValue, wrap, moveImage, scheduleTime, clockLabel, pointerTravelled, imageFileError, Playback, PresentationSession } from './model.mjs';
+import { playableTextSlides, textSlideContent } from './text-model.mjs';
+import { createTextView } from './text-view.mjs';
+import { createTextEditor } from './text-editor.mjs';
 
 const $ = id => document.getElementById(id);
-const state = { images: [], defaults: [], custom: false, startIndex: 0, previewIndex: 0, seconds: DEFAULT_DURATION, fit: 'cover', scheduledAt: null, playback: null, presenting: false, previewReady: false, importing: false, importVersion: 0, controlsVisible: false, lastIndex: -1 };
+const state = { images: [], defaults: [], custom: false, startIndex: 0, previewIndex: 0, seconds: DEFAULT_DURATION, fit: 'cover', scheduledAt: null, playback: null, presenting: false, previewReady: false, importing: false, importVersion: 0, controlsVisible: false, lastIndex: -1, textDeck: [], activeTextDeck: [], textIndex: 0, mode: 'images' };
 let previewVersion = 0;
 let controlsTimer, motionOrigin = null, lastPointer = null, wakeLock = null, touchOrigin = null, suppressClick = false, preload = [], closing = false;
 const ownedURLs = new Set();
 const dialog = $('presentation-dialog'), presenter = $('presenter'), surface = $('presentation-surface'), controls = $('presentation-controls');
+let textEditor;
+const projectedText = createTextView($('presenter-text'));
 const text = (element, value) => { if (element.textContent !== value) element.textContent = value; };
 
 function viewport(element, onError) {
@@ -14,8 +19,9 @@ function viewport(element, onError) {
     fit(value) { for (const layer of layers) layer.style.objectFit = value; },
     async show(image, index, count) {
       if (!image) return false;
+      const request = ++version;
       if (loaded === image.src) return true;
-      const request = ++version, target = layers[1 - active];
+      const target = layers[1 - active];
       target.classList.remove('is-current'); target.setAttribute('aria-hidden', 'true'); target.alt = image.alt || `${state.custom ? 'Eigenes Bild' : 'Irland'}, Bild ${index + 1} von ${count}`; target.src = image.src;
       try {
         await target.decode();
@@ -37,8 +43,15 @@ const presentationView = viewport($('presenter-viewport'), () => {
 });
 
 function notice(message = '', error = false) { text($('import-status'), message); $('import-status').classList.toggle('is-error', error); }
-function canLaunch() { return state.images.length > 0 && state.previewReady && !state.importing && durationValue($('duration').value) !== null && (!$('scheduled').checked || state.scheduledAt !== null); }
+function canLaunch(mode = 'images') { if (mode === 'texts') return state.textDeck.length > 0 && !state.importing; return state.images.length > 0 && state.previewReady && !state.importing && durationValue($('duration').value) !== null && (!$('scheduled').checked || state.scheduledAt !== null); }
 function updateAvailability() {
+  state.textDeck = playableTextSlides(textEditor?.slides || [], state.images.length);
+  $('launch-texts').disabled = !canLaunch('texts');
+  textEditor?.setImages(state.images, state.fit);
+  if (state.presenting && !state.playback.images && state.images.length && canLaunch()) {
+    state.playback.images = new Playback(state.images.length, { startIndex: state.startIndex, seconds: state.seconds, startAt: Math.max(Date.now(), state.scheduledAt ?? 0) });
+    if (state.playback.mode === 'texts') state.playback.images.suspend();
+  }
   $('launch').disabled = !canLaunch(); $('choose-start').disabled = state.images.length === 0 || state.importing;
   $('preview-prev').disabled = $('preview-next').disabled = state.images.length < 2 || state.importing;
   $('upload-button').disabled = $('restore-defaults').disabled = state.importing;
@@ -66,7 +79,7 @@ function updateFit() {
   state.fit = document.querySelector('input[name="fit"]:checked').value;
   previewView.fit(state.fit); presentationView.fit(state.fit);
   text($('fit-note'), state.fit === 'cover' ? 'Füllt die Fläche. Bildränder können abgeschnitten werden.' : 'Zeigt das ganze Bild. Freie Flächen bleiben weiss.');
-  rememberSettings();
+  rememberSettings(); textEditor?.setImages(state.images, state.fit);
 }
 function updateSchedule() {
   const enabled = $('scheduled').checked; $('schedule-field').hidden = !enabled;
@@ -254,22 +267,37 @@ function revealControls() {
 function clockRemaining(ms) { const seconds = Math.ceil(ms / 1000); return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`; }
 function tick() {
   if (!state.presenting || !state.playback) return;
-  const snapshot = state.playback.snapshot();
-  text($('presentation-position'), `Bild ${snapshot.index + 1} von ${state.images.length}`);
-  text($('presentation-state'), snapshot.waiting ? `Start ${clockLabel(state.playback.anchor)} · noch ${clockRemaining(snapshot.untilStart)}` : snapshot.paused ? 'Pausiert' : `${Math.ceil(snapshot.remaining / 1000)} s bis zum nächsten Bild`);
-  $('start-now').hidden = !snapshot.waiting; $('pause').disabled = snapshot.waiting;
-  $('presentation-prev').disabled = $('presentation-next').disabled = state.images.length < 2;
+  const snapshot = state.playback.snapshot(), isText = snapshot.mode === 'texts';
+  text($('presentation-position'), `${isText ? 'Textfolie' : 'Bild'} ${snapshot.index + 1} von ${snapshot.count}`);
+  text($('presentation-state'), isText ? 'Manuell weiterblättern' : snapshot.waiting ? `Start ${clockLabel(state.playback.images.anchor)} · noch ${clockRemaining(snapshot.untilStart)}` : snapshot.paused ? 'Pausiert' : `${Math.ceil(snapshot.remaining / 1000)} s bis zum nächsten Bild`);
+  $('start-now').hidden = !snapshot.waiting; $('pause').hidden = isText; $('pause').disabled = snapshot.waiting;
+  $('presentation-prev').disabled = $('presentation-next').disabled = snapshot.count < 2;
+  $('mode-images').disabled = !state.playback.images; $('mode-texts').disabled = !state.playback.textCount;
+  $('mode-images').setAttribute('aria-pressed', String(!isText)); $('mode-texts').setAttribute('aria-pressed', String(isText));
   $('pause').setAttribute('aria-label', snapshot.paused ? 'Diashow fortsetzen' : 'Diashow pausieren');
   $('pause-symbol').querySelector('path').setAttribute('d', snapshot.paused ? 'm9 5 10 7-10 7Z' : 'M9 5v14M15 5v14');
-  if (snapshot.index !== state.lastIndex && !document.hidden) {
-    state.lastIndex = snapshot.index; presentationView.show(state.images[snapshot.index], snapshot.index, state.images.length); preloadNext(snapshot.index);
-    text($('presentation-announcement'), `Bild ${snapshot.index + 1} von ${state.images.length}`);
+  const key = `${snapshot.mode}:${snapshot.index}`;
+  if (key !== state.lastIndex && !document.hidden) {
+    state.lastIndex = key; state.mode = snapshot.mode;
+    const slide = isText ? state.activeTextDeck[snapshot.index] : null;
+    const content = slide ? textSlideContent(slide) : null;
+    const showText = content?.kind === 'text';
+    presenter.classList.toggle('is-text-mode', showText);
+    $('presenter-text').hidden = !showText; $('presenter-viewport').hidden = showText;
+    if (showText) {
+      projectedText.show(slide); surface.setAttribute('aria-label', [content.title, ...content.paragraphs].filter(Boolean).join(' — '));
+    } else {
+      const index = isText ? content.index : snapshot.index, image = state.images[index];
+      presentationView.show(image, index, state.images.length); preloadNext(index);
+      surface.setAttribute('aria-label', image?.alt || image?.name || `Bild ${index + 1}`);
+    }
+    text($('presentation-announcement'), `${isText ? 'Textfolie' : 'Bild'} ${snapshot.index + 1} von ${snapshot.count}`);
   }
 }
-function next(amount = 1) {
-  if (!state.playback) return;
-  if (state.playback.snapshot().waiting) state.playback.startNow(); else state.playback.step(amount);
-  tick();
+function next(amount = 1) { if (state.playback) { state.playback.step(amount); tick(); } }
+function switchMode(mode) {
+  if (!state.playback?.switchMode(mode)) return;
+  state.lastIndex = -1; tick();
 }
 function pause() {
   const snapshot = state.playback?.togglePause(); if (!snapshot || snapshot.waiting) return;
@@ -279,22 +307,27 @@ async function requestWakeLock() {
   if (!state.presenting || !navigator.wakeLock || document.hidden) return;
   try { const lock = await navigator.wakeLock.request('screen'); if (!state.presenting) await lock.release(); else wakeLock = lock; } catch {}
 }
-function openPresentation(event) {
-  if (!canLaunch() || state.presenting) return;
-  const now = Date.now(); state.playback = new Playback(state.images.length, { startIndex: state.startIndex, seconds: state.seconds, startAt: Math.max(now, state.scheduledAt ?? now) });
+function openPresentation(event, mode = 'images') {
+  if (!canLaunch(mode) || state.presenting) return;
+  const now = Date.now();
+  state.activeTextDeck = [...state.textDeck];
+  const selectedIndex = state.activeTextDeck.indexOf(textEditor?.selectedSlide);
+  state.playback = new PresentationSession(canLaunch() ? state.images.length : 0, state.textDeck.length, { mode, textIndex: selectedIndex >= 0 ? selectedIndex : state.textIndex, startIndex: state.startIndex, seconds: state.seconds, startAt: Math.max(now, state.scheduledAt ?? now), now });
   state.presenting = true; state.lastIndex = -1; motionOrigin = lastPointer || (event.detail ? { x: event.screenX, y: event.screenY } : null);
   hideControls(); dialog.showModal(); surface.focus({ preventScroll: true }); document.body.style.overflow = 'hidden'; tick();
-  // Native fullscreen is optional; the same image-only view fills the browser if unavailable.
   if (presenter.requestFullscreen && document.fullscreenEnabled) presenter.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
   requestWakeLock();
 }
 function closePresentation() {
   if (!state.presenting || closing) return;
   closing = true;
-  const index = state.playback.snapshot().index; state.presenting = false; state.playback = null; hideControls();
+  const session = state.playback, imageIndex = session.images?.snapshot().index;
+  state.textIndex = session.textIndex; state.presenting = false; state.playback = null; hideControls();
   if (dialog.open) dialog.close(); document.body.style.overflow = ''; wakeLock?.release().catch(() => {}); wakeLock = null;
   if (document.fullscreenElement === presenter) document.exitFullscreen().catch(() => {});
-  state.startIndex = index; updateStartImage(); showPreview(index); $('launch').focus({ preventScroll: true }); closing = false;
+  if (imageIndex !== undefined) { state.startIndex = imageIndex; updateStartImage(); showPreview(imageIndex); }
+  textEditor?.setSelected(state.activeTextDeck[state.textIndex]);
+  (session.mode === 'texts' ? $('launch-texts') : $('launch')).focus({ preventScroll: true }); closing = false;
 }
 document.addEventListener('pointermove', event => {
   if (event.pointerType && event.pointerType !== 'mouse') return;
@@ -321,12 +354,14 @@ document.addEventListener('keydown', event => {
   // Keyboard use never exposes controls, including Tab focus and pause commands.
   hideControls(); motionOrigin = lastPointer ? { ...lastPointer } : null;
   if (event.metaKey || event.ctrlKey || event.altKey) return;
-  if (['ArrowRight', 'ArrowDown', ' ', 'Spacebar', 'ArrowLeft', 'ArrowUp', 'Home', 'End', 'p', 'P', 'Escape', 'Tab'].includes(event.key)) event.preventDefault();
-  if (['ArrowRight', 'ArrowDown', ' ', 'Spacebar'].includes(event.key)) next(1);
+  if (['ArrowRight', 'ArrowDown', ' ', 'Spacebar', 'ArrowLeft', 'ArrowUp', 'Home', 'End', 'p', 'P', 'Escape', 'Tab', 'b', 'B', 't', 'T'].includes(event.key)) event.preventDefault();
+  if (event.key.toLowerCase() === 'b') switchMode('images');
+  else if (event.key.toLowerCase() === 't') switchMode('texts');
+  else if (['ArrowRight', 'ArrowDown', ' ', 'Spacebar'].includes(event.key)) next(1);
   else if (['ArrowLeft', 'ArrowUp'].includes(event.key)) next(-1);
   else if (event.key.toLowerCase() === 'p' && !event.repeat) pause();
-  else if (event.key === 'Home') { const current = state.playback.snapshot().index; state.playback.step(-current); tick(); }
-  else if (event.key === 'End') { const current = state.playback.snapshot().index; state.playback.step(state.images.length - 1 - current); tick(); }
+  else if (event.key === 'Home') { state.playback.seek(0); tick(); }
+  else if (event.key === 'End') { state.playback.seek(state.playback.snapshot().count - 1); tick(); }
   else if (event.key === 'Escape') closePresentation();
   else if (event.key === 'Tab') surface.focus({ preventScroll: true });
 }, true);
@@ -334,7 +369,9 @@ dialog.addEventListener('cancel', event => { event.preventDefault(); closePresen
 dialog.addEventListener('close', () => { if (state.presenting) closePresentation(); });
 document.addEventListener('fullscreenchange', () => { if (state.presenting && !document.fullscreenElement) closePresentation(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && state.presenting) { tick(); requestWakeLock(); } });
-$('launch').addEventListener('click', openPresentation); $('exit').addEventListener('click', closePresentation);
+$('launch').addEventListener('click', event => openPresentation(event, 'images'));
+$('launch-texts').addEventListener('click', event => openPresentation(event, 'texts'));
+$('mode-images').addEventListener('click', () => switchMode('images')); $('mode-texts').addEventListener('click', () => switchMode('texts')); $('exit').addEventListener('click', closePresentation);
 $('pause').addEventListener('click', pause); $('presentation-prev').addEventListener('click', () => next(-1)); $('presentation-next').addEventListener('click', () => next(1));
 $('start-now').addEventListener('click', () => { state.playback?.startNow(); tick(); });
 $('duration').addEventListener('input', updateDuration); document.querySelectorAll('input[name="fit"]').forEach(input => input.addEventListener('change', updateFit));
@@ -363,4 +400,5 @@ $('dropzone').addEventListener('dragenter', event => { if (![...event.dataTransf
 $('dropzone').addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('dropzone').classList.remove('is-dragging'); } });
 $('dropzone').addEventListener('drop', event => { event.preventDefault(); dragDepth = 0; $('dropzone').classList.remove('is-dragging'); importImages([...event.dataTransfer.files]); });
 window.addEventListener('pagehide', () => { wakeLock?.release().catch(() => {}); wakeLock = null; });
+textEditor = createTextEditor(() => updateAvailability());
 restoreSettings(); loadDefaults(); setInterval(tick, 250);

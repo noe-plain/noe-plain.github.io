@@ -1,0 +1,56 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { PresentationSession } from './model.mjs';
+import { paragraphs, textSlideContent, normalizeTextSlides, playableTextSlides, MAX_BODY } from './text-model.mjs';
+
+test('Image time freezes in text mode and both modes resume on their own slide', () => {
+  const session = new PresentationSession(35, 4, { startAt: 0, now: 0, startIndex: 29 });
+  session.step(1, 1000); // picture 31
+  assert.equal(session.snapshot(11000).remaining, 50000);
+  session.switchMode('texts', 11000); session.step(2, 12000);
+  assert.equal(session.snapshot(900000).index, 2);
+  session.switchMode('images', 900000);
+  assert.equal(session.snapshot(900000).index, 30);
+  assert.equal(session.snapshot(900000).remaining, 50000);
+  assert.equal(session.snapshot(949999).index, 30);
+  assert.equal(session.snapshot(950000).index, 31);
+  session.switchMode('texts', 951000); assert.equal(session.snapshot().index, 2);
+});
+test('Manual pause survives repeated mode changes and a scheduled start retains its deadline', () => {
+  const session = new PresentationSession(3, 2, { startAt: 0, now: 0 });
+  session.togglePause(20000); session.switchMode('texts', 25000); session.switchMode('images', 100000);
+  assert.equal(session.snapshot(200000).paused, true); assert.equal(session.snapshot(200000).remaining, 40000);
+  session.togglePause(200000); assert.equal(session.snapshot(239999).index, 0); assert.equal(session.snapshot(240000).index, 1);
+  const scheduled = new PresentationSession(3, 2, { startAt: 100000, now: 0 });
+  scheduled.switchMode('texts', 10000); scheduled.switchMode('images', 50000);
+  assert.equal(scheduled.snapshot(50000).untilStart, 50000);
+  scheduled.switchMode('texts', 60000); scheduled.switchMode('images', 150000);
+  assert.equal(scheduled.snapshot(150000).index, 0); assert.equal(scheduled.snapshot(150000).remaining, 60000);
+});
+test('Text-only shows work without images; empty modes and invalid switches are harmless', () => {
+  const session = new PresentationSession(0, 1, { mode: 'texts', now: 0 });
+  assert.equal(session.switchMode('images', 100), false); assert.equal(session.switchMode('unknown'), false);
+  session.step(-1); assert.equal(session.snapshot().index, 0);
+  assert.equal(session.togglePause(), null);
+  const images = new PresentationSession(1, 0, { now: 0 }); assert.equal(images.switchMode('texts'), false);
+  assert.throws(() => new PresentationSession(0, 0), RangeError);
+  assert.throws(() => new PresentationSession(-1, 1), RangeError);
+});
+test('Only a standalone Bild number is a photograph reference; titles, paragraphs and soft breaks remain text', () => {
+  for (const slide of [{ title: '', body: ' Bild 30\n' }, { title: 'bild 30', body: '' }]) assert.deepEqual(textSlideContent(slide), { kind: 'image', number: 30, index: 29 });
+  assert.equal(textSlideContent({ title: 'Titel', body: 'Bild 30' }).kind, 'text');
+  assert.equal(textSlideContent({ body: 'Bild 30 ist schön.' }).kind, 'text');
+  assert.equal(textSlideContent({ title: ' ', body: '\n' }).kind, 'empty');
+  assert.deepEqual(paragraphs('Erste Zeile\nWeicher Umbruch\n\nNeuer Absatz\n\n\nLetzter Absatz'), ['Erste Zeile\nWeicher Umbruch', 'Neuer Absatz', 'Letzter Absatz']);
+  assert.equal(textSlideContent({ body: 'Wort&shy;trennung' }).paragraphs[0], 'Wort\u00adtrennung');
+  assert.equal(textSlideContent({ body: '<img src=x onerror=alert(1)>' }).paragraphs[0], '<img src=x onerror=alert(1)>');
+});
+test('Corrupted stored data, oversized decks and missing image references cannot create invalid slides', () => {
+  assert.deepEqual(normalizeTextSlides({ body: 'oops' }), []);
+  const deck = normalizeTextSlides([null, 3, { title: {}, body: 'x'.repeat(20000) }]);
+  assert.equal(deck.length, 1); assert.equal(deck[0].title, ''); assert.equal(deck[0].body.length, MAX_BODY);
+  assert.equal(normalizeTextSlides(Array.from({ length: 1000 }, () => ({ body: 'Text' }))).length, 100);
+  const slides = [{ body: '' }, { body: 'Bild 0' }, { body: 'Bild 36' }, { body: 'Bild 999999999999999999999' }, { body: 'Bild 30' }, { title: 'Titel' }];
+  assert.deepEqual(playableTextSlides(slides, 35), [slides[4], slides[5]]);
+  assert.deepEqual(playableTextSlides(slides, 0), [slides[5]]);
+});

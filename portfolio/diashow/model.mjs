@@ -35,10 +35,10 @@ export function imageFileError(file) {
 export class Playback {
   constructor(count, { startIndex = 0, seconds = DEFAULT_DURATION, startAt = Date.now() } = {}) {
     if (!Number.isInteger(count) || count < 1 || !durationValue(seconds) || !Number.isFinite(startAt)) throw new RangeError('Ungültige Diashow-Einstellungen.');
-    this.count = count; this.baseIndex = wrap(startIndex, count); this.duration = seconds * 1000; this.anchor = startAt; this.pausedAt = null;
+    this.count = count; this.baseIndex = wrap(startIndex, count); this.duration = seconds * 1000; this.anchor = startAt; this.pausedAt = null; this.suspendedAt = null;
   }
   snapshot(now = Date.now()) {
-    const clock = this.pausedAt ?? now;
+    const clock = this.pausedAt ?? this.suspendedAt ?? now;
     const elapsed = Math.max(0, clock - this.anchor), waiting = clock < this.anchor;
     return { index: wrap(this.baseIndex + Math.floor(elapsed / this.duration), this.count), waiting, paused: this.pausedAt !== null, untilStart: Math.max(0, this.anchor - clock), remaining: waiting ? this.duration : this.duration - elapsed % this.duration };
   }
@@ -55,4 +55,43 @@ export class Playback {
     else { this.anchor += now - this.pausedAt; this.pausedAt = null; }
     return this.snapshot(now);
   }
+  suspend(now = Date.now()) { if (this.suspendedAt === null) this.suspendedAt = now; }
+  resume(now = Date.now()) {
+    if (this.suspendedAt === null) return;
+    const elapsed = Math.max(0, now - this.suspendedAt);
+    // A scheduled start remains a wall-clock deadline; returning after it starts on the held picture.
+    this.anchor = this.anchor > this.suspendedAt ? Math.max(this.anchor, now) : this.anchor + elapsed;
+    if (this.pausedAt !== null) this.pausedAt += elapsed;
+    this.suspendedAt = null;
+  }
+}
+
+export class PresentationSession {
+  constructor(imageCount, textCount, { mode = 'images', textIndex = 0, now = Date.now(), ...options } = {}) {
+    if (!Number.isInteger(imageCount) || imageCount < 0) throw new RangeError('Ungültige Bilder.');
+    if (!Number.isInteger(textCount) || textCount < 0) throw new RangeError('Ungültige Textfolien.');
+    this.images = imageCount > 0 ? new Playback(imageCount, options) : null;
+    this.textCount = textCount; this.textIndex = wrap(textIndex, textCount); this.mode = 'images';
+    if (mode === 'texts' || !this.images) this.switchMode('texts', now);
+    if (!this.images && !textCount) throw new RangeError('Keine Folien vorhanden.');
+  }
+  switchMode(mode, now = Date.now()) {
+    if (!['images', 'texts'].includes(mode) || mode === this.mode || mode === 'images' && !this.images || mode === 'texts' && !this.textCount) return false;
+    if (mode === 'texts') this.images?.suspend(now); else this.images?.resume(now);
+    this.mode = mode; return true;
+  }
+  snapshot(now = Date.now()) {
+    return this.mode === 'images' ? { ...this.images.snapshot(now), mode: 'images', count: this.images.count, manual: false } : { mode: 'texts', index: this.textIndex, count: this.textCount, manual: true, paused: false, waiting: false };
+  }
+  step(amount, now = Date.now()) {
+    if (this.mode === 'texts') this.textIndex = wrap(this.textIndex + amount, this.textCount);
+    else if (this.images.snapshot(now).waiting) this.images.startNow(now);
+    else this.images.step(amount, now);
+  }
+  seek(index, now = Date.now()) {
+    if (this.mode === 'texts') this.textIndex = wrap(index, this.textCount);
+    else this.images.step(index - this.images.snapshot(now).index, now);
+  }
+  togglePause(now = Date.now()) { return this.mode === 'images' ? this.images.togglePause(now) : null; }
+  startNow(now = Date.now()) { if (this.mode === 'images') this.images.startNow(now); }
 }
