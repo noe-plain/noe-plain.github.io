@@ -37,6 +37,30 @@ const { launch, artifact } = require("./browser.cjs");
       await autosave();
       return { layer: a.id, folder: p.carousel.folders.at(-1).id };
     });
+    await page.setViewportSize({ width: 820, height: 560 });
+    const folderRow = page.locator(`[data-folder="${ids.folder}"]`);
+    const layerRow = page.locator(`[data-layer="${ids.layer}"]`);
+    const folderLock = folderRow.locator("[data-folder-action=locked]");
+    const collapse = folderRow.locator("[data-folder-action=collapse]");
+    const folderVisibility = folderRow.locator("[data-folder-action=visible]");
+    const layerLock = layerRow.locator("[data-action=locked]");
+    for (const [control, attribute, expected] of [
+      [folderLock, "aria-pressed", ["true", "false"]],
+      [collapse, "aria-expanded", ["false", "true"]],
+      [folderVisibility, "aria-pressed", ["false", "true"]],
+      [layerLock, "aria-pressed", ["true", "false"]],
+    ]) {
+      await control.focus();
+      for (const value of expected) {
+        await page.keyboard.press("Space");
+        assert.equal(await control.getAttribute(attribute), value);
+        assert(
+          await control.evaluate((el) => el === document.activeElement),
+          "Rebuilding the layer list must retain the current control",
+        );
+      }
+    }
+    await page.setViewportSize({ width: 1500, height: 1100 });
     const geometry = () =>
       page.evaluate(() =>
         JSON.stringify({

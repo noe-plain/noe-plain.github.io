@@ -216,6 +216,26 @@ function carouselOpenRowMenu(button) {
   MKWUIMenu.open(menu, button);
 }
 function carouselLayerPanel() {
+  // The list is rebuilt as one unit. Keep keyboard users on the same action
+  // if the corresponding layer/folder and control are still in view.
+  const focused = document.activeElement,
+    focusedRow = focused?.closest(
+      "#carouselLayers [data-folder], #carouselLayers [data-layer]",
+    ),
+    focusKey = focusedRow?.dataset.folder
+      ? {
+          row: "data-folder",
+          id: focusedRow.dataset.folder,
+          action: "data-folder-action",
+        }
+      : focusedRow?.dataset.layer
+        ? {
+            row: "data-layer",
+            id: focusedRow.dataset.layer,
+            action: "data-action",
+          }
+        : null,
+    action = focusKey && focused.getAttribute(focusKey.action);
   carouselArrangeFolders();
   carouselLegacyLayerPanel();
   for (const folder of p.carousel.folders || [])
@@ -230,7 +250,17 @@ function carouselLayerPanel() {
     b.id = "carouselNewFolder";
     b.innerHTML = studioIcon("folder") + "<span>Ordner</span>";
     b.title = "Ordner erstellen · gewählte Ebenen werden einsortiert";
-    b.onclick = carouselCreateFolder;
+    b.onclick = () => {
+      const before = carouselUI.folder;
+      carouselCreateFolder();
+      const id = carouselUI.folder;
+      if (id && id !== before)
+        document
+          .querySelector(
+            `#carouselLayers [data-folder="${CSS.escape(id)}"] [data-folder-action=select]`,
+          )
+          ?.focus();
+    };
     heading.append(b);
   }
   const row = scope.ids ? carouselRow() : null,
@@ -360,6 +390,13 @@ function carouselLayerPanel() {
   carouselFolderActions(root);
   carouselBindFolderDropTargets(root);
   MKWCampaignLegacyTextUI.mount(root);
+  if (action && document.activeElement === document.body) {
+    const next = root.querySelector(
+      `[${focusKey.row}="${CSS.escape(focusKey.id)}"] [${focusKey.action}="${CSS.escape(action)}"]`,
+    );
+    if (next?.getClientRects().length && !next.disabled)
+      next.focus({ preventScroll: true });
+  }
 }
 function carouselRefinementsPanel(panel, items) {
   const o = items.at(-1),

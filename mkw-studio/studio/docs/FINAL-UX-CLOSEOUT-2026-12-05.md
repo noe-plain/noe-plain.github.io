@@ -84,3 +84,9 @@ D35: Im aktuellen Sponsor-Kandidaten wurden sechs isolierte Chromium-Kontexte au
 - **Unabhängiger Rundlauf:** Über den tatsächlichen Download-Button als MKW gesichert und aus einem neuen Kontext wieder geöffnet. Name, Text und Textfarbe stimmten bei 1366 × 850 und 820 × 560. Keine Änderung an Dateiformat oder Sicherungslogik aus diesem Befund.
 
 Die vollständige Browser-Matrix hielt zwei Punkte zurück: Die Wiki-Suche braucht auch ohne sichtbare Einleitung eine Hauptüberschrift. Der PNG-Pixeltest setzt die bisher implizit weisse Testschrift jetzt ausdrücklich; er vergleicht weiter dieselben exakten Referenzpixel. Die kontrastabhängige Vorgabe bleibt separat durch tatsächliches Zeichnen und Schreiben auf heller und dunkler Fläche geprüft.
+
+### Ebenen und Ordner · Tastaturfokus bleibt an der Aktion
+
+- **Bestätigt:** In Designer und FD bei 820 × 560 einen Ordner erstellt und mit Leertaste gesperrt, aufgeklappt und ausgeblendet. Die Zustände wurden korrekt geändert, aber der Fokus sprang jedes Mal zurück an den Dokumentanfang. Dasselbe geschah am Schloss einer einzelnen Ebene.
+- **Korrektur:** Beim Neuaufbau der Ebenenliste bleibt der Fokus am selben sichtbaren Bedienelement. Ein bewusst per Schaltfläche erstellter Ordner wird direkt in der Liste fokussiert. Die Reihen- und Modellauswahl sowie die Regeln für gesperrte Ebenen bleiben unverändert.
+- **Fünf Perspektiven:** Ein neuer Ordner ist sofort auffindbar. Geübte können Aktionen wiederholen, ohne zur Maus zu greifen. UX/UI und Tastaturperspektive behalten die Orientierung. QA prüft Fokus und Zustände in beiden Editoren, Umbenennen und Rückgängig.
