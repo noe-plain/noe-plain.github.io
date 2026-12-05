@@ -7,7 +7,7 @@ const LEGACY = 'noe.diashow.texts.v1', DRAFT = 'noe.diashow.text-draft.v2';
 export function createTextEditor(onChange) {
   const $ = id => document.getElementById(id);
   let slides = [], selected = 0, images = [], fit = 'cover', collectionId = '', revision = 0;
-  let history = new EditHistory({ slides, selected }), saving = false, dirty = false, blocked = false, timer, restoredDraft = false, ready = false;
+  let history = new EditHistory({ slides, selected }), saving = false, saveTask, dirty = false, blocked = false, timer, restoredDraft = false, ready = false;
   const view = createTextView($('text-preview-content'), result => { $('text-readability-warning').hidden = result.relativeSize >= 24; });
   function snapshot() { return { slides, selected }; }
   function status(message, error = false) { $('text-save-state').textContent = message; $('text-save-state').classList.toggle('is-error', error); }
@@ -17,7 +17,7 @@ export function createTextEditor(onChange) {
     if (!ready || saving || !dirty || blocked) return;
     saving = true; dirty = false; const savingSlides = structuredClone(slides);
     try {
-      const result = await writeRecord('texts', savingSlides, revision); revision = result.revision;
+      const result = await (saveTask = writeRecord('texts', savingSlides, revision)); revision = result.revision;
       if (!dirty) { status('In diesem Browser gespeichert'); if (!restoredDraft) { try { sessionStorage.removeItem(DRAFT); } catch {} } }
     } catch (error) {
       blocked = true; dirty = true; backup(); $('text-conflict').hidden = false;
@@ -30,10 +30,6 @@ export function createTextEditor(onChange) {
     status(blocked ? 'Dein Entwurf ist separat gesichert' : 'Wird gespeichert …', blocked);
     clearTimeout(timer); timer = setTimeout(flush, 150);
     preview(); renderList(); historyButtons(); onChange?.(slides, slides[selected]);
-  }
-  function downloadDeck() {
-    const blob = new Blob([JSON.stringify({ format: 'noe-diashow-texts', version: 2, slides }, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = 'diashow-textfolien.json'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
   function referenceState(slide) {
     const data = slide ? textSlideContent(slide) : { kind: 'empty' };
@@ -110,20 +106,6 @@ export function createTextEditor(onChange) {
     const [slide] = slides.splice(selected, 1); slides.splice(target, 0, slide); selected = target; changed(); render(); $(id).focus();
   });
   $('confirm-image-reference').addEventListener('click', () => { if (slides[selected]) { slides[selected].collectionId = collectionId; changed(); render(); } });
-  $('import-text-slides').addEventListener('click', () => $('text-deck-file').click());
-  $('text-deck-file').addEventListener('change', async event => {
-    const file = event.target.files[0]; event.target.value = ''; if (!file || !ready) return;
-    try {
-      if (file.size > 3 * 1024 * 1024) throw Error('Die Textdatei ist zu gross.');
-      const data = JSON.parse(await file.text());
-      if (data.format !== 'noe-diashow-texts' || !Array.isArray(data.slides)) throw Error('Bitte eine mit diesem Tool gesicherte Textdatei verwenden.');
-      if (data.slides.length + slides.length > MAX_TEXT_SLIDES) throw Error('Zusammen sind höchstens 100 Folien möglich.');
-      const imported = normalizeTextSlides(data.slides).map(slide => ({ ...slide, id: crypto.randomUUID() }));
-      slides.push(...imported); selected = Math.max(0, slides.length - imported.length); changed(); render();
-      status(`${imported.length} Folien hinzugefügt. Wird gespeichert …`);
-    } catch (error) { $('text-storage-error').hidden = false; $('text-storage-error').textContent = error instanceof SyntaxError ? 'Diese Datei ist keine gültige Textfolien-Datei.' : error.message; }
-  });
-  $('export-text-slides').addEventListener('click', downloadDeck); $('export-conflict').addEventListener('click', downloadDeck);
   $('reload-text-slides').addEventListener('click', async () => {
     try { const saved = await readRecord('texts'); slides = normalizeTextSlides(saved?.data || []); revision = saved?.revision || 0; blocked = dirty = false; $('text-conflict').hidden = true; restoredDraft = false; history = new EditHistory(snapshot()); status('Gespeicherten Stand geladen. Dein vorheriger Entwurf bleibt separat gesichert.'); render(); $('restore-text-draft').hidden = false; } catch { status('Der gespeicherte Stand konnte nicht geladen werden.', true); }
   });
@@ -141,7 +123,7 @@ export function createTextEditor(onChange) {
     if (key !== 'texts' || !ready || saving) return;
     try { const saved = await readRecord('texts'); if (!saved || saved.revision === revision) return; if (dirty || blocked) { blocked = true; backup(); $('text-conflict').hidden = false; $('text-conflict-message').textContent = 'Ein anderer Tab hat einen neueren Stand gespeichert. Dein Entwurf ist separat gesichert.'; status('Bitte Fassungen prüfen', true); } else { slides = normalizeTextSlides(saved.data); revision = saved.revision; history = new EditHistory(snapshot()); render(); status('Änderungen aus anderem Tab übernommen'); } } catch {}
   });
-  (async () => {
+  const initialized = (async () => {
     try {
       let saved = await readRecord('texts');
       if (!saved) { let legacy = []; try { legacy = normalizeTextSlides(JSON.parse(localStorage.getItem(LEGACY) || '[]')); } catch {} try { saved = await writeRecord('texts', legacy, 0); } catch (error) { if (error.current) saved = error.current; else throw error; } }
@@ -150,5 +132,15 @@ export function createTextEditor(onChange) {
     try { const draft = normalizeTextSlides(JSON.parse(sessionStorage.getItem(DRAFT) || '[]')); if (draft.length) { $('restore-text-draft').hidden = false; } } catch {}
     ready = true; history = new EditHistory(snapshot()); render();
   })();
-  return { open, close, flush, get slides() { return slides; }, get selectedSlide() { return slides[selected]; }, get isOpen() { return $('text-editor-dialog').open; }, setImages(value, imageFit, id) { images = value; fit = imageFit; collectionId = id; if ($('text-editor-dialog').open) { preview(); renderList(); } }, setSelected(slide) { const index = slides.indexOf(slide); if (index >= 0) { selected = index; render(); } } };
+  return {
+    open, close, flush, get isReady() { return ready; }, get slides() { return slides; }, get selectedSlide() { return slides[selected]; }, get isOpen() { return $('text-editor-dialog').open; },
+    async prepareReplacement() { await initialized; clearTimeout(timer); if (saving) await saveTask.catch(() => {}); if (dirty && !blocked) await flush(); return revision; },
+    replace(value, selectedId, savedRevision) {
+      backup(); clearTimeout(timer); slides = structuredClone(value); selected = Math.max(0, slides.findIndex(slide => slide.id === selectedId)); revision = savedRevision;
+      blocked = dirty = restoredDraft = false; $('text-conflict').hidden = true; $('restore-text-draft').hidden = false;
+      history = new EditHistory(snapshot()); status('In diesem Browser gespeichert'); render();
+    },
+    setImages(value, imageFit, id) { images = value; fit = imageFit; collectionId = id; if ($('text-editor-dialog').open) { preview(); renderList(); } },
+    setSelected(slide) { const index = slides.indexOf(slide); if (index >= 0) { selected = index; render(); } }
+  };
 }

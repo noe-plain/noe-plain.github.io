@@ -19,19 +19,28 @@ export async function readRecord(key) {
   return new Promise((resolve, reject) => { const request = db.transaction('records').objectStore('records').get(key); request.onsuccess = () => resolve(request.result || null); request.onerror = () => reject(request.error); });
 }
 export async function writeRecord(key, data, revision = 0) {
+  return (await writeRecords([{ key, data, revision }]))[key];
+}
+// A project replacement commits its texts, media and layout together or not at all.
+export async function writeRecords(changes, { signal } = {}) {
   const db = await database();
+  signal?.throwIfAborted();
   const result = await new Promise((resolve, reject) => {
-    const tx = db.transaction('records', 'readwrite'), store = tx.objectStore('records'); let next, conflict;
-    const request = store.get(key);
-    request.onsuccess = () => {
-      const current = request.result || null;
-      if ((current?.revision || 0) !== revision) { conflict = new RevisionConflict(current); tx.abort(); return; }
-      next = { revision: revision + 1, data, updatedAt: Date.now() }; store.put(next, key);
-    };
-    tx.oncomplete = () => resolve(next);
-    tx.onabort = tx.onerror = () => reject(conflict || tx.error || new Error('Speichern fehlgeschlagen.'));
+    const tx = db.transaction('records', 'readwrite'), store = tx.objectStore('records'), next = {}; let conflict, pending = changes.length;
+    const abort = () => tx.abort(); signal?.addEventListener('abort', abort, { once: true });
+    for (const { key, data, revision = 0 } of changes) {
+      const request = store.get(key);
+      request.onsuccess = () => {
+        const current = request.result || null;
+        if ((current?.revision || 0) !== revision) { conflict = new RevisionConflict(current); tx.abort(); return; }
+        next[key] = { revision: revision + 1, data, updatedAt: Date.now() };
+        if (!--pending) for (const change of changes) store.put(next[change.key], change.key);
+      };
+    }
+    tx.oncomplete = () => { signal?.removeEventListener('abort', abort); resolve(next); };
+    tx.onabort = tx.onerror = () => { signal?.removeEventListener('abort', abort); reject(signal?.aborted ? signal.reason : conflict || tx.error || new Error('Speichern fehlgeschlagen.')); };
   });
-  try { channel?.postMessage(key); localStorage.setItem('noe.diashow.changed', `${key}:${result.revision}:${Date.now()}`); } catch {}
+  for (const { key } of changes) try { channel?.postMessage(key); localStorage.setItem('noe.diashow.changed', `${key}:${result[key].revision}:${Date.now()}`); } catch {}
   return result;
 }
 export function subscribeRecords(callback) {

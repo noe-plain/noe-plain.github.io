@@ -66,3 +66,39 @@
 #text-ready-summary{margin-bottom:14px}#text-save-state{margin-top:0;margin-bottom:14px}#text-save-state.is-error{color:var(--accent)}.mode-button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 -2px var(--ink)}
 @media(max-width:560px){.image-picker>.picker-heading{top:-22px;padding-block:12px}.text-editor-dialog>.text-section-heading{top:-20px}.text-editor-footer{bottom:-20px;padding-bottom:12px}.text-section-actions{flex-wrap:wrap}.text-section-actions .text-button{font-size:13px}.text-editor-dialog .text-section-heading{align-items:flex-start}.editor-notice>div{flex-direction:column}.editor-notice .secondary-button{width:100%}}
 @media(max-width:360px){.masthead{align-items:flex-start;flex-direction:column;gap:16px}.masthead .header-actions{width:100%;justify-content:space-between}.header-actions .help-button{flex-shrink:0}.wordmark{font-size:46px}}
+
+/* Preview actions share one height. Collection changes and complete projects are grouped below. */
+.preview-navigation{align-items:center}
+.preview-navigation .image-control,.preview-navigation #launch{height:44px;min-height:44px;flex-shrink:0}
+.preview-navigation #launch{width:auto;padding:0 14px;gap:8px;font-size:13px;line-height:1.2}
+.preview-navigation #launch svg{width:18px;height:18px}
+.collection-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:18px;padding:22px 0 26px}
+.collection-heading{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.collection-heading strong{overflow-wrap:anywhere}.collection-heading .text-button{font-size:12px;padding:3px 0}
+.collection-actions{display:flex;flex-direction:row;align-items:center;gap:10px}
+.collection-actions .secondary-button{width:auto;min-height:46px}
+.project-actions{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding-top:18px;border-top:1px solid var(--line)}
+.project-actions .secondary-button{width:100%;min-height:46px;font-size:13px;padding:10px 12px;line-height:1.4}
+.project-actions .secondary-button svg{width:18px;height:18px}
+.project-dialog{width:min(520px,calc(100vw - 32px));max-height:90dvh;overflow:auto;padding:28px;border:1px solid var(--line);color:var(--ink);background:var(--paper);box-shadow:0 24px 100px #0002}
+.project-dialog::backdrop{background:#0007}
+.presenter:not(.controls-visible),.presenter:not(.controls-visible) *{cursor:none!important}
+.project-dialog h2{font:700 29px/1.25 Zodiak,Georgia,serif;letter-spacing:-.03em;margin:0 0 24px}
+.project-dialog h3{font-size:18px;margin:0 0 18px;overflow-wrap:anywhere}
+.project-dialog p{font-size:14px;line-height:1.7;color:var(--muted);margin:16px 0;overflow-wrap:anywhere}
+.project-dialog .is-error{color:var(--accent)}.project-name-field label{display:block;font-weight:600;font-size:14px;margin-bottom:8px}
+.project-name-field input{width:100%;min-height:46px;padding:9px 12px;border:1px solid var(--line);background:#fff}
+.project-dialog progress{width:100%;height:6px;accent-color:var(--ink)}
+.project-dialog-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:26px;padding-top:20px;border-top:1px solid var(--line)}
+.project-dialog-actions .secondary-button{width:auto;font-size:13px;min-height:46px}
+#project-confirm{border-color:var(--ink);background:var(--ink);color:#fff}
+.project-counts{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px 0;border-block:1px solid var(--line);margin:0}
+.project-counts>div{display:flex;align-items:center;justify-content:space-between;gap:8px}.project-counts dt{font-size:13px;color:var(--muted)}.project-counts dd{font-size:20px;font-weight:500;margin:0;font-variant-numeric:tabular-nums}
+#project-download{font-size:13px;text-decoration:none}
+@media(max-width:560px){
+  .preview-navigation .image-control{width:44px;height:44px}.preview-navigation #launch{padding-inline:10px;font-size:12px;gap:6px}.launch-verb{display:none}
+  .preview-position{top:10px;bottom:auto}.collection-toolbar{gap:16px;padding-block:20px 24px}.collection-actions .secondary-button{font-size:12px;padding-inline:10px;gap:7px}
+  .project-actions{gap:8px;padding-top:16px}.project-actions .secondary-button{font-size:12px;gap:7px;min-height:50px}
+  .project-dialog{padding:22px 20px}.project-dialog h2{font-size:26px}.project-dialog-actions{gap:8px}.project-dialog-actions .secondary-button{padding-inline:12px;flex:1}
+}
+@media(max-width:380px){.collection-toolbar{grid-template-columns:1fr}.collection-actions{width:100%}.collection-actions .secondary-button{width:100%;font-size:13px}.project-actions .secondary-button{gap:8px;font-size:12px;padding-inline:8px}.project-verb{display:block}}

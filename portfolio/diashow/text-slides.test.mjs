@@ -3,6 +3,21 @@ import assert from 'node:assert/strict';
 import { PresentationSession } from './model.mjs';
 import { paragraphs, textSlideContent, normalizeTextSlides, playableTextSlides, referenceValid, MAX_BODY } from './text-model.mjs';
 
+test('Concert journey: pictures advance, lyrics hold the image timer, and a final picture in the text deck stays indefinitely', () => {
+  const deck = [{ body: 'Erster Liedtext' }, { body: 'Zweiter Liedtext' }, { body: 'Bild 35', collectionId: 'concert' }];
+  assert.equal(playableTextSlides(deck, 35, 'concert').length, 3);
+  const show = new PresentationSession(35, 3, { startAt: 0, seconds: 60, now: 0 });
+  assert.equal(show.snapshot(181000).index, 3, 'pictures advance during the music');
+  show.textAction(190000); assert.equal(show.snapshot(190000).index, 0);
+  assert.equal(show.snapshot(999999).index, 0, 'lyrics wait for the performer');
+  show.switchMode('images', 1000000); assert.equal(show.snapshot(1000000).index, 3);
+  assert.equal(show.snapshot(1000000).remaining, 50000, 'the held image resumes with its remaining time');
+  show.textAction(1010000); assert.equal(show.snapshot().index, 1);
+  show.textAction(1020000); assert.equal(textSlideContent(deck[show.textIndex]).index, 34);
+  assert.equal(show.snapshot(1000000000).index, 2); assert.equal(show.snapshot().manual, true);
+  assert.equal(show.textAction(1000000001), false, 'the final image cannot accidentally wrap to the first lyric');
+});
+
 test('Scheduled presentations ignore navigation and pause until deliberate start or the deadline', () => {
   const session = new PresentationSession(35, 2, { startAt: 120000, startIndex: 29, now: 0 });
   session.step(1, 10000); session.step(-1, 20000); session.seek(0, 30000); session.seek(34, 40000); session.togglePause(50000);

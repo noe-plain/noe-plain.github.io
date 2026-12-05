@@ -2,24 +2,32 @@ import { DEFAULT_DURATION, MAX_IMAGES, MAX_PIXELS, durationValue, wrap, moveImag
 import { playableTextSlides, textSlideContent } from './text-model.mjs';
 import { createTextView } from './text-view.mjs';
 import { createTextEditor } from './text-editor.mjs';
-import { readRecord, writeRecord } from './storage.mjs';
+import { readRecord, writeRecord, writeRecords } from './storage.mjs';
+import { createProjectUI } from './project-ui.mjs';
+import { createScreenAwake } from './screen-awake.mjs';
 
 const $ = id => document.getElementById(id);
-const state = { restoring: true, collectionId: 'irland-v1', images: [], defaults: [], custom: false, startIndex: 0, previewIndex: 0, seconds: DEFAULT_DURATION, fit: 'cover', scheduledAt: null, playback: null, presenting: false, startReady: false, previewReady: false, importing: false, importVersion: 0, controlsVisible: false, lastIndex: -1, textDeck: [], activeTextDeck: [], activeTextNumbers: [], textIndex: 0, mode: 'images', returnToEditor: false };
+const state = { restoring: true, projectBusy: false, projectName: 'Diashow', collectionKind: 'irland', collectionId: 'irland-v1', images: [], defaults: [], custom: false, startIndex: 0, previewIndex: 0, seconds: DEFAULT_DURATION, fit: 'cover', scheduledAt: null, playback: null, presenting: false, startReady: false, previewReady: false, importing: false, importVersion: 0, controlsVisible: false, lastIndex: -1, textDeck: [], activeTextDeck: [], activeTextNumbers: [], textIndex: 0, mode: 'images', returnToEditor: false };
 let mediaRevision = 0, layoutRevision = 0, mediaSaving = false, mediaDirty = false, fullMediaSave = false, mediaSaveBlocked = false;
-let controlsHovered = false, controlsPressed = false;
+let controlsPressed = false, wakeGeneration = 0, wakeMode = 'images';
 let previewVersion = 0, startVersion = 0, startAsset = null;
-let controlsTimer, motionOrigin = null, lastPointer = null, wakeLock = null, touchOrigin = null, suppressClick = false, preload = [], closing = false;
+let controlsTimer, motionOrigin = null, lastPointer = null, touchOrigin = null, suppressClick = false, preload = [], closing = false;
 const ownedURLs = new Set();
 const dialog = $('presentation-dialog'), presenter = $('presenter'), surface = $('presentation-surface'), controls = $('presentation-controls');
 let textEditor;
 const projectedText = createTextView($('presenter-text'));
 const text = (element, value) => { if (element.textContent !== value) element.textContent = value; };
+const screenAwake = createScreenAwake({ api: navigator.wakeLock, visible: () => !document.hidden, status(value) {
+  if (value === 'active') { $('screen-awake-warning').hidden = true; text($('screen-awake-state'), 'Bildschirm bleibt wach'); }
+  else if (value === 'released' || value === 'unavailable') { $('screen-awake-warning').hidden = false; text($('screen-awake-state'), 'Bildschirm-Wachhalten prüfen'); }
+} });
+if (!screenAwake.supported) $('screen-awake-warning').hidden = false;
 
 function viewport(element, onError) {
   const layers = [...element.querySelectorAll('img')]; let active = 0, version = 0, loaded = '';
   return {
     fit(value) { for (const layer of layers) layer.style.objectFit = value; },
+    clear() { ++version; loaded = ''; for (const layer of layers) { layer.removeAttribute('src'); layer.alt = ''; layer.classList.remove('is-current'); } },
     async show(image, index, count) {
       if (!image) return false;
       const request = ++version;
@@ -46,7 +54,7 @@ const presentationView = viewport($('presenter-viewport'), () => {
 });
 
 function notice(message = '', error = false) { text($('import-status'), message); $('import-status').classList.toggle('is-error', error); }
-function canLaunch(mode = 'images') { if (mode === 'texts') return state.textDeck.length > 0 && !state.importing && !state.restoring; return state.images.length > 0 && state.startReady && !state.importing && !state.restoring && durationValue($('duration').value) !== null && (!$('scheduled').checked || state.scheduledAt !== null); }
+function canLaunch(mode = 'images') { if (state.projectBusy) return false; if (mode === 'texts') return state.textDeck.length > 0 && !state.importing && !state.restoring; return state.images.length > 0 && state.startReady && !state.importing && !state.restoring && durationValue($('duration').value) !== null && (!$('scheduled').checked || state.scheduledAt !== null); }
 function updateAvailability() {
   state.textDeck = playableTextSlides(textEditor?.slides || [], state.images.length, state.collectionId);
   textEditor?.setImages(state.images, state.fit, state.collectionId);
@@ -58,17 +66,27 @@ function updateAvailability() {
   $('launch').disabled = !canLaunch(); $('choose-start').disabled = state.images.length === 0 || state.importing;
   $('preview-prev').disabled = $('preview-next').disabled = state.images.length < 2 || state.importing;
   $('upload-button').disabled = $('restore-defaults').disabled = state.importing || state.restoring;
+  $('project-open').disabled = state.restoring || state.importing || state.projectBusy;
+  $('project-save').disabled = state.restoring || state.importing || state.projectBusy || !textEditor?.isReady || !state.images.length && !textEditor?.slides.length || durationValue($('duration').value) === null || $('scheduled').checked && !scheduleTime($('start-time').value);
+  $('export-text-slides').disabled = $('export-conflict').disabled = $('project-save').disabled;
+  $('import-text-slides').disabled = $('project-open').disabled;
 }
 function rememberSettings() {
-  try { localStorage.setItem('noe.diashow.settings.v1', JSON.stringify({ seconds: state.seconds, fit: state.fit })); } catch {}
+  try { localStorage.setItem('noe.diashow.settings.v1', JSON.stringify({ seconds: state.seconds, fit: state.fit, scheduled: $('scheduled').checked, startTime: $('start-time').value, name: state.projectName })); } catch {}
+  scheduleMediaSave();
+}
+function applySettings(saved) {
+  state.seconds = durationValue(saved?.seconds) || DEFAULT_DURATION; state.fit = saved?.fit === 'contain' ? 'contain' : 'cover';
+  state.projectName = typeof saved?.name === 'string' && saved.name.trim() ? saved.name.slice(0, 100) : 'Diashow';
+  $('scheduled').checked = saved?.scheduled === true && !!scheduleTime(saved.startTime); $('start-time').value = typeof saved?.startTime === 'string' ? saved.startTime : '';
+  $('duration').value = state.seconds; document.querySelector(`input[name="fit"][value="${state.fit}"]`).checked = true;
+  updateDuration(); updateFit(); updateSchedule();
 }
 function restoreSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem('noe.diashow.settings.v1') || '{}');
-    state.seconds = durationValue(saved.seconds) || DEFAULT_DURATION; state.fit = saved.fit === 'contain' ? 'contain' : 'cover';
-  } catch {}
-  $('duration').value = state.seconds; document.querySelector(`input[name="fit"][value="${state.fit}"]`).checked = true;
-  updateDuration(); updateFit();
+    applySettings(saved);
+  } catch { applySettings({}); }
 }
 function updateDuration() {
   const value = durationValue($('duration').value), valid = value !== null;
@@ -78,6 +96,7 @@ function updateDuration() {
   if (valid) { state.seconds = value; rememberSettings(); }
   updateAvailability();
 }
+function rememberSchedule() { updateSchedule(); rememberSettings(); }
 function updateFit() {
   state.fit = document.querySelector('input[name="fit"]:checked').value;
   previewView.fit(state.fit); presentationView.fit(state.fit);
@@ -137,18 +156,20 @@ async function updateStartImage() {
   if (!state.startReady) $('choose-start').setAttribute('aria-describedby', 'start-image-error');
   updateAvailability();
 }
-function useCollection(images, custom, { id = custom ? crypto.randomUUID() : 'irland-v1', startId, previewId, save = true } = {}) {
+function useCollection(images, custom, { id = custom ? crypto.randomUUID() : 'irland-v1', kind = custom ? 'custom' : 'irland', startId, previewId, save = true } = {}) {
   state.collectionId = id; mediaSaveBlocked = false;
+  state.collectionKind = kind;
   $('media-storage-error').hidden = true;
   state.images = [...images]; state.custom = custom;
   state.startIndex = custom ? 0 : Math.max(0, images.findIndex(image => image.id === state.defaultStartId));
   if (startId) state.startIndex = Math.max(0, images.findIndex(image => image.id === startId));
   state.previewIndex = previewId ? Math.max(0, images.findIndex(image => image.id === previewId)) : state.startIndex;
-  text($('collection-name'), custom ? 'Deine Bilder' : 'Bilder aus Irland');
+  text($('collection-name'), kind === 'irland' ? 'Bilder aus Irland' : 'Deine Bilder');
   text($('upload-label'), custom ? 'Bilder ersetzen' : 'Eigene Bilder wählen');
   text($('collection-count'), `${images.length} ${images.length === 1 ? 'Bild' : 'Bilder'}`);
   text($('collection-note'), custom ? 'Werden in diesem Browser auf deinem Gerät gespeichert.' : 'Schon bereit. Du kannst direkt loslegen.');
-  $('restore-defaults').hidden = !custom; updateStartImage(); showPreview();
+  $('restore-defaults').hidden = !custom || kind === 'irland' && images.length > 0; updateStartImage(); showPreview();
+  if (!images.length) { state.startReady = state.previewReady = false; previewView.clear(); $('start-thumb').removeAttribute('src'); text($('preview-position'), ''); text($('start-image-text'), 'Keine Bilder'); $('preview-loading').hidden = false; text($('preview-loading'), 'Diese Diashow enthält nur Textfolien.'); }
   if (save && !state.restoring) scheduleMediaSave(true);
 }
 
@@ -242,7 +263,7 @@ async function loadDefaults() {
   }
 }
 function scheduleMediaSave(full = false) {
-  if (state.restoring || mediaSaveBlocked || !state.images.length) return;
+  if (state.restoring || mediaSaveBlocked || !state.images.length && !state.custom) return;
   mediaDirty = true; fullMediaSave ||= full;
   queueMicrotask(saveMedia);
 }
@@ -254,17 +275,18 @@ async function saveMedia() {
       mediaDirty = false;
       const id = state.collectionId, snapshot = [...state.images], custom = state.custom;
       const startId = snapshot[state.startIndex]?.id, previewId = snapshot[state.previewIndex]?.id;
+      const settings = { seconds: state.seconds, fit: state.fit, scheduled: $('scheduled').checked, startTime: $('start-time').value, name: state.projectName };
       if (fullMediaSave) {
         fullMediaSave = false;
-        const data = { id, custom, images: snapshot.map(({ id, name, alt, width, height, file, thumbnail }) => ({ id, name, alt, width, height, file, thumbnail })) };
+        const data = { id, custom, kind: state.collectionKind, images: snapshot.map(({ id, name, alt, width, height, file, thumbnail }) => ({ id, name, alt, width, height, file, thumbnail })) };
         const saved = await writeRecord('media', data, mediaRevision); mediaRevision = saved.revision;
         const layout = await readRecord(`layout-${id}`); layoutRevision = layout?.revision || 0;
       }
-      const data = { collectionId: id, order: snapshot.map(image => image.id), startId, previewId };
+      const data = { collectionId: id, order: snapshot.map(image => image.id), startId, previewId, settings };
       const saved = await writeRecord(`layout-${id}`, data, layoutRevision); layoutRevision = saved.revision;
       if (id !== state.collectionId) { mediaDirty = true; fullMediaSave = true; }
     }
-    if (state.custom) text($('collection-name'), 'Deine Bilder · gespeichert');
+    if (state.custom && state.collectionKind !== 'irland') text($('collection-name'), 'Deine Bilder · gespeichert');
   } catch {
     mediaSaveBlocked = true; $('media-storage-error').hidden = false;
     text($('media-storage-error'), 'Diese Auswahl konnte nicht dauerhaft gespeichert werden. Möglicherweise ist der Browserspeicher voll oder ein anderer Tab hat den Stand geändert. Die Bilder bleiben für diese Präsentation verfügbar.');
@@ -285,8 +307,9 @@ async function initializeMedia() {
       const byId = new Map(images.map(image => [image.id, image]));
       const ordered = (layout.data.order || []).map(key => byId.get(key)).filter(Boolean);
       images = [...new Set([...ordered, ...images])];
+      if (layout.data.settings) applySettings(layout.data.settings);
     }
-    if (images.length) useCollection(images, custom, { id, startId: layout?.data?.startId, previewId: layout?.data?.previewId, save: false });
+    if (images.length || saved?.data?.custom) useCollection(images, custom, { id, kind: saved?.data?.kind || (custom ? 'custom' : 'irland'), startId: layout?.data?.startId, previewId: layout?.data?.previewId, save: false });
   } catch {
     if (state.defaults.length) useCollection(state.defaults, false, { save: false });
     $('media-storage-error').hidden = false; text($('media-storage-error'), 'Gespeicherte Bilder konnten nicht geladen werden. Bildverweise auf andere Sammlungen müssen vor der Wiedergabe neu bestätigt werden.');
@@ -295,7 +318,7 @@ async function initializeMedia() {
 function newURL(blob) { const url = URL.createObjectURL(blob); ownedURLs.add(url); return url; }
 function releaseURL(url) { if (ownedURLs.delete(url)) URL.revokeObjectURL(url); }
 async function importImages(files) {
-  if (!files.length || state.importing) return;
+  if (!files.length || state.importing || state.projectBusy || state.restoring) return;
   if (files.reduce((sum, file) => sum + file.size, 0) > 2 * 1024 ** 3) { notice('Bitte höchstens 2 GB Bilder auf einmal auswählen.', true); return; }
   if (files.length > MAX_IMAGES) { notice('Bitte höchstens 500 Bilder auf einmal auswählen.', true); return; }
   const version = ++state.importVersion, accepted = [], errors = [], seen = new Set(); state.importing = true; updateAvailability();
@@ -319,7 +342,7 @@ async function importImages(files) {
         const displayScale = Math.min(1, 3840 / img.naturalWidth, 3840 / img.naturalHeight);
         canvas.width = Math.max(1, Math.round(img.naturalWidth * displayScale)); canvas.height = Math.max(1, Math.round(img.naturalHeight * displayScale));
         canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-        const display = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', .92)); if (!display) throw Error('Das Bild konnte nicht vorbereitet werden.');
+        const display = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', .90)); if (!display) throw Error('Das Bild konnte nicht vorbereitet werden.');
         releaseURL(source); source = newURL(display);
         accepted.push({ id: crypto.randomUUID(), name: file.name, src: source, thumb, file: display, thumbnail: blob, width: canvas.width, height: canvas.height });
         canvas.width = canvas.height = 1;
@@ -341,14 +364,14 @@ async function importImages(files) {
 function hideControls(immediate = false) {
   // Keyboard commands must remove an already visible toolbar without a fade-out.
   controls.style.transition = immediate ? 'none' : '';
-  clearTimeout(controlsTimer); state.controlsVisible = false; controlsHovered = controlsPressed = false; presenter.classList.remove('controls-visible'); controls.inert = true; controls.setAttribute('aria-hidden', 'true');
+  clearTimeout(controlsTimer); state.controlsVisible = false; controlsPressed = false; motionOrigin = lastPointer ? { ...lastPointer } : null; presenter.classList.remove('controls-visible'); controls.inert = true; controls.setAttribute('aria-hidden', 'true');
   if (controls.contains(document.activeElement)) surface.focus({ preventScroll: true });
 }
 function revealControls() {
   if (!state.presenting) return;
   controls.style.transition = '';
   clearTimeout(controlsTimer); state.controlsVisible = true; presenter.classList.add('controls-visible'); controls.inert = false; controls.setAttribute('aria-hidden', 'false');
-  if (!controlsHovered && !controlsPressed) controlsTimer = setTimeout(hideControls, 2500);
+  if (!controlsPressed) controlsTimer = setTimeout(hideControls, 2500);
 }
 function clockRemaining(ms) { const seconds = Math.ceil(ms / 1000); return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`; }
 function tick() {
@@ -410,12 +433,13 @@ function pause() {
   tick(); text($('presentation-announcement'), snapshot.paused ? 'Diashow pausiert.' : 'Diashow läuft weiter.');
 }
 async function requestWakeLock() {
-  if (!state.presenting || !navigator.wakeLock || document.hidden) return;
-  try { const lock = await navigator.wakeLock.request('screen'); if (!state.presenting) await lock.release(); else wakeLock = lock; } catch {}
+  if (state.presenting && !document.hidden) await screenAwake.ensure();
 }
-function openPresentation(event, mode = 'images') {
+function wakeWarning(mode) { wakeMode = mode; if (!$('wake-dialog').open) $('wake-dialog').showModal(); }
+function openPresentation(event, mode = 'images', allowUnprotected = false) {
   updateSchedule();
   if (!canLaunch(mode) || state.presenting) return;
+  if (!screenAwake.supported && !allowUnprotected) { wakeWarning(mode); return; }
   const now = Date.now();
   state.activeTextDeck = [...state.textDeck];
   state.activeTextNumbers = state.activeTextDeck.map(slide => textEditor.slides.indexOf(slide) + 1);
@@ -426,14 +450,17 @@ function openPresentation(event, mode = 'images') {
   state.presenting = true; state.lastIndex = -1; motionOrigin = lastPointer || (event.detail ? { x: event.screenX, y: event.screenY } : null);
   hideControls(); dialog.showModal(); surface.focus({ preventScroll: true }); document.body.style.overflow = 'hidden'; tick();
   if (presenter.requestFullscreen && document.fullscreenEnabled) presenter.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
-  requestWakeLock();
+  const wakeRequest = ++wakeGeneration;
+  screenAwake.start().then(active => {
+    if (!active && !allowUnprotected && state.presenting && wakeRequest === wakeGeneration && !document.hidden) { closePresentation(); wakeWarning(mode); }
+  });
 }
 function closePresentation() {
   if (!state.presenting || closing) return;
   closing = true;
   const session = state.playback;
   state.textIndex = session.textIndex; state.presenting = false; state.playback = null; hideControls();
-  if (dialog.open) dialog.close(); document.body.style.overflow = ''; wakeLock?.release().catch(() => {}); wakeLock = null;
+  if (dialog.open) dialog.close(); document.body.style.overflow = ''; ++wakeGeneration; screenAwake.stop();
   if (document.fullscreenElement === presenter) document.exitFullscreen().catch(() => {});
   textEditor?.setSelected(state.activeTextDeck[state.textIndex]);
   if (state.returnToEditor) textEditor.open(); else $('launch').focus({ preventScroll: true });
@@ -458,8 +485,8 @@ surface.addEventListener('pointerup', event => {
   touchOrigin = null;
 });
 surface.addEventListener('click', () => { if (suppressClick) { suppressClick = false; return; } next(); });
-controls.addEventListener('pointerenter', () => { if (state.controlsVisible) { controlsHovered = true; clearTimeout(controlsTimer); } });
-controls.addEventListener('pointerleave', () => { controlsHovered = false; if (state.controlsVisible && !controlsPressed) controlsTimer = setTimeout(hideControls, 2500); });
+controls.addEventListener('pointerenter', () => { if (state.controlsVisible) revealControls(); });
+controls.addEventListener('pointerleave', () => { if (state.controlsVisible) revealControls(); });
 controls.addEventListener('pointerdown', () => { if (state.controlsVisible) { controlsPressed = true; clearTimeout(controlsTimer); } });
 for (const eventName of ['pointerup', 'pointercancel']) document.addEventListener(eventName, () => { if (controlsPressed) { controlsPressed = false; if (state.controlsVisible) revealControls(); } });
 document.addEventListener('keydown', event => {
@@ -485,6 +512,8 @@ document.addEventListener('fullscreenchange', () => { if (state.presenting && !d
 document.addEventListener('visibilitychange', () => { if (!document.hidden && state.presenting) { tick(); requestWakeLock(); } });
 $('launch').addEventListener('click', event => openPresentation(event, 'images'));
 $('launch-texts').addEventListener('click', event => openPresentation(event, 'texts'));
+$('wake-back').addEventListener('click', () => $('wake-dialog').close());
+$('wake-continue').addEventListener('click', event => { $('wake-dialog').close(); openPresentation(event, wakeMode, true); });
 $('mode-images').addEventListener('click', () => switchMode('images')); $('mode-texts').addEventListener('click', () => activateTexts());
 $('restart-texts').addEventListener('click', () => activateTexts({ restart: true }));
 $('resume-texts').addEventListener('click', () => activateTexts({ resume: true })); $('exit').addEventListener('click', closePresentation);
@@ -493,9 +522,9 @@ $('start-now').addEventListener('click', () => { state.playback?.startNow(); tic
 $('duration').addEventListener('input', updateDuration); document.querySelectorAll('input[name="fit"]').forEach(input => input.addEventListener('change', updateFit));
 $('scheduled').addEventListener('change', () => {
   if ($('scheduled').checked && !$('start-time').value) { const future = new Date(Date.now() + 60000); $('start-time').value = `${String(future.getHours()).padStart(2, '0')}:${String(future.getMinutes()).padStart(2, '0')}`; }
-  updateSchedule();
+  rememberSchedule();
 });
-$('start-time').addEventListener('input', updateSchedule);
+$('start-time').addEventListener('input', rememberSchedule);
 function choosePreview(amount) { showPreview(state.previewIndex + amount); }
 $('preview-prev').addEventListener('click', () => choosePreview(-1)); $('preview-next').addEventListener('click', () => choosePreview(1));
 $('open-help').addEventListener('click', () => $('help-dialog').showModal()); $('close-help').addEventListener('click', () => $('help-dialog').close());
@@ -515,9 +544,51 @@ document.addEventListener('drop', event => { if ([...event.dataTransfer.types].i
 $('dropzone').addEventListener('dragenter', event => { if (![...event.dataTransfer.types].includes('Files') || state.presenting) return; event.preventDefault(); dragDepth++; $('dropzone').classList.add('is-dragging'); });
 $('dropzone').addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('dropzone').classList.remove('is-dragging'); } });
 $('dropzone').addEventListener('drop', event => { event.preventDefault(); dragDepth = 0; $('dropzone').classList.remove('is-dragging'); importImages([...event.dataTransfer.files]); });
-window.addEventListener('pagehide', () => { wakeLock?.release().catch(() => {}); wakeLock = null; });
+window.addEventListener('pagehide', () => { ++wakeGeneration; screenAwake.stop(); });
 window.addEventListener('beforeunload', event => {
-  if (state.importing || mediaSaving || mediaDirty && !mediaSaveBlocked) { event.preventDefault(); event.returnValue = ''; }
+  if (state.projectBusy || state.importing || mediaSaving || mediaDirty && !mediaSaveBlocked) { event.preventDefault(); event.returnValue = ''; }
 });
 textEditor = createTextEditor(() => updateAvailability());
+createProjectUI({
+  editor: textEditor,
+  snapshot() {
+    return {
+      name: state.projectName, collection: { id: state.collectionId, kind: state.collectionKind },
+      images: state.images.map(({ id, name, alt, width, height, file, src }) => ({ id, name, alt: alt || '', width, height, file, src })),
+      slides: structuredClone(textEditor.slides), selectedSlideId: textEditor.selectedSlide?.id || null,
+      settings: { seconds: state.seconds, fit: state.fit, scheduled: $('scheduled').checked, startTime: $('start-time').value, startImageId: state.images[state.startIndex]?.id || null, previewImageId: state.images[state.previewIndex]?.id || null }
+    };
+  },
+  busyChanged(value) { state.projectBusy = value; updateAvailability(); },
+  saved(name) { state.projectName = name; rememberSettings(); },
+  async apply(project, signal) {
+    const textRevision = await textEditor.prepareReplacement(); signal.throwIfAborted();
+    while (mediaSaving || mediaDirty && !mediaSaveBlocked) { await new Promise(resolve => setTimeout(resolve, 10)); signal.throwIfAborted(); }
+    // Give each opened project its own identity so other tabs cannot reuse its image references with a different order.
+    const id = crypto.randomUUID(), layoutKey = `layout-${id}`;
+    const slides = project.slides.map(slide => ({ ...slide, collectionId: slide.collectionId === project.collection.id ? id : slide.collectionId }));
+    const images = project.images.map(({ id, name, alt, width, height, file, thumbnail }) => ({ id, name, alt, width, height, file, thumbnail }));
+    let result;
+    try {
+      result = await writeRecords([
+        { key: 'media', revision: mediaRevision, data: { id, kind: project.collection.kind, custom: true, images } },
+        { key: layoutKey, revision: 0, data: { collectionId: id, order: images.map(image => image.id), startId: project.settings.startImageId, previewId: project.settings.previewImageId, settings: { ...project.settings, name: project.name } } },
+        { key: 'texts', revision: textRevision, data: slides }
+      ], { signal });
+    } catch (error) {
+      if (signal.aborted) throw error;
+      throw Error(error.name === 'RevisionConflict' ? 'Ein anderer Tab hat die Diashow inzwischen geändert. Deine aktuelle Diashow bleibt erhalten. Bitte den aktuellen Stand neu laden und die ZIP erneut öffnen.' : 'Die Diashow konnte nicht vollständig im Browser gespeichert werden. Möglicherweise ist der Speicher voll. Deine aktuelle Diashow bleibt erhalten.');
+    }
+    const previous = state.custom ? state.images : [];
+    state.restoring = true;
+    try {
+      state.projectName = project.name; mediaRevision = result.media.revision; layoutRevision = result[layoutKey].revision;
+      $('duration').value = project.settings.seconds; document.querySelector(`input[name="fit"][value="${project.settings.fit}"]`).checked = true;
+      $('scheduled').checked = project.settings.scheduled; $('start-time').value = project.settings.startTime;
+      useCollection(images.map(image => ({ ...image, src: newURL(image.file), thumb: newURL(image.thumbnail) })), true, { id, kind: project.collection.kind, startId: project.settings.startImageId, previewId: project.settings.previewImageId, save: false });
+      textEditor.replace(slides, project.selectedSlideId, result.texts.revision); updateDuration(); updateFit(); updateSchedule(); rememberSettings(); notice(`«${project.name}» geöffnet.`);
+      for (const image of previous) { releaseURL(image.src); releaseURL(image.thumb); }
+    } finally { state.restoring = false; updateAvailability(); }
+  }
+});
 restoreSettings(); initializeMedia(); setInterval(tick, 250);
