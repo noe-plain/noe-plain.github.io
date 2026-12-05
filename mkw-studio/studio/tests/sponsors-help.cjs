@@ -383,11 +383,17 @@ const { launch, artifact } = require("./browser.cjs");
       first = page.locator(`[data-text-picker="${firstId}"]`);
     await first.locator("summary").click();
     assert.deepEqual(
-      await first
-        .locator(".text-type-options input[type=checkbox]")
-        .evaluateAll((inputs) =>
-          inputs.map((input) => input.labels[0].textContent.trim()),
-        ),
+      // Read the live DOM in one step: a sponsor refresh can replace controls.
+      await page.evaluate(
+        (id) =>
+          Array.from(
+            document.querySelectorAll(
+              `[data-text-picker="${CSS.escape(id)}"][open] .text-type-options input[type=checkbox]`,
+            ),
+            (input) => input.labels[0]?.textContent.trim(),
+          ),
+        firstId,
+      ),
       [
         "Übertitel",
         "Konzerttitel",
