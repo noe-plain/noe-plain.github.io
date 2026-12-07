@@ -1,0 +1,74 @@
+name: Diashow square Firefox verification
+on:
+  push:
+    branches:
+      - codex/slideshow-square-firefox-probe-dec07
+permissions:
+  contents: read
+jobs:
+  firefox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            css
+            diashow.html
+            fonts/diashow
+            images/diashow
+            portfolio/diashow
+            mkw-studio/studio/package.json
+            mkw-studio/studio/package-lock.json
+          sparse-checkout-cone: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Verify exact settings files and unit tests
+        run: |
+          echo '8736e72c5b79412b326c51eebdf344d51ca2b54574bdce4339de0ec036b35da6  diashow.html' | sha256sum --check
+          echo '2824efbcda386390a7eda69d003cd0165553b7a04827c7889f14c9c30e5272c2  css/diashow.css' | sha256sum --check
+          node --test portfolio/diashow/*.test.mjs
+      - name: Install project Firefox test dependencies
+        working-directory: mkw-studio/studio
+        run: |
+          npm ci
+          npx playwright install --with-deps firefox
+      - name: Check the responsive Diashow controls in Firefox
+        run: |
+          python3 -m http.server 48242 --bind 127.0.0.1 >/tmp/square-diashow-http.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in 1 2 3 4 5; do curl -fsS http://127.0.0.1:48242/diashow.html >/dev/null && break; sleep 1; done
+          node <<'JS'
+          const assert = require('node:assert/strict');
+          const { firefox } = require('./mkw-studio/studio/node_modules/playwright');
+          (async () => {
+            const browser = await firefox.launch({headless:true,firefoxUserPrefs:{'network.captive-portal-service.enabled':false,'network.connectivity-service.enabled':false}});
+            try {
+              const page = await browser.newPage();
+              await page.goto('http://127.0.0.1:48242/diashow.html',{waitUntil:'load'});
+              await page.locator('#start-thumb').evaluate(img=>img.decode());
+              for (const width of [320,560,820,1440]) {
+                await page.setViewportSize({width,height:850});
+                const data=await page.evaluate(()=>{
+                  const r=e=>e.getBoundingClientRect(), s=document.querySelector('.settings');
+                  const groups=[...s.querySelectorAll('.setting-group')];
+                  const controls=[...s.querySelectorAll('.setting-control:not([hidden]),.segmented span,#start-thumb')].filter(e=>r(e).width>0&&r(e).height>0);
+                  const widths=[...s.querySelectorAll('.setting-control:not([hidden])')].map(e=>r(e).width);
+                  return { count:controls.length, square:controls.every(e=>getComputedStyle(e).borderTopLeftRadius==='0px'&&getComputedStyle(e).borderBottomRightRadius==='0px'),stacked:r(groups[0]).bottom<=r(groups[1]).top+1,aligned:Math.max(...widths)-Math.min(...widths)<2,noOverflow:document.documentElement.scrollWidth<=innerWidth+1,help:getComputedStyle(document.querySelector('.help-button')).borderTopLeftRadius };
+                });
+                assert(data.count>5&&data.square&&data.stacked&&data.aligned&&data.noOverflow&&data.help==='50%', JSON.stringify({width,data}));
+              }
+              await page.getByText('Einpassen',{exact:true}).click();
+              assert(await page.locator('input[name=fit][value=contain]').isChecked());
+              await page.locator('#scheduled').check();
+              await page.locator('#schedule-field').waitFor();
+              assert.equal(await page.locator('#schedule-field').evaluate(e=>getComputedStyle(e).borderTopLeftRadius),'0px');
+              await page.locator('#duration').fill('42');
+              await page.locator('#duration').press('Tab');
+              assert.equal(await page.locator('#duration').inputValue(),'42');
+              console.log('Firefox verified 320/560/820/1440px, square setting boxes, alignment, fit, schedule and duration.');
+            } finally { await browser.close(); }
+          })().catch(error=>{console.error(error);process.exit(1);});
+          JS
