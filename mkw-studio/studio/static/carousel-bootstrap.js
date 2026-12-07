@@ -16,6 +16,29 @@ window.addEventListener(
     )
       return;
     const target = ev.target;
+    const typing =
+      target.isContentEditable || target.closest("input,textarea,select");
+    if (
+      ev.key.toLowerCase() === "s" &&
+      !ev.defaultPrevented &&
+      !ev.metaKey &&
+      !ev.ctrlKey &&
+      !ev.altKey &&
+      !ev.shiftKey &&
+      !ev.isComposing &&
+      !ev.repeat &&
+      !typing &&
+      !target.closest('[role="textbox"]') &&
+      !studioPicker
+    ) {
+      const sponsors = $("#designerSponsors");
+      if (sponsors && !sponsors.disabled) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        sponsors.click();
+        return;
+      }
+    }
     if (
       target.closest('[role="separator"]') &&
       !ev.metaKey &&
@@ -41,8 +64,6 @@ window.addEventListener(
       (!(ev.metaKey || ev.ctrlKey) || ev.key.toLowerCase() === "a")
     )
       return;
-    const typing =
-      target.isContentEditable || target.closest("input,textarea,select");
     if (typing) return;
     if (
       target.closest("button,summary,a[href]") &&
