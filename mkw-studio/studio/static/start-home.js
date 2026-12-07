@@ -17,11 +17,16 @@
     modes = document.createElement("section"),
     returning = document.createElement("section"),
     footer = document.createElement("div"),
+    eyebrow = document.createElement("p"),
+    titleAccent = document.createElement("span"),
     designer = document.createElement("button");
   header.className = "start-home-header";
   header.append(brand, settings);
   body.className = "start-home-content";
-  title.textContent = "Was möchtest du gestalten?";
+  eyebrow.className = "start-home-eyebrow";
+  eyebrow.textContent = "Dein kreativer Arbeitsplatz";
+  titleAccent.textContent = "gestalten?";
+  title.replaceChildren("Was möchtest du ", titleAccent);
   title.tabIndex = -1;
   title.setAttribute("autofocus", "");
   intro.textContent = "Wähle den Arbeitsbereich, der zu deiner Aufgabe passt.";
@@ -60,7 +65,7 @@
   footer.append(local);
   footer.append(MKWStartScreen.shortcut);
   if (help) footer.append(help);
-  body.append(title, intro, modes, returning, status);
+  body.append(eyebrow, title, intro, modes, returning, status);
   if (notice) body.append(notice);
   body.append(footer);
   image.className = "start-home-image";

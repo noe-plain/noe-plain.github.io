@@ -46,6 +46,15 @@ const { launch, artifact } = require("./browser.cjs");
     }
     await page.screenshot({ path: artifact("mkw-start-short-window.png") });
     await page.setViewportSize({ width: 1450, height: 1000 });
+    const brand = page.getByRole("link", { name: "Zur MKW-Tool-Übersicht" });
+    assert.equal(await brand.getAttribute("href"), "../");
+    assert(await page.getByText("Dein kreativer Arbeitsplatz").isVisible());
+    assert(await page.locator("#startDialog").evaluate((dialog) => {
+      const rect = dialog.getBoundingClientRect();
+      return rect.x === 0 && rect.y === 0 &&
+        rect.width === innerWidth && rect.height === innerHeight &&
+        getComputedStyle(dialog).backgroundImage.startsWith("linear-gradient");
+    }), "The image-free home fills the window like the tools hub");
     const startBackground = () =>
       page
         .locator("#startDialog")
@@ -242,6 +251,9 @@ const { launch, artifact } = require("./browser.cjs");
       await page.screenshot({ path: artifact(`start-image-layout-${width}.png`) });
     };
     await testLayout(1450, 1000, false);
+    assert(await brand.isVisible());
+    assert.equal(await brand.getAttribute("href"), "../");
+    assert(await page.getByText("Dein kreativer Arbeitsplatz").isHidden());
     await testLayout(1280, 720, false);
     await testLayout(834, 1194, true);
     await testLayout(360, 760, true);
