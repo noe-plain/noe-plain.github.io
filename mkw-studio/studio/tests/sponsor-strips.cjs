@@ -338,7 +338,7 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     const picks = dialog.getByRole("group", { name: "Auf Slides anwenden" });
     const slide = (n) =>
       picks.getByRole("checkbox", {
-        name: new RegExp(`^Slide ${n}(?:$|:|\\s)`),
+        name: new RegExp(`^Slide ${n}(?:$|[:,]|\\s)`),
       });
     const selectAll = picks.getByRole("checkbox", {
       name: "Alle Slides auswählen",
@@ -394,6 +394,32 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     await page.waitForFunction(() => p.boards[0].sponsors?.enabled);
     assert.deepEqual(await visibility(), ["bottom", "left", "bottom"]);
 
+    // Hiding the strip does not require valid appearance inputs or the library.
+    await page.evaluate(() => {
+      window.sponsorLibraryBeforeTest = sponsorLoadGroups;
+      sponsorLoadGroups = async () => {
+        throw new Error("offline fixture");
+      };
+    });
+    await sponsor.click();
+    assert.match(
+      await dialog.locator("[data-error]").textContent(),
+      /Ausblenden/,
+    );
+    await slide(2).uncheck();
+    await dialog.locator("[data-height]").fill("40");
+    await dialog
+      .getByRole("button", { name: "Aktive Seite ausblenden" })
+      .click();
+    await dialog.waitFor({ state: "detached" });
+    assert.deepEqual(await visibility(), ["bottom", null, "bottom"]);
+    assert.equal(await page.evaluate(() => p.boards[1].sponsors.edge), "left");
+    await page.evaluate(() => {
+      sponsorLoadGroups = window.sponsorLibraryBeforeTest;
+      delete window.sponsorLibraryBeforeTest;
+      undo();
+    });
+    assert.deepEqual(await visibility(), ["bottom", "left", "bottom"]);
     const contrast = await page.evaluate(async () => {
       const results = [];
       for (let index = 0; index < 2; index++) {
@@ -473,6 +499,114 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
       contrast.labels.some(({ r, g, b }) => r === 0 && g === 0 && b === 0),
       JSON.stringify(contrast.labels),
     );
+
+    // Named rows use one independent horizontal line of real checkbox controls.
+    await page.evaluate(() => {
+      carouselSlideSelect(0);
+      MKWSpreadUI.addSpread();
+    });
+    await page.locator("#spreadPages[role=tree]").waitFor();
+    if (
+      (await page
+        .locator(".pages-artboard")
+        .first()
+        .locator(".pages-thumb")
+        .count()) < 2
+    )
+      await page
+        .locator(".pages-artboard")
+        .first()
+        .locator(".pages-board-add")
+        .click();
+    const rowNames = await page.evaluate(() => {
+      const { artboardInfo } = p.carousel.pageStructure;
+      artboardInfo[0].name = "Sommerreihe";
+      artboardInfo[1].name = "Winterreihe";
+      changed();
+      return artboardInfo.slice(0, 2).map(({ name }) => name);
+    });
+    assert.deepEqual(rowNames, ["Sommerreihe", "Winterreihe"]);
+    await page.setViewportSize({ width: 820, height: 560 });
+    await sponsor.click();
+    const summer = dialog.getByRole("group", { name: "Sommerreihe" });
+    const winter = dialog.getByRole("group", { name: "Winterreihe" });
+    assert((await summer.isVisible()) && (await winter.isVisible()));
+    for (const surface of [summer, winter]) {
+      const layout = await surface.evaluate((el) => {
+        const tiles = [...el.querySelectorAll(".sponsor-slide-tile")].map(
+          (node) => node.getBoundingClientRect(),
+        );
+        return {
+          count: tiles.length,
+          sameRow: tiles.every((r) => r.top === tiles[0].top),
+          width: tiles.every((r) => r.width >= 44),
+        };
+      });
+      assert(
+        layout.count && layout.sameRow && layout.width,
+        JSON.stringify(layout),
+      );
+    }
+    const tile = winter.getByRole("checkbox").first();
+    const checked = await tile.isChecked();
+    // Enter keyboard modality by actually tabbing from the opened dialog.
+    // Programmatic focus directly after a pointer click is not equivalent.
+    const focusedTile = tile.and(page.locator(":focus"));
+    const focusableCount = await dialog
+      .locator("button, input, select, textarea, a[href], [tabindex]")
+      .count();
+    for (
+      let step = 0;
+      step < focusableCount && !(await focusedTile.count());
+      step++
+    )
+      await page.keyboard.press("Tab");
+    assert(await tile.evaluate((el) => el === document.activeElement));
+    const hasFocusRing = () =>
+      tile.evaluate(
+        (el) => getComputedStyle(el.parentElement).outlineStyle === "solid",
+      );
+    assert(
+      await hasFocusRing(),
+      "the tabbed-to slide has a visible focus ring",
+    );
+    await page.keyboard.press("Space");
+    assert.equal(await tile.isChecked(), !checked);
+    assert(await hasFocusRing(), "toggling the slide keeps its focus ring");
+    await page.addScriptTag({ content: require("axe-core").source });
+    const axe = () =>
+      dialog.evaluate(async (el) =>
+        (await window.axe.run(el)).violations.map((v) => ({
+          id: v.id,
+          nodes: v.nodes.map((n) => n.target),
+        })),
+      );
+    assert.deepEqual(await axe(), []);
+    // Test settled theme colours without waiting for unrelated animations.
+    const lightSurface = await dialog.evaluate((el) =>
+      getComputedStyle(el).getPropertyValue("--md-sys-color-surface").trim(),
+    );
+    assert(lightSurface, "the sponsor dialog uses the theme surface token");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.evaluate(() => studioSetTheme("dark"));
+    await page.waitForFunction(
+      (previous) => {
+        const el = document.getElementById("sponsorStripDialog");
+        if (!el) return false;
+        const surface = getComputedStyle(el)
+          .getPropertyValue("--md-sys-color-surface")
+          .trim();
+        return Boolean(surface && surface !== previous);
+      },
+      lightSurface,
+      { polling: 50, timeout: 5000 },
+    );
+    assert.deepEqual(await axe(), []);
+    await page.evaluate(() => studioSetTheme("light"));
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.setViewportSize({ width: 1480, height: 1040 });
 
     await page.reload();
     await page.locator("#startCampaignPreview").click();
