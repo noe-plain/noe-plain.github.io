@@ -197,7 +197,7 @@ function carouselPanel() {
     return;
   }
   const number = (key, label, min = 0, max = 100000) =>
-    `<label>${label}<input data-prop="${key}" type="number" value="${Math.round((carouselIsVector(o) && ["x", "y", "w", "h"].includes(key) ? (["w", "h"].includes(key) ? carouselLocalBounds(o)[key] : carouselObjectBounds(o)[key]) : (o[key] ?? 0)) * 100) / 100}" min="${min}" max="${max}" step="any"></label>`;
+    `<label>${label}<input data-prop="${key}" ${["x", "y", "w", "h"].includes(key) ? MKWFields.arithmeticAttributes : 'type="number"'} value="${Math.round((carouselIsVector(o) && ["x", "y", "w", "h"].includes(key) ? (["w", "h"].includes(key) ? carouselLocalBounds(o)[key] : carouselObjectBounds(o)[key]) : (o[key] ?? 0)) * 100) / 100}" min="${min}" max="${max}" step="any"></label>`;
   const select = (key, label, values) =>
     `<label>${label}<select data-prop="${key}">${options(values, o[key])}</select></label>`;
   const section = (title, body, kind = "content", order = 10) =>
@@ -308,12 +308,15 @@ function carouselPanel() {
         carouselUI.propertyUndo = false;
       };
       input.oninput = () => {
-        let value =
-          ["number", "range"].includes(input.type) ||
-          ["flipX", "flipY"].includes(input.dataset.prop)
+        const geometryNumber = input.hasAttribute("data-arithmetic");
+        if (geometryNumber && MKWFields.calculating(input)) return;
+        let value = geometryNumber
+          ? MKWFields.number(input)
+          : ["number", "range"].includes(input.type) ||
+              ["flipX", "flipY"].includes(input.dataset.prop)
             ? Number(input.value)
             : input.value;
-        if (input.type === "number") {
+        if (geometryNumber || input.type === "number") {
           if (!MKWFields.validate(input, true) || !Number.isFinite(value))
             return;
           value = Math.max(+input.min, Math.min(+input.max, value));

@@ -561,11 +561,15 @@ function editBoardOptions(b) {
   $("#toolEmpty").hidden = true;
   const panel = $("#stepPanel");
   panel.hidden = false;
-  panel.innerHTML = `<section class="tool-section post-format-section" data-inspector-section="layout"><h3>Abmessungen</h3><div class="post-format-dimensions"><label>Breite (px)<input id="width" type="number" min="16" max="10000" step="1" value="${b.w}"></label><label>Höhe (px)<input id="height" type="number" min="16" max="10000" step="1" value="${b.h}"></label></div><label>Verhalten beim Ändern<select id="resizeMode"><option value="canvas">Fläche ändern</option><option value="layout">Layout proportional skalieren</option></select></label><button id="resize" class="primary">Anwenden</button><div class="post-format-presets" role="group" aria-label="Standardformate"><button data-size="1080,1080">1:1</button><button data-size="1080,1920">9:16</button><button data-size="1080,1350">4:5</button></div></section><section class="tool-section post-format-section" data-inspector-section="content"><h3>Zeichenfläche verwalten</h3><div class="tool-button-grid"><button id="duplicate">Duplizieren</button><button id="deleteBoard">Löschen</button></div><div class="tool-button-grid post-format-order" role="group" aria-label="Reihenfolge der Formate"><button id="boardUp" aria-label="Format nach links">${studioIcon("back")}Nach links</button><button id="boardDown" aria-label="Format nach rechts">${studioIcon("front")}Nach rechts</button></div></section>`;
+  panel.innerHTML = `<section class="tool-section post-format-section" data-inspector-section="layout"><h3>Abmessungen</h3><div class="post-format-dimensions"><label>Breite (px)<input id="width" ${MKWFields.arithmeticAttributes} min="16" max="10000" step="1" value="${b.w}"></label><label>Höhe (px)<input id="height" ${MKWFields.arithmeticAttributes} min="16" max="10000" step="1" value="${b.h}"></label></div><label>Verhalten beim Ändern<select id="resizeMode"><option value="canvas">Fläche ändern</option><option value="layout">Layout proportional skalieren</option></select></label><button id="resize" class="primary">Anwenden</button><div class="post-format-presets" role="group" aria-label="Standardformate"><button data-size="1080,1080">1:1</button><button data-size="1080,1920">9:16</button><button data-size="1080,1350">4:5</button></div></section><section class="tool-section post-format-section" data-inspector-section="content"><h3>Zeichenfläche verwalten</h3><div class="tool-button-grid"><button id="duplicate">Duplizieren</button><button id="deleteBoard">Löschen</button></div><div class="tool-button-grid post-format-order" role="group" aria-label="Reihenfolge der Formate"><button id="boardUp" aria-label="Format nach links">${studioIcon("back")}Nach links</button><button id="boardDown" aria-label="Format nach rechts">${studioIcon("front")}Nach rechts</button></div></section>`;
   MKWPostSafezone.bind(b, panel);
   postInspector.refreshNavigation();
   on("resize", "click", () =>
-    resize(+$("#width").value, +$("#height").value, $("#resizeMode").value),
+    resize(
+      MKWFields.number($("#width")),
+      MKWFields.number($("#height")),
+      $("#resizeMode").value,
+    ),
   );
   panel.querySelectorAll("[data-size]").forEach(
     (el) =>
