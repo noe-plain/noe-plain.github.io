@@ -97,7 +97,9 @@ const MKWUIControls = (function () {
   function scheduleTooltip(button, immediate) {
     if (button === target) {
       clearTimeout(hideTimer);
-      return;
+      // Tabbing to an icon already under the pointer must not inherit the
+      // hover delay. A visible hint can stay in place.
+      if (!immediate || (tooltip && !tooltip.hidden)) return;
     }
     hideTooltip();
     if (
@@ -184,11 +186,17 @@ const MKWUIControls = (function () {
     true,
   );
   document.addEventListener("pointerover", (event) => {
-    if (event.pointerType !== "touch")
-      scheduleTooltip(event.target.closest?.("button,a.icon-button"), false);
+    if (event.pointerType === "touch") return;
+    const button = event.target.closest?.("button,a.icon-button");
+    if (!button && target?.matches(":focus-visible")) return;
+    scheduleTooltip(button, false);
   });
   document.addEventListener("pointerout", (event) => {
-    if (target && !target.contains(event.relatedTarget)) {
+    if (
+      target &&
+      !target.matches(":focus-visible") &&
+      !target.contains(event.relatedTarget)
+    ) {
       clearTimeout(showTimer);
       hideTimer = setTimeout(hideTooltip, 1500);
     }

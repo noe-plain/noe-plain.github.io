@@ -136,6 +136,11 @@ async function selectTextScope(page, selector, values) {
     const picker = el.closest("details");
     if (picker) picker.open = true;
   });
+  const kind = selector === "[data-paragraph-selection]" ? "paragraph" : "line",
+    more = page.locator(
+      `[data-scope-expand="${kind}"][aria-expanded="false"]:visible`,
+    );
+  if (await more.count()) await more.click();
   const desired = new Set(
       (Array.isArray(values) ? values : [values]).map(String),
     ),

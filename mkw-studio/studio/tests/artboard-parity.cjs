@@ -32,6 +32,30 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
         effects: { noise: 12 },
       });
       carouselSlideSelect(0);
+      const image = makeCanvas(32, 32);
+      const context = image.getContext("2d");
+      context.fillStyle = "#f1cb42";
+      context.fillRect(0, 0, 16, 32);
+      context.fillStyle = "#156755";
+      context.fillRect(16, 0, 16, 32);
+      const data = image.toDataURL();
+      p.images.push({
+        id: "bento-photo",
+        name: "Ueber beide Slides",
+        width: 32,
+        height: 32,
+        data,
+        original: data,
+      });
+      carouselObject("image", {
+        id: "bento-spanning-layer",
+        imageId: "bento-photo",
+        x: 510,
+        y: 360,
+        w: 180,
+        h: 160,
+      });
+      carouselSlideSelect(0);
     });
     const bitmap = (index) =>
       page.evaluate(async (index) => {
@@ -42,6 +66,11 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
       }, index);
     const legacy = [await bitmap(0), await bitmap(1)],
       original = await page.evaluate(() => JSON.stringify(p.carousel.objects));
+    const rowName = (i) => page.locator(".pages-board-name").nth(i);
+    const rowAction = async (i, action) => {
+      await page.locator(".pages-board-menu").nth(i).click();
+      await page.locator(`[data-active-row-action=${action}]`).click();
+    };
     await page.locator("#spreadEnable").click();
     assert.equal(
       await page.evaluate(() => JSON.stringify(p.carousel.objects)),
@@ -52,7 +81,19 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
       legacy,
       "Activating Artboards preserves both legacy slide pixels and objects",
     );
-    await page.locator(".pages-artboard-heading").first().click();
+    await rowName(0).click();
+    assert.deepEqual([await bitmap(0), await bitmap(1)], legacy);
+    await rowAction(0, "rename");
+    await page.locator("#artboardNameInput").fill("Sujets für beide Seiten");
+    await page.locator("#artboardNameInput").press("Enter");
+    await page.locator("#artboardRenameDialog").waitFor({ state: "detached" });
+    await page.locator(".pages-thumb").nth(1).click();
+    assert.deepEqual(
+      [await bitmap(0), await bitmap(1)],
+      legacy,
+      "Opening, renaming and picking a slide do not change painted clips for a real image spanning two slides",
+    );
+    await rowAction(0, "format");
     assert(await page.locator(".carousel-row-format").isVisible());
     await page.locator("[data-row-slides]").click();
     await page.locator("[data-bogen=count]").fill("3");
@@ -70,7 +111,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
       ),
       [3, 1],
     );
-    await page.locator(".pages-artboard-heading").first().click();
+    await rowAction(0, "format");
     await page.locator("[data-row-format=w]").fill("800");
     await page.locator("[data-row-format=h]").fill("900");
     await page.locator("[data-row-apply]").click();
@@ -161,9 +202,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
     );
     const beforeCopyPixels = await bitmap(0);
     await page.evaluate(() => carouselSlideSelect(0));
-    await page.locator(".pages-artboard-heading").first().click();
-    await page.locator(".spread-row-actions summary").click();
-    await page.locator("[data-active-row-action=duplicate]").click();
+    await rowAction(0, "duplicate");
     assert.equal(
       await page.evaluate(
         () => p.carousel.objects.filter((o) => o.name === "Panorama").length,
@@ -190,7 +229,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
       beforeCopy,
     );
     await page.locator("#spreadAdd").click();
-    await page.locator(".pages-artboard-heading").last().click();
+    await rowAction(2, "format");
     await page.locator("[data-row-slides]").click();
     await page.locator("[data-bogen=count]").fill("20");
     await page.locator("[data-bogen-apply]").click();
@@ -201,7 +240,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
       [3, 1, 20],
     );
     assert.equal(await page.evaluate(() => p.carousel.n), 24);
-    await page.locator(".pages-artboard-heading").last().click();
+    await rowAction(2, "format");
     await page.locator("[data-row-format=w]").fill("601");
     await page.locator("[data-row-apply]").click();
     await page.evaluate(async () => {
@@ -214,7 +253,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
         future: future.length,
         revision,
       }));
-    await page.locator(".pages-artboard-heading").last().click();
+    await rowAction(2, "format");
     const beforeReject = await state();
     assert(beforeReject.future > 0);
     await page.locator("[data-row-slides]").click();
@@ -246,7 +285,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
     });
     assert(roundtrip.same);
     assert.deepEqual(roundtrip.rows, [3, 1, 20]);
-    await page.locator(".pages-artboard-heading").first().click();
+    await rowName(0).click();
     await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
     assert.deepEqual(
       await page.evaluate(async () =>

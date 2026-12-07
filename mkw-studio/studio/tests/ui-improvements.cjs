@@ -118,7 +118,7 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     assert.equal(
       await page
         .locator("#carouselProperties h4")
-        .filter({ hasText: "Reihen & Slides" })
+        .filter({ hasText: "Seiten organisieren" })
         .count(),
       1,
     );

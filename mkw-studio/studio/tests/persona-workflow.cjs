@@ -63,16 +63,22 @@ const { launch, artifact, waitForProjectReady } = require('./browser.cjs');
     const drag = async (copy = false) => {
       const source = page.locator('.pages-thumb').first(), target = page.locator('.pages-thumb').nth(2);
       await source.scrollIntoViewIfNeeded();
+      await target.scrollIntoViewIfNeeded();
       const a = await source.boundingBox(), b = await target.boundingBox();
+      // Start below the real 44px action button so this remains a native
+      // drag of a thumbnail, not a press on its sibling action.
+      const startY = a.y + Math.min(a.height - 12, 66);
+      const dropY = b.y + Math.min(b.height - 12, 66);
       if (copy) await page.keyboard.down('Alt');
-      await page.mouse.move(a.x + a.width / 2, a.y + 30);
+      await page.mouse.move(a.x + a.width / 2, startY);
       await page.mouse.down();
-      await page.mouse.move(a.x + a.width / 2 + 12, a.y + 35, { steps: 4 });
-      await page.mouse.move(b.x + b.width - 5, b.y + 35, { steps: 12 });
-      await page.mouse.move(b.x + b.width - 4, b.y + 36);
+      await page.mouse.move(a.x + a.width / 2 + 12, startY + 1, { steps: 4 });
+      await page.mouse.move(b.x + b.width - 5, dropY, { steps: 12 });
+      await page.mouse.move(b.x + b.width - 4, dropY + 1);
+      await page.waitForFunction(() => !!document.querySelector('.pages-thumb.drop-after'));
     };
     await drag();
-    assert.match(await page.locator('.pages-drag-feedback').textContent(), /Nach Seite 3 einfügen/);
+    assert.match(await page.locator('.pages-drag-feedback').textContent(), /Nach Slide 3 in «Reihe 1» einfügen/);
     const feedbackBox = await page.locator('.pages-drag-feedback').boundingBox(), panelBox = await page.locator('#carouselProperties').boundingBox();
     assert(feedbackBox.y >= panelBox.y && feedbackBox.y + feedbackBox.height <= panelBox.y + panelBox.height, 'Drop result stays inside the visible inspector');
     await page.screenshot({ path: artifact('persona-page-drop.png') });
@@ -82,7 +88,7 @@ const { launch, artifact, waitForProjectReady } = require('./browser.cjs');
     assert.deepEqual(await page.evaluate(() => p.carousel.artboards.map(a => a.id)), [original.ids[1], original.ids[2], original.ids[0]]);
     await page.evaluate(() => undo());
     await drag(true);
-    assert.match(await page.locator('.pages-drag-feedback').textContent(), /Kopie: Nach Seite 3/);
+    assert.match(await page.locator('.pages-drag-feedback').textContent(), /Kopie: Nach Slide 3 in «Reihe 1» einfügen/);
     await page.mouse.up(); await page.keyboard.up('Alt');
     assert.equal(await page.evaluate(() => p.carousel.n), 4);
     await page.evaluate(() => undo());

@@ -2,8 +2,7 @@
 const MKWSpreadUI = (() => {
   const model = MKWSpreadLayoutModel,
     policy = MKWCarouselPolicy;
-  let rowActionsOpen = false,
-    selected = new Set(),
+  let selected = new Set(),
     selectedArtboard = null,
     focusedPage = null,
     anchor = null,
@@ -16,7 +15,6 @@ const MKWSpreadUI = (() => {
   function reset() {
     if (project !== p.projectId) {
       selected.clear();
-      rowActionsOpen = false;
       selectedArtboard = null;
       focusedPage = null;
       anchor = null;
@@ -117,8 +115,19 @@ const MKWSpreadUI = (() => {
         );
       carouselSelection = null;
       carouselUI.ids.clear();
-      carouselUI.slide = next.artboards.findIndex((a) => selected.has(a.id));
+      const focusId =
+        typeof focus === "string" && next.artboards.some((a) => a.id === focus)
+          ? focus
+          : next.artboards.find((a) => selected.has(a.id))?.id;
+      carouselUI.slide = next.artboards.findIndex((a) => a.id === focusId);
       if (carouselUI.slide < 0) carouselUI.slide = null;
+      if (focus && focusId) {
+        focusedPage = focusId;
+        const group = next.pageStructure?.groups.findIndex((ids) =>
+          ids.includes(focusId),
+        );
+        MKWPagesPanel.reveal(next.pageStructure?.artboardInfo[group]?.id);
+      }
       pendingMove = null;
       changed();
       if (added.length && carouselUI.slide !== null)
@@ -128,7 +137,13 @@ const MKWSpreadUI = (() => {
         requestAnimationFrame(() => {
           const list = document.querySelector("#spreadPages");
           list?.focus({ preventScroll: true });
-          list?.scrollIntoView({ block: "nearest", inline: "nearest" });
+          const target =
+            list &&
+            document.getElementById(list.getAttribute("aria-activedescendant"));
+          (target || list)?.scrollIntoView({
+            block: "nearest",
+            inline: "nearest",
+          });
         });
       return true;
     } catch (error) {
@@ -139,7 +154,7 @@ const MKWSpreadUI = (() => {
       return false;
     }
   }
-  function choose(id, event = {}) {
+  function choose(id, event = {}, open = true) {
     const ids = p.carousel.artboards.map((a) => a.id);
     if (event.shiftKey && anchor && ids.includes(anchor)) {
       const a = ids.indexOf(anchor),
@@ -158,9 +173,11 @@ const MKWSpreadUI = (() => {
     }
     selectedArtboard = null;
     focusedPage = id;
-    carouselUI.ids.clear();
-    carouselSelection = null;
-    carouselUI.slide = ids.indexOf(id);
+    if (open) {
+      carouselUI.ids.clear();
+      carouselSelection = null;
+      carouselUI.slide = ids.indexOf(id);
+    }
   }
   function panel(host) {
     disposeList();
@@ -172,7 +189,7 @@ const MKWSpreadUI = (() => {
       initialMode = s?.mode || (policy.isFree(c) ? "single" : "spreads"),
       section = document.createElement("section");
     section.className = "carousel-property-section spread-panel";
-    section.innerHTML = `<h4 id="spreadTitle">Reihen &amp; Slides</h4><div class="spread-modes" role="radiogroup" aria-label="Seitenanordnung"><label><input type="radio" name="spreadMode" value="single" ${initialMode === "single" ? "checked" : ""}>Einzelseiten</label><label title="Ermöglicht bis zu 20 verbundene Seiten. Die vorhandene Gestaltung bleibt unverändert; Seiten mit Zusammenfügen verbinden."><input type="radio" name="spreadMode" value="spreads" ${initialMode === "spreads" ? "checked" : ""}>Artboards (1–20 Slides)</label></div>${!s ? '<p class="spread-note">Seiten verwalten, ohne die vorhandene Gestaltung zu verändern.</p><button id="spreadEnable">Seitenverwaltung aktivieren</button>' : `<label class="spread-shuffle"><input id="spreadShuffle" type="checkbox" ${s.shuffle ? "checked" : ""}>Automatisches Nachrücken</label><p class="spread-note">Jede Reihe enthält 1–20 zusammenhängende Slides. Wähle eine Reihe oder eine einzelne Slide.</p><div id="spreadPages" class="spread-pages" role="listbox" aria-labelledby="spreadTitle" aria-multiselectable="true" tabindex="0" aria-describedby="spreadKeys"></div><p id="spreadEmpty" ${c.n ? "hidden" : ""}>Noch keine Seiten. Füge deine erste Seite hinzu.</p><p id="spreadKeys" class="spread-note">Mit Pfeiltasten navigieren, mit Eingabe auswählen. Mehrfachauswahl: Umschalt oder ⌘/Strg. Zum Verschieben Leertaste, Pfeile und Eingabe drücken. Slide-Aktionen: Umschalt + F10, Menütaste oder Rechtsklick.</p><p id="spreadCount"></p><button id="spreadAdd" class="primary">${studioIcon("plus")}<span>Neue Reihe</span></button><div class="spread-actions"><button data-spread-action="join">Zusammenfügen</button><button data-spread-action="split">Trennen</button><button data-spread-action="edit-spread">Reihe bearbeiten …</button><button data-spread-action="more">Weitere Aktionen</button></div><div class="spread-fields"><label>Artboards der Auswahl formatieren<select id="spreadFormat"><option value="">Format wählen …</option><option value="1080x1920">9:16 · 1080 × 1920</option><option value="1080x1080">1:1 · 1080 × 1080</option><option value="1080x1350">4:5 · 1080 × 1350</option><option value="custom">Eigene Grösse …</option></select></label></div><details class="spread-advanced"><summary>Weitere Optionen</summary><label>Bindung<select id="spreadBinding"><option value="left" ${s.binding === "left" ? "selected" : ""}>Links (Leserichtung →)</option><option value="right" ${s.binding === "right" ? "selected" : ""}>Rechts (Leserichtung ←)</option></select></label><label>Erste Seitennummer<input id="spreadNumber" type="number" min="1" max="999999" step="1" value="${s.startNumber}"></label><label>Abstand zwischen Bögen (px)<input id="spreadGap" type="number" min="32" max="1000" step="1" value="${s.gap}"></label><label>Anschnitt-Hilfe (px)<input id="spreadBleed" type="number" min="0" max="100" step="1" value="${s.bleed}"></label><p class="spread-note">Anschnitt ist eine Anzeigehilfe. Der Export bleibt im Seiten-Endformat; keine Schnittmarken oder CMYK-Ausgabe.</p></details>`}<p id="spreadError" role="status"></p>`;
+    section.innerHTML = `<div class="spread-heading"><h4 id="spreadTitle">Seiten organisieren</h4></div><div class="spread-modes" role="radiogroup" aria-label="Seitenanordnung"><label><input type="radio" name="spreadMode" value="single" ${initialMode === "single" ? "checked" : ""}>Einzelseiten</label><label title="Ermöglicht bis zu 20 verbundene Seiten. Die vorhandene Gestaltung bleibt unverändert; Seiten mit Zusammenfügen verbinden."><input type="radio" name="spreadMode" value="spreads" ${initialMode === "spreads" ? "checked" : ""}>Artboards (1–20 Slides)</label></div>${!s ? '<div class="pages-legacy-preview"></div><button id="spreadEnable">Vorhandene Reihe organisieren</button>' : `<label class="spread-shuffle"><input id="spreadShuffle" type="checkbox" ${s.shuffle ? "checked" : ""}>Automatisches Nachrücken</label><div id="spreadPages" class="spread-pages" role="listbox" aria-labelledby="spreadTitle" aria-multiselectable="true" tabindex="0" aria-describedby="spreadKeys"></div><p id="spreadKeys" class="visually-hidden">Mit Pfeiltasten navigieren, mit Eingabe auswählen. Mehrfachauswahl: Umschalt oder ⌘/Strg. Zum Verschieben Leertaste, Pfeile und Eingabe drücken. Aktionen: Umschalt + F10 oder Menütaste.</p><p id="spreadEmpty" ${c.n ? "hidden" : ""}>Noch keine Reihen.</p><div class="spread-selection" hidden><span id="spreadCount"></span><button type="button" id="spreadSelectionActions" aria-haspopup="menu">Auswahl bearbeiten</button></div><button type="button" id="spreadAdd">${studioIcon("plus")}<span>${c.n ? "Neue Reihe" : "Erste Reihe erstellen"}</span></button><div class="spread-actions"><button data-spread-action="join">Zusammenfügen</button><button data-spread-action="split">Trennen</button><button data-spread-action="more">Weitere Aktionen</button></div><div class="spread-fields"><label>Artboards der Auswahl formatieren<select id="spreadFormat"><option value="">Format wählen …</option><option value="1080x1920">9:16 · 1080 × 1920</option><option value="1080x1080">1:1 · 1080 × 1080</option><option value="1080x1350">4:5 · 1080 × 1350</option><option value="custom">Eigene Grösse …</option></select></label></div><details class="spread-advanced"><summary>Dokumenteinstellungen</summary><label>Bindung<select id="spreadBinding"><option value="left" ${s.binding === "left" ? "selected" : ""}>Links (Leserichtung →)</option><option value="right" ${s.binding === "right" ? "selected" : ""}>Rechts (Leserichtung ←)</option></select></label><label>Erste Seitennummer<input id="spreadNumber" type="number" min="1" max="999999" step="1" value="${s.startNumber}"></label><label>Abstand zwischen Bögen (px)<input id="spreadGap" type="number" min="32" max="1000" step="1" value="${s.gap}"></label><label>Anschnitt-Hilfe (px)<input id="spreadBleed" type="number" min="0" max="100" step="1" value="${s.bleed}"></label><p class="spread-note">Anschnitt ist eine Anzeigehilfe. Der Export bleibt im Seiten-Endformat; keine Schnittmarken oder CMYK-Ausgabe.</p></details>`}<p id="spreadError" role="status"></p>`;
     if (s && model.mixedGroups(c).length) {
       const warning = document.createElement("p");
       warning.className = "spread-note";
@@ -197,68 +214,19 @@ const MKWSpreadUI = (() => {
     ])
       advanced.append(node);
     section.append(advanced);
+    const heading = section.querySelector(".spread-heading");
     if (!s) {
       const add = document.createElement("button");
+      add.type = "button";
       add.id = "spreadNewRow";
-      add.className = "primary";
-      add.textContent = "Neue Reihe";
+      add.innerHTML = studioIcon("plus") + "<span>Neue Reihe</span>";
       add.onclick = () => MKWSpreadUI.addSpread();
-      section.querySelector("#spreadEnable").before(add);
-      section.querySelector("#spreadEnable").textContent =
-        "Vorhandene Reihe verwalten";
+      heading.append(add);
+      if (!c.n) add.querySelector("span").textContent = "Erste Reihe erstellen";
     } else {
-      const list = section.querySelector("#spreadPages"),
-        newRow = section.querySelector("#spreadAdd");
-      section.querySelector("#spreadTitle").after(newRow);
-      section.querySelector('[data-spread-action="edit-spread"]').remove();
-      if (c.n) {
-        const row = carouselRow(),
-          rowIndex = s.artboardInfo.findIndex((a) => a.id === row.info.id),
-          banner = document.createElement("section"),
-          count = row.ids.length;
-        banner.className = "spread-active-row";
-        banner.setAttribute("aria-labelledby", "spreadActiveRowName");
-        banner.innerHTML = `<p>Aktive Reihe</p><h5 id="spreadActiveRowName">Reihe ${rowIndex + 1} · ${esc(row.info.name)}</h5><p>${count} von 20 Slides</p>${s.groups.length > 1 ? `<label>Reihe wechseln<select id="spreadActiveRowChoice">${s.artboardInfo.map((entry, index) => `<option value="${esc(entry.id)}" ${index === rowIndex ? "selected" : ""}>Reihe ${index + 1} · ${esc(entry.name)}</option>`).join("")}</select></label>` : ""}<button type="button" id="spreadAppend" ${count >= 20 || c.n >= model.maxPages ? "disabled" : ""}>${studioIcon("plus")}<span>Slide hinzufügen</span></button><details class="spread-row-actions"><summary>Weitere Aktionen für diese Reihe</summary><div><button type="button" data-active-row-action="rename">Reihe umbenennen</button><button type="button" data-active-row-action="duplicate" ${count + c.n > model.maxPages ? "disabled" : ""}>Reihe duplizieren</button><button type="button" data-active-row-action="earlier" ${!rowIndex ? "disabled" : ""}>Reihe nach oben</button><button type="button" data-active-row-action="later" ${rowIndex + 1 === s.groups.length ? "disabled" : ""}>Reihe nach unten</button><button type="button" class="pages-delete-action" data-active-row-action="delete">Reihe löschen …</button></div></details>`;
-        newRow.after(banner);
-        const picker = banner.querySelector("#spreadActiveRowChoice");
-        if (picker)
-          picker.onchange = () => {
-            MKWSpreadUI.activateBoard(picker.value);
-            $("#spreadActiveRowChoice")?.focus({ preventScroll: true });
-          };
-        banner.querySelector("#spreadAppend").onclick = () => addPage(row.info);
-        const details = banner.querySelector("details");
-        details.open = rowActionsOpen;
-        details.ontoggle = () => {
-          if (details.isConnected) rowActionsOpen = details.open;
-        };
-        for (const button of details.querySelectorAll("button"))
-          button.onclick = () => {
-            const key = button.dataset.activeRowAction;
-            if (key === "rename") renameBoard(row.info);
-            if (key === "duplicate")
-              commit(
-                { type: "duplicate-artboard", id: row.info.id },
-                "Reihe dupliziert.",
-              );
-            if (key === "earlier" || key === "later")
-              commit(
-                {
-                  type: "move-artboard",
-                  id: row.info.id,
-                  delta: key === "earlier" ? -1 : 1,
-                },
-                "Reihe verschoben.",
-              );
-            if (key === "delete") remove(row.ids, row.info.name);
-          };
-        carouselArtboardFormatPanel(
-          section,
-          c.artboards.indexOf(row.frames[0]),
-        );
-        banner.after(section.lastElementChild);
-        list.setAttribute("aria-describedby", "spreadKeys");
-      }
+      const add = section.querySelector("#spreadAdd");
+      heading.append(add);
+      if (!c.n) section.querySelector("#spreadPages").hidden = true;
     }
     host.append(section);
     for (const radio of section.querySelectorAll("[name=spreadMode]")) {
@@ -272,6 +240,7 @@ const MKWSpreadUI = (() => {
       };
     }
     if (!s) {
+      disposeList = previewUnstructured(section, p, c);
       section.querySelector("#spreadEnable").onclick = () =>
         commit({ type: "enable" }, "Seitenverwaltung aktiviert.");
       return;
@@ -299,6 +268,10 @@ const MKWSpreadUI = (() => {
       );
     for (const b of section.querySelectorAll("[data-spread-action]"))
       b.onclick = () => action(b.dataset.spreadAction);
+    const selectionMenu = section.querySelector("#spreadSelectionActions");
+    selectionMenu.onclick = () =>
+      menu(null, [...selected][0], selectionMenu, true);
+    MKWUIMenu.trigger(selectionMenu);
     section.querySelector("#spreadFormat").onchange = (e) =>
       format(e.target.value);
     list(section);
@@ -307,7 +280,7 @@ const MKWSpreadUI = (() => {
     const c = p.carousel,
       size = selected.size;
     host.querySelector("#spreadCount").textContent =
-      `${size} ausgewählt · ${c.n} von ${model.maxPages} Seiten`;
+      `${size} Slides ausgewählt`;
     for (const b of host.querySelectorAll("[data-spread-action]"))
       b.disabled =
         b.dataset.spreadAction === "add-pair"
@@ -317,6 +290,8 @@ const MKWSpreadUI = (() => {
             : b.dataset.spreadAction === "rename"
               ? size !== 1
               : !size;
+    host.querySelector(".spread-selection").hidden =
+      size < 2 || !!selectedArtboard;
     host.querySelector("#spreadAdd").disabled = c.n >= model.maxPages;
     host.querySelector("#spreadFormat").disabled = !size;
   }
@@ -400,13 +375,68 @@ const MKWSpreadUI = (() => {
       renamePage: rename,
       pageMenu: menu,
       renameBoard,
+      rowMenu,
+      boardSelected: () => !!selectedArtboard,
+      currentPage: () => c.artboards[carouselUI.slide]?.id,
+      maxPages: model.maxPages,
       addPage,
     });
   }
+  function previewUnstructured(section, project, c) {
+    const strip = section.querySelector(".pages-legacy-preview");
+    if (!c.n) return () => {};
+    strip.setAttribute("role", "group");
+    strip.setAttribute("aria-label", "Vorschau der vorhandenen Slides");
+    const scroll = strip.closest("#carouselProperties");
+    let disposed = false;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const { isIntersecting, target } of entries) {
+          if (disposed || !isIntersecting || !target.isConnected) continue;
+          observer.unobserve(target);
+          previewPage(
+            project,
+            c,
+            Number(target.dataset.legacyPreview),
+            target.firstElementChild,
+            () =>
+              !disposed &&
+              target.isConnected &&
+              p === project &&
+              p.carousel === c,
+          );
+        }
+      },
+      { root: scroll, rootMargin: "180px 0px" },
+    );
+    strip.innerHTML = policy
+      .frames(c)
+      .map((a, index) => {
+        const slide = policy.slideInfo(c, index),
+          ratio = Math.min(56 / a.w, 64 / a.h);
+        return `<button type="button" class="pages-legacy-thumb" data-slide-preview="${index}" aria-label="${esc(slide.label)}${slide.title === slide.label ? "" : ": " + esc(slide.title)}" ${index === carouselUI.slide ? 'aria-current="page"' : ""}><span class="pages-paper" aria-hidden="true" data-legacy-preview="${index}" style="width:${Math.round(a.w * ratio)}px;height:${Math.round(a.h * ratio)}px;background:${a.bg}"><canvas width="1" height="1"></canvas></span><span>${index + 1}</span></button>`;
+      })
+      .join("");
+    for (const btn of strip.children) {
+      observer.observe(btn.firstElementChild);
+      btn.onclick = () => {
+        carouselSlideSelect(Number(btn.dataset.slidePreview));
+        document
+          .querySelector(`[data-slide-preview="${btn.dataset.slidePreview}"]`)
+          ?.focus({ preventScroll: true });
+      };
+    }
+    return () => {
+      disposed = true;
+      observer.disconnect();
+    };
+  }
   async function previewPage(project, c, id, canvas, current) {
     if (!current()) return;
-    const index = c.artboards.findIndex((a) => a.id === id),
-      a = c.artboards[index];
+    const index =
+      typeof id === "number" ? id : c.artboards.findIndex((a) => a.id === id);
+    if (index < 0 || index >= c.n) return;
+    const a = policy.frame(c, index);
     if (!a) return;
     const token = MKWPagePreviewCache.tokens(project),
       relevant = c.objects.filter(
@@ -414,7 +444,7 @@ const MKWSpreadUI = (() => {
           carouselObjectVisible(o, c) &&
           (!MKWCarouselPolicy.contentFrame(c, o) ||
             policy.intersects(MKWCarouselPolicy.contentFrame(c, o), a)) &&
-          (!o.pageFragment || o.pageId === id) &&
+          (!o.pageFragment || o.pageId === a.id) &&
           MKWCarouselPolicy.intersects(carouselPaintBounds(o), a),
       );
     const assets = [
@@ -464,7 +494,7 @@ const MKWSpreadUI = (() => {
       fonts: project.fonts.map((a) => ({ ...a })),
       carousel: {
         ...c,
-        artboards: c.artboards.map((a) => ({ ...a })),
+        artboards: c.artboards?.map((a) => ({ ...a })),
         folders: clone(c.folders || []),
         objects: relevant.map(clone),
       },
@@ -523,6 +553,112 @@ const MKWSpreadUI = (() => {
       finishLoading();
       loading?.remove();
     }
+  }
+  function rowMenu(group, trigger, returnFocus = trigger) {
+    document.querySelector("#spreadRowMenu")?.remove();
+    const { info, ids } = group,
+      c = p.carousel,
+      rows = c.pageStructure.artboardInfo,
+      index = rows.findIndex((row) => row.id === info.id);
+    if (index < 0) return;
+    const popup = document.createElement("div");
+    popup.id = "spreadRowMenu";
+    popup.className = "carousel-effect-menu pages-action-menu";
+    popup.setAttribute("role", "menu");
+    popup.setAttribute("popover", "auto");
+    popup.setAttribute("aria-label", `Reihenaktionen: ${info.name}`);
+    const settings = [
+      ["rename", "Reihe umbenennen", false, () => renameBoard(info)],
+      ["format", "Format & Schutzzone …", false, () => rowFormat(group)],
+      [
+        "edit",
+        "Reihe bearbeiten (1–20 Slides) …",
+        false,
+        () => editSpread(ids[0]),
+      ],
+      [
+        "duplicate",
+        "Reihe duplizieren",
+        ids.length + c.n > model.maxPages,
+        () =>
+          commit(
+            { type: "duplicate-artboard", id: info.id },
+            "Reihe dupliziert.",
+          ),
+      ],
+      [
+        "earlier",
+        "Reihe nach oben",
+        index === 0,
+        () =>
+          commit(
+            { type: "move-artboard", id: info.id, delta: -1 },
+            "Reihe verschoben.",
+          ),
+      ],
+      [
+        "later",
+        "Reihe nach unten",
+        index === rows.length - 1,
+        () =>
+          commit(
+            { type: "move-artboard", id: info.id, delta: 1 },
+            "Reihe verschoben.",
+          ),
+      ],
+      ["delete", "Reihe löschen …", false, () => remove(ids, info.name)],
+    ];
+    for (const [key, label, disabled, run] of settings) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.activeRowAction = key;
+      button.setAttribute("role", "menuitem");
+      button.textContent = label;
+      button.disabled = disabled;
+      if (key === "delete") button.classList.add("pages-delete-action");
+      button.onclick = () => {
+        popup.hidePopover();
+        if (p.carousel === c) run();
+      };
+      popup.append(button);
+    }
+    document.body.append(popup);
+    MKWUIMenu.open(popup, trigger, returnFocus);
+  }
+  function rowFormat({ info, ids }) {
+    const dialog = document.createElement("dialog");
+    dialog.id = "spreadRowFormatDialog";
+    dialog.setAttribute("aria-label", `Format und Schutzzone: ${info.name}`);
+    const index = p.carousel.artboards.findIndex((a) => a.id === ids[0]);
+    carouselArtboardFormatPanel(dialog, index, {
+      scoped: true,
+      applied: () => dialog.close(),
+    });
+    const close = document.createElement("button");
+    close.type = "button";
+    close.textContent = "Schliessen";
+    close.onclick = () => dialog.close();
+    const layout = dialog.querySelector("[data-row-slides]");
+    layout.onclick = () => {
+      dialog.close();
+      editSpread(ids[0]);
+    };
+    layout.after(close);
+    dialog.addEventListener(
+      "close",
+      () => {
+        dialog.remove();
+        const heading = document.querySelector(
+          `[data-artboard="${CSS.escape(info.id)}"]`,
+        );
+        heading
+          ?.querySelector(".pages-board-menu")
+          ?.focus({ preventScroll: true });
+      },
+      { once: true },
+    );
+    document.body.append(dialog);
+    dialog.showModal();
   }
   function renameBoard(info) {
     const identity = p,
@@ -738,16 +874,21 @@ const MKWSpreadUI = (() => {
         ["right", "Nach rechts", !single || index === group.length - 1],
         ["rename", "Umbenennen", !single],
         ["remove", "Slide entfernen …", !single || group.length <= 1],
+        ["move-to", "Verschieben nach …", false],
+        ["delete", "Löschen …", false],
         ["advanced", "Erweiterte Seitenaktionen …", false],
       ]) {
         const button = document.createElement("button");
         button.setAttribute("role", "menuitem");
         button.textContent = label;
         button.disabled = disabled;
+        if (key === "delete") button.classList.add("pages-delete-action");
         button.onclick = () => {
           popup.hidePopover();
           if (key === "advanced") menu(event, id, anchor, true, returnFocus);
-          else if (key === "rename") rename();
+          else if (key === "rename") rename(id);
+          else if (key === "move-to") moveToArtboard(id);
+          else if (key === "delete") remove();
           else
             MKWSpreadUI.slideAction(
               ["before", "after"].includes(key)
@@ -795,55 +936,128 @@ const MKWSpreadUI = (() => {
     document.body.append(popup);
     MKWUIMenu.open(
       popup,
-      document.querySelector(`[data-page="${CSS.escape(id || "")}"]`) || anchor,
+      anchor || document.querySelector(`[data-page="${CSS.escape(id || "")}"]`),
       returnFocus,
     );
   }
-  function moveToArtboard() {
+  function moveToArtboard(pageId) {
     const identity = p,
-      ids = [...selected],
+      c = p.carousel,
+      ids = c.artboards.filter((a) => selected.has(a.id)).map((a) => a.id),
       dialog = document.createElement("dialog");
+    if (!ids.length) return;
     dialog.id = "movePagesDialog";
     dialog.setAttribute("aria-labelledby", "movePagesTitle");
-    const structure = p.carousel.pageStructure;
+    const structure = c.pageStructure;
     const targets = structure.artboardInfo
-      .map((a, i) => ({
-        ...a,
-        count: structure.groups[i].length,
-        added: ids.filter((id) => !structure.groups[i].includes(id)).length,
+      .map((row, i) => ({
+        ...row,
+        pages: structure.groups[i].filter((id) => !selected.has(id)),
+        original: structure.groups[i],
       }))
-      .filter((a) => a.added > 0 && a.count + a.added <= 20);
-    dialog.innerHTML = `<h2 id="movePagesTitle">${ids.length === 1 ? "Seite verschieben" : `${ids.length} Seiten verschieben`}</h2><p>Wähle das Ziel. Die Seiten werden dort am Ende angefügt. Bilder bleiben ganz und folgen ihrer ersten Seite.</p><label>Ziel-Artboard<select id="movePagesTarget">${targets.map((a) => `<option value="${esc(a.id)}">${esc(a.name)} · ${a.count} → ${a.count + a.added} Seiten</option>`).join("")}</select></label><p id="movePagesError" role="status">${targets.length ? "" : "Kein anderes Artboard mit genügend Platz vorhanden. Erstelle zuerst ein neues Artboard (maximal 20 Seiten pro Artboard)."}</p><div class="studio-feedback-actions"><button data-move-cancel autofocus>Abbrechen</button><button data-move-apply class="primary" ${targets.length ? "" : "disabled"}>Verschieben</button></div>`;
+      .filter((row) => row.pages.length + ids.length <= 20);
+    dialog.innerHTML = `<h2 id="movePagesTitle">${ids.length === 1 ? "Slide verschieben" : `${ids.length} Slides verschieben`}</h2><p>Wähle Reihe und Position. Bilder bleiben ganz und folgen ihrer ersten Slide.</p><label>Zielreihe<select id="movePagesTarget">${targets.map((row) => `<option value="${esc(row.id)}">${esc(row.name)}</option>`).join("")}</select></label><label>Einfügeposition<select id="movePagesPosition"></select></label><p id="movePagesError" role="status"></p><div class="studio-feedback-actions"><button type="button" data-move-cancel>Abbrechen</button><button type="button" data-move-apply class="primary">Verschieben</button></div>`;
+    const target = dialog.querySelector("#movePagesTarget"),
+      position = dialog.querySelector("#movePagesPosition"),
+      apply = dialog.querySelector("[data-move-apply]"),
+      error = dialog.querySelector("#movePagesError");
+    const row = () => targets.find((entry) => entry.id === target.value);
+    function positions() {
+      const selectedRow = row();
+      position.replaceChildren();
+      if (!selectedRow) {
+        target.disabled = position.disabled = apply.disabled = true;
+        error.textContent =
+          "Keine Reihe hat genügend Platz. Erstelle zuerst eine neue Reihe oder wähle weniger Slides aus.";
+        return;
+      }
+      const { pages, original } = selectedRow;
+      for (const id of pages) {
+        const index = c.artboards.findIndex((frame) => frame.id === id),
+          slide = policy.slideInfo(c, index),
+          name =
+            slide.title === `Slide ${slide.local + 1}`
+              ? ""
+              : ` · ${slide.title}`;
+        position.add(
+          new Option(`Vor Slide ${structure.startNumber + index}${name}`, id),
+        );
+      }
+      position.add(
+        new Option(
+          pages.length ? "Am Ende der Reihe" : "Am Anfang der Reihe",
+          "",
+        ),
+      );
+      position.value = "";
+      for (const option of position.options) {
+        const offset = option.value
+            ? pages.indexOf(option.value)
+            : pages.length,
+          result = [...pages.slice(0, offset), ...ids, ...pages.slice(offset)];
+        option.disabled =
+          result.length === original.length &&
+          result.every((id, i) => id === original[i]);
+      }
+      if (position.selectedOptions[0]?.disabled)
+        position.selectedIndex = [...position.options].findIndex(
+          (item) => !item.disabled,
+        );
+      position.disabled = apply.disabled = position.selectedIndex < 0;
+      error.textContent = apply.disabled
+        ? "Für diese Auswahl gibt es in dieser Reihe keine andere Position."
+        : "";
+    }
+    const firstOther = targets.find(
+      (entry) => !entry.original.some((id) => ids.includes(id)),
+    );
+    if (firstOther) target.value = firstOther.id;
+    positions();
+    target.onchange = positions;
     dialog.querySelector("[data-move-cancel]").onclick = () => dialog.close();
-    dialog.querySelector("[data-move-apply]").onclick = () => {
-      if (p !== identity) return;
-      const id = dialog.querySelector("select").value;
-      if (
-        commit(
-          { type: "move-to-artboard", id, ids },
-          "Seiten in das Ziel-Artboard verschoben.",
-        )
-      )
-        dialog.close();
+    let moved = false;
+    apply.onclick = () => {
+      if (p !== identity || p.carousel !== c || !row() || position.disabled)
+        return;
+      moved = commit(
+        {
+          type: "move-to-artboard",
+          id: target.value,
+          ids,
+          beforeId: position.value || undefined,
+        },
+        `${ids.length === 1 ? "Slide" : "Slides"} nach «${row().name}» verschoben.`,
+        pageId || ids[0],
+      );
+      if (moved) dialog.close();
       else
-        dialog.querySelector("#movePagesError").textContent =
-          "Die Seiten konnten nicht verschoben werden. Prüfe das Ziel und versuche es erneut. Dein Layout bleibt erhalten.";
+        error.textContent =
+          "Die Slides konnten nicht verschoben werden. Prüfe das Ziel und versuche es erneut. Dein Layout bleibt erhalten.";
     };
+    const trigger = document.activeElement;
     dialog.addEventListener(
       "close",
       () => {
         dialog.remove();
-        document.querySelector("#spreadPages")?.focus({ preventScroll: true });
+        if (moved) return;
+        const fallback = document.querySelector("#spreadPages");
+        (trigger?.getClientRects().length ? trigger : fallback)?.focus({
+          preventScroll: true,
+        });
       },
       { once: true },
     );
     document.body.append(dialog);
     dialog.showModal();
+    (target.disabled
+      ? dialog.querySelector("[data-move-cancel]")
+      : target
+    ).focus();
   }
-  function editSpread() {
+  function editSpread(pageId = [...selected][0]) {
     const c = p.carousel,
       identity = p,
-      first = c.artboards.find((a) => selected.has(a.id));
+      first = c.artboards.find((a) => a.id === pageId);
     if (!first) return;
     const group = c.pageStructure.groups.find((g) => g.includes(first.id)),
       pages = group.map((id) => c.artboards.find((a) => a.id === id)),
@@ -1088,7 +1302,7 @@ const MKWSpreadUI = (() => {
         button.onclick = (e) => {
           e.stopPropagation();
           if (+button.dataset.suppressClickUntil > performance.now()) return;
-          selected = new Set([a.id]);
+          choose(a.id);
           carouselSlideSelect(a.index);
         };
         button.onpointerdown = (e) => dragPage(e, a);
@@ -1350,29 +1564,6 @@ const MKWSpreadUI = (() => {
       if (p !== identity || p.carousel !== c) return false;
       return commit(action, "Slideaktion für diese Reihe übernommen.");
     },
-    slidePanel: (host, pageId) => {
-      const c = p.carousel,
-        group = c.pageStructure.groups.find((g) => g.includes(pageId)),
-        index = group.indexOf(pageId),
-        section = document.createElement("section");
-      section.className = "carousel-property-section";
-      section.innerHTML = `<h4>Slide ${index + 1} von ${group.length}</h4><details class="spread-slide-actions"><summary>Aktionen für diese Slide</summary><div class="carousel-fields"><button data-row-slide="rename">Slide umbenennen</button><button data-row-slide="before" ${group.length >= 20 || c.n >= 200 ? "disabled" : ""}>Davor hinzufügen</button><button data-row-slide="after" ${group.length >= 20 || c.n >= 200 ? "disabled" : ""}>Danach hinzufügen</button><button data-row-slide="duplicate" ${group.length >= 20 || c.n >= 200 ? "disabled" : ""}>Slide duplizieren</button><button data-row-slide="remove" ${group.length <= 1 ? "disabled" : ""}>Slide entfernen …</button><button data-row-slide="left" ${index === 0 ? "disabled" : ""}>Nach links</button><button data-row-slide="right" ${index === group.length - 1 ? "disabled" : ""}>Nach rechts</button></div><p class="artboard-help">Übergreifende Ebenen bleiben zusammenhängend. Dupliziert werden vollständig auf dieser Slide liegende Inhalte.</p></details>`;
-      for (const button of section.querySelectorAll("button"))
-        button.onclick = () => {
-          const key = button.dataset.rowSlide;
-          if (key === "rename") return rename(pageId);
-          MKWSpreadUI.slideAction(
-            ["before", "after"].includes(key)
-              ? "insert"
-              : ["left", "right"].includes(key)
-                ? "move"
-                : key,
-            pageId,
-            ["before", "left"].includes(key) ? (key === "before" ? 0 : -1) : 1,
-          );
-        };
-      host.insertBefore(section, host.children[1] || null);
-    },
     activateBoard: (id) => {
       const c = p.carousel,
         i = c.pageStructure.artboardInfo.findIndex((a) => a.id === id);
@@ -1392,8 +1583,7 @@ const MKWSpreadUI = (() => {
       ),
     panel,
     editArtboard: (id) => {
-      selected = new Set([id]);
-      editSpread();
+      editSpread(id);
     },
     commit,
     active,

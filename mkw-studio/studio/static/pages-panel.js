@@ -6,19 +6,28 @@
       box = host.querySelector("#spreadPages"),
       s = c.pageStructure;
     box.setAttribute("role", "tree");
-    box.setAttribute("aria-label", "Seiten und Artboards");
+    box.setAttribute("aria-label", "Reihen und Slides");
     let focused = api.focused || [...selected][0] || s.artboardInfo[0]?.id,
       drag = null,
       moving = null,
       disposed = false,
-      renderKey = null,
+      rendered = false,
       dropTarget = null;
     const groups = s.groups.map((ids, i) => ({ ids, info: s.artboardInfo[i] })),
       byBoard = new Map(groups.map((group) => [group.info.id, group])),
       pages = new Map(
         c.artboards.map((frame, index) => [frame.id, { frame, index }]),
       );
+    const boardLabel = (g) =>
+      /^Artboard \d+$/.test(g.info.name)
+        ? g.info.name.replace("Artboard", "Reihe")
+        : g.info.name;
+    const slideNumber = (id) => s.startNumber + pages.get(id).index;
     for (const id of collapsed) if (!byBoard.has(id)) collapsed.delete(id);
+    const closedWithFocus = groups.find(
+      (g) => collapsed.has(g.info.id) && g.ids.includes(focused),
+    );
+    if (closedWithFocus) focused = closedWithFocus.info.id;
     const trash = document.createElement("button");
     trash.className = "pages-drop-delete";
     trash.hidden = true;
@@ -99,10 +108,18 @@
     );
     function state() {
       for (const row of box.querySelectorAll("[data-page]")) {
-        const value = String(selected.has(row.dataset.page));
+        const value = String(
+          selected.has(row.dataset.page) && !api.boardSelected(),
+        );
         if (row.getAttribute("aria-selected") !== value)
           row.setAttribute("aria-selected", value);
         row.classList.toggle("active-descendant", focused === row.dataset.page);
+        const current = api.currentPage() === row.dataset.page;
+        if (current) row.setAttribute("aria-current", "page");
+        else row.removeAttribute("aria-current");
+        const menu = row.querySelector(".pages-thumb-menu");
+        menu.hidden = !current && focused !== row.dataset.page;
+        row.querySelector(".pages-selection-mark").hidden = value !== "true";
       }
       for (const row of box.querySelectorAll("[data-artboard]")) {
         const g = byBoard.get(row.dataset.artboard);
@@ -136,10 +153,12 @@
     function openPageActions(event, node, keyboard = false) {
       if (!node.isConnected) return;
       const id = node.dataset.page;
-      if (!selected.has(id)) api.choose(id, keyboard ? {} : event);
+      if (!selected.has(id) || api.boardSelected())
+        api.choose(id, keyboard ? {} : event, false);
       focused = id;
       state();
-      api.pageMenu(event, id, node, false, keyboard ? box : undefined);
+      const trigger = node.querySelector(".pages-thumb-menu");
+      api.pageMenu(event, id, trigger, false, keyboard ? box : trigger);
     }
     function selectPage(id, e) {
       api.choose(id, e);
@@ -158,12 +177,25 @@
       box.focus({ preventScroll: true });
       api.highlightBoard(g.info.id, g.ids);
     }
-    function toggle(g) {
-      collapsed.has(g.info.id)
-        ? collapsed.delete(g.info.id)
-        : collapsed.add(g.info.id);
-      focused = g.info.id;
-      draw();
+    function toggle(g, open = collapsed.has(g.info.id)) {
+      const key = CSS.escape(g.info.id),
+        heading = box.querySelector(`[data-artboard="${key}"]`),
+        strip = box.querySelector(`[data-board-row="${key}"] .pages-strip`);
+      if (open) collapsed.delete(g.info.id);
+      else {
+        collapsed.add(g.info.id);
+        if (g.ids.includes(focused)) focused = g.info.id;
+      }
+      heading.setAttribute("aria-expanded", String(open));
+      const button = heading.querySelector(".pages-disclosure");
+      button.setAttribute("aria-expanded", String(open));
+      button.dataset.expanded = String(open);
+      button.setAttribute(
+        "aria-label",
+        `${boardLabel(g)} ${open ? "einklappen" : "aufklappen"}`,
+      );
+      strip.hidden = !open;
+      state();
     }
     const cleanDrop = () => {
       dropTarget?.node?.classList.remove(dropTarget.kind);
@@ -173,93 +205,141 @@
       ))
         node.classList.remove("drop-join", "drop-before", "drop-after");
     };
-    function draw() {
-      if (disposed || !box.isConnected) return;
-      if (box.querySelector("input:focus")) return;
-      const key = groups
-        .map((g) => g.info.id + ":" + collapsed.has(g.info.id))
-        .join("|");
-      if (key === renderKey) {
-        state();
+    function targetFor(g, position, copy, sort = true) {
+      const ids = new Set(drag.ids);
+      const kept = copy ? g.ids : g.ids.filter((id) => !ids.has(id));
+      if (copy && c.n + ids.size > api.maxPages) return;
+      if (!(drag.detach && !copy) && kept.length + ids.size > 20) return;
+      if (!copy && drag.detach && sort)
+        return { type: "detach", ids: drag.ids };
+      const beforeId = g.ids.slice(position).find((id) => copy || !ids.has(id));
+      if (!copy && drag.ids.every((id) => g.ids.includes(id))) {
+        const offset = beforeId ? kept.indexOf(beforeId) : kept.length,
+          ordered = g.ids.filter((id) => ids.has(id)),
+          result = [
+            ...kept.slice(0, offset),
+            ...ordered,
+            ...kept.slice(offset),
+          ];
+        if (g.ids.every((id, i) => id === result[i])) return;
+      }
+      return copy
+        ? {
+            type: "duplicate-to",
+            artboardId: g.info.id,
+            ids: drag.ids,
+            beforeId,
+          }
+        : { type: "move-to-artboard", id: g.info.id, ids: drag.ids, beforeId };
+    }
+    function dragOver(e, target) {
+      if (!drag) return;
+      e.stopPropagation();
+      const plan = target(e);
+      if (!plan.command) {
+        cleanDrop();
+        feedback.hidden = true;
+        e.dataTransfer.dropEffect = "none";
         return;
       }
-      renderKey = key;
-      thumbnails.disconnect();
+      e.preventDefault();
+      e.dataTransfer.dropEffect = plan.copy ? "copy" : "move";
+      reportDrop(e.currentTarget, plan.kind, plan.label, plan.copy);
+    }
+    function drop(e, target) {
+      if (!drag) return;
+      e.stopPropagation();
+      const { command, copy } = target(e);
+      stopDrag();
+      if (!command) return;
+      e.preventDefault();
+      api.commit(
+        command,
+        copy ? "Slides kopiert und einsortiert." : "Slides verschoben.",
+        copy ? true : command.ids[0],
+      );
+    }
+    function draw() {
+      if (disposed || !box.isConnected || rendered) return;
+      rendered = true;
       box.innerHTML = groups
         .map((g, groupIndex) => {
-          const closed = collapsed.has(g.info.id);
-          return `<div class="pages-artboard" data-board-row="${g.info.id}"><div class="pages-artboard-heading" id="board-option-${g.info.id}" role="treeitem" aria-expanded="${!closed}" aria-level="1" aria-setsize="${groups.length}" aria-posinset="${groupIndex + 1}" aria-selected="${g.ids.every((id) => selected.has(id))}" ${g.info.id === rowId ? 'aria-current="true"' : ""} data-artboard="${g.info.id}" ${closed ? "" : `aria-controls="board-pages-${g.info.id}"`}><span class="pages-disclosure" aria-hidden="true" data-expanded="${!closed}">${api.icon("down")}</span><strong class="pages-board-name"><span>Reihe ${groupIndex + 1}</span>${api.esc(g.info.name)}</strong><span class="pages-board-count">${g.ids.length}<span class="visually-hidden"> Seiten</span></span><button class="pages-board-add" aria-label="Seite zu ${api.esc(g.info.name)} hinzufügen" title="Seite in diesem Artboard hinzufügen" ${g.ids.length >= 20 || c.n >= 200 ? "disabled" : ""}>${api.icon("plus")}</button></div>${
-            closed
-              ? ""
-              : `<div class="pages-strip" id="board-pages-${g.info.id}" role="group" tabindex="0" aria-label="Seiten in ${api.esc(g.info.name)}">${g.ids
-                  .map((id, j) => {
-                    const { frame: a, index } = pages.get(id),
-                      slide = MKWCarouselPolicy.slideInfo(c, index),
-                      ratio = Math.min(56 / a.w, 64 / a.h);
-                    return `<div class="pages-thumb" id="page-option-${id}" data-page="${id}" role="treeitem" aria-level="2" aria-posinset="${j + 1}" aria-setsize="${g.ids.length}" aria-selected="${selected.has(id)}" draggable="true"><span class="pages-paper" style="width:${Math.round(a.w * ratio)}px;height:${Math.round(a.h * ratio)}px;background:${a.bg}" aria-hidden="true"><canvas width="1" height="1"></canvas></span><span class="pages-thumb-title" title="${api.esc(slide.label)} · ${api.esc(a.name)}"><strong>${j + 1}</strong> · ${api.esc(slide.title)}</span><span class="visually-hidden">${a.w} × ${a.h}</span></div>`;
-                  })
-                  .join("")}</div>`
-          }</div>`;
+          const closed = collapsed.has(g.info.id),
+            name = api.esc(boardLabel(g)),
+            active = g.info.id === rowId;
+          return `<div class="pages-artboard" data-board-row="${g.info.id}"><div class="pages-artboard-heading" id="board-option-${g.info.id}" role="treeitem" aria-labelledby="board-name-${g.info.id} board-count-${g.info.id}" aria-expanded="${!closed}" aria-level="1" aria-setsize="${groups.length}" aria-posinset="${groupIndex + 1}" aria-selected="${g.ids.every((id) => selected.has(id))}" ${active ? 'data-active-row=""' : ""} data-artboard="${g.info.id}" aria-owns="board-pages-${g.info.id}"><button type="button" class="pages-disclosure" aria-label="${name} ${closed ? "aufklappen" : "einklappen"}" aria-controls="board-pages-${g.info.id}" aria-expanded="${!closed}" data-expanded="${!closed}">${api.icon("down")}</button><button type="button" class="pages-board-name" id="board-name-${g.info.id}" title="${name}">${name}</button> <span class="pages-board-count" id="board-count-${g.info.id}">${g.ids.length}</span><button type="button" class="pages-board-add" aria-label="Slide zu «${name}» hinzufügen" ${g.ids.length >= 20 || c.n >= api.maxPages ? "disabled" : ""}>${api.icon("plus")}</button><button type="button" class="pages-board-menu" aria-label="Reihenaktionen: ${name}" aria-haspopup="menu">${api.icon("more")}</button></div><div class="pages-strip" id="board-pages-${g.info.id}" role="group" ${closed ? "hidden" : ""} aria-label="Slides in ${name}">${g.ids
+            .map((id, j) => {
+              const { frame: a, index } = pages.get(id),
+                slide = MKWCarouselPolicy.slideInfo(c, index),
+                ratio = Math.min(56 / a.w, 64 / a.h),
+                number = slideNumber(id),
+                title = slide.title === `Slide ${j + 1}` ? "" : slide.title;
+              return `<div class="pages-thumb" id="page-option-${id}" data-page="${id}" role="treeitem" aria-label="Slide ${number}${title ? ": " + api.esc(title) : ""}" aria-level="2" aria-posinset="${j + 1}" aria-setsize="${g.ids.length}" aria-selected="${selected.has(id)}" draggable="true"><span class="pages-paper" style="width:${Math.round(a.w * ratio)}px;height:${Math.round(a.h * ratio)}px;background:${a.bg}" aria-hidden="true"><canvas width="1" height="1"></canvas></span><span class="pages-thumb-title" title="Slide ${number}${title ? " · " + api.esc(title) : ""}"><strong>${number}</strong>${title ? " · " + api.esc(title) : ""}</span><span class="pages-selection-mark" aria-hidden="true" hidden>✓</span><button type="button" class="pages-thumb-menu" aria-label="Aktionen für Slide ${number}" aria-haspopup="menu" hidden>${api.icon("more")}</button></div>`;
+            })
+            .join("")}</div></div>`;
         })
         .join("");
       state();
       for (const row of box.querySelectorAll("[data-board-row]")) {
         const g = byBoard.get(row.dataset.boardRow),
           heading = row.querySelector(".pages-artboard-heading"),
-          disclosure = row.querySelector(".pages-disclosure");
+          disclosure = row.querySelector(".pages-disclosure"),
+          menu = row.querySelector(".pages-board-menu");
         row.querySelector(".pages-board-add").onclick = (e) => {
           e.stopPropagation();
           api.addPage(g.info);
         };
         heading.onclick = (e) => {
-          if (!e.target.closest("button")) selectBoard(g, e);
+          if (
+            !e.target.closest("button") ||
+            e.target.closest(".pages-board-name")
+          )
+            selectBoard(g, e);
         };
         heading.ondblclick = (e) => {
-          if (!e.target.closest("button")) api.renameBoard(g.info);
+          if (
+            !e.target.closest("button") ||
+            e.target.closest(".pages-board-name")
+          )
+            api.renameBoard(g.info);
         };
         disclosure.onclick = (e) => {
           e.stopPropagation();
           toggle(g);
         };
-        heading.ondragover = (e) => {
-          if (!drag) return;
-          e.preventDefault();
+        menu.onclick = () => api.rowMenu(g, menu);
+        MKWUIMenu.trigger(menu);
+        const target = (e) => {
           const copy = drag.copy || e.altKey;
-          e.dataTransfer.dropEffect = copy ? "copy" : "move";
-          reportDrop(
-            heading,
-            "drop-join",
-            `Mit „${g.info.name}“ verbinden.`,
+          return {
             copy,
-          );
+            command: targetFor(g, g.ids.length, copy, false),
+            kind: "drop-join",
+            label: `Am Ende von «${boardLabel(g)}» einfügen.`,
+          };
         };
-        heading.ondrop = (e) => {
-          if (!drag) return;
-          e.preventDefault();
-          const moved = drag.ids,
-            copy = drag.copy || e.altKey;
-          stopDrag();
-          api.commit(
-            copy
-              ? { type: "duplicate-to", artboardId: g.info.id, ids: moved }
-              : { type: "move-to-artboard", id: g.info.id, ids: moved },
-            copy
-              ? "Seiten in dieses Artboard kopiert."
-              : "Seiten in dieses Artboard verschoben.",
-          );
-        };
+        heading.ondragover = (e) => dragOver(e, target);
+        heading.ondrop = (e) => drop(e, target);
       }
       for (const node of box.querySelectorAll("[data-page]")) {
-        const id = node.dataset.page;
+        const id = node.dataset.page,
+          menu = node.querySelector(".pages-thumb-menu"),
+          group = groups.find((g) => g.ids.includes(id));
+        menu.onclick = (event) => openPageActions(event, node);
+        MKWUIMenu.trigger(menu);
         node.onclick = (e) => {
+          if (e.target.closest("input,button")) return;
           e.stopPropagation();
           selectPage(id, e);
         };
-        node.ondblclick = () => api.renamePage(id);
+        node.ondblclick = (e) => {
+          if (!e.target.closest("input,button")) api.renamePage(id);
+        };
         node.oncontextmenu = (e) =>
           contextAction(e, () => openPageActions(e, node));
         node.ondragstart = (e) => {
-          if (!selected.has(id)) api.choose(id, e);
+          if (e.target.closest("button,input")) return;
+          if (!selected.has(id)) api.choose(id, e, false);
           drag = {
             ids: [...selected],
             copy: e.altKey,
@@ -273,7 +353,7 @@
           trash.hidden = false;
           feedback.hidden = false;
           feedback.textContent =
-            "Am Rand einsortieren · in der Mitte mit dem Artboard verbinden. Option/Alt erstellt eine Kopie.";
+            "An der Linie einsortieren oder auf einen Reihenkopf ziehen. Option/Alt erstellt eine Kopie.";
           placeFeedback();
           for (const item of box.querySelectorAll("[data-page]"))
             item.classList.toggle(
@@ -282,65 +362,29 @@
             );
           state();
         };
-        node.ondragover = (e) => {
-          if (!drag) return;
-          e.preventDefault();
-          e.stopPropagation();
-          const r = node.getBoundingClientRect(),
-            f = (e.clientX - r.left) / r.width,
+        const target = (e) => {
+          const rect = node.getBoundingClientRect(),
+            after = e.clientX >= rect.left + rect.width / 2,
             copy = drag.copy || e.altKey,
-            index = c.artboards.findIndex((a) => a.id === id),
-            group = groups.find((g) => g.ids.includes(id)),
-            message = drag.detach
-              ? "Aus dem bisherigen Artboard lösen."
-              : f < 0.25
-                ? `Vor Seite ${s.startNumber + index} einfügen.`
-                : f > 0.75
-                  ? `Nach Seite ${s.startNumber + index} einfügen.`
-                  : `Mit „${group.info.name}“ verbinden.`;
-          e.dataTransfer.dropEffect = copy ? "copy" : "move";
-          reportDrop(
-            node,
-            f < 0.25 ? "drop-before" : f > 0.75 ? "drop-after" : "drop-join",
-            message,
+            command = targetFor(
+              group,
+              group.ids.indexOf(id) + Number(after),
+              copy,
+            );
+          return {
             copy,
-          );
-        };
-        node.ondrop = (e) => {
-          if (!drag) return;
-          e.preventDefault();
-          e.stopPropagation();
-          const r = node.getBoundingClientRect(),
-            f = (e.clientX - r.left) / r.width,
-            group = groups.find((g) => g.ids.includes(id));
-          const copy = drag.copy || e.altKey;
-          const targetIndex = group.ids.indexOf(id) + (f > 0.75 ? 1 : 0),
-            beforeId =
-              f >= 0.25 && f <= 0.75 ? undefined : group.ids[targetIndex];
-          const command = copy
-            ? {
-                type: "duplicate-to",
-                ids: drag.ids,
-                artboardId: group.info.id,
-                beforeId,
-              }
-            : drag.detach
-              ? { type: "detach", ids: drag.ids }
-              : {
-                  type: "move-to-artboard",
-                  id: group.info.id,
-                  ids: drag.ids,
-                  beforeId,
-                };
-          stopDrag();
-          api.commit(
             command,
-            copy ? "Seiten kopiert und einsortiert." : "Seiten verschoben.",
-          );
+            kind: after ? "drop-after" : "drop-before",
+            label:
+              command?.type === "detach"
+                ? "Aus der bisherigen Reihe lösen."
+                : `${after ? "Nach" : "Vor"} Slide ${slideNumber(id)} in «${boardLabel(group)}» einfügen.`,
+          };
         };
+        node.ondragover = (e) => dragOver(e, target);
+        node.ondrop = (e) => drop(e, target);
         node.ondragend = stopDrag;
-        const canvas = node.querySelector("canvas");
-        thumbnails.observe(canvas);
+        thumbnails.observe(node.querySelector("canvas"));
       }
     }
     function ensure(id) {
@@ -355,6 +399,13 @@
         feedback.hidden = true;
       }
     };
+    const cancelDrag = (e) => {
+      if (e.key === "Escape" && drag) {
+        stopDrag();
+        api.announce("Verschieben abgebrochen.");
+      }
+    };
+    window.addEventListener("keydown", cancelDrag, true);
     box.onkeydown = (e) => {
       if (
         e.target.closest("button,input") ||
@@ -366,11 +417,18 @@
         const node = box.querySelector(
           `[data-page="${CSS.escape(focused || "")}"]`,
         );
-        if (!node) return;
+        const g = byBoard.get(focused),
+          trigger =
+            g &&
+            box.querySelector(
+              `[data-artboard="${CSS.escape(focused)}"] .pages-board-menu`,
+            );
+        if (!node && !trigger) return;
         e.preventDefault();
         e.stopPropagation();
         ensure(focused);
-        openPageActions(e, node, true);
+        if (node) openPageActions(e, node, true);
+        else api.rowMenu(g, trigger, box);
         return;
       }
       if (e.key === "Escape" && !moving) return;
@@ -411,16 +469,16 @@
           : api.renamePage(focused);
         return;
       }
-      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      if (!moving && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
         if (group) {
           if (e.key === "ArrowLeft") {
-            collapsed.add(group.info.id);
+            toggle(group, false);
             focused = group.info.id;
           } else {
-            collapsed.delete(group.info.id);
+            toggle(group, true);
             focused = group.ids[0];
           }
-          draw();
+          state();
           ensure(focused);
         }
         return;
@@ -484,10 +542,14 @@
     draw();
     return () => {
       disposed = true;
+      window.removeEventListener("keydown", cancelDrag, true);
       thumbnails.disconnect();
       trash.remove();
       feedback.remove();
     };
   }
-  root.MKWPagesPanel = Object.freeze({ mount });
+  root.MKWPagesPanel = Object.freeze({
+    mount,
+    reveal: (id) => collapsed.delete(id),
+  });
 })(globalThis);

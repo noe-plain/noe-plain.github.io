@@ -71,7 +71,11 @@ function carouselApplySlideFormat(values) {
   return true;
 }
 
-function carouselArtboardFormatPanel(host, index) {
+function carouselArtboardFormatPanel(
+  host,
+  index,
+  { scoped = false, applied } = {},
+) {
   const c = p.carousel,
     page = c.artboards[index],
     ids = c.pageStructure.groups.find((group) => group.includes(page.id)),
@@ -154,11 +158,14 @@ function carouselArtboardFormatPanel(host, index) {
   section.querySelector("[data-row-slides]").onclick = () =>
     MKWSpreadUI.editArtboard(first.id);
   button.onclick = () => {
-    if (p.carousel !== c || carouselRow()?.info.id !== info.id) return;
-    MKWSpreadUI.commit(
+    if (p.carousel !== c || (!scoped && carouselRow()?.info.id !== info.id))
+      return;
+    const changed = MKWSpreadUI.commit(
       { type: "format-artboard", ids: [first.id], format: values },
       "Format und Schutzzonen für diese Reihe übernommen.",
+      !scoped,
     );
+    if (changed) applied?.();
   };
   refresh();
 }

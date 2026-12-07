@@ -25,6 +25,10 @@ const {launch,artifact,waitForProjectReady,openLatestProject}=require('./browser
   assert.deepEqual(await page.evaluate(()=>pageHashes()),before,'joining retains page appearance');
   assert.equal(await page.locator('.spread-fold').count(),1);
   await page.screenshot({path:artifact('spread-layout-pair.png')});console.log('page pixel parity and join passed');
+  const editRow = async (index = 0) => {
+   await page.locator('.pages-board-menu').nth(index).click();
+   await page.locator('[data-active-row-action=edit]').click();
+  };
   const rows=page.locator('#spreadPages [data-page]');await rows.nth(0).click();await rows.nth(1).click({modifiers:[process.platform==='darwin'?'Meta':'Control']});
   assert.equal(await page.locator('#spreadPages [data-page][aria-selected=true]').count(),2);
   await page.locator('[data-spread-action=split]').click();
@@ -75,10 +79,10 @@ const {launch,artifact,waitForProjectReady,openLatestProject}=require('./browser
   // Each digital spread can be configured separately; drafts/cancel preserve content.
   await page.locator('#spreadPages [data-page]').first().click();
   const groupBaseline=await page.evaluate(()=>({n:p.carousel.n,h:history.length,objects:JSON.stringify(p.carousel.objects)}));
-  await page.locator('[data-row-slides]').click();await page.locator('[data-bogen=count]').fill('21');assert(await page.locator('[data-bogen-apply]').isDisabled());
+  await editRow();await page.locator('[data-bogen=count]').fill('21');assert(await page.locator('[data-bogen-apply]').isDisabled());
   await page.locator('[data-bogen=count]').fill('20');assert.equal(await page.evaluate(()=>p.carousel.n),groupBaseline.n);await page.locator('[data-bogen-cancel]').click();
   assert.deepEqual(await page.evaluate(()=>({n:p.carousel.n,h:history.length,objects:JSON.stringify(p.carousel.objects)})),groupBaseline);
-  await page.locator('[data-row-slides]').click();await page.locator('[data-bogen=count]').fill('20');await page.locator('[data-bogen-apply]').click();
+  await editRow();await page.locator('[data-bogen=count]').fill('20');await page.locator('[data-bogen-apply]').click();
   assert.equal(await page.evaluate(()=>p.carousel.n),groupBaseline.n+19);assert.equal(await page.evaluate(()=>p.carousel.pageStructure.groups[0].length),20);assert.equal(await page.evaluate(()=>history.length),groupBaseline.h+1);
   await page.evaluate(()=>undo());assert.equal(await page.evaluate(()=>p.carousel.n),groupBaseline.n);
   // Virtualization and viewport raster bounds at 120 pages, no external image copies.
@@ -95,7 +99,7 @@ const {launch,artifact,waitForProjectReady,openLatestProject}=require('./browser
   await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});const a11y=await page.evaluate(async()=>{const r=await axe.run('#carouselSidebar');return r.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.html)}));});assert.deepEqual(a11y,[]);
   await page.evaluate(()=>studioSetTheme('dark'));await page.waitForTimeout(350);assert.deepEqual(await page.evaluate(async()=>(await axe.run('#carouselSidebar')).violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>({html:n.html,failure:n.failureSummary}))}))),[]);await page.evaluate(()=>studioSetTheme('light'));
   await page.screenshot({path:artifact('spread-layout-120-pages.png')});
-  await page.locator('[data-row-slides]').click();await page.locator('#spreadEditDialog').evaluate(async el=>{await Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished.catch(()=>{})));});assert.deepEqual(await page.evaluate(async()=>(await axe.run('#spreadEditDialog')).violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>({html:n.html,failure:n.failureSummary}))}))),[]);await page.locator('[data-bogen-cancel]').click();
+  await editRow(-1);await page.locator('#spreadEditDialog').evaluate(async el=>{await Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished.catch(()=>{})));});assert.deepEqual(await page.evaluate(async()=>(await axe.run('#spreadEditDialog')).violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>({html:n.html,failure:n.failureSummary}))}))),[]);await page.locator('[data-bogen-cancel]').click();
   // Portable backup and migration/validation.
   await page.evaluate(()=>{validate(p);validateCarousel(p);});await page.evaluate(()=>autosave());await page.reload();await openLatestProject(page);assert.equal(await page.evaluate(()=>p.carousel.n),120);
   await page.evaluate(()=>{carouselSlideSelect(0);});

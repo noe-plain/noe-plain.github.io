@@ -473,16 +473,18 @@
   inline-size: 100%;
   max-inline-size: 100%;
   min-inline-size: 0;
-  max-block-size: 164px;
-  overflow-y: auto;
-  overflow-x: hidden;
-  overscroll-behavior: contain;
   box-sizing: border-box;
   padding: 4px;
   margin: 8px 0 0;
   border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: 8px;
   background: var(--md-sys-color-surface);
+}
+.scope-picker-body > .scope-expand {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  white-space: normal;
+  margin-block-start: var(--studio-space-2, 8px);
 }
 :is(#carouselProperties, #stepPanel) .typography-inspector .scope-option {
   display: grid;
@@ -508,6 +510,9 @@
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
 }
+:is(#carouselProperties, #stepPanel) .scope-option:has([aria-current="true"]) {
+  box-shadow: inset 2px 0 var(--md-sys-color-primary);
+}
 :is(#carouselProperties, #stepPanel) .scope-option:has(:focus-visible) {
   outline: 2px solid var(--md-sys-color-primary);
   outline-offset: -2px;
@@ -527,10 +532,6 @@
   min-inline-size: 0;
   overflow-wrap: anywhere;
   white-space: normal;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 .scope-option-text > strong {
   font-variant-numeric: tabular-nums;
@@ -563,7 +564,6 @@
   margin-top: 8px;
   border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: 12px;
-  overflow: hidden;
 }
 .paragraph-scope .scope-picker > summary {
   display: grid;
@@ -587,9 +587,11 @@
   border-radius: 11px;
 }
 .scope-picker > summary:hover {
+  border-radius: 11px;
   background: var(--md-sys-color-surface-container-low);
 }
 .scope-picker[open] > summary {
+  border-radius: 11px 11px 0 0;
   background: var(--md-sys-color-surface-container-low);
 }
 .scope-picker-arrow {
