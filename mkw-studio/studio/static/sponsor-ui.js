@@ -598,33 +598,49 @@ async function openSponsorStrip(boards, scope, trigger) {
   dialog.className = "campaign-sponsor-dialog";
   dialog.setAttribute("aria-labelledby", "sponsorStripTitle");
   dialog.setAttribute("aria-describedby", "sponsorStripScope");
-  dialog.innerHTML = `<form><h2 id="sponsorStripTitle">Sponsorenleiste</h2>
-    <p id="sponsorStripScope" data-scope></p>
-    <label><input type="checkbox" data-enabled ${config.enabled ? "checked" : ""}>Sponsorenleiste anzeigen</label>
-    <label>Kante<select data-edge>${options(
-      [
-        ["auto", "Automatisch"],
-        ["top", "Oben"],
-        ["right", "Rechts"],
-        ["bottom", "Unten"],
-        ["left", "Links"],
-      ],
-      config.edge || "auto",
-    )}</select></label>
-    <label><input type="checkbox" data-transparent ${config.transparent ? "checked" : ""}>Transparenter Balken</label>
-    <label>Balkenfarbe<input type="color" data-colour value="${esc(config.colour)}"></label>
-    <label>Logos und Gruppenüberschriften<select data-logo-mode>${options(
-      [
-        ["auto", "Wie bisher / automatisch"],
-        ["black", "Schwarz"],
-        ["white", "Weiss"],
-      ],
-      config.logoMode || "auto",
-    )}</select></label>
-    <label>Mindestdicke der Leiste (bei 1080 px)<input type="number" min="120" max="600" step="any" data-height value="${config.height}" required></label>
-    <fieldset><legend>Sponsorgruppen</legend>${groups.map((g) => `<label><input type="checkbox" data-group="${esc(g.id)}" ${config.groups.some((saved) => saved.id === g.id && saved.enabled) ? "checked" : ""}>${esc(g.name)}</label>`).join("") || "<p>Lege Gruppen zuerst in den Einstellungen an.</p>"}</fieldset>
-    <p data-error role="status"></p>
-    <button type="button" data-cancel>Abbrechen</button><button type="submit" class="primary" data-apply>Übernehmen</button></form>`;
+  dialog.innerHTML = `<form>
+    <div class="sponsor-strip-heading">
+      <span class="sponsor-strip-emblem" aria-hidden="true">${studioIcon("sponsors")}</span>
+      <div><h2 id="sponsorStripTitle">Sponsorenleiste</h2><p id="sponsorStripScope" data-scope></p></div>
+    </div>
+    <div class="sponsor-strip-body">
+      <label class="sponsor-strip-switch"><span>Sponsorenleiste anzeigen</span><input type="checkbox" role="switch" data-enabled ${config.enabled ? "checked" : ""} autofocus></label>
+      <section aria-labelledby="sponsorStripAppearance" class="sponsor-strip-card">
+        <h3 id="sponsorStripAppearance">Darstellung</h3>
+        <div class="sponsor-strip-fields">
+          <label>Kante<select data-edge>${options(
+            [
+              ["auto", "Automatisch"],
+              ["top", "Oben"],
+              ["right", "Rechts"],
+              ["bottom", "Unten"],
+              ["left", "Links"],
+            ],
+            config.edge || "auto",
+          )}</select></label>
+          <label>Logos und Gruppenüberschriften<select data-logo-mode>${options(
+            [
+              ["auto", "Wie bisher / automatisch"],
+              ["black", "Schwarz"],
+              ["white", "Weiss"],
+            ],
+            config.logoMode || "auto",
+          )}</select></label>
+        </div>
+        <label>Mindestdicke bei 1080 px<input type="number" min="120" max="600" step="any" data-height value="${config.height}" required></label>
+        <div class="sponsor-strip-background">
+          <label class="sponsor-strip-switch"><span>Transparenter Balken</span><input type="checkbox" role="switch" data-transparent ${config.transparent ? "checked" : ""}></label>
+          <label class="sponsor-strip-colour">Balkenfarbe<input type="color" data-colour value="${esc(config.colour)}"></label>
+        </div>
+      </section>
+      <fieldset class="sponsor-strip-groups"><legend>Sponsorgruppen</legend>${groups.map((g) => `<label><input type="checkbox" data-group="${esc(g.id)}" ${config.groups.some((saved) => saved.id === g.id && saved.enabled) ? "checked" : ""}>${esc(g.name)}</label>`).join("") || "<p>Lege Gruppen zuerst in den Einstellungen an.</p>"}</fieldset>
+      <p data-error role="status"></p>
+    </div>
+    <div class="studio-feedback-actions sponsor-strip-actions">
+      <button type="button" data-cancel>Abbrechen</button>
+      <button type="submit" class="primary" data-apply>Übernehmen</button>
+    </div>
+  </form>`;
   const field = (name) => dialog.querySelector(`[data-${name}]`);
   field("scope").textContent = scope;
   field("cancel").onclick = () => dialog.close();

@@ -74,6 +74,43 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
       name: "Sponsorenleiste",
       exact: true,
     });
+    assert.equal(await sponsor.getAttribute("aria-keyshortcuts"), "S");
+    const viewport = page.locator("#carouselViewport");
+    await viewport.focus();
+    await page.keyboard.press("Alt+s");
+    assert(await dialog.isHidden());
+    await page.keyboard.press("s");
+    await dialog.waitFor({ state: "visible" });
+    assert.match(
+      await dialog.locator("[data-scope]").textContent(),
+      /Seite.*2/,
+    );
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+    await page.locator("#designerSponsors:focus").waitFor();
+    await page.evaluate(() => {
+      const o = carouselObject("text", {
+        text: "Text",
+        x: 850,
+        y: 100,
+        w: 250,
+        h: 90,
+      });
+      carouselSelect([o.id]);
+    });
+    await page.locator("#carouselZoom").press("s");
+    assert(await dialog.isHidden());
+    await require("./browser.cjs").canvasTextRange(page, 4, 4);
+    await page.keyboard.press("s");
+    assert.equal(
+      await page.evaluate(() => carouselSelected()[0].text),
+      "Texts",
+    );
+    assert(await dialog.isHidden());
+    await page.evaluate(() => {
+      carouselEndText();
+      carouselSlideSelect(1);
+    });
     const icon = sponsor.locator('svg[data-google-icon="handshake"] use');
     assert(
       await icon.evaluate(async (use) => {
@@ -92,7 +129,7 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
       "The sponsor button loads the local Material handshake symbol",
     );
     for (const width of [1480, 820]) {
-      await page.setViewportSize({ width, height: 780 });
+      await page.setViewportSize({ width, height: width === 820 ? 560 : 780 });
       assert(
         await sponsor.evaluate((button) => {
           const group = button.closest(
@@ -117,6 +154,38 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
       await sponsor.focus();
       await page.keyboard.press("Enter");
       await dialog.waitFor({ state: "visible" });
+      await dialog.locator(".studio-floating-caption").first().waitFor();
+      assert(
+        await dialog
+          .getByRole("switch", { name: "Transparenter Balken" })
+          .isVisible(),
+      );
+      assert(
+        await dialog.getByRole("heading", { name: "Darstellung" }).isVisible(),
+      );
+      assert(
+        await dialog.evaluate((el) => {
+          const body = el.querySelector(".sponsor-strip-body"),
+            actions = el.querySelector(".sponsor-strip-actions"),
+            pane = el.getBoundingClientRect(),
+            footer = actions.getBoundingClientRect(),
+            controls = [...el.querySelectorAll("select,input[data-height]")],
+            style = (field) => getComputedStyle(field);
+          return (
+            getComputedStyle(el).borderRadius === "28px" &&
+            getComputedStyle(body).overflowY === "auto" &&
+            body.scrollWidth <= body.clientWidth + 1 &&
+            footer.top >= pane.top &&
+            footer.bottom <= pane.bottom + 1 &&
+            controls.every(
+              (field) =>
+                style(field).borderTopWidth === "1px" &&
+                style(field).borderTopLeftRadius === "8px",
+            )
+          );
+        }),
+        "Material fields with one scrolling body and visible dialog actions",
+      );
       await page.keyboard.press("Escape");
       await dialog.waitFor({ state: "detached" });
       await page.locator("#designerSponsors:focus").waitFor();
@@ -188,7 +257,9 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     }
     await page.evaluate(() => studioSetTheme("light"));
     async function apply(edge, transparent, mode) {
-      await dialog.getByText("Sponsorenleiste anzeigen").check();
+      await dialog
+        .getByRole("switch", { name: "Sponsorenleiste anzeigen" })
+        .check();
       await dialog.getByRole("combobox", { name: "Kante" }).selectOption(edge);
       await dialog.locator("[data-transparent]").setChecked(transparent);
       assert.equal(
