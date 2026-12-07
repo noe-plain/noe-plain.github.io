@@ -9,6 +9,63 @@
   background: var(--md-sys-color-surface);
   color: var(--md-sys-color-on-surface);
 }
+#startDialog:not(.has-start-image)[open] {
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: linear-gradient(
+      150deg,
+      color-mix(
+        in srgb,
+        var(--md-sys-color-primary-container) 50%,
+        transparent
+      ),
+      transparent 65%
+    )
+    var(--md-sys-color-surface-container-low);
+}
+#startDialog:not(.has-start-image)
+  :is(.start-home-header, .start-home-content) {
+  max-width: 1328px;
+  margin-inline: auto;
+  padding-inline: clamp(20px, 4vw, 40px);
+}
+#startDialog .start-home-eyebrow {
+  display: none;
+}
+#startDialog:not(.has-start-image) .start-home-eyebrow {
+  display: block;
+  margin: 20px 0 12px;
+  color: var(--md-sys-color-primary);
+  font-size: 14px;
+  font-weight: 700;
+}
+#startDialog:not(.has-start-image) h1 {
+  max-width: 850px;
+  margin: 0 0 16px;
+  font-size: clamp(36px, 4.5vw, 64px);
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+}
+#startDialog:not(.has-start-image) h1 span {
+  color: var(--md-sys-color-primary);
+}
+#startDialog:not(.has-start-image) .start-mode-card,
+#startDialog:not(.has-start-image) .start-returning button {
+  border-radius: 28px;
+}
+#startDialog:not(.has-start-image) .start-mode-card > .ui-icon {
+  padding: 10px;
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  background: var(--md-sys-color-surface);
+}
 #startDialog .start-home-image {
   display: none;
 }
@@ -70,7 +127,30 @@
   padding: 28px 32px 12px;
 }
 #startDialog .start-brand {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  width: fit-content;
+  min-width: 0;
   padding: 0;
+  text-decoration: none;
+  color: var(--md-sys-color-on-surface);
+}
+#startDialog .start-brand:focus-visible {
+  outline: 3px solid var(--md-sys-color-primary);
+  outline-offset: 4px;
+}
+#startDialog .start-brand > span {
+  display: none;
+}
+@media (min-width: 601px) {
+  #startDialog:not(.has-start-image) .start-brand > span {
+    display: block;
+    padding-inline-start: 24px;
+    border-inline-start: 1px solid var(--md-sys-color-outline-variant);
+    font-size: 14px;
+    white-space: nowrap;
+  }
 }
 #startDialog .start-brand img {
   width: 220px;
@@ -269,8 +349,12 @@
   #startDialog:not(.has-start-image) .start-home-content {
     padding-block-end: 12px;
   }
+  #startDialog:not(.has-start-image) .start-home-eyebrow {
+    margin-block: 6px 4px;
+  }
   #startDialog:not(.has-start-image) h1 {
-    margin-block: 8px;
+    margin-block: 5px 8px;
+    font-size: clamp(28px, 3.6vw, 44px);
   }
   #startDialog:not(.has-start-image) .start-intro {
     margin-block-end: 12px;
@@ -284,8 +368,10 @@
     border-radius: 18px;
   }
   #startDialog:not(.has-start-image) .start-mode-card > .ui-icon {
-    width: 26px;
-    height: 26px;
+    width: 34px;
+    height: 34px;
+    padding: 5px;
+    border-radius: 11px;
   }
   #startDialog:not(.has-start-image) .start-mode-action {
     padding-top: 4px;
