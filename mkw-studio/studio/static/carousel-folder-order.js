@@ -130,7 +130,9 @@ function carouselFolderDrop(event, row, targetKey) {
 }
 function carouselBindFolderDropTargets(root) {
   root
-    .querySelectorAll(".carousel-layer,.carousel-layer-box")
+    .querySelectorAll(
+      ".carousel-layer,.carousel-layer-box:has(.carousel-layer)",
+    )
     .forEach((row) => {
       const layer = row.matches(".carousel-layer")
           ? row

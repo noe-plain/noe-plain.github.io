@@ -140,6 +140,8 @@ async function carouselPaint(
   project = p,
   clipArtwork = true,
   decorations = !objects,
+  folderEffects = true,
+  outputRegion = null,
 ) {
   const c = project.carousel;
   if (
@@ -193,7 +195,44 @@ async function carouselPaint(
       if (board?.elements.logo.visible && !board.family?.enabled)
         shadows.set(logo.pageId, logo);
     }
+  const folderGroups = new Map();
+  if (folderEffects && c.folders?.some(carouselHasEffects)) {
+    const folders = new Map(
+      c.folders.filter(carouselHasEffects).map((folder) => [folder.id, folder]),
+    );
+    for (const o of drawing) {
+      const folder = folders.get(o.folderId);
+      if (
+        !folder ||
+        folder.visible === false ||
+        o.visible === false ||
+        o.id === editingId
+      )
+        continue;
+      if (!folderGroups.has(folder.id))
+        folderGroups.set(folder.id, { folder, objects: [] });
+      folderGroups.get(folder.id).objects.push(o);
+    }
+  }
+  const compositeRegion = slide === null ? outputRegion : frames[slide];
   for (const original of drawing) {
+    if (!isCurrent()) break;
+    const group = folderGroups.get(original.folderId);
+    if (group) {
+      if (group.objects[0] === original)
+        await carouselPaintFolderEffect(
+          ctx,
+          group.folder,
+          group.objects,
+          scale,
+          isCurrent,
+          loadImage,
+          project,
+          clipArtwork,
+          compositeRegion,
+        );
+      continue;
+    }
     const o = project.campaign
       ? MKWCampaignUI.decorate(
           original,
@@ -201,7 +240,6 @@ async function carouselPaint(
           campaignBoards.get(original.pageId),
         )
       : original;
-    if (!isCurrent()) break;
     if (!carouselObjectVisible(o, c) || o.id === editingId) continue;
     // Photos clipped to other slides must not repeatedly decode during each export.
     if (
@@ -690,10 +728,19 @@ function carouselSchedulePaint(canvas, view, immediate = false) {
   canvas._requestedView = view;
   const c = p.carousel,
     { region, scale } = view,
+    blurByFolder = new Map(
+      (c.folders || []).map((f) => [
+        f.id,
+        carouselEffectValue(f, "blur") * 4 + 2,
+      ]),
+    ),
     objects = region
       ? c.objects.filter((o) =>
           MKWCarouselPolicy.intersects(
-            carouselPaintBounds(o, !!p.campaign),
+            carouselPadEffectBounds(
+              carouselPaintBounds(o, !!p.campaign),
+              blurByFolder.get(o.folderId) || 0,
+            ),
             region,
           ),
         )
@@ -831,6 +878,8 @@ async function carouselRunPaint() {
       job.project,
       true,
       region || true,
+      true,
+      region,
     );
     if (current()) {
       carouselPublishPaint(job.canvas, job.view, carouselPaintBuffer);

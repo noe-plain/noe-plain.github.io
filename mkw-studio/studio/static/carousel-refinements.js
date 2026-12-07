@@ -57,24 +57,7 @@ function carouselValidateRefinements(o, c, q) {
         ...q.fonts.map((f) => f.role),
       ]),
     );
-  if (
-    o.effects &&
-    ["blur", "noise"].some(
-      (k) =>
-        !Number.isFinite(o.effects[k] ?? 0) ||
-        (o.effects[k] ?? 0) < 0 ||
-        (o.effects[k] ?? 0) > (k === "blur" ? 100 : 100),
-    )
-  )
-    throw Error("Ungültiger Ebeneneffekt.");
-  if (
-    o.effects &&
-    ["blurEnabled", "noiseEnabled"].some(
-      (key) =>
-        o.effects[key] !== undefined && typeof o.effects[key] !== "boolean",
-    )
-  )
-    throw Error("Ungültige Effektsichtbarkeit.");
+  carouselValidateEffects(o.effects);
   if (
     o.folderId &&
     (o.type === "logo" || !c.folders?.some((f) => f.id === o.folderId))
@@ -86,6 +69,28 @@ function carouselValidateRefinements(o, c, q) {
     !q.logos.some((l) => l.id === o.source)
   )
     throw Error("Logo fehlt.");
+}
+function carouselValidateEffects(effects) {
+  if (effects == null) return;
+  if (
+    !effects ||
+    typeof effects !== "object" ||
+    Array.isArray(effects) ||
+    ["blur", "noise"].some(
+      (key) =>
+        effects[key] !== undefined &&
+        (!Number.isFinite(effects[key]) ||
+          effects[key] < 0 ||
+          effects[key] > 100),
+    )
+  )
+    throw Error("Ungültiger Ebeneneffekt.");
+  if (
+    ["blurEnabled", "noiseEnabled"].some(
+      (key) => effects[key] !== undefined && typeof effects[key] !== "boolean",
+    )
+  )
+    throw Error("Ungültige Effektsichtbarkeit.");
 }
 function carouselValidateFolders(c) {
   if (!c.folders) return;
@@ -113,6 +118,7 @@ function carouselValidateFolders(c) {
       )
     )
       throw Error("Ungültiger Ebenenordner.");
+    carouselValidateEffects(f.effects);
     ids.add(f.id);
   }
 }

@@ -65,6 +65,7 @@
             ...f,
             id: map.get(f.id),
             pageId: row.ids[0],
+            ...(f.effects ? { effects: { ...f.effects } } : {}),
             before: map.has(f.before?.slice(7))
               ? "folder:" + map.get(f.before.slice(7))
               : null,

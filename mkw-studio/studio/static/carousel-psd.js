@@ -385,8 +385,61 @@ async function buildCarouselPSD(progress = () => {}, sourceProject = p) {
     }
   }
 
-  for (const folder of c.folders || [])
+  for (const folder of c.folders || []) {
     if (!folders.has(folder.id)) append({ folderId: folder.id }, null);
+    if (!carouselHasEffects(folder)) continue;
+    const members = c.objects.filter(
+      (o) => o.folderId === folder.id && o.visible !== false,
+    );
+    const group = folders.get(folder.id);
+    if (!members.length || folder.visible === false) continue;
+    const areas = members.map((o) =>
+        carouselPaintBounds(o, !!project.campaign),
+      ),
+      pad = Math.ceil(carouselEffectValue(folder, "blur") * 4) + 2,
+      x = Math.max(0, Math.floor(Math.min(...areas.map((a) => a.x)) - pad)),
+      y = Math.max(0, Math.floor(Math.min(...areas.map((a) => a.y)) - pad)),
+      w =
+        Math.min(
+          width,
+          Math.ceil(Math.max(...areas.map((a) => a.x + a.w)) + pad),
+        ) - x,
+      h =
+        Math.min(
+          height,
+          Math.ceil(Math.max(...areas.map((a) => a.y + a.h)) + pad),
+        ) - y;
+    if (w <= 0 || h <= 0) continue;
+    const canvas = makeCanvas(w, h);
+    const ctx = exportContext(canvas);
+    ctx.translate(-x, -y);
+    await carouselPaint(
+      ctx,
+      null,
+      1,
+      true,
+      null,
+      members,
+      () => true,
+      image,
+      project,
+      true,
+      false,
+      true,
+      { x, y, w, h },
+    );
+    // PSD has no equivalent editable group filter in our writer. Preserve sources
+    // with their individual settings underneath a faithful raster appearance.
+    group.children = [
+      {
+        name: "Originalebenen · bearbeitbar",
+        opened: false,
+        hidden: true,
+        children: group.children,
+      },
+      { name: "Ordnereffekt · Darstellung", canvas, left: x, top: y },
+    ];
+  }
   const ordered = carouselLayerBlocks(c)
     .reverse()
     .map((block) => entries.get(block.key))

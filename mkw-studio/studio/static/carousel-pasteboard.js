@@ -84,11 +84,18 @@ function carouselScheduleOutside() {
     rect = viewport.getBoundingClientRect(),
     dx = origin.left - rect.left - viewport.clientLeft,
     dy = origin.top - rect.top - viewport.clientTop,
+    region = {
+      x: -dx / carouselZoom,
+      y: -dy / carouselZoom,
+      w: cssWidth / carouselZoom,
+      h: cssHeight / carouselZoom,
+    },
     objects = candidates.filter((object) => {
       const b = carouselObjectBounds(object),
         pad =
           carouselVisualPadding(object) +
-          carouselEffectValue(object, "blur") * 3;
+          carouselEffectValue(object, "blur") * 3 +
+          carouselEffectValue(carouselFolder(object), "blur") * 4;
       return (
         dx + (b.x + b.w + pad) * carouselZoom >= 0 &&
         dy + (b.y + b.h + pad) * carouselZoom >= 0 &&
@@ -99,6 +106,7 @@ function carouselScheduleOutside() {
     sources = [...p.images, ...p.logos].map((asset) => asset.data),
     key = JSON.stringify([
       objects,
+      p.carousel.folders,
       dx,
       dy,
       width,
@@ -129,6 +137,7 @@ function carouselScheduleOutside() {
     width,
     height,
     ratio,
+    region,
     left,
     top,
     cssWidth,
@@ -186,6 +195,9 @@ async function carouselPaintOutside() {
         previewImage,
         job.project,
         false,
+        false,
+        true,
+        job.region,
       );
       if (!current()) return;
       job.canvas.width = job.width;
