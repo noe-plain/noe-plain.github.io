@@ -132,6 +132,8 @@ const MKWExportPanel = (() => {
     const tools = $("#reviewImageTools");
     if (tools) tools.hidden = !open;
     $("#selectAllExports").parentElement.hidden = open;
+    const rowScope = $("#exportRowScopeLabel");
+    if (rowScope) rowScope.hidden = open;
     dialog.querySelector(".export-selection h3").textContent = open
       ? "Exportvorschau"
       : p.carousel && !p.campaign
@@ -235,6 +237,7 @@ const MKWExportPanel = (() => {
       const label = document.createElement("label"),
         row = carouselRow();
       label.id = "exportRowScopeLabel";
+      label.hidden = reviewDialog.open;
       label.innerHTML = `Exportauswahl<select id="exportRowScope"><option value="custom">Ausgewählte Slides</option><option value="row">Diese Reihe: ${esc(row?.info.name || "")}</option><option value="all">Alle Reihen</option></select>`;
       label.querySelector("select").onchange = (e) => {
         const value = e.target.value;

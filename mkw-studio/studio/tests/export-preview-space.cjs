@@ -13,7 +13,16 @@ const assert = require("node:assert/strict"),
     await page.locator("#cn").fill("2");
     await page.locator("#createProject").click();
     await waitForProjectReady(page);
+    const waitForEstimates = () =>
+      page.waitForFunction(() => {
+        const sizes = document.querySelectorAll("#exportNames .export-size");
+        return (
+          sizes.length > 0 &&
+          [...sizes].every((size) => size.hasAttribute("data-bytes"))
+        );
+      });
     await page.locator("#carouselExport").click();
+    await waitForEstimates();
     await page.locator("#reviewExport").click();
     await page.locator("#reviewImage").waitFor({ state: "visible" });
     const geometry = await page.locator("#reviewImage").boundingBox();
@@ -25,12 +34,32 @@ const assert = require("node:assert/strict"),
     await page.locator("#reviewImage").waitFor({ state: "visible" });
     assert.deepEqual(await page.locator("#reviewNext").boundingBox(), previous);
     await page.screenshot({ path: artifact("export-taller-preview.png") });
-    for (const size of [
+    const sizes = [
+      { width: 1500, height: 1100 },
       { width: 1024, height: 768 },
       { width: 390, height: 844 },
       { width: 1500, height: 650 },
-    ]) {
+    ];
+    const ready = () =>
+      page.locator("#reviewImage").evaluate(async (image) => {
+        await image.decode();
+        // Compare the fitted image and stage after the viewport layout settles.
+        const stage = image.closest(".review-stage").getBoundingClientRect();
+        const imageRect = image.getBoundingClientRect();
+        return [
+          stage.height,
+          imageRect.height,
+          imageRect.width,
+          image.naturalWidth,
+          image.naturalHeight,
+        ];
+      });
+    const baseline = [];
+    await page.locator("#reviewPrevious").click();
+    await page.locator("#reviewImage").waitFor({ state: "visible" });
+    for (const size of sizes) {
       await page.setViewportSize(size);
+      baseline.push(await ready());
       assert(await page.locator("#reviewImage").isVisible());
       assert(await page.locator("#zip").isVisible());
       assert(
@@ -39,8 +68,34 @@ const assert = require("node:assert/strict"),
           .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
       );
     }
+    await page.setViewportSize(sizes[0]);
+    await page.locator("#closeExport").click();
+    await page.locator("#spreadEnable").click();
+    await page.locator("#carouselExport").click();
+    const scope = page.locator("#exportRowScope");
+    assert(await scope.isVisible());
+    await scope.selectOption("row");
+    await waitForEstimates();
+    await page.locator("#reviewExport").click();
+    await page.locator("#reviewImage").waitFor({ state: "visible" });
+    assert(
+      !(await scope.isVisible()),
+      "Row scope belongs in Selection, not above the preview",
+    );
+    for (const [i, size] of sizes.entries()) {
+      await page.setViewportSize(size);
+      const grouped = await ready();
+      for (const [metric, value] of grouped.entries())
+        assert(
+          Math.abs(value - baseline[i][metric]) <= 1,
+          `Row mode changes preview metric ${metric} at ${size.width}×${size.height}: ${grouped} vs. ${baseline[i]}`,
+        );
+    }
+    await page.locator("#closeReview").click();
+    assert(await scope.isVisible());
+    assert.equal(await scope.inputValue(), "row");
     console.log(
-      "PASS portrait preview space, fixed navigation and bounded export at narrow/short sizes",
+      "PASS identical row/single fitted preview, row scope accessible in Selection, fixed navigation and bounded export at narrow/short sizes",
     );
   } finally {
     await browser.close();
