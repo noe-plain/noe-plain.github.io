@@ -11,6 +11,7 @@ function carouselSlideFormatPanel(host) {
     carouselSlideFormatDrafts.set(c, { signature, values: { ...base } });
   const { values } = carouselSlideFormatDrafts.get(c);
   section.className = "carousel-property-section carousel-slide-format";
+  section.dataset.inspectorSection = "layout";
   const input = (key, label, min = 0) =>
     `<label>${label} (px)<input data-slide-format="${key}" aria-label="Slide ${label}" type="number" min="${min}" max="4000" step="1" value="${values[key]}"></label>`;
   section.innerHTML = `<h4>Format für alle Slides</h4><div class="carousel-fields">${input("w", "Breite", 240)}${input("h", "Höhe", 240)}</div><h4>Schutzzone</h4>${MKWFormats.editor(values, (_, key, label) => input(key, label))}<p class="slide-format-note">Elementgrössen bleiben erhalten. Die Inhalte jeder Slide behalten ihren Abstand zum linken Slide-Rand.</p><p class="post-safezone-error" role="status"></p><button id="carouselApplyFormat" class="primary" disabled>Für alle Slides übernehmen</button>`;
@@ -94,6 +95,7 @@ function carouselArtboardFormatPanel(
   ];
   const section = document.createElement("section");
   section.className = "carousel-property-section carousel-row-format";
+  section.dataset.inspectorSection = "layout";
   const field = (key, label) =>
     `<label>${label} (px)<input data-row-format="${key}" aria-label="Artboard ${label}" type="number" min="${key === "w" || key === "h" ? 240 : 0}" max="4000" step="1" value="${values[key]}"></label>`;
   section.innerHTML = `<h5>Format &amp; Schutzzone</h5><p class="slide-format-note">Gilt für alle Slides der Reihe «${esc(info.name)}». Andere Reihen behalten ihre Grösse und Schutzzone.</p><label>Formatvorlage<select data-row-preset><option value="">Eigene Grösse</option>${presets.map(([w, h, name]) => `<option value="${w}x${h}">${name} · ${w} × ${h} px</option>`).join("")}</select></label><div class="carousel-fields">${field("w", "Breite")}${field("h", "Höhe")}</div><div class="carousel-fields">${field("top", "Oben")}${field("bottom", "Unten")}${field("left", "Links")}${field("right", "Rechts")}</div><label>Reihenhintergrund<input type="color" data-row-background aria-label="Reihenhintergrund" value="${first.bg}"></label><p data-row-error class="post-safezone-error" role="status"></p><div class="spread-scope-actions"><button type="button" data-row-apply class="primary" disabled>Für diese Reihe übernehmen</button><button type="button" data-row-reset hidden>Änderungen verwerfen</button><button type="button" data-row-slides>Reihe bearbeiten (1–20 Slides) …</button></div>`;

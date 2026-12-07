@@ -106,7 +106,9 @@
       lines = host.querySelector("[data-line-selection]"),
       input = host.querySelector("[data-lines-leading]");
     let lineRows = [],
-      began = false;
+      began = false,
+      activeCaret = null,
+      revealFrame = 0;
     const showParagraphs = bindPreview(
         host,
         paragraphs,
@@ -187,6 +189,23 @@
         chosen,
       );
       showLines(caretLine?.key ?? null);
+      const caret = caretLine?.key ?? null;
+      if (caret !== activeCaret) {
+        activeCaret = caret;
+        cancelAnimationFrame(revealFrame);
+        if (caret) {
+          revealFrame = requestAnimationFrame(() => {
+            if (!host.isConnected || activeCaret !== caret) return;
+            const list = [paragraphs, lines].find(
+              (options) => options.closest("details")?.open,
+            );
+            const row = list
+              ?.querySelector('[aria-current="true"]')
+              ?.closest(".scope-option");
+            if (row) MKWInspectorUI.reveal(row);
+          });
+        }
+      }
       const value = common(
         lineRows
           .filter((l) => chosen.has(l.key))

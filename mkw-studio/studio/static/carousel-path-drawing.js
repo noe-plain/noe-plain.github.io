@@ -268,7 +268,18 @@ function carouselPathPointer(ev, pt) {
   );
 }
 function carouselDraftPanel(panel) {
-  panel.innerHTML = `<h3>Pfad zeichnen</h3><output class="vector-point-count">${carouselPathDraft.points.length} Punkte</output><div class="carousel-fields"><button id="finishVectorPath" ${carouselPathDraft.points.length < 2 ? "disabled" : ""}>Offenen Pfad beenden</button><button id="cancelVectorPath">Abbrechen</button></div>`;
+  const count = carouselPathDraft.points.length;
+  panel.innerHTML = `<section class="carousel-property-section path-draft-inspector" data-inspector-section="content">
+    <h4>Pfad zeichnen</h4>
+    <div class="carousel-fields">
+      <button type="button" id="finishVectorPath" class="primary" ${count < 2 ? "disabled" : ""}>Offenen Pfad beenden</button>
+      <button type="button" id="cancelVectorPath">Abbrechen</button>
+    </div>
+    ${count >= 3 ? '<button type="button" id="closeVectorPath">Pfad schliessen</button>' : ""}
+    <p>${count} ${count === 1 ? "Punkt" : "Punkte"}${count < 2 ? " · Ab zwei Punkten kannst du den Pfad beenden." : ""}</p>
+  </section>`;
   $("#finishVectorPath").onclick = () => carouselFinishPath();
+  if ($("#closeVectorPath"))
+    $("#closeVectorPath").onclick = () => carouselFinishPath(true);
   $("#cancelVectorPath").onclick = carouselCancelPath;
 }

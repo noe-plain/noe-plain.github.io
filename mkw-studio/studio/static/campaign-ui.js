@@ -473,13 +473,14 @@ const MKWCampaignUI = (() => {
     const c = p.carousel;
     if (!items.length) {
       const a = c.artboards[carouselUI.slide ?? 0] || c.artboards[0];
-      host.innerHTML = `<h3>FD-Kampagnen</h3><p>Gestalte das oberste Sujet je Auflösung. Sujets mit gleicher Breite und Höhe übernehmen sein Design. Bei den weiteren Bildern kannst du einzelne Eigenschaften anpassen.</p><button id="campaignImport">Bilder hinzufügen</button>${a ? `<p>${esc(a.name)} · ${a.w} × ${a.h} px</p>` : ""}`;
+      host.innerHTML = `<h3 data-inspector-section="content">FD-Kampagnen</h3><p>Gestalte das oberste Sujet je Auflösung. Sujets mit gleicher Breite und Höhe übernehmen sein Design. Bei den weiteren Bildern kannst du einzelne Eigenschaften anpassen.</p><button id="campaignImport">Bilder hinzufügen</button>${a ? `<p>${esc(a.name)} · ${a.w} × ${a.h} px</p>` : ""}`;
       host.querySelector("#campaignImport").onclick = () => $("#files").click();
       const row = a && rowFor(a.id);
       if (row) {
         const index = row.pages.indexOf(a.id);
         const section = document.createElement("section");
         section.className = "carousel-property-section";
+        section.dataset.inspectorSection = "layout";
         section.innerHTML = `<h4>Ausgabe verwalten</h4><button id="campaignOutputResize" type="button">Fläche und Schutzzonen ändern …</button><button id="campaignOutputDuplicate" type="button">Ausgabe duplizieren</button>${a.campaignIndependent ? "<p>Diese Ausgabe verwendet keine Formatvorlage.</p>" : ""}<div class="carousel-fields"><button id="campaignOutputLeft" type="button"${index === 0 ? " disabled" : ""}>Nach links</button><button id="campaignOutputRight" type="button"${index === row.pages.length - 1 ? " disabled" : ""}>Nach rechts</button></div><button id="campaignOutputRemove" type="button"${row.pages.length <= 1 ? " disabled" : ""}>Diese Ausgabe entfernen …</button>${row.pages.length <= 1 ? "<p>Mindestens eine Ausgabe pro Bildreihe bleibt erhalten.</p>" : ""}`;
         section.querySelector("#campaignOutputResize").onclick = (event) =>
           resizeOutput(a.id, event.currentTarget);
@@ -554,17 +555,83 @@ const MKWCampaignUI = (() => {
       $("#campaignTransferLogo")?.focus({ preventScroll: true });
     }
   }
+  function outputLabel(frame) {
+    if (!frame) return "Nicht auf einer Ausgabe";
+    const row = rowFor(frame.id);
+    const name = row?.name || frame.name || "Ausgabe";
+    return `${name} · ${frame.w} × ${frame.h} px`;
+  }
   function scopePanel(host, items) {
     if (!active() || !items.length) return;
-    const o = items[0],
-      link = p.campaign.links.find(
-        (l) => l.source === o.id || l.targets.some((t) => t.id === o.id),
-      ),
-      target = link?.targets.find((t) => t.id === o.id),
-      section = document.createElement("section");
-    section.className = "campaign-link-info";
-    section.innerHTML = `<strong>${!link ? "Nur diese Ausgabe" : target ? (target.overrides.length ? "Einzeln angepasst" : "Mit Formatvorlage verbunden") : "Formatvorlage"}</strong><p>${!link ? "Diese Ebene bleibt unabhängig von den anderen Ausgaben." : target ? "Text, Position und Gestaltung können getrennt angepasst werden." : "Änderungen werden auf gleiche Formate übernommen."}</p>${target ? '<button id="campaignRelink">Alle Eigenschaften der Formatvorlage übernehmen</button>' : ""}`;
-    if (items.length === 1) {
+    const frames = new Map(
+      p.carousel.artboards.map((frame) => [frame.id, frame]),
+    );
+    const describe = (object) => {
+      const link = p.campaign.links.find(
+        (l) =>
+          l.source === object.id || l.targets.some((t) => t.id === object.id),
+      );
+      return {
+        object,
+        link,
+        target: link?.targets.find((t) => t.id === object.id),
+      };
+    };
+    const selected = items.map(describe);
+    const { object: o, link, target } = selected[0];
+    const multiple = selected.length > 1;
+    const output = [
+      ...new Set(items.map((item) => outputLabel(frames.get(item.pageId)))),
+    ];
+    const applicable = selected.filter(
+      ({ object, target }) =>
+        target?.overrides.length && !carouselObjectLocked(object),
+    );
+    const titles = [
+      "Nur diese Ausgabe",
+      "Formatvorlage",
+      "Verknüpft",
+      "Teilweise lokal",
+    ];
+    const status = ({ link, target }) =>
+      target ? (target.overrides.length ? 3 : 2) : link ? 1 : 0;
+    const statusSet = [...new Set(selected.map(status))];
+    const shortOutput =
+      output.length === 1 ? output[0] : `${output.length} Ausgaben`;
+    const properties = new Set();
+    for (const key of target?.overrides ?? []) {
+      if (["x", "y", "w", "h", "angle", "textAnchor", "rotation"].includes(key))
+        properties.add("Position und Grösse");
+      else if (key === "text") properties.add("Textinhalt");
+      else if (
+        ["panX", "panY", "scale", "imageAngle", "flipX", "flipY"].includes(key)
+      )
+        properties.add("Bildausschnitt");
+      else if (key === "source") properties.add("Logoauswahl");
+      else if (key === "visible") properties.add("Sichtbarkeit");
+      else properties.add("Gestaltung");
+    }
+    const source =
+      target && p.carousel.objects.find((item) => item.id === link.source);
+    const copy = multiple
+      ? `Für die ${items.length} ausgewählten Ebenen. ${statusSet.length > 1 ? "Die Verknüpfungen sind gemischt." : "Die bestehenden Verknüpfungen bleiben erhalten."}`
+      : !link
+        ? "Änderungen bleiben in dieser Ausgabe."
+        : target
+          ? `${properties.size ? "Lokal: " + [...properties].join(", ") + ". " : ""}Andere Eigenschaften folgen der Formatvorlage${source ? " aus «" + outputLabel(frames.get(source.pageId)) + "»" : ""}.`
+          : "Nicht lokal angepasste Eigenschaften werden auf Ausgaben im gleichen Format übertragen.";
+    const section = document.createElement("section");
+    section.className = "carousel-property-section campaign-link-info";
+    section.dataset.inspectorSection = "content";
+    section.innerHTML = `<h4>Geltungsbereich · ${statusSet.length > 1 ? "Gemischt" : titles[statusSet[0]]}</h4><p data-campaign-output-name><strong>${esc(shortOutput)}</strong></p><p data-campaign-scope-summary>${esc(copy)}</p>${applicable.length ? `<details><summary>Lokale Änderungen</summary><p>Übernimmt wieder die Werte aus der Formatvorlage. Andere Ausgaben bleiben unverändert.</p><button type="button" id="campaignRelink">${applicable.length === 1 ? "Lokale Änderungen zurücksetzen" : `${applicable.length} Ebenen zurücksetzen`}</button></details>` : ""}`;
+    host.prepend(section);
+    if (applicable.length)
+      section.querySelector("#campaignRelink").onclick = () =>
+        change(() => {
+          for (const { object } of applicable)
+            MKWCampaignModel.reset(p, object.id);
+        });
+    if (!multiple) {
       const label = document.createElement("label");
       label.textContent = "Drehung (°)";
       const input = document.createElement("input");
@@ -573,9 +640,13 @@ const MKWCampaignUI = (() => {
       input.max = "360";
       input.step = "any";
       input.value = o.angle || 0;
+      input.disabled = carouselObjectLocked(o);
       input.setAttribute("data-campaign-rotation", "");
       label.append(input);
-      section.append(label);
+      const layout = host.querySelector(
+        '[data-inspector-section="layout"] .carousel-fields',
+      );
+      (layout || section).append(label);
       input.onchange = () => {
         if (MKWFields.validate(input, true))
           change(() => {
@@ -583,10 +654,6 @@ const MKWCampaignUI = (() => {
           });
       };
     }
-    host.prepend(section);
-    if (target)
-      section.querySelector("button").onclick = () =>
-        change(() => MKWCampaignModel.reset(p, o.id));
   }
   async function textChoice(rect) {
     const c = p.carousel,

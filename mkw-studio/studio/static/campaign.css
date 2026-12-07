@@ -321,3 +321,28 @@
   justify-content: flex-end;
   gap: 8px;
 }
+
+#carouselProperties .campaign-link-info {
+  margin: 0 0 var(--studio-space-3, 12px);
+  padding: 0 0 var(--studio-space-3, 12px);
+  border-radius: 0;
+  background: transparent;
+  color: var(--md-sys-color-on-surface);
+  border-block-end: 1px solid var(--md-sys-color-outline-variant);
+  overflow-wrap: anywhere;
+}
+#carouselProperties .campaign-link-info > p {
+  margin: 0;
+}
+#carouselProperties .campaign-link-info details {
+  margin: 0;
+}
+#carouselProperties .inspector-logo-transfer {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--studio-space-2, 8px);
+  margin-block-start: var(--studio-space-3, 12px);
+}
+#carouselProperties .inspector-logo-transfer h5 {
+  margin: 0;
+}

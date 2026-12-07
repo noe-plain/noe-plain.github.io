@@ -1,5 +1,194 @@
 const assert = require("node:assert/strict");
-const { launch, artifact } = require("./browser.cjs");
+const { launch, artifact, waitForProjectReady } = require("./browser.cjs");
+async function checkSidebarFields(browser, errors) {
+  for (const mode of ["Designer", "FD"]) {
+    const page = await browser.newPage({
+      viewport: { width: 1180, height: 620 },
+      reducedMotion: "reduce",
+    });
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(process.env.STUDIO_URL);
+    await page
+      .locator(mode === "FD" ? "#startCampaignPreview" : "#startDesigner")
+      .click();
+    await page.locator("#setupName").fill(`${mode}: Felder und Dichte`);
+    await page.locator("#createProject").click();
+    await waitForProjectReady(page);
+    if (mode === "FD") {
+      const base64 = await page.evaluate(() => {
+        const canvas = makeCanvas(240, 160);
+        canvas.getContext("2d").fillRect(0, 0, 240, 160);
+        return canvas.toDataURL().split(",")[1];
+      });
+      await page.locator("#files").setInputFiles({
+        name: "Feldprüfung.png",
+        mimeType: "image/png",
+        buffer: Buffer.from(base64, "base64"),
+      });
+      await page.waitForFunction(() => !busy && p.campaign.rows.length === 1);
+    }
+    await page.evaluate(() => {
+      const f = MKWCarouselPolicy.frame(p.carousel, 0);
+      for (const [i, font] of ["Arial", "Replica LL"].entries())
+        carouselObject("text", {
+          id: "inspector-field-" + i,
+          text: "Feldprüfung ohne Änderung",
+          font,
+          size: 35 + 20 * i,
+          x: f.x + 50,
+          y: f.y + 130 * i,
+          w: 500,
+          h: 110,
+          color: "#303030",
+        });
+      carouselSelect(["inspector-field-0", "inspector-field-1"]);
+    });
+    const properties = page.locator("#carouselProperties");
+    const mixedFont = properties.locator("[data-typo=font]");
+    const mixedSize = properties.locator("[data-typo=size]");
+    const measure = (field) =>
+      field.evaluate((element) => {
+        const style = getComputedStyle(element);
+        const { height } = element.getBoundingClientRect();
+        return {
+          height,
+          radius: parseFloat(style.borderTopLeftRadius),
+          font: parseFloat(style.fontSize),
+          line: style.lineHeight,
+          nativeSelect: element.tagName === "SELECT",
+        };
+      });
+    assert.equal(await mixedFont.inputValue(), "");
+    assert.equal(
+      await mixedFont.locator("option:checked").textContent(),
+      "Gemischt",
+    );
+    assert.equal(await mixedSize.getAttribute("placeholder"), "Gemischt");
+    const unchanged = () =>
+      page.evaluate(() => ({
+        objects: JSON.stringify(p.carousel.objects),
+        history: history.length,
+        future: future.length,
+      }));
+    const baseline = await unchanged();
+    const flow = properties.locator("#sidebarFlowLabel");
+    const error = properties.locator("#sidebarInvalidField");
+    const short = properties.locator("#sidebarShortSelect");
+    const disabled = properties.locator("#sidebarDisabledField");
+    const metrics = (field) =>
+      field.evaluate((el) => {
+        const cap = el.parentElement.querySelector(".studio-floating-caption");
+        const s = getComputedStyle(cap);
+        return {
+          position: s.position,
+          wrap: s.whiteSpace,
+          overflow: cap.scrollWidth > cap.clientWidth + 1,
+          small:
+            new DOMMatrixReadOnly(s.transform === "none" ? "" : s.transform).a <
+            0.9,
+          transition: s.transitionDuration,
+        };
+      });
+    for (const [width, density, theme] of [
+      [300, "comfortable", "light"],
+      [450, "compact", "dark"],
+    ]) {
+      await page.evaluate(
+        ([w, d, t]) => {
+          studioPreferences.inspectorWidth = w;
+          studioPreferences.density = d;
+          studioApplyPreferences();
+          studioSetTheme(t);
+        },
+        [width, density, theme],
+      );
+      await properties.evaluate((pane) => {
+        pane.insertAdjacentHTML(
+          "beforeend",
+          `<section id="sidebarFieldProbe" class="carousel-property-section" aria-label="Test Beschriftung"><div class="carousel-fields">
+          <label>Aussergewöhnlich langer deutscher Beschriftungstext für das ausgewählte Format
+          <select id="sidebarFlowLabel"><option value="">Keine Auswahl</option></select></label>
+          <label>Breite<input type="number" id="sidebarInvalidField" min="1" max="20" value="2"></label>
+          <label>Kürzel<select id="sidebarShortSelect"><option value="">Keine Auswahl</option></select></label>
+          <label>Schutzzone<input type="number" id="sidebarDisabledField" disabled value="0"></label>
+          </div></section>`,
+        );
+      });
+      await short.locator("..").locator(".studio-floating-caption").waitFor({
+        timeout: 4000,
+      });
+      const [a, b, c] = await Promise.all([
+        measure(mixedFont),
+        measure(mixedSize),
+        measure(short),
+      ]);
+      for (const field of [a, b, c]) {
+        assert.equal(field.height, density === "compact" ? 36 : 48);
+        assert.equal(field.radius, 8);
+        assert.equal(field.font, density === "compact" ? 12 : 14);
+        // Native Chromium selects may report their platform line box as
+        // "normal" even with a specified CSS line-height.
+        if (field.line !== "normal" || !field.nativeSelect)
+          assert.equal(field.line, "20px");
+      }
+      assert(await disabled.isDisabled());
+      assert.equal(await short.inputValue(), "");
+      assert(
+        (await metrics(short)).small,
+        "Blank selects keep the small persistent label",
+      );
+      const long = await metrics(flow);
+      assert.equal(long.position, "static");
+      assert.equal(long.wrap, "normal");
+      assert.equal(long.overflow, false);
+      assert(
+        !long.transition.split(",").some((value) => parseFloat(value) > 0),
+      );
+      await error.evaluate((el) => {
+        MKWFields.error(
+          el,
+          "Die Breite ist ausserhalb des erlaubten Bereichs. Wähle einen Wert zwischen 1 und 20.",
+        );
+        el.focus({ preventScroll: true });
+      });
+      assert.equal(await error.getAttribute("aria-invalid"), "true");
+      assert(
+        await error.evaluate((el) => {
+          const note = document.getElementById(
+            el.getAttribute("aria-describedby"),
+          );
+          return (
+            note &&
+            note.textContent.includes("zwischen 1 und 20") &&
+            note.scrollWidth <= note.clientWidth + 1 &&
+            getComputedStyle(el).boxShadow !== "none"
+          );
+        }),
+        "Focused invalid field keeps visible and associated feedback",
+      );
+      assert(
+        await properties.evaluate(
+          (pane) => pane.scrollWidth <= pane.clientWidth + 1,
+        ),
+        "Properties content fits horizontally",
+      );
+      await error.evaluate((el) => {
+        MKWFields.clear(el);
+        el.blur();
+      });
+      await properties
+        .locator("#sidebarFieldProbe")
+        .evaluate((el) => el.remove());
+    }
+    assert.deepEqual(
+      await unchanged(),
+      baseline,
+      "Sidebar styling does not change objects or undo",
+    );
+    await page.close();
+  }
+}
+
 (async () => {
   const browser = await launch();
   try {
@@ -58,10 +247,7 @@ const { launch, artifact } = require("./browser.cjs");
       /kleiner als die Breite/,
     );
     await page.locator("#cl").fill("100");
-    assert.equal(
-      await page.locator("#setupSafeFeedback").textContent(),
-      "",
-    );
+    assert.equal(await page.locator("#setupSafeFeedback").textContent(), "");
     await page.locator("#createProject").click();
     await page.waitForFunction(() => p.carousel && !busy);
     await page.evaluate(async () => {
@@ -172,7 +358,9 @@ const { launch, artifact } = require("./browser.cjs");
       "UI states and invalid preference drafts preserve document/history/export pixels",
     );
     await page.locator("#save").click();
-    await page.locator(".save-project-details").evaluate(el => el.open = true);
+    await page
+      .locator(".save-project-details")
+      .evaluate((el) => (el.open = true));
     await page.locator("#saveDate").fill("");
     await page.locator("#saveDate").press("Tab");
     assert.notEqual(
@@ -189,13 +377,11 @@ const { launch, artifact } = require("./browser.cjs");
         document.querySelector("#templateLibraryList").children.length > 0 &&
         !document.querySelector("#templateLibraryStatus").textContent,
     );
-    await page
-      .locator("#templateImportFile")
-      .setInputFiles({
-        name: "Kaputte-Vorlage.mkw",
-        mimeType: "application/octet-stream",
-        buffer: Buffer.from("not a project"),
-      });
+    await page.locator("#templateImportFile").setInputFiles({
+      name: "Kaputte-Vorlage.mkw",
+      mimeType: "application/octet-stream",
+      buffer: Buffer.from("not a project"),
+    });
     await page.waitForFunction(
       () =>
         document
@@ -282,6 +468,7 @@ const { launch, artifact } = require("./browser.cjs");
     await page.evaluate(() =>
       document.querySelector("#fieldTestDialog").close(),
     );
+    await checkSidebarFields(browser, errors);
     assert.deepEqual(errors, []);
     console.log(
       "Material fields: setup, bounds/recovery, settings isolation, native forms, accessible feedback, themes and unchanged artwork verified.",

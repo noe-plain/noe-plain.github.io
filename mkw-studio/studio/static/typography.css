@@ -800,3 +800,21 @@
     gap: 7px;
   }
 }
+
+/* Keep the text tools on the same content line as the neighbouring properties. */
+#carouselProperties .typography-inspector {
+  padding-inline: 0;
+  background: transparent;
+}
+#carouselProperties .typography-inspector [data-typo-anchor-row] {
+  display: grid;
+  gap: var(--studio-space-1, 4px);
+  min-inline-size: 0;
+}
+#carouselProperties .typography-inspector [data-typo-anchor-row][hidden] {
+  display: none;
+}
+#carouselProperties .type-alignment button[aria-pressed="mixed"] {
+  border-style: dashed;
+  background: var(--md-sys-color-surface-container);
+}
