@@ -9,7 +9,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='7' fill='white'/%3E%3Ctext x='7' y='29' font-family='Georgia' font-weight='bold' font-size='30'%3Ed%3C/text%3E%3Ccircle cx='32' cy='28' r='3' fill='%23D73220'/%3E%3C/svg%3E">
   <link rel="preload" href="fonts/diashow/Zodiak-Bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/diashow/PlusJakartaSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/diashow.css">
+  <link rel="stylesheet" href="css/diashow.css?v=20261207-options">
   <script type="module" src="portfolio/diashow/app.js"></script>
 </head>
 <body>
@@ -49,15 +49,66 @@
     </section>
 
     <section class="settings" aria-label="Einstellungen für die Diashow">
-      <section class="setting-group" aria-labelledby="image-settings-title"><h2 id="image-settings-title">Bild</h2><div class="group-fields">
-        <div class="setting"><span id="start-image-label" class="setting-label">Startbild</span><button id="choose-start" class="start-image-button" type="button" aria-labelledby="start-image-label start-image-text" aria-haspopup="dialog" disabled><img id="start-thumb" alt=""><span id="start-image-text">Bild 30 auswählen</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg></button><p id="start-image-error" class="field-note is-error" role="status" hidden>Das Startbild konnte nicht geladen werden. Bitte wähle ein anderes.</p></div>
-        <div class="setting text-editor-entry"><button id="open-text-editor" class="secondary-button" type="button" aria-haspopup="dialog">Text-Slides</button></div>
-        <fieldset class="setting"><legend>Darstellung</legend><div class="segmented"><label><input type="radio" name="fit" value="cover" checked><span>Füllen</span></label><label><input type="radio" name="fit" value="contain"><span>Einpassen</span></label></div><p id="fit-note" class="sr-only">Füllt die Fläche. Bildränder können abgeschnitten werden.</p></fieldset>
-      </div></section>
-      <section class="setting-group" aria-labelledby="time-settings-title"><h2 id="time-settings-title">Zeit</h2><div class="group-fields">
-        <div class="setting"><label for="duration">Bilddauer</label><div class="number-field"><input id="duration" type="number" inputmode="numeric" min="1" max="3600" step="1" value="60" aria-describedby="duration-note" required><span>Sekunden</span></div><p id="duration-note" class="sr-only">1 Minute pro Bild</p></div>
-        <div class="setting"><span class="setting-label">Startzeit</span><label class="schedule-toggle"><input id="scheduled" type="checkbox"><span>Uhrzeit festlegen</span></label><div id="schedule-field" class="schedule-field" hidden><label class="sr-only" for="start-time">Uhrzeit für den Start</label><input id="start-time" type="time" step="60" aria-describedby="schedule-note"><span id="schedule-day" class="schedule-day"></span></div><p id="schedule-note" class="sr-only">Startet direkt beim Öffnen.</p></div>
-      </div></section>
+      <section class="setting-group" aria-labelledby="image-settings-title">
+        <h2 id="image-settings-title">Bild</h2>
+        <div class="group-fields">
+          <div class="setting">
+            <span id="start-image-label" class="setting-label">Startbild</span>
+            <div class="setting-content">
+              <button id="choose-start" class="start-image-button setting-control" type="button" aria-labelledby="start-image-label start-image-text" aria-haspopup="dialog" disabled>
+                <img id="start-thumb" alt=""><span id="start-image-text">Bild 30 auswählen</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg>
+              </button>
+              <p id="start-image-error" class="field-note is-error" role="status" hidden>Das Startbild konnte nicht geladen werden. Bitte wähle ein anderes.</p>
+            </div>
+          </div>
+          <div class="setting" role="group" aria-labelledby="fit-label" aria-describedby="fit-note">
+            <span id="fit-label" class="setting-label">Darstellung</span>
+            <div class="setting-content">
+              <div class="segmented setting-control">
+                <label><input type="radio" name="fit" value="cover" checked><span>Füllen</span></label>
+                <label><input type="radio" name="fit" value="contain"><span>Einpassen</span></label>
+              </div>
+              <p id="fit-note" class="sr-only">Füllt die Fläche. Bildränder können abgeschnitten werden.</p>
+            </div>
+          </div>
+          <div class="setting text-editor-entry">
+            <span class="setting-label">Textfolien</span>
+            <div class="setting-content">
+              <button id="open-text-editor" class="setting-control" type="button" aria-haspopup="dialog">
+                Text-Slides bearbeiten
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="setting-group" aria-labelledby="time-settings-title">
+        <h2 id="time-settings-title">Zeit</h2>
+        <div class="group-fields">
+          <div class="setting">
+            <label class="setting-label" for="duration">Bilddauer</label>
+            <div class="setting-content">
+              <div class="number-field setting-control">
+                <input id="duration" type="number" inputmode="numeric" min="1" max="3600" step="1" value="60" aria-describedby="duration-note" required>
+                <span>Sekunden</span>
+              </div>
+              <p id="duration-note" class="sr-only">1 Minute pro Bild</p>
+            </div>
+          </div>
+          <div class="setting" role="group" aria-labelledby="schedule-label">
+            <span id="schedule-label" class="setting-label">Startzeit</span>
+            <div class="setting-content">
+              <label class="schedule-toggle setting-control"><input id="scheduled" type="checkbox" aria-controls="schedule-field"><span>Uhrzeit festlegen</span></label>
+              <div id="schedule-field" class="schedule-field setting-control" hidden>
+                <label class="sr-only" for="start-time">Uhrzeit für den Start</label>
+                <input id="start-time" type="time" step="60" aria-describedby="schedule-note"><span id="schedule-day" class="schedule-day"></span>
+              </div>
+              <p id="schedule-note" class="sr-only">Startet direkt beim Öffnen.</p>
+            </div>
+          </div>
+        </div>
+      </section>
     </section>
 
     <p id="launch-note" class="sr-only">Die Diashow beginnt mit dem gewählten Startbild. Die Bedienung bleibt ausgeblendet.</p>
