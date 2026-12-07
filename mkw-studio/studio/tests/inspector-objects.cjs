@@ -62,8 +62,8 @@ async function testInspectorObjects(page) {
     });
     carouselObject("shape", {
       id: "second-shape",
-      x: 200,
-      y: 400,
+      x: 340,
+      y: 460,
       w: 250,
       h: 250,
     });
@@ -246,8 +246,48 @@ async function testInspectorObjects(page) {
   await select("first-shape", "second-shape");
   await page.locator("[data-tool=builder]").click();
   assert.equal(await builder.locator("[data-boolean]").count(), 4);
-  await builder.locator("[data-boolean=subtract]").click();
-  assert.equal(await page.evaluate(() => carouselSelected()[0]?.type), "path");
+  const resultIcons = builder.locator(".constructor-result-icon");
+  assert.equal(await resultIcons.count(), 4);
+  assert.equal(await resultIcons.evaluateAll((icons) => new Set(
+    icons.map((icon) => icon.querySelector("[fill=currentColor]").getAttribute("d")),
+  ).size), 4);
+  assert(await resultIcons.evaluateAll((icons) =>
+    icons.every((icon) => icon.getAttribute("aria-hidden") === "true" &&
+      icon.getBoundingClientRect().width === 24),
+  ));
+  assert.deepEqual(await scrollers(), [0]);
+  await builder.screenshot({ path: artifact("mkw-shape-result-icons-light.png") });
+  const operations = [
+    ["Vereinen", 192500, [true, true, true]],
+    ["Abziehen", 130000, [true, false, false]],
+    ["Schnittmenge", 30000, [false, true, false]],
+    ["Ausschliessen", 162500, [true, false, true]],
+  ];
+  for (const [name, expectedArea, retained] of operations) {
+    await select("first-shape", "second-shape");
+    await page.locator("[data-tool=builder]").click();
+    await builder.getByRole("button", { name, exact: true }).press("Enter");
+    const result = await page.evaluate(() => {
+      const object = carouselSelected()[0];
+      const item = object && carouselPaperItem(object);
+      return {
+        type: object?.type,
+        area: item && (item.children || [item]).reduce(
+          (sum, path) => sum + Math.abs(path.area), 0,
+        ),
+        retained: item && [[125, 305], [410, 520], [550, 545]].map(
+          (point) => item.contains(new (carouselPaper().Point)(...point)),
+        ),
+      };
+    });
+    assert.equal(result.type, "path");
+    assert(Math.abs(result.area - expectedArea) < 0.1, `${name}: actual retained area (${result.area})`);
+    assert.deepEqual(result.retained, retained, `${name}: left, overlap and right`);
+    await page.keyboard.press("Control+z");
+    assert(await page.evaluate(() => ["first-shape", "second-shape"].every(
+      (id) => p.carousel.objects.some((object) => object.id === id),
+    )));
+  }
 
   await select("source-image");
   await page.evaluate(() => {

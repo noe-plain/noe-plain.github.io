@@ -347,6 +347,10 @@ Die Farbwahl öffnet bei verfügbaren Bild- oder neutralen Paletten mit «Vorsch
 
 **Bedienprüfung von innen nach aussen:** Farbkugel, Fokus und Trefferfläche getrennt von Palettenzeile, Farbfenster und tatsächlicher Änderung am Sujet prüfen. Ein Klick übernimmt genau eine Farbe an der aktiven Fläche, Kontur oder am gewählten Verlaufspunkt. Neulinge sehen kompakte Vorschläge ohne Kartenstapel; Designer:innen finden Mischfeld, HEX und Deckkraft im gleichen Bereich. Zahlenfeld und Regler verwenden beide 100 % für deckend. Beim aktiven Verlauf verschwinden die doppelten Reiter: erst Vorschau und Punktwahl, dann «Farbvorschläge» oder «Eigene Farbe», danach präzise Positionen und Geometrie. Die UI-Prüfung vergleicht helle/dunkle Oberfläche; der UX-Check prüft Ziel und Reihenfolge; QA prüft Tastatur, Rückgängig, gespeicherte Verläufe, Pipetten, Bildfüllung und beide Browser.
 
+### UI03 · Ergebnisvorschau für «Formen kombinieren»
+
+Vier statische Vorschau-Icons zeigen mit gefüllter Fläche, was Vereinen, Abziehen, Schnittmenge und Ausschliessen übrig lassen. Gestrichelte Konturen geben den ursprünglichen Formen Orientierung. Beschriftungen und Tastaturbedienung bleiben erhalten; Abziehen nutzt weiterhin die erste Form als Basis. Die Geometrie wird erst beim Auslösen berechnet.
+
 ### UI03 · Eigenschaften in Designer und FD
 
 Die Sprungnavigation verwendet stabile Abschnittskennungen. Der sichtbare Abschnitt wird beim Scrollen markiert; der Tastaturfokus bleibt unverändert. «Ebenen» bleibt ein eigener Sprung zum separaten Panel. Felder und Dropdowns folgen im Eigenschaftenbereich einem gemeinsamen Raster in Standard- und Kompaktdichte; lange Beschriftungen und Fehlertexte bleiben lesbar. Standardwerkzeuge erscheinen vor den jeweiligen Feinoptionen.

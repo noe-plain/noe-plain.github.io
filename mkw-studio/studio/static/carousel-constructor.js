@@ -205,6 +205,31 @@ function carouselConstructorSources() {
       carouselObjectVisible(o),
   );
 }
+const carouselBooleanActions = [
+  ["unite", "Vereinen", "Alle Flächen verbinden.", "M3 3h12v6h6v12H9v-6H3z"],
+  [
+    "subtract",
+    "Abziehen",
+    "Die folgenden Formen von der ersten abziehen.",
+    "M3 3h12v6H9v6H3z",
+  ],
+  [
+    "intersect",
+    "Schnittmenge",
+    "Nur die gemeinsame Fläche behalten.",
+    "M9 9h6v6H9z",
+  ],
+  [
+    "exclude",
+    "Ausschliessen",
+    "Nur Flächen ausserhalb der Überschneidung behalten.",
+    "M3 3h12v6H9v6H3z M15 9h6v12H9v-6h6z",
+  ],
+];
+function carouselBooleanIcon(result) {
+  // Two sample shapes: the retained result is solid; removed pieces are outlines.
+  return `<svg class="constructor-result-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="constructor-originals" d="M3 3h12v12H3z M9 9h12v12H9z"/><path d="${result}" fill="currentColor"/></svg>`;
+}
 function carouselConstructorPanel(panel) {
   const sources = carouselConstructorSources();
   const ready = sources.length >= 2;
@@ -213,15 +238,10 @@ function carouselConstructorPanel(panel) {
     <p>${ready ? `${sources.length} geschlossene Formen ausgewählt. Für «Abziehen» bleibt die erste Form die Basis.` : "Wähle mindestens zwei sichtbare, ungesperrte und geschlossene Formen oder Pfade mit Umschalt-Klick."}</p>
     ${
       ready
-        ? `<div class="constructor-actions">${[
-            ["unite", "Vereinen"],
-            ["subtract", "Abziehen"],
-            ["intersect", "Schnittmenge"],
-            ["exclude", "Ausschliessen"],
-          ]
+        ? `<div class="constructor-actions">${carouselBooleanActions
             .map(
-              ([key, name]) =>
-                `<button type="button" data-boolean="${key}">${name}</button>`,
+              ([key, name, explanation, result]) =>
+                `<button type="button" data-boolean="${key}" aria-description="${explanation}">${carouselBooleanIcon(result)}<span>${name}</span></button>`,
             )
             .join(
               "",
