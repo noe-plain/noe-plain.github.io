@@ -414,6 +414,12 @@
     transparent
   );
 }
+/* The row clips its rounded background, not the keyboard indicator. */
+#carouselSidebar
+  :is(.carousel-layer, .carousel-folder, .carousel-effect-heading)
+  > button:focus-visible {
+  outline-offset: -3px;
+}
 #carouselSidebar .carousel-layer.active button {
   color: var(--md-sys-color-on-secondary-container);
 }

@@ -2,9 +2,115 @@ const assert = require("node:assert/strict");
 const {
   launch,
   artifact,
+  canvasTextRange,
   waitForProjectReady,
   selectTextScope,
 } = require("./browser.cjs");
+const longText = Array.from(
+  { length: 16 },
+  (_, index) => `${index + 1}. ${"LangesWort".repeat(8)} schöner Klang`,
+).join("\n");
+
+async function checkSingleScroll(page, mode) {
+  await page.setViewportSize({ width: 1180, height: 620 });
+  const properties = page.locator("#carouselProperties");
+  const paragraphs = properties.locator("[data-paragraph-selection]");
+  const lines = properties.locator("[data-line-selection]");
+  const expand = (kind) => properties.locator(`[data-scope-expand=${kind}]`);
+  const visibleRows = (list) => list.locator(".scope-option:visible");
+  const scrollState = () =>
+    properties.evaluate((el) => ({
+      panel: el.scrollTop,
+      outer: el.closest(".inspector-context-pane").scrollTop,
+      sidebar: el.closest("#carouselSidebar").scrollTop,
+      canvas: [
+        document.querySelector("#carouselViewport").scrollLeft,
+        document.querySelector("#carouselViewport").scrollTop,
+      ],
+      layers: document.querySelector(".carousel-layers-panel").scrollTop,
+      window: window.scrollY,
+    }));
+  const noNested = () =>
+    properties.evaluate((el) =>
+      [...el.querySelectorAll("*")]
+        .filter(
+          (node) =>
+            node.getClientRects().length &&
+            /^(auto|scroll)$/.test(getComputedStyle(node).overflowY) &&
+            node.scrollHeight > node.clientHeight + 1,
+        )
+        .map((node) => node.id || node.className || node.tagName),
+    );
+  await properties.locator("[data-scope-picker=paragraph] summary").click();
+  assert.equal(await visibleRows(paragraphs).count(), 6);
+  await properties.locator("[data-scope-picker=line] summary").click();
+  assert.equal(await visibleRows(lines).count(), 6);
+  const stable = () =>
+    page.evaluate(() => ({
+      text: carouselSelected()[0].text,
+      history: history.length,
+      revision,
+    }));
+  const model = await stable();
+  for (const width of [300, 450]) {
+    await page.evaluate((w) => {
+      studioPreferences.inspectorWidth = w;
+      studioApplyPreferences();
+    }, width);
+    for (const kind of ["paragraph", "line"]) {
+      const button = expand(kind);
+      await button.focus();
+      await page.keyboard.press("Enter");
+      assert.equal(await button.getAttribute("aria-expanded"), "true");
+    }
+    assert.equal(await visibleRows(paragraphs).count(), 16);
+    assert((await visibleRows(lines).count()) >= 16);
+    assert.deepEqual(await noNested(), [], `${mode}, ${width}px`);
+    assert(
+      await properties.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      `${mode}: no horizontal overflow at ${width}px`,
+    );
+    const first = visibleRows(paragraphs).first();
+    await first.scrollIntoViewIfNeeded();
+    const target = await first.boundingBox(),
+      pane = await properties.boundingBox(),
+      before = await scrollState();
+    await page.mouse.move(
+      target.x + target.width / 2,
+      Math.min(pane.y + pane.height - 2, target.y + target.height / 2),
+    );
+    await page.mouse.wheel(0, 130);
+    await page.waitForFunction(
+      (top) => document.querySelector("#carouselProperties").scrollTop > top,
+      before.panel,
+    );
+    const after = await scrollState();
+    assert.deepEqual(
+      { ...after, panel: before.panel },
+      before,
+      `${mode}: wheel over a long list moves only the properties panel`,
+    );
+    for (const kind of ["paragraph", "line"]) {
+      const button = expand(kind);
+      await button.click();
+      assert.equal(await button.getAttribute("aria-expanded"), "false");
+    }
+  }
+  assert.deepEqual(await stable(), model);
+  await canvasTextRange(page, 0, 0);
+  const beforeCaret = await scrollState(),
+    beforeCaretModel = await stable();
+  await canvasTextRange(page, longText.lastIndexOf("schöner"), longText.length);
+  assert.equal(
+    await paragraphs.locator("[aria-current=true]").inputValue(),
+    "15",
+    `${mode}: a late Canvas paragraph stays available in the folded list`,
+  );
+  assert(await paragraphs.locator("[aria-current=true]").isVisible());
+  assert.deepEqual((await scrollState()).canvas, beforeCaret.canvas);
+  assert.deepEqual(await stable(), beforeCaretModel);
+}
+
 (async () => {
   const browser = await launch();
   try {
@@ -225,6 +331,52 @@ const {
       "Changing the background never recolours existing text",
     );
     await blank.close();
+    for (const mode of ["Designer", "FD"]) {
+      const test = await browser.newPage({
+        viewport: { width: 1180, height: 620 },
+      });
+      test.on("pageerror", (error) => errors.push(error.stack));
+      await test.addInitScript(() =>
+        Object.defineProperty(navigator, "connection", {
+          value: { saveData: true },
+          configurable: true,
+        }),
+      );
+      await test.goto(process.env.STUDIO_URL);
+      await test
+        .locator(mode === "FD" ? "#startCampaignPreview" : "#startDesigner")
+        .click();
+      await test.locator("#setupName").fill(`${mode}: eine Scrollfläche`);
+      await test.locator("#createProject").click();
+      await waitForProjectReady(test);
+      if (mode === "FD") {
+        const data = await test.evaluate(() => {
+          const canvas = makeCanvas(400, 300);
+          canvas.getContext("2d").fillRect(0, 0, 400, 300);
+          return canvas.toDataURL().split(",")[1];
+        });
+        await test.locator("#files").setInputFiles({
+          name: "Testbild.png",
+          mimeType: "image/png",
+          buffer: Buffer.from(data, "base64"),
+        });
+        await test.waitForFunction(() => !busy && p.campaign.rows.length === 1);
+      }
+      await test.evaluate((value) => {
+        const frame = MKWCarouselPolicy.frame(p.carousel, 0);
+        carouselObject("text", {
+          text: value,
+          x: frame.x + 100,
+          y: frame.y + 200,
+          w: 600,
+          h: 600,
+          size: 35,
+          color: "#202020",
+        });
+      }, longText);
+      await checkSingleScroll(test, mode);
+      await test.close();
+    }
     assert.deepEqual(errors, []);
     console.log(
       "PASS compact default scope, real disclosure keyboard/mouse, source selection priority, unchanged document/history, primary control reach at 300/450px and iPad, light/dark and expanded axe",

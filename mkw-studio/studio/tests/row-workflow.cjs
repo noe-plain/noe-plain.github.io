@@ -16,6 +16,15 @@ const assert = require("node:assert/strict"),
     await page.locator("#cn").fill("2");
     await page.locator("#createProject").click();
     await waitForProjectReady(page);
+    const initialLayout = await page.evaluate(() => JSON.stringify(p.carousel));
+    await page.locator(".pages-legacy-thumb").first().waitFor();
+    assert.equal(await page.locator(".pages-legacy-thumb").count(), 2);
+    await page.waitForFunction(() =>
+      document.querySelector(".pages-legacy-thumb canvas")?.width > 1,
+    );
+    await page.locator(".pages-legacy-thumb").last().click();
+    assert.equal(await page.evaluate(() => carouselUI.slide), 1);
+    assert.equal(await page.evaluate(() => JSON.stringify(p.carousel)), initialLayout);
     await page.locator("#spreadNewRow").click();
     assert.deepEqual(
       await page.evaluate(() =>
@@ -24,23 +33,39 @@ const assert = require("node:assert/strict"),
       [2, 1],
     );
     assert(!(await page.locator(".spread-compat").evaluate((el) => el.open)));
-    await page.locator("#spreadActiveRowName").filter({ hasText: "Reihe 2" }).waitFor();
     const rowIds = await page.evaluate(() => p.carousel.pageStructure.artboardInfo.map((a) => a.id));
-    await page.locator("[data-row-preset]").selectOption("1080x1920");
-    await page.locator("[data-row-format=top]").fill("70");
-    await page.locator("#spreadActiveRowChoice").selectOption(rowIds[0]);
-    assert.equal(await page.locator("[data-row-format=w]").inputValue(), "600");
+    const rows = page.locator(".pages-artboard-heading");
+    assert.equal(await page.locator("[data-active-row]").getAttribute("data-artboard"), rowIds[1]);
+    assert.equal(await page.locator("#spreadActiveRowName, #spreadActiveRowChoice").count(), 0, "The thumbnails are the sole row navigator");
+    const format = page.locator("#spreadRowFormatDialog");
+    const openFormat = async (index) => {
+      await rows.nth(index).locator(".pages-board-menu").click();
+      await page.locator("[data-active-row-action=format]").click();
+      await format.waitFor();
+    };
+    await openFormat(1);
+    await format.locator("[data-row-preset]").selectOption("1080x1920");
+    await format.locator("[data-row-format=top]").fill("70");
+    await format.press("Escape");
+    await format.waitFor({ state: "detached" });
+    await rows.first().locator(".pages-board-name").click();
+    assert.equal(await page.locator("[data-active-row]").getAttribute("data-artboard"), rowIds[0]);
+    await openFormat(0);
+    assert.equal(await format.locator("[data-row-format=w]").inputValue(), "600");
     assert.equal(await page.evaluate(() => p.carousel.artboards.at(-1).w), 600);
-    await page.locator("#spreadActiveRowChoice").selectOption(rowIds[1]);
-    await page.locator("[data-row-format=w]").fill("800");
-    await page.locator("[data-row-reset]").click();
-    assert.equal(await page.locator("[data-row-format=w]").inputValue(), "600");
-    await page.locator("[data-row-preset]").selectOption("1080x1920");
-    await page.locator("[data-row-format=top]").fill("70");
-    await page.locator("[data-row-apply]").click();
+    await format.press("Escape");
+    await format.waitFor({ state: "detached" });
+    await openFormat(1);
+    await format.locator("[data-row-format=w]").fill("800");
+    await format.locator("[data-row-reset]").click();
+    assert.equal(await format.locator("[data-row-format=w]").inputValue(), "600");
+    await format.locator("[data-row-preset]").selectOption("1080x1920");
+    await format.locator("[data-row-format=top]").fill("70");
+    await format.locator("[data-row-apply]").click();
+    await format.waitFor({ state: "detached" });
     assert.deepEqual(await page.evaluate(() => p.carousel.artboards.map((a) => [a.w, a.h])), [[600,750],[600,750],[1080,1920]]);
     assert.equal(await page.evaluate(() => p.carousel.artboards.at(-1).top), 70);
-    await page.locator(".spread-row-actions summary").click();
+    await rows.nth(1).locator(".pages-board-menu").click();
     await page.locator("[data-active-row-action=earlier]").click();
     assert.deepEqual(await page.evaluate(() => p.carousel.pageStructure.artboardInfo.map((a) => a.id)), [...rowIds].reverse());
     await page.evaluate(() => undo());
@@ -76,8 +101,8 @@ const assert = require("node:assert/strict"),
       ),
       2,
     );
-    await page.locator(".spread-slide-actions summary").click();
-    await page.locator("[data-row-slide=right]").click();
+    await page.locator('.pages-thumb[aria-current="page"] .pages-thumb-menu').click();
+    await page.getByRole("menuitem", { name: "Nach rechts", exact: true }).click();
     assert.equal(await page.evaluate(() => carouselUI.slide), 2);
     const state = () =>
       page.evaluate(() => ({
@@ -88,15 +113,16 @@ const assert = require("node:assert/strict"),
         revision,
       }));
     const before = await state();
-    await page.locator(".spread-slide-actions summary").click();
-    await page.locator("[data-row-slide=remove]").click();
+    await page.locator('.pages-thumb[aria-current="page"] .pages-thumb-menu').click();
+    await page.getByRole("menuitem", { name: "Slide entfernen …", exact: true }).click();
     await page
       .locator("#studioFeedbackDialog")
       .getByRole("button", { name: "Abbrechen", exact: true })
       .click();
     assert.deepEqual(await state(), before);
     await page.locator(".pages-artboard-heading").first().click();
-    await page.locator("[data-row-slides]").click();
+    await rows.first().locator(".pages-board-menu").click();
+    await page.locator("[data-active-row-action=edit]").click();
     await page.locator("[data-bogen=count]").fill("1");
     await page.locator("[data-bogen-apply]").click();
     await page.locator("[data-feedback-confirm]").click();
@@ -118,8 +144,10 @@ const assert = require("node:assert/strict"),
     );
     await page.evaluate(() => redo());
     await page.locator(".pages-artboard-heading").first().click();
-    await page.locator("[data-row-background]").fill("#ffcc00");
-    await page.locator("[data-row-apply]").click();
+    await openFormat(0);
+    await format.locator("[data-row-background]").fill("#ffcc00");
+    await format.locator("[data-row-apply]").click();
+    await format.waitFor({ state: "detached" });
     assert.equal(
       await page.evaluate(() => p.carousel.artboards[0].bg),
       "#ffcc00",

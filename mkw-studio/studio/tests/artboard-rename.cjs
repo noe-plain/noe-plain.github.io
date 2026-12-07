@@ -17,8 +17,7 @@ const { launch, artifact, waitForProjectReady } = require("./browser.cjs");
     await page.locator("#createProject").click();
     await waitForProjectReady(page);
     const open = async () => {
-      if (!(await page.locator(".spread-row-actions").evaluate((node) => node.open)))
-        await page.locator(".spread-row-actions summary").press("Enter");
+      await page.locator(".pages-board-menu").first().press("Enter");
       await page.locator("[data-active-row-action=rename]").click();
     };
     await open();

@@ -532,7 +532,6 @@ const MKWArtboardUI = (() => {
           format.hidden = true;
         }
         MKWSpreadUI.panel(slot);
-        if (!MKWSpreadUI.selectedBoard()) MKWSpreadUI.slidePanel(host, a.id);
       } else MKWSpreadUI.panel(host);
     } else {
       const groupsMarkup = visibleGroups
