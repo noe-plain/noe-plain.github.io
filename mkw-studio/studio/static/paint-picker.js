@@ -375,7 +375,7 @@ function studioShowPicker(anchor) {
 }
 function studioClosePicker(focus = true) {
   if (!studioPicker) return;
-  const anchor = studioPicker.anchor;
+  const anchor = studioPaintAnchor(studioPicker);
   studioPicker.sampling?.abort();
   studioPicker = null;
   const palette = $("#paintRowPalette");
@@ -777,21 +777,31 @@ function studioPickerSample(source, button) {
     capture,
   );
 }
+function studioPaintAnchor(state) {
+  const anchor = state.anchor;
+  if (anchor?.isConnected || state.adapter) return anchor;
+  const channel = anchor?.dataset.paintChannel,
+    replacement =
+      channel && state.rail?.querySelector(`[data-paint-channel="${channel}"]`);
+  if (replacement) state.anchor = replacement;
+  return state.anchor;
+}
 function studioPositionPicker() {
   if (!studioPicker) return;
   const el = $("#studioPaintPicker"),
     rail = studioPicker.rail,
-    anchor = studioPicker.anchor,
-    r =
-      rail?.isConnected && rail.getBoundingClientRect().width > 0
-        ? rail.getBoundingClientRect()
-        : anchor?.isConnected
-          ? anchor.getBoundingClientRect()
-          : studioPicker.rect,
+    trigger = studioPaintAnchor(studioPicker),
+    anchor =
+      trigger?.isConnected && trigger.getClientRects().length
+        ? trigger.getBoundingClientRect()
+        : studioPicker.rect,
+    railRect = rail?.isConnected && rail.getBoundingClientRect(),
+    r = railRect?.width ? railRect : anchor,
     w = el.offsetWidth,
     gap = 20,
     margin = 12,
     onRight = r.left + r.width / 2 > innerWidth / 2;
+  studioPicker.rect = anchor;
   if (studioPicker.position) {
     const h = el.offsetHeight,
       point = studioPicker.position({
@@ -808,19 +818,25 @@ function studioPositionPicker() {
     el.style.translate = "";
     return;
   }
-  let x = onRight ? r.left - w - gap : r.right + gap;
-  if (x < margin || x + w > innerWidth - margin) {
-    const opposite = onRight ? r.right + gap : r.left - w - gap;
-    x =
-      opposite >= margin && opposite + w <= innerWidth - margin
-        ? opposite
-        : (innerWidth - w) / 2;
-  }
+  const left = r.left - w - gap,
+    right = r.right + gap,
+    candidates = onRight ? [left, right] : [right, left],
+    beside = candidates.find(
+      (x) => x >= margin && x + w <= innerWidth - margin,
+    ),
+    x = beside ?? anchor.left + (anchor.width - w) / 2,
+    y = Math.max(
+      margin,
+      Math.min(
+        beside === undefined ? anchor.bottom + 8 : anchor.top,
+        innerHeight - margin,
+      ),
+    );
   el.style.left = Math.max(margin, Math.min(x, innerWidth - w - margin)) + "px";
-  // Let layout keep the picker centred when feedback, labels or fonts
-  // change its height after this function has run.
-  el.style.top = "50%";
-  el.style.translate = "0 -50%";
+  el.style.top = y + "px";
+  // Stay at the trigger when the palette changes height; shift up only to
+  // clear the viewport edge. Percent translate follows the current height.
+  el.style.translate = `0 min(0px, calc(100dvh - ${y + margin}px - 100%))`;
 }
 function studioFocusPicker() {
   const field =
@@ -1819,6 +1835,23 @@ async function studioPickerImport() {
   document.body.append(input);
   input.click();
 }
+let studioPaintPositionFrame = 0;
+document.addEventListener(
+  "scroll",
+  (event) => {
+    if (
+      !studioPicker?.anchor ||
+      studioPaintPositionFrame ||
+      !event.target.contains?.(studioPicker.anchor)
+    )
+      return;
+    studioPaintPositionFrame = requestAnimationFrame(() => {
+      studioPaintPositionFrame = 0;
+      studioPositionPicker();
+    });
+  },
+  { capture: true, passive: true },
+);
 window.addEventListener("resize", studioPositionPicker);
 document.addEventListener(
   "pointerdown",
