@@ -7,7 +7,7 @@ const {
   selectTextScope,
 } = require("./browser.cjs");
 const longText = Array.from(
-  { length: 16 },
+  { length: 20 },
   (_, index) => `${index + 1}. ${"LangesWort".repeat(8)} schöner Klang`,
 ).join("\n");
 
@@ -59,12 +59,22 @@ async function checkSingleScroll(page, mode) {
     }, width);
     for (const kind of ["paragraph", "line"]) {
       const button = expand(kind);
-      await button.press("Enter");
+      // Expanding the preceding list can push this control outside the viewport.
+      // Reveal it before focusing so scrolling and key activation are separate.
+      await button.scrollIntoViewIfNeeded();
+      await button.focus();
+      const focused = button.and(properties.locator(":focus"));
+      await focused.waitFor();
+      assert.equal(
+        await focused.getAttribute("aria-expanded"),
+        "false",
+        `${mode}, ${width}px: ${kind} starts collapsed and focused`,
+      );
+      await page.keyboard.press("Enter");
       await button.and(properties.locator('[aria-expanded="true"]')).waitFor();
-      assert.equal(await button.getAttribute("aria-expanded"), "true");
     }
-    assert.equal(await visibleRows(paragraphs).count(), 16);
-    assert((await visibleRows(lines).count()) >= 16);
+    assert.equal(await visibleRows(paragraphs).count(), 20);
+    assert((await visibleRows(lines).count()) >= 20);
     assert.deepEqual(await noNested(), [], `${mode}, ${width}px`);
     assert(
       await properties.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
@@ -90,6 +100,15 @@ async function checkSingleScroll(page, mode) {
       before,
       `${mode}: wheel over a long list moves only the properties panel`,
     );
+    const last = visibleRows(paragraphs).last().locator("input");
+    await last.focus();
+    await page.keyboard.press("Tab");
+    assert(
+      await properties
+        .locator("[data-scope-picker=line] summary")
+        .evaluate((summary) => document.activeElement === summary),
+      `${mode}: keyboard goes from the last paragraph to the next section`,
+    );
     for (const kind of ["paragraph", "line"]) {
       const button = expand(kind);
       await button.click();
@@ -98,17 +117,115 @@ async function checkSingleScroll(page, mode) {
   }
   assert.deepEqual(await stable(), model);
   await canvasTextRange(page, 0, 0);
+  await properties.evaluate((el) => (el.scrollTop = 0));
+  await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      ),
+  );
   const beforeCaret = await scrollState(),
     beforeCaretModel = await stable();
   await canvasTextRange(page, longText.lastIndexOf("schöner"), longText.length);
   assert.equal(
     await paragraphs.locator("[aria-current=true]").inputValue(),
-    "15",
+    "19",
     `${mode}: a late Canvas paragraph stays available in the folded list`,
   );
   assert(await paragraphs.locator("[aria-current=true]").isVisible());
-  assert.deepEqual((await scrollState()).canvas, beforeCaret.canvas);
+  await page.waitForFunction(() => {
+    const pane = document
+      .querySelector("#carouselProperties")
+      .getBoundingClientRect();
+    const row = document
+      .querySelector("[data-paragraph-selection] [aria-current=true]")
+      .closest(".scope-option")
+      .getBoundingClientRect();
+    return row.top >= pane.top && row.bottom <= pane.bottom + 1;
+  });
+  const afterCaret = await scrollState();
+  assert(
+    afterCaret.panel > beforeCaret.panel,
+    "Offscreen Canvas selection is brought into view",
+  );
+  assert.deepEqual({ ...afterCaret, panel: beforeCaret.panel }, beforeCaret);
+  await canvasTextRange(page, longText.length - 4, longText.length - 1);
+  await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      ),
+  );
+  assert.equal(
+    (await scrollState()).panel,
+    afterCaret.panel,
+    "Already visible selection doesn't move the inspector",
+  );
   assert.deepEqual(await stable(), beforeCaretModel);
+}
+
+async function checkNavigation(page) {
+  const nav = page.locator("#carouselSidebar .inspector-navigation");
+  const design = nav.locator("[data-inspector-jump=style]");
+  const position = nav.locator("[data-inspector-jump=layout]");
+  const layers = nav.locator("[data-inspector-jump=layers]");
+  await design.focus();
+  await page.keyboard.press("Enter");
+  const id = await design.getAttribute("aria-controls"),
+    anchor = page.locator(`#${id}`);
+  const original = await anchor.textContent();
+  assert.equal(original, "Schrift & Farbe");
+  assert(await anchor.evaluate((el) => el === document.activeElement));
+  assert(await anchor.evaluate((el) => el.dataset.inspectorAnchor === "style"));
+  await anchor.evaluate((el) => {
+    el.textContent =
+      "Neu formulierte Überschrift ohne die bisherigen Schlüsselwörter";
+    carouselPresentInspector();
+  });
+  assert.equal(await design.getAttribute("aria-controls"), id);
+  await anchor.evaluate((el, name) => (el.textContent = name), original);
+  await position.focus();
+  await page.keyboard.press("Enter");
+  const layoutTarget = page.locator(
+    `#${await position.getAttribute("aria-controls")}`,
+  );
+  assert(await layoutTarget.evaluate((el) => el === document.activeElement));
+  await design.focus();
+  const scroller = page.locator("#carouselProperties");
+  const initialSection = await scroller.evaluate((el) => {
+    el.scrollTop = 0;
+    const first = el.querySelector(
+      "[data-inspector-section],[data-inspector-anchor]",
+    );
+    return first.dataset.inspectorAnchor || first.dataset.inspectorSection;
+  });
+  const firstActive = nav.locator(
+    `[data-inspector-jump=${initialSection}][aria-current=true]`,
+  );
+  await firstActive.waitFor();
+  await scroller.evaluate(
+    (el) => (el.scrollTop = el.scrollHeight - el.clientHeight),
+  );
+  await page.waitForFunction(
+    (initial) =>
+      document.querySelector(
+        "#carouselSidebar [aria-current=true][data-inspector-jump]",
+      )?.dataset.inspectorJump !== initial,
+    initialSection,
+  );
+  assert(
+    await design.evaluate((el) => el === document.activeElement),
+    "Scrolling never steals focus",
+  );
+  assert.equal(await nav.locator("[aria-current=true]").count(), 1);
+  await layers.focus();
+  await page.keyboard.press("Enter");
+  assert(
+    await page
+      .locator(".carousel-layers-panel")
+      .evaluate((el) => el.contains(document.activeElement)),
+    "Layers jumps to the independent layer panel",
+  );
 }
 
 (async () => {
@@ -136,6 +253,7 @@ async function checkSingleScroll(page, mode) {
         color: "#202020",
       }),
     );
+    await checkNavigation(page);
     const stable = () =>
       page.evaluate(() => ({
         objects: JSON.stringify(p.carousel.objects),

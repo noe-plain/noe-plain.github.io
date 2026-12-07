@@ -100,7 +100,7 @@ const MKWTypography = (() => {
       const input = `<span class="type-unit"><input id="${prefix}-${key}" data-typo="${key}" aria-label="${label}" type="number" min="${min}" max="${max}" step="${step}"><span>${unit}</span></span>`;
       return `<label for="${prefix}-${key}">${label}${input}</label>`;
     };
-    return `<section class="carousel-property-section typography-inspector"><h3 class="visually-hidden">Textformatierung</h3><div class="typo-scope"><span data-typo-scope role="status"></span><button data-typo-all>Absatz-/Zeilenauswahl verwenden</button></div>${MKWParagraphScopeUI.markup(prefix, studioIcon)}<div class="typo-control-group" data-typo-page="character"><h4>Schrift &amp; Farbe</h4><label>Schriftfamilie<select data-typo="font" aria-label="Schriftfamilie"></select></label><div class="typo-grid">${field("size", "Schriftgrösse", "px", 1, 5000)}${field("tracking", "Laufweite", "‰", -500, 2000)}</div><div class="typo-colour-row"><span>Textfarbe</span><button data-typo-colour aria-label="Textfarbe wählen"><i></i><span data-typo-colour-label></span></button></div><div class="typo-format" role="group" aria-label="Zeichenformatierung">${[
+    return `<section class="carousel-property-section typography-inspector" data-inspector-section="style" data-property-order="5"><h3 class="visually-hidden">Textformatierung</h3><div class="typo-scope"><span data-typo-scope role="status"></span><button data-typo-all>Absatz-/Zeilenauswahl verwenden</button></div>${MKWParagraphScopeUI.markup(prefix, studioIcon)}<div class="typo-control-group" data-typo-page="character"><h4 data-inspector-anchor="style">Schrift &amp; Farbe</h4><label>Schriftfamilie<select data-typo="font" aria-label="Schriftfamilie"></select></label><div class="typo-grid">${field("size", "Schriftgrösse", "px", 1, 5000)}${field("tracking", "Laufweite", "‰", -500, 2000)}</div><div class="typo-colour-row"><span>Textfarbe</span><button data-typo-colour aria-label="Textfarbe wählen"><i></i><span data-typo-colour-label></span></button></div><div class="typo-format" role="group" aria-label="Zeichenformatierung">${[
       ["uppercase", "AA", "Grossbuchstaben"],
       ["underline", "U", "Unterstrichen"],
       ["strike", "S", "Durchgestrichen"],
@@ -113,7 +113,7 @@ const MKWTypography = (() => {
       )
       .join(
         "",
-      )}</div><details class="typo-details"><summary>Weitere Zeichenoptionen</summary>${field("baselineShift", "Grundlinienversatz", "px", -5000, 5000)}<button data-typo-size-auto>Schriftgrösse zurücksetzen</button><button data-typo-reset>Zeichenformatierung zurücksetzen</button></details></div><div class="typo-control-group" data-typo-page="paragraph"><h4>Absatz &amp; Abstände</h4><p class="typo-paragraph-scope" data-typo-paragraph-scope></p><div class="type-control-heading"><span>Ausrichtung der Auswahl</span><button data-typo-align-auto>Vom Textfeld</button></div>${carouselTextAlignButtons("left", "data-typo-align", "Absatzausrichtung")}<div class="type-alignment type-vertical-alignment" data-typo-anchor-row role="group" aria-label="Vertikale Position im gesamten Textfeld">${[
+      )}</div><details class="typo-details"><summary>Weitere Zeichenoptionen</summary>${field("baselineShift", "Grundlinienversatz", "px", -5000, 5000)}<button data-typo-size-auto>Schriftgrösse zurücksetzen</button><button data-typo-reset>Zeichenformatierung zurücksetzen</button></details></div><div class="typo-control-group" data-typo-page="paragraph"><h4>Absatz &amp; Abstände</h4><p class="typo-paragraph-scope" data-typo-paragraph-scope></p><div class="type-control-heading"><span>Horizontale Ausrichtung</span><button data-typo-align-auto>Vom Textfeld</button></div>${carouselTextAlignButtons("left", "data-typo-align", "Absatzausrichtung")}<div data-typo-anchor-row><div class="type-control-heading"><span>Vertikale Position im Textfeld</span></div><div class="type-alignment type-vertical-alignment" role="group" aria-label="Vertikale Position im gesamten Textfeld">${[
       ["top", "alignTop", "Oben im Textfeld"],
       ["center", "alignMiddle", "Vertikal mittig im Textfeld"],
       ["bottom", "alignBottom", "Unten im Textfeld"],
@@ -124,7 +124,7 @@ const MKWTypography = (() => {
       )
       .join(
         "",
-      )}</div>${carouselJustificationHint(true, "data-typo-hyphenate")}<label class="typo-optical-align" title="Sichtbare Buchstabenkanten links, rechts oder mittig ausrichten; bewusste Einzüge bleiben erhalten."><input type="checkbox" data-typo-optical><span>Optischer Randausgleich</span></label><div class="typo-grid">${field("lineHeight", "Zeilenabstand", "%", 20, 500)}<label data-line-spacing>Zeilenabstand (px)<span class="type-unit"><input data-lines-leading aria-label="Zeilenabstand in Pixeln" type="number" min="1" max="3000" step="any"><span>px</span></span></label></div><button data-typo-leading-auto>Automatischen Zeilenabstand verwenden</button><div class="typo-grid">${field("spaceBefore", "Abstand davor", "px", 0, 5000)}${field("spaceAfter", "Abstand danach", "px", 0, 5000)}</div><div data-typo-extra></div></div></section>`;
+      )}</div></div>${carouselJustificationHint(true, "data-typo-hyphenate")}<label class="typo-optical-align" title="Sichtbare Buchstabenkanten links, rechts oder mittig ausrichten; bewusste Einzüge bleiben erhalten."><input type="checkbox" data-typo-optical><span>Optischer Randausgleich</span></label><div class="typo-grid">${field("lineHeight", "Zeilenabstand", "%", 20, 500)}<label data-line-spacing>Zeilenabstand (px)<span class="type-unit"><input data-lines-leading aria-label="Zeilenabstand in Pixeln" type="number" min="1" max="3000" step="any"><span>px</span></span></label></div><button data-typo-leading-auto>Automatischen Zeilenabstand verwenden</button><div class="typo-grid">${field("spaceBefore", "Abstand davor", "px", 0, 5000)}${field("spaceAfter", "Abstand danach", "px", 0, 5000)}</div><div data-typo-extra></div></div></section>`;
   }
   function values(key) {
     return current.targets.flatMap((o) => {
@@ -173,14 +173,14 @@ const MKWTypography = (() => {
       paragraphEnabled =
         (!selection.direct || selection.completeParagraphs) &&
         !selection.lineScoped;
-    host.querySelector(".typo-scope").hidden =
-      targets.length === 1 && !selection.direct && hasSelection;
     host.querySelector("[data-typo-scope]").textContent =
       targets.length > 1
         ? `${targets.length} Textebenen ausgewählt · Formatierung gilt für alle`
-        : hasSelection
-          ? "Gilt für: " + scope(o)
-          : "Keine Auswahl. Wähle Absätze oder Zeilen.";
+        : locked
+          ? "Textebene gesperrt. Entsperre sie im Ebenen-Panel."
+          : hasSelection
+            ? "Gilt für: " + scope(o)
+            : "Keine Auswahl. Wähle Absätze oder Zeilen.";
     host.querySelector("[data-typo-all]").hidden =
       targets.length > 1 || !selection.direct;
     host.querySelector("[data-typo-all]").disabled =
@@ -291,7 +291,9 @@ const MKWTypography = (() => {
       button.disabled = locked;
       button.setAttribute(
         "aria-pressed",
-        String(anchor === button.dataset.textAnchor),
+        anchor === null
+          ? "mixed"
+          : String(anchor === button.dataset.textAnchor),
       );
     }
     host.querySelector(".justification-settings").hidden = align !== "justify";
@@ -351,7 +353,7 @@ const MKWTypography = (() => {
     host.querySelectorAll("[data-typo-align]").forEach((button) => {
       button.setAttribute(
         "aria-pressed",
-        String(button.dataset.typoAlign === align),
+        align === null ? "mixed" : String(button.dataset.typoAlign === align),
       );
       button.disabled =
         locked || copyright || !allIndices.length || !paragraphEnabled;

@@ -1,20 +1,91 @@
 (function (root) {
   "use strict";
   const sessions = new WeakMap();
-  function group(title) {
+  const labels = {
+    content: "Inhalt",
+    style: "Design",
+    layout: "Position",
+    layers: "Ebenen",
+  };
+  const offset = 12;
+  const isVisible = (target) =>
+    target?.isConnected &&
+    !target.closest("[hidden]") &&
+    target.getClientRects().length > 0;
+  const contentTop = (state) =>
+    state.scroller.getBoundingClientRect().top +
+    state.scroller.clientTop +
+    (state.scroller === state.host ? state.header.offsetHeight : 0);
+  function updateCurrent(state) {
+    const top = contentTop(state) + offset + 2;
+    const entries = state.entries.filter(([target]) => isVisible(target));
+    let category = entries[0]?.[1];
+    for (const [target, group] of entries) {
+      if (target.getBoundingClientRect().top > top) break;
+      category = group;
+    }
+    const { scroller } = state,
+      max = scroller.scrollHeight - scroller.clientHeight;
+    if (max > 1 && max - scroller.scrollTop <= 1)
+      category = entries.at(-1)?.[1] ?? category;
+    const jump = state.lastJump;
     if (
-      /Position|Grösse|Schutzzone|Format|Rahmenform|Textstapel|Text im Rahmen/.test(
-        title,
-      )
+      jump &&
+      Math.abs(scroller.scrollTop - jump.top) <= 1 &&
+      isVisible(state.targets.get(jump.category))
     )
-      return "layout";
-    if (
-      /Gestaltung|Schrift|Typografie|Zeichen|Absätze|Farbe|Fläche|Kontur|Linienenden|Verlauf|Hintergrund|Effekte/.test(
-        title,
-      )
-    )
-      return "style";
-    return "content";
+      category = jump.category;
+    else state.lastJump = null;
+    for (const button of state.nav.children) {
+      const active = button.dataset.inspectorJump === category;
+      if (active && !button.hasAttribute("aria-current"))
+        button.setAttribute("aria-current", "true");
+      else if (!active && button.hasAttribute("aria-current"))
+        button.removeAttribute("aria-current");
+    }
+  }
+  function queueCurrent(state) {
+    if (state.frame) return;
+    state.frame = requestAnimationFrame(() => {
+      state.frame = 0;
+      if (state.host.isConnected) updateCurrent(state);
+    });
+  }
+  function reveal(target) {
+    const state = sessions.get(target?.closest(".unified-inspector"));
+    if (!state || !state.panel.contains(target) || !isVisible(target)) return;
+    const { scroller } = state,
+      top = contentTop(state),
+      bottom =
+        scroller.getBoundingClientRect().top +
+        scroller.clientTop +
+        scroller.clientHeight,
+      rect = target.getBoundingClientRect();
+    if (rect.top < top - 1) scroller.scrollTop += rect.top - top - offset;
+    else if (rect.bottom > bottom + 1)
+      scroller.scrollTop +=
+        rect.height > bottom - top
+          ? rect.top - top - offset
+          : rect.bottom - bottom + offset;
+  }
+  function jump(state, category) {
+    const target = state.targets.get(category);
+    if (!isVisible(target)) return;
+    const scroller = category === "layers" ? state.layers : state.scroller,
+      top =
+        category === "layers"
+          ? scroller.getBoundingClientRect().top
+          : contentTop(state);
+    scroller.scrollTo({
+      top:
+        target.getBoundingClientRect().top - top + scroller.scrollTop - offset,
+      behavior: "instant",
+    });
+    if (category !== "layers")
+      state.lastJump = { category, top: scroller.scrollTop };
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    queueCurrent(state);
   }
   function present({
     root: host,
@@ -60,11 +131,22 @@
         description,
         hint,
         nav,
+        host,
+        panel,
+        scroller: host.id === "carouselSidebar" ? panel : host,
+        layers,
         targets: new Map(),
+        entries: [],
+        frame: 0,
         key: null,
       };
       sessions.set(host, state);
       if (layers) MKWInspectorSplit.attach(host, header, panel, layers);
+      state.scroller.addEventListener("scroll", () => queueCurrent(state), {
+        passive: true,
+      });
+      panel.addEventListener("toggle", () => queueCurrent(state), true);
+      new ResizeObserver(() => queueCurrent(state)).observe(state.scroller);
     }
     for (const [node, value] of [
       [state.heading, title],
@@ -83,46 +165,46 @@
     }
     const previous = state.key;
     state.key = key;
+    state.layers = layers;
+    const previousTargets = new Map(state.targets);
     state.targets.clear();
-    const sections = panel.hidden
-      ? []
-      : [
-          ...panel.querySelectorAll(
-            ".tool-section,.carousel-property-section,.family-tools,.sponsor-inspector",
-          ),
-        ];
-    for (const section of sections) {
-      if (section.closest("[hidden]")) continue;
-      const heading = section.querySelector(
-          ":scope > h3,:scope > h4,:scope > .type-section-heading h4",
-        ),
-        typography = section.classList.contains("typography-inspector"),
-        name = typography ? "Typografie" : heading?.textContent || "Inhalt",
-        category = group(name),
-        shortcut = typography
-          ? section.querySelector(':scope > [data-typo-page="character"] > h4')
-          : null;
-      if (section.dataset.inspectorGroup !== category)
-        section.dataset.inspectorGroup = category;
-      if (!state.targets.has(category))
-        state.targets.set(
-          category,
-          shortcut ||
-            (heading?.classList.contains("visually-hidden")
-              ? section
-              : heading || section),
-        );
-    }
+    state.entries = [];
+    const anchors = new Map();
+    if (!panel.hidden)
+      for (const section of panel.querySelectorAll(
+        "[data-inspector-section], [data-inspector-anchor]",
+      )) {
+        if (!isVisible(section)) continue;
+        const category =
+          section.dataset.inspectorAnchor ?? section.dataset.inspectorSection;
+        if (!Object.hasOwn(labels, category) || category === "layers") continue;
+        if (section.dataset.inspectorAnchor) {
+          if (!anchors.has(category)) anchors.set(category, section);
+          state.entries.push([section, category]);
+          continue;
+        }
+        const heading = section.querySelector(":scope > h3,:scope > h4");
+        state.entries.push([section, category]);
+        if (!state.targets.has(category))
+          state.targets.set(
+            category,
+            isVisible(heading) && !heading.classList.contains("visually-hidden")
+              ? heading
+              : section,
+          );
+      }
+    for (const [category, target] of anchors)
+      state.targets.set(category, target);
     if (layers)
       state.targets.set("layers", layers.querySelector("h3") || layers);
-    const names = {
-        content: "Inhalt",
-        style: "Design",
-        layout: "Position",
-        layers: "Ebenen",
-      },
-      categories = ["content", "style", "layout", "layers"].filter((key) =>
-        state.targets.has(key),
+    for (const [category, target] of previousTargets) {
+      if (state.targets.get(category) === target) continue;
+      target.classList.remove("inspector-jump-target");
+      if (target.id === `${host.id}-inspector-${category}`)
+        target.removeAttribute("id");
+    }
+    const categories = Object.keys(labels).filter((category) =>
+        state.targets.has(category),
       ),
       signature = categories.join();
     if (state.nav.dataset.groups !== signature) {
@@ -131,30 +213,20 @@
         ...categories.map((category) => {
           const button = document.createElement("button");
           button.type = "button";
-          button.textContent = names[category];
+          button.textContent = labels[category];
           button.dataset.inspectorJump = category;
-          button.onclick = () => {
-            const target = state.targets.get(category);
-            if (!target?.isConnected) return;
-            const scroller =
-                category === "layers"
-                  ? layers
-                  : host.id === "carouselSidebar"
-                    ? panel
-                    : host,
-              top =
-                target.getBoundingClientRect().top -
-                scroller.getBoundingClientRect().top +
-                scroller.scrollTop -
-                (scroller === host ? state.header.offsetHeight : 0) -
-                12;
-            scroller.scrollTo({ top, behavior: "instant" });
-            target.tabIndex = -1;
-            target.focus({ preventScroll: true });
-          };
+          button.onclick = () => jump(state, category);
           return button;
         }),
       );
+    }
+    for (const button of state.nav.children) {
+      const category = button.dataset.inspectorJump,
+        target = state.targets.get(category);
+      if (!target.id) target.id = `${host.id}-inspector-${category}`;
+      target.classList.add("inspector-jump-target");
+      if (button.getAttribute("aria-controls") !== target.id)
+        button.setAttribute("aria-controls", target.id);
     }
     state.nav.hidden = !state.targets.size;
     panel
@@ -164,9 +236,10 @@
           heading.classList.add("inspector-source-heading");
       });
     if (previous !== null && previous !== key) {
-      const scroller = host.id === "carouselSidebar" ? panel : host;
-      scroller.scrollTop = 0;
+      state.lastJump = null;
+      state.scroller.scrollTop = 0;
     }
+    queueCurrent(state);
   }
-  root.MKWInspectorUI = { present };
+  root.MKWInspectorUI = { present, reveal };
 })(globalThis);

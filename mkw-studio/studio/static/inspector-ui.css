@@ -4,8 +4,8 @@
   z-index: 3;
   flex: none;
   display: grid;
-  gap: 12px;
-  padding: 20px 16px 12px;
+  gap: var(--studio-space-3);
+  padding: var(--studio-space-5) var(--studio-space-4) var(--studio-space-3);
   border: 0;
   background: var(--md-sys-color-surface);
 }
@@ -57,7 +57,7 @@
 }
 .inspector-navigation {
   display: flex;
-  gap: 4px;
+  gap: var(--studio-space-1);
   min-width: 0;
   flex-wrap: wrap;
   overflow: visible;
@@ -82,29 +82,38 @@
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
 }
+:is(#toolsSidebar, #carouselSidebar)
+  .inspector-navigation
+  button[aria-current="true"] {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .unified-inspector .inspector-source-heading {
   display: none !important;
 }
 #toolsSidebar.unified-inspector #stepPanel,
 #carouselSidebar.unified-inspector #carouselProperties {
-  padding: 0 12px 16px;
+  padding: 0 var(--studio-space-3) var(--studio-space-4);
 }
 #toolsSidebar.unified-inspector #stepPanel .panel-row:not(.logo-panel) {
-  gap: 10px;
+  gap: var(--studio-space-2);
 }
 #toolsSidebar.unified-inspector .tool-section,
 #carouselSidebar.unified-inspector .carousel-property-section {
-  padding: 16px;
-  margin: 10px 0 0;
+  padding: var(--studio-space-4);
+  margin: var(--studio-space-3) 0 0;
   border: 0;
-  border-radius: 16px;
+  border-radius: var(--studio-shape-large);
   background: var(--md-sys-color-surface-container-low);
   min-width: 0;
 }
-.unified-inspector [data-inspector-group] > :is(h3, h4) {
-  scroll-margin-top: 12px;
+.unified-inspector .inspector-jump-target {
+  scroll-margin-top: var(--studio-space-3);
 }
-.unified-inspector [data-inspector-group] > :is(h3, h4):focus {
+.unified-inspector .inspector-jump-target:focus {
   outline: 2px solid var(--md-sys-color-primary);
   outline-offset: 4px;
   border-radius: 2px;
@@ -137,13 +146,91 @@
   border-top: 0;
   border-radius: 16px 16px 0 0;
 }
-.unified-inspector .panel-row,
-.unified-inspector .carousel-fields {
-  min-width: 0;
+/* The two properties panes share field geometry, but not the layers,
+   toolbar or dialog styling. Leave native toggles, swatches and sliders alone. */
+.unified-inspector :is(#carouselProperties, #stepPanel) {
+  --inspector-value-line: var(--studio-body-line);
+  min-inline-size: 0;
 }
-.unified-inspector :is(input, select, textarea) {
-  min-width: 0;
-  max-width: 100%;
+.unified-inspector
+  :is(#carouselProperties, #stepPanel)
+  :is(
+    input:not([type]),
+    input:is(
+      [type="text"],
+      [type="number"],
+      [type="search"],
+      [type="date"],
+      [type="datetime-local"],
+      [type="email"],
+      [type="url"],
+      [type="tel"],
+      [type="password"]
+    ),
+    select:not([multiple]),
+    textarea
+  ) {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: var(--studio-control-height);
+  border-radius: var(--studio-control-radius);
+  font-family: "MKW UI", sans-serif;
+  font-size: var(--studio-control-font);
+  line-height: var(--inspector-value-line);
+}
+.unified-inspector :is(#carouselProperties, #stepPanel) textarea {
+  min-block-size: max(var(--studio-control-height), 4lh);
+}
+.unified-inspector
+  :is(#carouselProperties, #stepPanel)
+  :is(.panel-row, .carousel-fields, label, .studio-field-feedback) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+.unified-inspector
+  :is(#carouselProperties, #stepPanel)
+  :is(label:not(.studio-floating-field), .studio-field-feedback) {
+  font-size: var(--studio-label-size);
+  line-height: var(--studio-label-line);
+}
+.unified-inspector :is(#carouselProperties, #stepPanel) .carousel-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--studio-space-3) var(--studio-space-2);
+}
+.unified-inspector :is(#carouselProperties, #stepPanel) .studio-field-feedback {
+  margin-block-start: var(--studio-space-1);
+}
+
+/* A narrow two-column cell should never eat the end of a field caption. */
+.unified-inspector
+  :is(#carouselProperties, #stepPanel)
+  .inspector-flow-caption
+  > .studio-floating-caption {
+  position: static;
+  display: block;
+  max-inline-size: 100%;
+  margin: 0 0 var(--studio-space-1);
+  transform: none;
+  white-space: normal;
+  overflow: visible;
+}
+.unified-inspector
+  :is(#carouselProperties, #stepPanel)
+  .inspector-flow-caption
+  > .studio-floating-control {
+  padding-block: var(--studio-space-2) !important;
+}
+.unified-inspector
+  :is(#carouselProperties, #stepPanel)
+  :is(input[type="color"], .typo-colour-row button) {
+  min-block-size: var(--studio-slider-handle-size);
+}
+@media (max-width: 420px) {
+  .unified-inspector :is(#carouselProperties, #stepPanel) .carousel-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .unified-inspector .inspector-labels h2,

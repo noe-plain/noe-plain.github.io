@@ -297,7 +297,12 @@ const assert = require("node:assert/strict");
     const sections = await page
       .locator("#carouselProperties>.carousel-property-section>h4")
       .allTextContents();
-    assert.equal(sections[0], "Inhalt");
+    assert.equal(sections[0], "Bild");
+    assert.equal(
+      await page.locator('#carouselProperties .photo-inspector').getAttribute('data-inspector-section'),
+      'content',
+      "The visible Bild section still belongs to the Inhalt jump",
+    );
     assert.equal(sections.at(-1), "Position & Grösse");
     const action = await page.locator("#carouselReplace").boundingBox(),
       properties = await page.locator("#carouselProperties").boundingBox();
