@@ -347,6 +347,8 @@ Die Farbwahl öffnet bei verfügbaren Bild- oder neutralen Paletten mit «Vorsch
 
 **Bedienprüfung von innen nach aussen:** Farbkugel, Fokus und Trefferfläche getrennt von Palettenzeile, Farbfenster und tatsächlicher Änderung am Sujet prüfen. Ein Klick übernimmt genau eine Farbe an der aktiven Fläche, Kontur oder am gewählten Verlaufspunkt. Neulinge sehen kompakte Vorschläge ohne Kartenstapel; Designer:innen finden Mischfeld, HEX und Deckkraft im gleichen Bereich. Zahlenfeld und Regler verwenden beide 100 % für deckend. Beim aktiven Verlauf verschwinden die doppelten Reiter: erst Vorschau und Punktwahl, dann «Farbvorschläge» oder «Eigene Farbe», danach präzise Positionen und Geometrie. Die UI-Prüfung vergleicht helle/dunkle Oberfläche; der UX-Check prüft Ziel und Reihenfolge; QA prüft Tastatur, Rückgängig, gespeicherte Verläufe, Pipetten, Bildfüllung und beide Browser.
 
+Das bestätigte Farbfenster bleibt innen unverändert. Es öffnet am angeklickten Farbfeld neben der Werkzeug- oder Eigenschaftenleiste. Es behält seine Position beim Wechsel des Inhalts, solange dafür Platz ist, und weicht am Fensterrand nach innen aus. Eigene Platzierungsregeln in Dialogen bleiben bestehen.
+
 ### S01 · Einheitlicher Start ohne Startbild
 
 Ohne eigenes Startbild bekommt der Studio-Einstieg die bildschirmfüllende Gestaltung, Akzentfarbe und Kartensprache der Tool-Übersicht. Ein gewähltes Bild behält den mittigen, bildfüllenden Ausschnitt und die bisherige Teilung. Das Logo führt in beiden Varianten per Maus und Tastatur zur Tool-Übersicht. Vorlagen, Designer, Kampagnen, Projekt öffnen, Hilfe und Einstellungen bleiben erreichbar.
