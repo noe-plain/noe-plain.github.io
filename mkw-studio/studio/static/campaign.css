@@ -246,8 +246,74 @@
 .sponsor-slide-list {
   border-top: 1px solid var(--md-sys-color-outline-variant);
 }
-.sponsor-slide-choice small {
-  color: var(--md-sys-color-on-surface-variant);
+#sponsorStripDialog .sponsor-slide-row-name {
+  margin-block-start: 8px;
+  color: var(--md-sys-color-on-surface);
+  font-weight: 650;
+}
+.sponsor-slide-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 4px 8px;
+  scrollbar-width: thin;
+}
+#sponsorStripDialog label.sponsor-slide-tile {
+  position: relative;
+  display: grid;
+  flex: 0 0 var(--sponsor-tile-width, 64px);
+  grid-template-rows: 1fr auto;
+  place-items: center;
+  min-width: 0;
+  min-height: 58px;
+  padding: 5px 2px;
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: 4px;
+  background: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+}
+.sponsor-slide-tile input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+#sponsorStripDialog .sponsor-slide-tile:hover:not(:has(:disabled)) {
+  border-color: var(--md-sys-color-primary);
+}
+#sponsorStripDialog .sponsor-slide-tile:has(:checked) {
+  border-color: var(--md-sys-color-primary);
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+#sponsorStripDialog .sponsor-slide-tile:has(:focus-visible) {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+#sponsorStripDialog .sponsor-slide-tile:has(:disabled) {
+  opacity: 0.55;
+}
+.sponsor-slide-tile-number {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.sponsor-slide-tile-check {
+  position: absolute;
+  inset: 3px 4px auto auto;
+  display: none;
+  font-size: 14px;
+  line-height: 1;
+  pointer-events: none;
+}
+.sponsor-slide-tile:has(:checked) .sponsor-slide-tile-check {
+  display: inline-flex;
+}
+.sponsor-slide-tile small {
+  font-size: 10px;
 }
 #sponsorStripDialog [data-error]:not(:empty) {
   color: var(--md-sys-color-on-error-container);

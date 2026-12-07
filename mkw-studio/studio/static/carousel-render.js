@@ -606,6 +606,12 @@ function carouselRender() {
             return {
               board: item,
               label: `Slide ${number}${name ? `: ${name}` : ""}`,
+              number,
+              row: slide.row,
+              rowName: !p.carousel.pageStructure
+                ? "Slides"
+                : slide.name.replace(/^Artboard (\d+)$/, "Reihe $1"),
+              ratio: item.w / item.h,
             };
           }),
         );

@@ -574,13 +574,14 @@ async function openSponsorStrip(boards, scope, trigger, slides = []) {
   const project = p,
     startingRevision = revision,
     config = clone(boards[0].sponsors || sponsorDefaults()),
-    showSlides = slides.length > 1;
-  let templates;
+    showSlides = slides.length > 0;
+  let templates = [],
+    loadError = "";
   try {
     templates = await sponsorLoadGroups();
-  } catch (error) {
-    status("Sponsorgruppen nicht geladen: " + error.message);
-    return;
+  } catch {
+    loadError =
+      "Die Bibliothek konnte nicht geladen werden. Ausblenden ist weiterhin möglich.";
   }
   if (
     p !== project ||
@@ -594,6 +595,28 @@ async function openSponsorStrip(boards, scope, trigger, slides = []) {
       (group) => !config.groups.some((saved) => saved.id === group.id),
     ),
   ];
+  const slideRows = new Map();
+  slides.forEach((slide, index) => {
+    if (!slideRows.has(slide.row))
+      slideRows.set(slide.row, { name: slide.rowName, entries: [] });
+    slideRows.get(slide.row).entries.push({ ...slide, index });
+  });
+  function slideTile({ board, label, number, ratio, index }) {
+    const visible =
+      board.sponsors?.enabled &&
+      board.sponsors.groups?.some(
+        (group) =>
+          group.enabled !== false &&
+          group.logos.some((logo) => logo.enabled !== false),
+      );
+    const width = Math.round(Math.min(106, Math.max(57, (ratio || 1) * 57)));
+    return `<label class="sponsor-slide-tile" style="--sponsor-tile-width:${width}px" title="${esc(label)}${visible ? " · Leiste sichtbar" : ""}">
+      <input type="checkbox" data-slide-target="${index}" aria-label="${esc(label)}${visible ? ", Leiste sichtbar" : ""}" ${boards.includes(board) ? "checked" : ""}>
+      <span class="sponsor-slide-tile-number" aria-hidden="true">${number}</span>
+      <span class="sponsor-slide-tile-check" aria-hidden="true">✓</span>
+      ${visible ? '<small aria-hidden="true">Sichtbar</small>' : ""}
+    </label>`;
+  }
   const dialog = document.createElement("dialog");
   dialog.id = "sponsorStripDialog";
   dialog.className = "campaign-sponsor-dialog";
@@ -610,12 +633,15 @@ async function openSponsorStrip(boards, scope, trigger, slides = []) {
         showSlides
           ? `<fieldset class="sponsor-strip-groups sponsor-strip-slides">
         <legend>Auf Slides anwenden</legend>
-        <p>Nur die angehakten Slides werden geändert. «Sichtbar» zeigt den bisherigen Stand.</p>
+        <p>Nur markierte Slides werden geändert. «Sichtbar» zeigt, wo die Leiste aktuell eingeblendet ist.</p>
         <label class="sponsor-slide-choice"><input type="checkbox" data-slides-all>Alle Slides auswählen</label>
-        <div class="sponsor-slide-list">${slides
+        <div class="sponsor-slide-list">${[...slideRows.entries()]
           .map(
-            ({ board, label }, index) =>
-              `<label class="sponsor-slide-choice"><input type="checkbox" data-slide-target="${index}" ${boards.includes(board) ? "checked" : ""}><span>${esc(label)}</span>${board.sponsors?.enabled && board.sponsors.groups?.some((group) => group.enabled !== false && group.logos.some((logo) => logo.enabled !== false)) ? "<small>Sichtbar</small>" : ""}</label>`,
+            ([row, { name, entries }]) =>
+              `<div class="sponsor-slide-section" data-sponsor-slide-row="${row}">
+            <p id="sponsorSlideRow${row}" class="sponsor-slide-row-name">${esc(name)}</p>
+            <div class="sponsor-slide-row" role="group" aria-labelledby="sponsorSlideRow${row}">${entries.map(slideTile).join("")}</div>
+          </div>`,
           )
           .join("")}</div>
       </fieldset>`
@@ -654,14 +680,42 @@ async function openSponsorStrip(boards, scope, trigger, slides = []) {
     </div>
     <div class="studio-feedback-actions sponsor-strip-actions">
       <button type="button" data-cancel>Abbrechen</button>
+      <button type="button" data-hide>Sponsorenleiste ausblenden</button>
       <button type="submit" class="primary" data-apply>Übernehmen</button>
     </div>
   </form>`;
   const field = (name) => dialog.querySelector(`[data-${name}]`);
   const slideInputs = [...dialog.querySelectorAll("[data-slide-target]")],
     allSlides = field("slides-all"),
-    selected = () => slideInputs.filter((input) => input.checked);
+    selected = () => slideInputs.filter((input) => input.checked),
+    selectedBoards = () =>
+      showSlides
+        ? selected().map((input) => slides[+input.dataset.slideTarget].board)
+        : boards,
+    current = (targets) =>
+      p === project &&
+      revision === startingRevision &&
+      targets.length > 0 &&
+      targets.every((board) => p.boards.includes(board));
+  let saving = false;
+  function canApply(targets) {
+    if (current(targets)) return true;
+    field("error").textContent =
+      "Das Projekt hat sich geändert. Öffne den Dialog erneut.";
+    return false;
+  }
+  function hideStrips(targets) {
+    if (saving || !canApply(targets)) return;
+    const enabled = targets.filter((board) => board.sponsors?.enabled);
+    if (enabled.length) {
+      checkpoint();
+      for (const board of enabled) board.sponsors.enabled = false;
+      changed();
+    }
+    dialog.close();
+  }
   function syncTargets() {
+    field("apply").formNoValidate = !field("enabled").checked;
     if (!showSlides) {
       field("scope").textContent = scope;
       return;
@@ -670,6 +724,9 @@ async function openSponsorStrip(boards, scope, trigger, slides = []) {
     allSlides.checked = count === slides.length;
     allSlides.indeterminate = count > 0 && count < slides.length;
     field("apply").disabled = !count;
+    field("hide").textContent = !count
+      ? "Aktive Seite ausblenden"
+      : "Auswahl ausblenden";
     field("scope").textContent = count
       ? count === 1
         ? `Gilt nur für diese Seite: ${slides[+selected()[0].dataset.slideTarget].label}.`
@@ -679,13 +736,25 @@ async function openSponsorStrip(boards, scope, trigger, slides = []) {
       : "Wähle mindestens einen Slide aus.";
   }
   if (showSlides) {
-    for (const input of slideInputs) input.onchange = syncTargets;
+    for (const input of slideInputs) {
+      input.onchange = syncTargets;
+      input.onfocus = () =>
+        input
+          .closest("label")
+          .scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
     allSlides.onchange = () => {
       for (const input of slideInputs) input.checked = allSlides.checked;
       syncTargets();
     };
   }
   syncTargets();
+  field("error").textContent = loadError;
+  field("enabled").onchange = syncTargets;
+  field("hide").onclick = () => {
+    const targets = selectedBoards();
+    hideStrips(targets.length ? targets : boards);
+  };
   field("cancel").onclick = () => dialog.close();
   field("transparent").onchange = () =>
     (field("colour").disabled = field("transparent").checked);
@@ -700,17 +769,10 @@ async function openSponsorStrip(boards, scope, trigger, slides = []) {
     event.preventDefault();
     const apply = field("apply");
     if (apply.disabled) return;
-    const targets = showSlides
-      ? selected().map((input) => slides[+input.dataset.slideTarget].board)
-      : boards;
-    const current = () =>
-      p === project &&
-      revision === startingRevision &&
-      targets.length > 0 &&
-      targets.every((board) => p.boards.includes(board));
-    if (!current()) {
-      field("error").textContent =
-        "Das Projekt hat sich geändert. Öffne den Dialog erneut.";
+    const targets = selectedBoards();
+    if (!canApply(targets)) return;
+    if (!field("enabled").checked) {
+      hideStrips(targets);
       return;
     }
     const next = {
@@ -740,43 +802,39 @@ async function openSponsorStrip(boards, scope, trigger, slides = []) {
         ];
       }),
     };
-    const writeStyle = (board) =>
-      next.enabled || !showSlides || boards.includes(board);
+    saving = true;
     apply.disabled = true;
+    field("hide").disabled = true;
     for (const input of slideInputs) input.disabled = true;
     if (allSlides) allSlides.disabled = true;
     try {
-      const assets = targets.some(writeStyle)
-          ? [
-              ...new Set(
-                next.groups.flatMap((g) => g.logos.map((logo) => logo.id)),
-              ),
-            ]
-          : [],
+      const assets = [
+          ...new Set(
+            next.groups.flatMap((g) => g.logos.map((logo) => logo.id)),
+          ),
+        ],
         missing = assets.filter(
           (id) => !p.logos.some((asset) => asset.id === id),
         ),
         loaded = await Promise.all(
           missing.map((id) => MKWSponsorLibrary.logo(id)),
         );
-      if (!current() || !dialog.open) return;
+      if (!current(targets) || !dialog.open) return;
       if (loaded.some((asset) => !asset))
         throw Error("Sponsorlogo fehlt in der Bibliothek.");
       const logos = [...p.logos, ...loaded.map(({ thumb, ...asset }) => asset)];
-      if (targets.some(writeStyle))
-        MKWSponsors.validate({ logos, boards: [{ sponsors: next }] });
+      MKWSponsors.validate({ logos, boards: [{ sponsors: next }] });
       checkpoint();
       p.logos = logos;
-      for (const board of targets) {
-        if (writeStyle(board)) board.sponsors = clone(next);
-        else if (board.sponsors?.enabled) board.sponsors.enabled = false;
-      }
+      for (const board of targets) board.sponsors = clone(next);
       changed();
       dialog.close();
     } catch (error) {
       field("error").textContent = error.message;
     } finally {
+      saving = false;
       apply.disabled = false;
+      field("hide").disabled = false;
       for (const input of slideInputs) input.disabled = false;
       if (allSlides) allSlides.disabled = false;
       syncTargets();
