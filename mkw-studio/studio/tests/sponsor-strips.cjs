@@ -74,6 +74,43 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
       name: "Sponsorenleiste",
       exact: true,
     });
+    assert.equal(await sponsor.getAttribute("aria-keyshortcuts"), "S");
+    const viewport = page.locator("#carouselViewport");
+    await viewport.focus();
+    await page.keyboard.press("Alt+s");
+    assert(await dialog.isHidden());
+    await page.keyboard.press("s");
+    await dialog.waitFor({ state: "visible" });
+    assert.match(
+      await dialog.locator("[data-scope]").textContent(),
+      /Seite.*2/,
+    );
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+    await page.locator("#designerSponsors:focus").waitFor();
+    await page.evaluate(() => {
+      const o = carouselObject("text", {
+        text: "Text",
+        x: 850,
+        y: 100,
+        w: 250,
+        h: 90,
+      });
+      carouselSelect([o.id]);
+    });
+    const editor = page.locator("#carouselProperties textarea[data-prop=text]");
+    await editor.fill("");
+    await editor.press("s");
+    assert.equal(await editor.inputValue(), "s");
+    assert(await dialog.isHidden());
+    await require("./browser.cjs").canvasTextRange(page, 1, 1);
+    await page.keyboard.press("s");
+    assert.equal(await page.evaluate(() => carouselSelected()[0].text), "ss");
+    assert(await dialog.isHidden());
+    await page.evaluate(() => {
+      carouselEndText();
+      carouselSlideSelect(1);
+    });
     const icon = sponsor.locator('svg[data-google-icon="handshake"] use');
     assert(
       await icon.evaluate(async (use) => {
