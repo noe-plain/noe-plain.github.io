@@ -259,7 +259,23 @@
           !/^data:image\/(jpeg|webp|png);base64,/i.test(image.data)
         )
           throw Error("Ungültiges Startbild in der Setup-Datei.");
-        return { id: "start-background", name: image.name, data: image.data };
+        const asset = {
+          id: "start-background",
+          name: image.name,
+          data: image.data,
+        };
+        if (Object.hasOwn(image, "focus")) {
+          const { focus } = image;
+          if (
+            !record(focus) ||
+            ![focus.x, focus.y].every(
+              (v) => Number.isFinite(v) && v >= 0 && v <= 100,
+            )
+          )
+            throw Error("Ungültiger Fokuspunkt im Startbild.");
+          asset.focus = { x: focus.x, y: focus.y };
+        }
+        return asset;
       });
     }
     const metadata = {

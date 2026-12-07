@@ -106,7 +106,8 @@
   min-width: 0;
   min-height: 0;
   background:
-    var(--studio-start-image) center / cover no-repeat,
+    var(--studio-start-image) var(--studio-start-position, center) / cover
+      no-repeat,
     var(--md-sys-color-surface-container);
 }
 @media (max-width: 980px) {
@@ -438,7 +439,7 @@ body:has(
   height: 100%;
   max-height: none;
   object-fit: cover;
-  object-position: center;
+  object-position: var(--studio-start-position, center);
 }
 #settingsDialog .settings-start-background-preview[data-preview-mode="full"] {
   width: 100%;
@@ -475,4 +476,84 @@ body:has(
 }
 #settingsDialog .settings-start-background-preview img[hidden] {
   display: none;
+}
+
+#settingsDialog #startFocus {
+  margin-block: 8px 12px;
+}
+#settingsDialog #startFocus summary {
+  cursor: pointer;
+  width: fit-content;
+  min-height: 32px;
+  align-content: center;
+}
+#settingsDialog .start-focus-controls {
+  display: grid;
+  gap: 10px;
+  margin-top: 6px;
+}
+#settingsDialog .start-focus-controls p {
+  margin: 0;
+}
+#settingsDialog .start-focus-map {
+  position: relative;
+  width: fit-content;
+  margin: auto;
+  cursor: crosshair;
+  touch-action: none;
+}
+#settingsDialog .start-focus-map img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: 260px;
+  user-select: none;
+}
+#settingsDialog .start-focus-map span {
+  position: absolute;
+  pointer-events: none;
+  inset: var(--focus-y, 50%) auto auto var(--focus-x, 50%);
+  transform: translate(-50%, -50%);
+  width: 20px;
+  height: 20px;
+  border: 2px solid #fff;
+  border-radius: 100%;
+  box-shadow: 0 0 0 1px #222;
+  background:
+    linear-gradient(#fff, #fff) center / 2px 10px no-repeat,
+    linear-gradient(#fff, #fff) center / 10px 2px no-repeat;
+}
+#settingsDialog :is(.start-focus-ranges, .start-focus-examples) {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#settingsDialog .start-focus-ranges label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+#settingsDialog .start-focus-ranges input {
+  width: 100%;
+  min-width: 0;
+}
+#settingsDialog .start-focus-examples figure {
+  margin: 0;
+  min-width: 0;
+  font-size: 12px;
+}
+#settingsDialog .start-focus-examples img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: none;
+  object-fit: cover;
+  border-radius: 8px;
+  aspect-ratio: 0.95;
+}
+#settingsDialog #startFocusNarrow {
+  aspect-ratio: 3.2;
+}
+#settingsDialog #startFocusReset {
+  justify-self: start;
 }

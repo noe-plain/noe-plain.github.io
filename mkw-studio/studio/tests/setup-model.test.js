@@ -175,6 +175,21 @@ test("start background is optional, bounded, isolated and portable", async () =>
     assert.throws(() => model.validate({ ...fixture(), backgrounds }));
 });
 
+test("start image focus is optional, bounded and survives the portable codec", async () => {
+  const image = {
+    id: "start-background",
+    name: "Startbild",
+    data: "data:image/jpeg;base64,AQID",
+    focus: { x: 0, y: 100 },
+  };
+  const setup = model.validate({ ...fixture(), backgrounds: [image] });
+  const blob = await codec.encodeDocument(setup, { assetCollections: ["fonts", "logos", "backgrounds"] });
+  assert.deepEqual(model.validate(await codec.decode(blob)).backgrounds, [image]);
+  for (const focus of [null, { x: -1, y: 42 }, { x: 10, y: 101 }, { x: "10", y: 50 }, { x: 12 }]) {
+    assert.throws(() => model.validate({ ...fixture(), backgrounds: [{ ...image, focus }] }), /Fokuspunkt/);
+  }
+});
+
 test("new UI colour combinations survive a portable setup roundtrip", async () => {
   for (const colourMode of ["analogous", "triadic"]) {
     const source = fixture();

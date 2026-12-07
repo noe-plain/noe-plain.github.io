@@ -137,7 +137,7 @@ const { launch, artifact } = require("./browser.cjs");
     );
     assert.match(
       await page.locator("#startBackgroundCaption").textContent(),
-      /Mittiger Ausschnitt auf der Startseite.*2560 × 1280 px/,
+      /Ausschnitt auf der Startseite.*2560 × 1280 px/,
     );
     const checkPreviewSize = async () => {
       await page.waitForFunction(
@@ -170,6 +170,28 @@ const { launch, artifact } = require("./browser.cjs");
     await frame.screenshot({ path: artifact("start-image-preview-portrait.png") });
     await page.setViewportSize({ width: 1450, height: 1000 });
     await checkPreviewSize();
+    const focus = page.locator("#startFocus");
+    await focus.locator("summary").click();
+    const map = page.locator("#startFocusImage");
+    await map.scrollIntoViewIfNeeded();
+    const mapBounds = await map.boundingBox();
+    await page.mouse.move(mapBounds.x + mapBounds.width * .48, mapBounds.y + mapBounds.height * .32);
+    await page.mouse.down();
+    await page.mouse.move(mapBounds.x + mapBounds.width * .88, mapBounds.y + mapBounds.height * .22);
+    await page.mouse.up();
+    assert.equal(await page.locator("#startFocusX").inputValue(), "88");
+    assert.equal(await page.locator("#startFocusY").inputValue(), "22");
+    await page.locator("#startFocusY").focus();
+    await page.keyboard.press("ArrowRight");
+    await page.evaluate(() => MKWStartScreen.settled());
+    assert.deepEqual(await page.evaluate(() => MKWSetupStore.backgroundFocus()), { x: 88, y: 23 });
+    const focusPosition = async (node) => (await node.evaluate((el) => getComputedStyle(el).objectPosition)).split(" ").map(parseFloat);
+    const widePosition = await focusPosition(page.locator("#startFocusWide"));
+    const narrowPosition = await focusPosition(page.locator("#startFocusNarrow"));
+    assert(widePosition[0] > 80 && widePosition[1] === 50);
+    assert(narrowPosition[0] === 50 && narrowPosition[1] < 25);
+    await page.addScriptTag({ content: require("axe-core").source });
+    assert.deepEqual(await page.evaluate(async () => (await axe.run("#startFocus")).violations.map((v) => v.id)), []);
     const portable = await page.evaluate(async () => {
       const s = await MKWSetupSession.capture();
       const blob = await MKWProjectFile.encodeDocument(s, {
@@ -179,6 +201,23 @@ const { launch, artifact } = require("./browser.cjs");
     });
     assert.equal(portable.backgrounds.length, 1);
     assert.equal(portable.backgrounds[0].id, "start-background");
+    assert.deepEqual(portable.backgrounds[0].focus, { x: 88, y: 23 });
+    await page.locator("#startFocusReset").click();
+    await page.evaluate(() => MKWStartScreen.settled());
+    assert.deepEqual(await page.evaluate(() => MKWSetupStore.backgroundFocus()), { x: 50, y: 50 });
+    await page.evaluate(async ({ backgrounds }) => {
+      await MKWStartScreen.replace(backgrounds);
+      await MKWStartScreen.refresh(true);
+    }, portable);
+    assert.equal(await page.locator("#startFocusX").inputValue(), "88");
+    await page.keyboard.press("Escape");
+    await page.reload();
+    await page.waitForFunction(() => document.querySelector("#startDialog").classList.contains("has-start-image"));
+    assert.equal(await page.locator(".start-home-image").evaluate((el) => getComputedStyle(el).backgroundPosition.split(",")[0]), "100% 50%");
+    await page.locator("#startSettings").click();
+    await page.locator("#startFocus summary").click();
+    await page.locator("#startFocusReset").click();
+    await page.evaluate(() => MKWStartScreen.settled());
     assert(
       await page.evaluate(
         () =>

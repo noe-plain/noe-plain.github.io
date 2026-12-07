@@ -49,10 +49,15 @@ const MKWSetupStore = (() => {
   }
   return {
     background: () => get("start-background"),
-    setBackground: (blob) =>
+    backgroundFocus: () => get("start-background-focus"),
+    setBackgroundFocus: (focus) =>
+      transaction((store) => store.put(focus, "start-background-focus")),
+    setBackground: (blob, focus) =>
       transaction((store) => {
         if (blob) store.put(blob, "start-background");
         else store.delete("start-background");
+        if (blob && focus) store.put(focus, "start-background-focus");
+        else store.delete("start-background-focus");
       }),
     link: () => get("link"),
     pending: () => get("pending"),
