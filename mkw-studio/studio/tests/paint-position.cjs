@@ -19,7 +19,8 @@ const assert = require("node:assert/strict");
     const geometry = () =>
         page.evaluate(() => {
           const pick = $("#studioPaintPicker").getBoundingClientRect(),
-            bar = studioPicker.rail.getBoundingClientRect();
+            bar = studioPicker.rail.getBoundingClientRect(),
+            anchor = studioPicker.anchor.getBoundingClientRect();
           return {
             picker: {
               x: pick.x,
@@ -30,29 +31,33 @@ const assert = require("node:assert/strict");
               bottom: pick.bottom,
             },
             bar: { left: bar.left, right: bar.right },
+            anchor: { left: anchor.left, top: anchor.top, bottom: anchor.bottom, width: anchor.width },
             width: innerWidth,
             height: innerHeight,
           };
         }),
-      centered = (g) =>
-        assert(
-          Math.abs(g.picker.y + g.picker.h / 2 - g.height / 2) < 1,
-          "Picker is vertically centered " + JSON.stringify(g),
-        );
+      anchored = (g) => {
+        const beside = [g.bar.left - g.picker.w - 20, g.bar.right + 20]
+          .some((x) => x >= 12 && x + g.picker.w <= g.width - 12);
+        const naturalTop = beside ? g.anchor.top : g.anchor.bottom + 8;
+        const expected = Math.min(Math.max(naturalTop, 12), g.height - g.picker.h - 12);
+        assert(Math.abs(g.picker.y - expected) < 1, "Picker follows the source and fits " + JSON.stringify(g));
+      };
     await page.locator("[data-paint-channel=fill]").click();
     let g = await geometry();
-    centered(g);
+    anchored(g);
     assert(
       Math.abs(g.bar.left - g.picker.right - 20) < 1,
       "Context sidebar has exactly 20 px clearance",
     );
     await page.locator("#paintMode").selectOption("solid");
     g = await geometry();
-    centered(g);
+    anchored(g);
     await page.locator("#paintMode").selectOption("gradient");
     g = await geometry();
-    centered(g);
+    anchored(g);
     assert(Math.abs(g.bar.left - g.picker.right - 20) < 1);
+    const previousY = g.picker.y;
     // A later layout change must not depend on another explicit positioning call.
     const previousHeight = g.picker.h;
     await page.evaluate(() => {
@@ -63,35 +68,34 @@ const assert = require("node:assert/strict");
     });
     g = await geometry();
     assert(g.picker.h > previousHeight);
-    centered(g);
+    anchored(g);
+    if (g.picker.bottom < g.height - 13) assert.equal(g.picker.y, previousY);
     assert(Math.abs(g.bar.left - g.picker.right - 20) < 1);
     await page.evaluate(() => $("#late-picker-content").remove());
-    centered(await geometry());
+    anchored(await geometry());
     await page.locator("#paintClose").click();
     await page.locator("#settings").click();
     await page.locator("#settings-tab-workflow").click();
     await page.locator("#closeSettings").click();
     await page.locator("#toolFillColour").click();
     g = await geometry();
-    centered(g);
+    anchored(g);
     assert(
       g.picker.x >= 11 && g.picker.right <= g.width - 11,
       "Unified toolbar picker remains inside the viewport",
     );
     await page.locator("#paintMode").selectOption("image");
     g = await geometry();
-    centered(g);
+    anchored(g);
     assert(g.picker.x >= 11 && g.picker.right <= g.width - 11);
     const resized = async (width, height) => {
       await page.setViewportSize({ width, height });
-      // Vertical centring is immediate in CSS; horizontal anchoring updates in
-      // the browser's resize event. Wait for both, not the already-centred axis.
+      // Wait for the resized popup to fit on both axes.
       await page.waitForFunction(() => {
         const r = document
           .querySelector("#studioPaintPicker")
           .getBoundingClientRect();
         return (
-          Math.abs(r.y + r.height / 2 - innerHeight / 2) < 1 &&
           r.left >= 11 &&
           r.right <= innerWidth - 11 &&
           r.top >= 11 &&
@@ -99,7 +103,7 @@ const assert = require("node:assert/strict");
         );
       });
       const g = await geometry();
-      centered(g);
+      anchored(g);
       assert(
         g.picker.x >= 11 &&
           g.picker.right <= width - 11 &&
@@ -116,7 +120,7 @@ const assert = require("node:assert/strict");
     await page.locator("#paintClose").click();
     assert.deepEqual(errors, []);
     console.log(
-      "PASS vertically centered picker, exact 20px gap beside context sidebar or left tool pill, recentering for colour/gradient/image and resize, small-screen containment",
+      "PASS anchored picker, exact sidebar clearance, stable top as content changes, colour/gradient/image, resize and small-screen containment",
     );
   } finally {
     await browser.close();

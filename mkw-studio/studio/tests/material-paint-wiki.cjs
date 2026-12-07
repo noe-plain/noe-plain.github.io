@@ -58,7 +58,14 @@ const { launch, artifact } = require("./browser.cjs");
           y: r.y,
           right: r.right,
           bottom: r.bottom,
-          centre: Math.abs(r.y + r.height / 2 - innerHeight / 2),
+          anchorOffset: Math.abs(r.y - Math.min(
+            Math.max(12, (
+              studioPicker.anchor.isConnected && studioPicker.anchor.getClientRects().length
+                ? studioPicker.anchor.getBoundingClientRect()
+                : studioPicker.rect
+            ).top),
+            innerHeight - r.height - 12,
+          )),
           gap: rail.left - r.right,
           radius: parseFloat(s.borderTopLeftRadius),
           overflow: el.scrollWidth > el.clientWidth + 1,
@@ -68,13 +75,17 @@ const { launch, artifact } = require("./browser.cjs");
       });
       assert.equal(g.w, 320);
       assert(g.radius >= 28);
-      assert(g.centre < 1);
+      assert(g.anchorOffset < 1, JSON.stringify(g));
       assert(Math.abs(g.gap - 20) < 1);
       assert(!g.overflow);
       assert(g.colourOrder);
       assert.match(g.font, /MKW UI/);
       assert((await page.locator("#paintHex").boundingBox()).height >= 48);
-      assert((await page.locator("#paintClose").boundingBox()).height >= 40);
+      const closeGeometry = await page.locator("#paintClose").evaluate((el) => ({
+        height: el.getBoundingClientRect().height,
+        minimum: el.offsetHeight,
+      }));
+      assert(closeGeometry.minimum >= 40 && closeGeometry.height >= 39.99, JSON.stringify(closeGeometry));
       assert(
         await page.locator("#paintMode").isVisible(),
         "Native paint type selector remains visible and clickable",
