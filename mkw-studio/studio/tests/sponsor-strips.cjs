@@ -66,13 +66,64 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
       a.bg = "#345678";
       changed();
     });
-    await page
-      .getByRole("button", { name: "Sponsorenleiste", exact: true })
-      .click();
+    const sponsor = page.getByRole("button", {
+      name: "Sponsorenleiste",
+      exact: true,
+    });
     const dialog = page.getByRole("dialog", {
       name: "Sponsorenleiste",
       exact: true,
     });
+    const icon = sponsor.locator('svg[data-google-icon="handshake"] use');
+    assert(
+      await icon.evaluate(async (use) => {
+        const [url, id] = use.getAttribute("href").split("#");
+        const response = await fetch(url);
+        const svg = new DOMParser().parseFromString(
+          await response.text(),
+          "image/svg+xml",
+        );
+        return (
+          response.ok &&
+          id === "handshake" &&
+          !!svg.querySelector('symbol[id="handshake"] path[d]')
+        );
+      }),
+      "The sponsor button loads the local Material handshake symbol",
+    );
+    for (const width of [1480, 820]) {
+      await page.setViewportSize({ width, height: 780 });
+      assert(
+        await sponsor.evaluate((button) => {
+          const group = button.closest(
+            ".studio-tool-surface .studio-tool-group",
+          );
+          const sibling = group?.querySelector(
+            'button[data-tool][aria-pressed="false"]',
+          );
+          const action = button
+            .closest("nav")
+            ?.querySelector(".studio-bar-actions #carouselExport");
+          if (!sibling || !action) return false;
+          const a = getComputedStyle(button);
+          const b = getComputedStyle(sibling);
+          return ["height", "borderRadius", "padding", "color", "gap"].every(
+            (key) => a[key] === b[key],
+          );
+        }),
+        "Sponsor control shares the pill and styling of the inactive tools; export stays separate",
+      );
+      await sponsor.scrollIntoViewIfNeeded();
+      await sponsor.focus();
+      await page.keyboard.press("Enter");
+      await dialog.waitFor({ state: "visible" });
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "detached" });
+      await page.locator("#designerSponsors:focus").waitFor();
+      assert(await page.locator("#carouselExport").isVisible());
+    }
+    await page.setViewportSize({ width: 1480, height: 1040 });
+    await sponsor.click();
     await dialog.waitFor({ state: "visible" });
     assert.match(
       await dialog.locator("[data-scope]").textContent(),

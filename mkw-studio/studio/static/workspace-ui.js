@@ -1,6 +1,6 @@
 "use strict";
 // Google Fonts Material Symbols Rounded, bundled locally for GitHub Pages.
-const studioIconSprite = "static/icons/material-symbols.svg?v=156f8619cd54";
+const studioIconSprite = "static/icons/material-symbols.svg?v=24ae3f1d4b14";
 const studioIconNames = {
   image: "image",
   crop: "crop",
@@ -14,7 +14,7 @@ const studioIconNames = {
   alignMiddle: "vertical_align_center",
   alignBottom: "vertical_align_bottom",
   logo: "branding_watermark",
-  sponsors: "layers",
+  sponsors: "handshake",
   export: "download",
   undo: "undo",
   redo: "redo",
