@@ -118,10 +118,20 @@
       ),
       showLines = bindPreview(host, lines, state, "line", "Zeilen");
     for (const picker of host.querySelectorAll("[data-scope-picker]")) {
-      picker.open = !!state.pickers?.[picker.dataset.scopePicker];
-      picker.ontoggle = () => {
+      const kind = picker.dataset.scopePicker;
+      picker.open = !!state.pickers?.[kind];
+      function rememberPicker() {
         state.pickers ??= {};
-        state.pickers[picker.dataset.scopePicker] = picker.open;
+        state.pickers[kind] = picker.open;
+      }
+      picker.querySelector(":scope > summary").onclick = (event) => {
+        // Keep the disclosure state before an inspector refresh can remount it.
+        event.preventDefault();
+        picker.open = !picker.open;
+        rememberPicker();
+      };
+      picker.ontoggle = () => {
+        if (picker.isConnected) rememberPicker();
       };
     }
     const common = (values) =>

@@ -78,7 +78,7 @@ const assert = require("node:assert/strict"),
     await help.locator("#shortcutScope").selectOption("shortcuts-werkzeuge");
     assert.equal(
       await help.locator(".shortcut-entry:not([hidden])").count(),
-      15,
+      16,
     );
     await help.locator("#shortcutSearch").fill("W");
     assert.equal(
@@ -88,6 +88,11 @@ const assert = require("node:assert/strict"),
     assert.match(
       await help.locator(".shortcut-entry:not([hidden])").innerText(),
       /Bildwinkel/,
+    );
+    await help.locator("#shortcutSearch").fill("S");
+    assert.match(
+      await help.locator(".shortcut-entry:not([hidden])").innerText(),
+      /Sponsorenleiste/,
     );
     await help.locator("#shortcutReset").click();
     await help.locator("#shortcutSearch").fill("strg + shift + s");
@@ -106,7 +111,7 @@ const assert = require("node:assert/strict"),
     assert.equal(await help.locator("#shortcutSearch").inputValue(), "");
     assert.equal(
       await help.locator(".shortcut-entry:not([hidden])").count(),
-      122,
+      123,
     );
     const f = page.frames().find((f) => f.name() === "mkwHelp");
     await f.addScriptTag({ content: require("axe-core").source });
@@ -199,7 +204,7 @@ const assert = require("node:assert/strict"),
     );
     assert.deepEqual(errors, []);
     console.log(
-      "PASS scroll-synced animated Wiki indicator, reduced motion, 122 contextual shortcuts, all tool keys/filter/reset/keyboard/axe, mobile layout and real shifted-bracket ordering",
+      "PASS scroll-synced animated Wiki indicator, reduced motion, 123 contextual shortcuts, all tool keys/filter/reset/keyboard/axe, mobile layout and real shifted-bracket ordering",
     );
   } finally {
     await browser.close();
