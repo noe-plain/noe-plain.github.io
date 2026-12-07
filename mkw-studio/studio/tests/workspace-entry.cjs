@@ -371,6 +371,17 @@ const {
     await hub.locator('[data-tool="studio"] a').click();
     await hub.locator("#startCampaignPreview:not([disabled])").waitFor();
     assert.equal(await hub.locator("html").getAttribute("data-theme"), "dark");
+    const logo = hub.getByRole("link", { name: "Zur MKW-Tool-Übersicht" });
+    assert.equal(await logo.evaluate((link) => link.href), hubURL);
+    assert(await hub.locator("#startDialog").evaluate((el) =>
+      el.scrollWidth <= el.clientWidth + 1,
+    ), "The start screen fits a narrow Tools Hub journey");
+    await logo.focus();
+    await hub.keyboard.press("Enter");
+    await hub.waitForURL(hubURL);
+    await hub.locator("#toolsGrid .tool-card").first().waitFor();
+    assert.equal(await hub.locator(".tool-card").count(), 3);
+    assert.equal(await hub.locator("html").getAttribute("data-theme"), "dark");
     assert.deepEqual(errors, []);
     console.log(
       "PASS available/planned hub, shared theme, 320px layout, real Pages subpath and no runtime errors",
