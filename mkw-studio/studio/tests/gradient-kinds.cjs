@@ -71,6 +71,7 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     };
     await page.locator("#paintMode").selectOption("gradient");
     await setKind("radial");
+    await page.locator("#paintGradientDetails summary").click();
     await page.locator("#paintCentreX").fill("25");
     await page.locator("#paintCentreY").fill("75");
     assert(!(await page.locator("#paintSpacing").isVisible()));

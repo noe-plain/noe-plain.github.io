@@ -116,6 +116,7 @@ const { launch, artifact } = require('./browser.cjs');
   const paint = await designer.evaluate(()=>JSON.stringify(studioPicker.value));
   for (const selector of ['#paintAlpha','#paintAngle','#paintStopPosition','#paintMidPosition']) {
     await require('./browser.cjs').selectPaintPanel(designer,selector==='#paintAlpha'?'custom':'gradient');
+    if(selector==='#paintAngle') await designer.locator('#paintGradientDetails summary').click();
     await designer.locator(selector).fill('');
     assert.equal(await designer.evaluate(()=>JSON.stringify(studioPicker.value)),paint,'Incomplete colour value leaves artwork unchanged');
   }

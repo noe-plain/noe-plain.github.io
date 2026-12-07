@@ -102,8 +102,20 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     await require("./browser.cjs").selectPaintPanel(page, "custom");
     assert(await page.locator("#paintHex").isVisible());
     await require("./browser.cjs").selectPaintPanel(page, "suggest");
+    assert(await suggestion.evaluate((node) => {
+      const shell = getComputedStyle(node);
+      const chips = [...node.querySelectorAll(".row-palette-swatch span")].filter((chip) => chip.getClientRects().length);
+      return shell.borderTopWidth === "0px" &&
+        shell.backgroundColor === "rgba(0, 0, 0, 0)" &&
+        !node.querySelector(".row-palette-preview") &&
+        chips.length === 8 &&
+        chips.every((chip) => {
+          const bounds = chip.getBoundingClientRect();
+          return bounds.width === bounds.height && getComputedStyle(chip).borderRadius === "50%";
+        });
+    }), "suggestions sit directly in the picker as eight circular swatches");
     const height = await suggestion.boundingBox();
-    assert(height.height <= 115, "default suggestion card stays compact");
+    assert(height.height <= 115, "default suggestions stay compact without a card");
     const picker = page.locator("#studioPaintPicker");
     assert(await picker.evaluate((node) => node.scrollHeight <= node.clientHeight + 1),
       "solid picker does not require scrolling at the desktop test size");

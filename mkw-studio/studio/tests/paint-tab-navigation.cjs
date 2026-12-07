@@ -83,8 +83,29 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     await page.getByRole("button", { name: "Verlauf hinzufügen" }).click();
     assert.equal(await page.evaluate(() => studioPicker.value.kind), "linear");
     await page.locator('[data-picker-stop="1"]').click();
+    const suggestedColour = page.locator(
+      "#paintGradientColour .row-palette-primary .row-palette-swatch",
+    ).first();
+    await suggestedColour.waitFor();
+    const rgb = await suggestedColour.locator("span").evaluate((el) => el.style.backgroundColor);
+    const hex = "#" + rgb.match(/\d+/g).map((part) => Number(part).toString(16).padStart(2, "0")).join("");
+    assert(await page.locator("#paintGradientPanel").evaluate((el) => {
+      const top = (selector) => el.querySelector(selector).getBoundingClientRect().top;
+      return top("#paintGradientTrack") < top("#paintStopActions") &&
+        top("#paintStopActions") < top("#paintRowPalette") &&
+        top("#paintRowPalette") < top("#paintGradientDetails");
+    }), "preview and simple colours precede the precision fields");
+    const precision = page.locator("#paintGradientDetails");
+    assert(await page.locator("#paintStopPosition").isHidden());
+    await precision.locator("summary").press("Enter");
+    assert(await page.locator("#paintStopPosition").isVisible());
+    await precision.locator("summary").press("Enter");
+    await suggestedColour.press("Enter");
+    assert.equal((await state()).geometry.fillStops[1].colour, hex);
+    assert.equal((await state()).geometry.fillStops[0].colour, before.geometry.fill);
     await page.locator('[data-picker-stop="1"]').press("Enter");
-    assert.equal(await gradients.getAttribute("aria-selected"), "true");
+    assert(await tabs.isHidden(), "active gradients use only the colour choices in the gradient editor");
+    assert(await page.locator("#paintGradientTrack").isVisible());
     assert(await page.locator("#paintGradientColour #paintHex").isVisible());
     assert(
       await page
@@ -111,8 +132,20 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
       "Artwork and selected handle move before release",
     );
     await page.mouse.up();
+    await page.locator("#studioPaintPicker").screenshot({
+      path: require("./browser.cjs").artifact("mkw-gradient-custom.png"),
+    });
     await page.keyboard.press("Escape");
     assert(await trigger.evaluate((e) => e === document.activeElement));
+    await trigger.click();
+    assert(await page.locator("#paintGradientHandles [aria-pressed=true]").evaluate(
+      (el) => el === document.activeElement,
+    ), "opening an existing gradient focuses the selected visible point");
+    await page.locator("#studioPaintPicker").screenshot({
+      path: require("./browser.cjs").artifact("mkw-gradient-suggest.png"),
+    });
+    await page.locator("#paintMode").selectOption("solid");
+    await page.keyboard.press("Escape");
     await page.setViewportSize({ width: 820, height: 560 });
     await page.evaluate(() => studioSetTheme("dark"));
     await trigger.click();

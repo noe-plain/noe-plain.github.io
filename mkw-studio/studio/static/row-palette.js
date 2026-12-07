@@ -117,13 +117,10 @@ const MKWRowPaletteUI = (() => {
     function tile(set, label, work) {
       const row = document.createElement("div");
       row.className = "row-palette-choice";
-      const preview = document.createElement("span");
-      preview.className = "row-palette-preview";
-      preview.textContent = "Dein Sujet";
-      preview.setAttribute("aria-hidden", "true");
-      preview.style.setProperty("--suggestion-bg", set.background);
-      preview.style.setProperty("--suggestion-text", set.text);
-      preview.style.setProperty("--suggestion-accent", set.accent);
+      const caption = document.createElement("span");
+      caption.className = "row-palette-caption";
+      caption.textContent = label === "Neutrale Vorschläge" ? "Palette" : label;
+      caption.setAttribute("aria-hidden", "true");
       const swatches = document.createElement("div");
       swatches.className = "row-palette-swatches";
       swatches.setAttribute("role", "group");
@@ -134,7 +131,7 @@ const MKWRowPaletteUI = (() => {
         ["accent", "Akzent"],
       ])
         swatches.append(chip(set[role], name, set.name + ": " + name, work));
-      row.append(preview, swatches);
+      row.append(caption, swatches);
       return row;
     }
     function show(work, { sets, colours }) {

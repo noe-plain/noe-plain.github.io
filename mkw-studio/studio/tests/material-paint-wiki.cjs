@@ -133,16 +133,16 @@ const { launch, artifact } = require("./browser.cjs");
         animations: "disabled",
       });
       await require("./browser.cjs").selectPaintPanel(page, "custom");
-      // Native range remains inverted intentionally: value=transparency, top=opaque.
+      // Native range visual, accessible and exact controls agree on opacity.
       await page.locator("#paintAlphaSlider").focus();
       await page.keyboard.press("End");
-      assert.equal(await page.locator("#paintAlpha").inputValue(), "100");
+      assert.equal(await page.locator("#paintAlpha").inputValue(), "0");
       assert.equal(
         await page.locator("#paintAlphaSlider").getAttribute("aria-valuetext"),
         "0 Prozent Deckkraft",
       );
       await page.keyboard.press("Home");
-      assert.equal(await page.locator("#paintAlpha").inputValue(), "0");
+      assert.equal(await page.locator("#paintAlpha").inputValue(), "100");
       await page.locator("#paintMode").selectOption("image");
       assert.equal(
         await page

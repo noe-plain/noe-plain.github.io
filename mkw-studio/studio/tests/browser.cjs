@@ -345,6 +345,12 @@ async function verifyPhotoPresets(page, targetId) {
   assert(!(await action("reset").isDisabled()));
 }
 async function selectPaintPanel(page, name) {
+  const point = page.locator(`#paintStopActions [data-stop-view=${name}]`);
+  if (["custom", "suggest"].includes(name) && await point.isVisible()) {
+    if ((await point.getAttribute("aria-pressed")) !== "true") await point.click();
+    await page.locator("#paintGradientColour").waitFor();
+    return;
+  }
   const tab = page.locator(`#paintTab-${name}`);
   if (await tab.isVisible()) {
     if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
