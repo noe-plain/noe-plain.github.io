@@ -45,7 +45,7 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     });
     assert(position.visible && position.top === 0);
     await page.locator("[data-gradient-kind=pointMesh]").click();
-    assert(await page.locator("#paintActiveColour").isVisible());
+    assert(await page.locator("#paintPointContext").isVisible());
     await picker.evaluate((root) => {
       root.scrollTop = root.scrollHeight;
     });
@@ -87,7 +87,9 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     await page.locator("#paintPointRadius").fill("80");
     await page.locator("#paintPointX").fill("54");
     await page.locator("#paintPointY").fill("69");
+    await require("./browser.cjs").selectPaintPanel(page, "custom");
     await page.locator("#paintHex").fill("#00ff00");
+    await require("./browser.cjs").selectPaintPanel(page, "gradient");
     const active = page.locator("#paintMeshPreview [aria-pressed=true]");
     const beforeDrag = await active.boundingBox();
     await page.mouse.move(beforeDrag.x + 12, beforeDrag.y + 12);
@@ -112,11 +114,13 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
       .click();
     await page.locator("#paintGridX").fill("38");
     await page.locator("#paintGridY").fill("62");
+    await require("./browser.cjs").selectPaintPanel(page, "custom");
     await page.locator("#paintHex").fill("#00ff00");
     const mesh = await page.evaluate(() => carouselSelected().at(-1).fillMesh);
     assert.deepEqual(mesh.cols, [0, 0.38, 1]);
     assert.deepEqual(mesh.rows, [0, 0.62, 1]);
     assert.equal(mesh.nodes[4].colour, "#00ff00");
+    await require("./browser.cjs").selectPaintPanel(page, "gradient");
     const crossing = page.getByRole("button", {
       name: "Kreuzung 2, 2",
       exact: true,

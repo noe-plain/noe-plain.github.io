@@ -76,13 +76,17 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright"),
     );
     await page.locator("[data-paint-channel=fill]").click();
     assert(await page.locator("#studioPaintPicker").isVisible());
+    await require("./browser.cjs").selectPaintPanel(page, "custom");
     await page.locator("#paintHex").fill("#d54837");
+    await require("./browser.cjs").selectPaintPanel(page, "custom");
     await page.locator("#paintAlpha").fill("25");
     assert.equal((await chosen()).fill, "#d54837");
     assert.equal((await chosen()).fillAlpha, 0.75);
+    await require("./browser.cjs").selectPaintPanel(page, "custom");
     await page.locator("#paintSV").focus();
     await page.keyboard.press("ArrowLeft");
     assert.notEqual((await chosen()).fill, "#d54837");
+    await require("./browser.cjs").selectPaintPanel(page, "custom");
     await page.locator("#paintHex").fill("#d54837");
     await page.locator("#paintMode").selectOption("gradient");
     assert.equal((await chosen()).fillMode, "linear");
@@ -92,9 +96,12 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright"),
       track.y + track.height / 2,
     );
     assert.equal(await page.locator("[data-picker-stop]").count(), 3);
+    await require("./browser.cjs").selectPaintPanel(page, "custom");
     await page.locator("#paintHex").fill("#32b77b");
+    await require("./browser.cjs").selectPaintPanel(page, "custom");
     await page.locator("#paintAlpha").fill("60");
     assert.equal((await chosen()).fillStops[1].alpha, 0.4);
+    await require("./browser.cjs").selectPaintPanel(page, "gradient");
     await page.locator('[data-picker-stop="1"]').focus();
     await page.keyboard.press("ArrowRight");
     assert(Math.abs((await chosen()).fillStops[1].at - 0.51) < 0.001);
@@ -116,6 +123,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright"),
         .evaluate((e) => e.classList.contains("is-front")),
       true,
     );
+    await require("./browser.cjs").selectPaintPanel(page, "custom");
     await page.locator("#paintHex").fill("#003399");
     await page.locator("#paintEnabled").click();
     assert.equal((await chosen()).strokeEnabled, false);

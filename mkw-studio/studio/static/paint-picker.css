@@ -361,7 +361,7 @@
 }
 .picker-colour-values {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) 96px;
+  grid-template-columns: minmax(0, 1fr) 96px;
   gap: 10px;
   align-items: end;
 }
@@ -389,13 +389,6 @@
   margin-top: 14px;
   padding-top: 14px;
 }
-#paintActiveColour {
-  margin: 16px 0 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--picker-border);
-  font-size: 14px;
-  font-weight: 600;
-}
 .picker-gradient-kind {
   display: flex;
   gap: 6px;
@@ -420,7 +413,7 @@
   display: none;
 }
 #paintGradientTrack {
-  height: 65px;
+  height: 74px;
   position: relative;
   margin: 14px 10px 0;
 }
@@ -429,9 +422,9 @@
   position: absolute;
   left: 0;
   right: 0;
-  top: 15px;
+  top: 22px;
   cursor: copy;
-  border-radius: 5px;
+  border-radius: 6px;
   border: 1px solid var(--md-sys-color-outline);
 }
 #paintGradientHandles {
@@ -451,7 +444,7 @@
 #paintGradientHandles .picker-stop {
   width: 17px;
   height: 17px;
-  top: 39px;
+  top: 47px;
   border-radius: 50%;
   transform: translateX(-50%);
   border: 2px solid var(--md-sys-color-outline);
@@ -464,7 +457,7 @@
 #paintGradientHandles .picker-mid {
   width: 9px;
   height: 9px;
-  top: 1px;
+  top: 9px;
   border-radius: 1px;
   transform: translateX(-50%) rotate(45deg);
   background: var(--picker-input);
@@ -590,7 +583,7 @@
   display: none;
 }
 #studioPaintPicker.is-opaque-colour .picker-colour-values {
-  grid-template-columns: 32px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .picker-opacity {
@@ -681,9 +674,90 @@
 }
 
 #paintPreview {
-  width: 32px;
-  height: var(--studio-control-height);
-  border-radius: 8px;
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: 50%;
+  margin-inline-start: auto;
+}
+#paintClose {
+  flex: none;
+}
+#paintPointContext:not([hidden]) {
+  display: block;
+  color: var(--picker-muted);
+  font-size: 12px;
+}
+#studioPaintPicker .picker-segments:not([hidden]) {
+  display: flex;
+  gap: 4px;
+  margin-block: 0 12px;
+}
+#studioPaintPicker .picker-segments > button {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px;
+  border: 0;
+  border-radius: var(--studio-shape-small);
+  background: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 12px;
+  line-height: 16px;
+}
+#studioPaintPicker .picker-segments > :nth-child(1 of button:not([hidden])) {
+  border-start-start-radius: 24px;
+  border-end-start-radius: 24px;
+}
+#studioPaintPicker
+  .picker-segments
+  > :nth-last-child(1 of button:not([hidden])) {
+  border-start-end-radius: 24px;
+  border-end-end-radius: 24px;
+}
+#studioPaintPicker
+  .picker-segments
+  > button:is([aria-pressed="true"], [aria-selected="true"]) {
+  border-radius: 24px;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+#studioPaintPicker
+  .picker-segments
+  > button:hover:not([aria-pressed="true"]):not([aria-selected="true"]) {
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-on-surface) 8%,
+    var(--md-sys-color-surface-container-highest)
+  );
+}
+#studioPaintPicker .picker-mode {
+  margin-block-end: 12px;
+}
+#studioPaintPicker #paintRowPalette {
+  margin-block-start: 0;
+}
+#paintGradientIntro {
+  color: var(--picker-muted);
+}
+#paintGradientIntro p {
+  margin: 0 0 12px;
+}
+#paintGradientIntro button.primary {
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+#studioPaintPicker #paintStopActions:not([hidden]) {
+  margin-block-start: 12px;
+}
+#paintGradientColour .picker-colour-space {
+  height: 148px;
+}
+@media (pointer: coarse) {
+  #studioPaintPicker .picker-segments > button {
+    min-height: 48px;
+  }
 }
 #paintGradientHandles button::after {
   content: "";
@@ -1050,7 +1124,7 @@
 }
 
 @media (max-height: 620px) {
-  .studio-paint-picker:has(#paintGradientPanel:not([hidden])) {
+  .studio-paint-picker[data-paint-view="gradient"] {
     #paintChannels,
     .picker-heading {
       margin-bottom: 10px;

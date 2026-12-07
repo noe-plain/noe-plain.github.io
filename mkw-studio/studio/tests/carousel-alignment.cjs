@@ -99,8 +99,11 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright"),
     close(created.x + created.w, 100 + (2 * 880) / 6, "New frame edge");
     // Start and end colour transparency are independent from the layer opacity and blend mode.
     await page.locator("[data-paint-channel=fill]").click();
+    await require("./browser.cjs").selectPaintPanel(page, "custom");
     await page.locator("#paintAlpha").fill("25");
+    await require("./browser.cjs").selectPaintPanel(page, "gradient");
     await page.locator('[data-picker-stop="1"]').click();
+    await require("./browser.cjs").selectPaintPanel(page, "custom");
     await page.locator("#paintAlpha").fill("75");
     await page.locator("#paintClose").click();
     await page.locator("[data-prop=opacity]").fill("60");
@@ -168,6 +171,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright"),
       "Saved settings must survive project restore",
     );
     await page.locator("[data-paint-channel=fill]").click();
+    await require("./browser.cjs").selectPaintPanel(page, "custom");
     await page.locator("#paintAlpha").fill("0");
     await page.locator("#paintClose").click();
     gradient = await object();

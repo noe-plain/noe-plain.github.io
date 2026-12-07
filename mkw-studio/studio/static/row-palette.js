@@ -246,7 +246,7 @@ const MKWRowPaletteUI = (() => {
       button.textContent = alternate.hidden ? "Weitere" : "Weniger";
       studioPositionPicker();
     };
-    picker.querySelector("#paintColourArea").append(box);
+    picker.querySelector("#paintView-suggest").append(box);
     return { reset, sync, box };
   }
   return { bind };
