@@ -79,9 +79,6 @@ html[data-theme="light"] #carouselProperties {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  max-height: 124px;
-  overflow: auto;
-  scrollbar-width: thin;
   padding: 1px;
 }
 #carouselProperties .type-paragraphs > button {
@@ -114,9 +111,8 @@ html[data-theme="light"] #carouselProperties {
   opacity: 0.75;
 }
 .type-paragraph-preview {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
   flex: 1;
   min-width: 0;
 }

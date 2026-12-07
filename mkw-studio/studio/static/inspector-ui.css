@@ -280,7 +280,7 @@
     minmax(0, var(--inspector-context-track, 7fr)) var(--inspector-divider-size)
     minmax(0, var(--inspector-layers-track, 3fr));
   min-height: 0;
-  overflow: hidden;
+  overflow: clip;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -290,7 +290,7 @@
   flex-direction: column;
   min-height: 0;
   min-width: 0;
-  overflow: hidden;
+  overflow: clip;
   border-radius: 28px;
   background: var(--md-sys-color-surface);
 }

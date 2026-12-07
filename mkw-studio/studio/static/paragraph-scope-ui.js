@@ -1,9 +1,12 @@
 (function (root) {
   "use strict";
+  const previewCount = 6;
   function markup(prefix, icon) {
     const picker = (kind, label, count, body) =>
       `<details class="scope-picker" data-scope-picker="${kind}"><summary><span>${label}</span><output ${count} role="status" aria-live="polite"></output><span class="scope-picker-arrow" aria-hidden="true">${icon("down")}</span></summary><div class="scope-picker-body">${body}</div></details>`;
-    return `<section class="paragraph-scope"><h4>Einzelne Absätze &amp; Zeilen</h4>${picker("paragraph", "Absätze", "data-paragraph-count", `<div class="scope-picker-actions"><p id="${prefix}-paragraphMultiHint" class="type-hint">Kästchen kombinieren. Umschalt wählt einen Bereich.</p><button data-paragraph-all aria-label="Alle Absätze auswählen">Alle</button></div><fieldset data-paragraph-selection class="scope-options" aria-label="Absätze auswählen" aria-describedby="${prefix}-paragraphMultiHint"></fieldset>`)}<section data-line-scope>${picker("line", "Zeilen", "data-lines-count", `<div class="scope-picker-actions"><p class="type-hint">Zeilen der gewählten Absätze.</p><button data-lines-all aria-label="Alle Zeilen auswählen">Alle</button></div><fieldset data-line-selection class="scope-options" aria-label="Zeilen in der Auswahl"></fieldset>`)}</section></section>`;
+    const list = (kind, label, description = "") =>
+      `<button type="button" class="scope-expand" data-scope-expand="${kind}" aria-expanded="false" aria-controls="${prefix}-${kind}Options" hidden></button><fieldset id="${prefix}-${kind}Options" data-${kind}-selection class="scope-options" aria-label="${label}" ${description}></fieldset>`;
+    return `<section class="paragraph-scope"><h4>Einzelne Absätze &amp; Zeilen</h4>${picker("paragraph", "Absätze", "data-paragraph-count", `<div class="scope-picker-actions"><p id="${prefix}-paragraphMultiHint" class="type-hint">Kästchen kombinieren. Umschalt wählt einen Bereich.</p><button data-paragraph-all aria-label="Alle Absätze auswählen">Alle</button></div>${list("paragraph", "Absätze auswählen", `aria-describedby="${prefix}-paragraphMultiHint"`)}`)}<section data-line-scope>${picker("line", "Zeilen", "data-lines-count", `<div class="scope-picker-actions"><p class="type-hint">Zeilen der gewählten Absätze.</p><button data-lines-all aria-label="Alle Zeilen auswählen">Alle</button></div>${list("line", "Zeilen in der Auswahl")}`)}</section></section>`;
   }
   function options(host, items, chosen) {
     const signature = JSON.stringify(items);
@@ -50,6 +53,44 @@
     };
     host.onchange = () => changed(selection(host));
   }
+  function bindPreview(section, list, state, kind, label) {
+    const toggle = section.querySelector(`[data-scope-expand="${kind}"]`);
+    let active = null;
+    function show(value = active) {
+      active = value;
+      const rows = [...list.children],
+        expanded = !!state.expandedOptions?.[kind],
+        extra = rows.length > previewCount;
+      for (const [index, row] of rows.entries()) {
+        const input = row.firstElementChild,
+          selected = input.value === active,
+          hidden =
+            !expanded &&
+            index >= previewCount &&
+            !selected &&
+            document.activeElement !== input;
+        if (row.hidden !== hidden) row.hidden = hidden;
+        if (selected !== input.hasAttribute("aria-current")) {
+          if (selected) input.setAttribute("aria-current", "true");
+          else input.removeAttribute("aria-current");
+        }
+      }
+      if (toggle.hidden === extra) toggle.hidden = !extra;
+      const open = String(extra && expanded),
+        caption = expanded
+          ? `Weniger ${label} anzeigen`
+          : `Weitere ${label} anzeigen`;
+      if (toggle.getAttribute("aria-expanded") !== open)
+        toggle.setAttribute("aria-expanded", open);
+      if (toggle.textContent !== caption) toggle.textContent = caption;
+    }
+    toggle.onclick = () => {
+      state.expandedOptions ??= {};
+      state.expandedOptions[kind] = !state.expandedOptions[kind];
+      show();
+    };
+    return show;
+  }
   function mount({
     host,
     o,
@@ -66,6 +107,14 @@
       input = host.querySelector("[data-lines-leading]");
     let lineRows = [],
       began = false;
+    const showParagraphs = bindPreview(
+        host,
+        paragraphs,
+        state,
+        "paragraph",
+        "Absätze",
+      ),
+      showLines = bindPreview(host, lines, state, "line", "Zeilen");
     for (const picker of host.querySelectorAll("[data-scope-picker]")) {
       picker.open = !!state.pickers?.[picker.dataset.scopePicker];
       picker.ontoggle = () => {
@@ -105,6 +154,7 @@
         );
       const r = state.range,
         caretLine = r && lineRows.findLast((line) => line.start <= r.start);
+      showParagraphs(caretLine ? String(caretLine.paragraph) : null);
       const chosen = r
         ? new Set(
             lineRows
@@ -136,6 +186,7 @@
         })),
         chosen,
       );
+      showLines(caretLine?.key ?? null);
       const value = common(
         lineRows
           .filter((l) => chosen.has(l.key))

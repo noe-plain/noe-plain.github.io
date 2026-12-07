@@ -480,13 +480,6 @@ function carouselTextStyleValues(o) {
 function carouselBindTextStyles(o, panel) {
   const section = panel.querySelector("#carouselTextStyles");
   if (!section) return;
-  const list = section.querySelector(".type-paragraphs"),
-    active = list.querySelector("[aria-pressed=true]"),
-    bounds = list.getBoundingClientRect(),
-    chosen = active.getBoundingClientRect();
-  if (chosen.bottom > bounds.bottom)
-    list.scrollTop += chosen.bottom - bounds.bottom;
-  if (chosen.top < bounds.top) list.scrollTop -= bounds.top - chosen.top;
   for (const id of [
     "carouselTextLine",
     "carouselParagraphSize",
