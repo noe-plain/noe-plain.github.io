@@ -584,6 +584,64 @@ function carouselPanel() {
   carouselPresentInspector();
 }
 
+let carouselLayerRangeAnchor = null;
+function carouselSelectLayer(id, event) {
+  const additive = event.metaKey || event.ctrlKey,
+    selected = carouselSelected(),
+    order = event.shiftKey
+      ? Array.from(
+          $("#carouselLayers").querySelectorAll("[data-layer]:not([hidden])"),
+          (row) => row.dataset.layer,
+        )
+      : [],
+    previous = carouselLayerRangeAnchor,
+    anchor =
+      event.shiftKey &&
+      previous?.project === p &&
+      previous.selection === carouselUI.ids
+        ? previous.id
+        : carouselSelection;
+  let next = [id],
+    nextAnchor = id;
+  if (event.shiftKey) {
+    const end = order.indexOf(id),
+      start = order.includes(anchor) ? order.indexOf(anchor) : end,
+      range =
+        end < 0
+          ? [id]
+          : order.slice(Math.min(start, end), Math.max(start, end) + 1);
+    if (end >= 0) nextAnchor = order[start];
+    const ids = new Set(additive ? selected.map((o) => o.id) : []);
+    for (const layer of range) ids.add(layer);
+    // Keep the endpoint as the primary selection, independently of layer order.
+    ids.delete(id);
+    ids.add(id);
+    next = [...ids];
+  } else if (additive) {
+    const ids = new Set(selected.map((o) => o.id));
+    if (ids.has(id)) ids.delete(id);
+    else ids.add(id);
+    next = [...ids];
+  }
+  if (
+    event.shiftKey ||
+    additive ||
+    carouselUI.folder ||
+    carouselUI.content ||
+    carouselUI.editing ||
+    selected.length !== 1 ||
+    carouselSelection !== id
+  )
+    carouselSelect(next);
+  // Selection elsewhere in the editor replaces this Set; a stale list anchor
+  // must not override the current active layer after that selection.
+  carouselLayerRangeAnchor = {
+    project: p,
+    selection: carouselUI.ids,
+    id: nextAnchor,
+  };
+}
+
 function carouselLegacyLayerPanel() {
   const c = p.carousel;
   carouselKeepLogosOnTop(c);
@@ -642,20 +700,7 @@ function carouselLegacyLayerPanel() {
             const o = c.objects.find((o) => o.id === row.dataset.layer),
               action = btn.dataset.action;
             if (action === "select") {
-              if (
-                !ev.shiftKey &&
-                !carouselUI.folder &&
-                !carouselUI.content &&
-                !carouselUI.editing &&
-                carouselSelected().length === 1 &&
-                carouselSelection === o.id
-              )
-                return;
-              if (ev.shiftKey) {
-                const set = new Set(carouselSelected().map((o) => o.id));
-                set.has(o.id) ? set.delete(o.id) : set.add(o.id);
-                carouselSelect([...set]);
-              } else carouselSelect([o.id]);
+              if (o) carouselSelectLayer(o.id, ev);
               return;
             }
             if (action === "up" || action === "down") {
@@ -680,6 +725,15 @@ function carouselLegacyLayerPanel() {
         if (event.key === "F2") {
           event.preventDefault();
           name.ondblclick(event);
+        } else if (
+          ["Enter", " "].includes(event.key) &&
+          (event.shiftKey || event.metaKey || event.ctrlKey) &&
+          !event.altKey
+        ) {
+          // Some browsers omit modifiers from the synthesized button click.
+          event.preventDefault();
+          event.stopPropagation();
+          if (!event.repeat) carouselSelectLayer(row.dataset.layer, event);
         }
       });
     });
