@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const { launch, waitForProjectReady } = require("./browser.cjs");
+const { testInspectorObjects } = require("./inspector-objects.cjs");
 
 (async () => {
   const browser = await launch();
@@ -265,6 +266,7 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     console.log(
       "PASS free artboards start vertically, setup drag sorting and project ordering, sidebar keyboard sorting, snap toggle, unified typography in both modes, multi-text formatting, and synchronized inspector/layer width",
     );
+    await testInspectorObjects(await browser.newPage());
   } finally {
     await browser.close();
   }

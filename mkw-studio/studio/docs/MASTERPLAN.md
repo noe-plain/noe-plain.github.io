@@ -339,6 +339,14 @@ F01 bleibt ein begrenzter Exportmeilenstein und überholt die bestätigte Folge 
 
 UI03 ändert die Bedienung, nicht das vorhandene Reihenmodell.
 
+**Freigabe:** Den vollständigen GitHub-Prüflauf des vorgesehenen Commits eigenständig bis zum Ergebnis verfolgen, bei Fehlern die Logs prüfen und nach einer Korrektur den Gesamtlauf neu starten. Nur bei grünen Chromium-, Firefox-, Windows-MKW-ZIP- und Studio-Prüfungen auf Main übernehmen, danach GitHub Pages und den veröffentlichten Stand überprüfen. Ältere Prüfläufe sind keine Freigabe.
+
+### UI03 · Eigenschaften in Designer und FD
+
+Die Sprungnavigation verwendet stabile Abschnittskennungen. Der sichtbare Abschnitt wird beim Scrollen markiert; der Tastaturfokus bleibt unverändert. «Ebenen» bleibt ein eigener Sprung zum separaten Panel. Felder und Dropdowns folgen im Eigenschaftenbereich einem gemeinsamen Raster in Standard- und Kompaktdichte; lange Beschriftungen und Fehlertexte bleiben lesbar. Standardwerkzeuge erscheinen vor den jeweiligen Feinoptionen.
+
+Bei Text zeigt der Inspektor den Geltungsbereich der Formatierung sowie getrennte horizontale Ausrichtung und vertikale Rahmenposition. Bei FD sind Ausgabe, verknüpfte Eigenschaften, lokale Abweichungen und Zurücksetzen ausdrücklich benannt; der bewusste Logo-Transfer bleibt eine eigene Aktion. Bild, Winkel, Verlauf, Form und Pfad verwenden weiterhin die gleichen Funktionen und Dialoge. Der gemeinsame Eigenschaften-Scroller, das Bento-Grundgerüst und die Projekt- und Exportmodelle bleiben erhalten.
+
 ## 8. Ausdrücklich pausiert oder gestrichen
 
 - **PDF bearbeiten, kommentieren und komprimieren:** pausiert, bis der Nutzer dieses Projekt ausdrücklich wieder aufnimmt. Erkenntnisse erhalten: separates Kommentieren ohne Inhaltsänderung, eigenständige Annotationen/Antworten/Status, Originalfonts und Subset-Grenzen, Text-/Bildobjekte, Seitenorganisation, messbare Komprimierung sowie Export/Wiederöffnen. Zuerst echter Engine-/Font-Nachweis, dann klar begrenzte Fähigkeiten; keine PDF-Demo als fertiger Editor ausgeben. Bestehender PDF-Slideexport des Designtools bleibt verfügbar.

@@ -31,7 +31,7 @@
         fn(ev);
       });
     function renderCrop({ b, panel }) {
-      panel.innerHTML = `<div class="panel-row"><section class="tool-section"><h3>Bildausschnitt</h3><div class="tool-button-grid"><button data-fit="fill" title="Bild so vergrössern, dass es die ganze Fläche bedeckt">Fläche füllen</button><button data-fit="fit" title="Das gesamte Bild innerhalb der Zeichenfläche zeigen">Ganzes Bild</button></div><label>Bildgrösse (%) <input id="scale" aria-label="Bildskalierung in Prozent" type="number" min="0.1" step="0.1" value="${(b.image.scale * 100).toFixed(1)}"></label><div class="tool-button-grid"><button data-fit="center">Zentrieren</button><button data-fit="original">Originalgrösse</button></div></section><section class="tool-section"><h3>Gestaltung</h3><label>Drehung (°) <input id="angle" type="number" value="${b.image.angle}"></label><div class="tool-button-grid"><button id="flipX" title="Links und rechts tauschen">${studioIcon("flip")}Horizontal</button><button id="flipY" title="Oben und unten tauschen">${studioIcon("flip", "flip-vertical")}Vertikal</button></div><button data-fit="reset" class="tool-secondary">Bildausschnitt zurücksetzen</button></section><section class="tool-section"><h3>Hintergrund</h3><label>Zeichenflächenfarbe <input id="bg" aria-label="Zeichenflächenfarbe" type="color" value="${b.family?.enabled ? b.family.background : b.bg}"></label></section></div>`;
+      panel.innerHTML = `<div class="panel-row"><section class="tool-section" data-inspector-section="content"><h3>Bildausschnitt</h3><div class="tool-button-grid"><button data-fit="fill" title="Bild so vergrössern, dass es die ganze Fläche bedeckt">Fläche füllen</button><button data-fit="fit" title="Das gesamte Bild innerhalb der Zeichenfläche zeigen">Ganzes Bild</button></div><label>Bildgrösse (%) <input id="scale" aria-label="Bildskalierung in Prozent" type="number" min="0.1" step="0.1" value="${(b.image.scale * 100).toFixed(1)}"></label><div class="tool-button-grid"><button data-fit="center">Zentrieren</button><button data-fit="original">Originalgrösse</button></div></section><section class="tool-section" data-inspector-section="layout"><h3>Gestaltung</h3><label>Drehung (°) <input id="angle" type="number" value="${b.image.angle}"></label><div class="tool-button-grid"><button id="flipX" title="Links und rechts tauschen">${studioIcon("flip")}Horizontal</button><button id="flipY" title="Oben und unten tauschen">${studioIcon("flip", "flip-vertical")}Vertikal</button></div><button data-fit="reset" class="tool-secondary">Bildausschnitt zurücksetzen</button></section><section class="tool-section" data-inspector-section="style"><h3>Hintergrund</h3><label>Zeichenflächenfarbe <input id="bg" aria-label="Zeichenflächenfarbe" type="color" value="${b.family?.enabled ? b.family.background : b.bg}"></label></section></div>`;
       panel.querySelectorAll("[data-fit]").forEach(
         (el) =>
           (el.onclick = () => {
@@ -66,7 +66,7 @@
     }
     function renderLogo({ p, b, panel }) {
       const e = b.elements.logo;
-      panel.innerHTML = `<div class="panel-row logo-panel"><button class="logo-choice ${e.source === "black" && e.visible ? "active" : ""}" data-logo="black" title="Musikkollegium Schwarz"><img src="mkw-logo-bold-pos.svg" alt="Musikkollegium Schwarz"></button><button class="logo-choice dark ${e.source === "white" && e.visible ? "active" : ""}" data-logo="white" title="Musikkollegium Weiss"><img src="mkw-logo-bold-neg.svg" alt="Musikkollegium Weiss"></button>${p.logos
+      panel.innerHTML = `<div class="panel-row logo-panel" data-inspector-section="content"><button class="logo-choice ${e.source === "black" && e.visible ? "active" : ""}" data-logo="black" title="Musikkollegium Schwarz"><img src="mkw-logo-bold-pos.svg" alt="Musikkollegium Schwarz"></button><button class="logo-choice dark ${e.source === "white" && e.visible ? "active" : ""}" data-logo="white" title="Musikkollegium Weiss"><img src="mkw-logo-bold-neg.svg" alt="Musikkollegium Weiss"></button>${p.logos
         .filter((l) => l.purpose !== "sponsor")
         .map(
           (l) =>
@@ -74,7 +74,7 @@
         )
         .join(
           "",
-        )}<div class="tool-button-grid"><button id="customLogo">Logo hinzufügen</button><button id="noLogo">Logo ausblenden</button></div><section class="tool-section"><h3>Auf weitere Bilder anwenden</h3><button id="allLogos">Logo auf alle Bilder übertragen</button></section></div>`;
+        )}<div class="tool-button-grid"><button id="customLogo">Logo hinzufügen</button><button id="noLogo">Logo ausblenden</button></div><section class="tool-section" data-inspector-section="content"><h3>Auf weitere Bilder anwenden</h3><button id="allLogos">Logo auf alle Bilder übertragen</button></section></div>`;
       panel.querySelectorAll("[data-remove-logo]").forEach(
         (el) =>
           (el.onclick = () =>
@@ -128,6 +128,8 @@
     function present(context) {
       if (!views.inspector) return;
       const { project: p, board: b, step, layer } = context,
+        panel = $("#stepPanel"),
+        format = !!panel.querySelector(":scope > .post-format-section"),
         image = b && p.images.find((im) => im.id === b.imageId),
         first = b && p.images[0]?.id === b.imageId,
         scope =
@@ -140,7 +142,7 @@
             : "";
       views.inspector?.({
         root: $("#toolsSidebar"),
-        panel: $("#stepPanel"),
+        panel,
         title: $("#toolTitle").textContent,
         subtitle: b
           ? `${image?.name || "Bild"} · ${b.w} × ${b.h} px`
@@ -155,7 +157,12 @@
                 ? "logo"
                 : "text",
         ),
-        key: [p.projectId, b?.id, step, layer].join(":"),
+        key: [
+          p.projectId,
+          b?.id,
+          format ? "format" : step,
+          format ? "" : layer,
+        ].join(":"),
       });
     }
     function render() {
@@ -215,9 +222,10 @@
       bindFamilyTools(panel);
       present({ project: p, board: b, step, layer });
     }
+    const refreshNavigation = () => present(read());
     if (views.inspector)
-      $("#stepPanel").addEventListener("input", () => present(read()));
-    return { render };
+      $("#stepPanel").addEventListener("input", refreshNavigation);
+    return { render, refreshNavigation };
   }
   const api = { create };
   if (typeof module !== "undefined") module.exports = api;

@@ -762,8 +762,16 @@ function carouselDeletePathPoint(o) {
   changed(false);
   carouselPanel();
 }
+function carouselCanSplitPath(o) {
+  const contours = carouselPathContours(o),
+    active = contours[carouselUI.vectorContour || 0] || contours[0];
+  return (
+    active.length < 200 &&
+    contours.reduce((count, points) => count + points.length, 0) < 4000
+  );
+}
 function carouselSplitPath(o) {
-  if (carouselObjectLocked(o) || o.points.length >= 200) return;
+  if (carouselObjectLocked(o) || !carouselCanSplitPath(o)) return;
   const points = carouselPathWorld(o),
     i = Math.min(
       carouselUI.vectorNode ?? 0,
@@ -804,7 +812,7 @@ function carouselShapeButtons(active) {
     .join("")}</div>`;
 }
 function carouselShapeToolPanel(panel) {
-  panel.innerHTML = `<section class="carousel-property-section vector-section"><h4>Neue Form</h4>${carouselShapeButtons(carouselUI.shapeKind || "rect")}</section>`;
+  panel.innerHTML = `<section class="carousel-property-section vector-section" data-inspector-section="content"><h4>Neue Form</h4>${carouselShapeButtons(carouselUI.shapeKind || "rect")}</section>`;
   const buttons = panel.querySelectorAll("[data-shape-kind]");
   for (const button of buttons) {
     button.onclick = () => {
@@ -815,56 +823,86 @@ function carouselShapeToolPanel(panel) {
     };
   }
 }
+function carouselPathPointControls(o) {
+  const contours = carouselPathContours(o),
+    index = carouselUI.vectorContour || 0,
+    points = contours[index] || contours[0],
+    point = Math.min(carouselUI.vectorNode ?? 0, points.length - 1),
+    count = carouselUI.vectorNodes?.size || 1,
+    single = count === 1,
+    canAdd = single && carouselCanSplitPath(o),
+    canRemove = points.length - count >= (o.closed ? 3 : 2);
+  return `<div class="vector-point-inspector">
+    ${contours.length > 1 ? `<label>Teilpfad<select id="vectorContour">${contours.map((_, i) => `<option value="${i}" ${i === index ? "selected" : ""}>Teilpfad ${i + 1}</option>`).join("")}</select></label>` : ""}
+    <p>${single ? `Punkt ${point + 1} von ${points.length}` : `${count} von ${points.length} Punkten ausgewählt`}</p>
+    <div class="carousel-fields">
+      ${single ? '<button type="button" id="vectorCorner">Eckpunkt</button><button type="button" id="vectorSmooth">Kurvenpunkt</button>' : ""}
+      ${canAdd ? '<button type="button" id="vectorAddPoint">Punkt hinzufügen</button>' : ""}
+      ${canRemove ? `<button type="button" id="vectorRemovePoint">${single ? "Punkt entfernen" : "Ausgewählte Punkte entfernen"}</button>` : ""}
+    </div>
+  </div>`;
+}
+
 function carouselVectorPanel(o) {
   const pick = (key, label, values) =>
       `<label>${label}<select data-vector-key="${key}">${options(values, o[key])}</select></label>`,
     num = (key, label, min, max) =>
       `<label>${label}<input data-vector-key="${key}" type="number" min="${min}" max="${max}" step="${key === "sides" ? "1" : "any"}" value="${o[key]}"></label>`,
-    colour = (key, label) =>
-      `<label>${label}<input data-vector-key="${key}" type="color" value="${o[key]}"></label>`;
-  const section = (title, body) =>
-    `<section class="carousel-property-section vector-section"><h4>${title}</h4>${body}</section>`;
-  let body =
+    section = (title, body, category, order) =>
+      `<section class="carousel-property-section vector-section" data-inspector-section="${category}" data-property-order="${order}"><h4>${title}</h4>${body}</section>`,
+    editing = !!carouselUI.vectorPoints;
+  const geometry =
     o.type === "shape"
       ? section(
           "Form",
-          `<button id="vectorShapePoints" >Punkte & Kurven bearbeiten</button>${carouselShapeButtons(o.shapeKind)}${o.shapeKind === "rect" ? num("radius", "Eckenradius · px", 0, 5000) : ""}${["polygon", "star"].includes(o.shapeKind) ? num("sides", o.shapeKind === "star" ? "Zacken" : "Seiten", 3, 24) : ""}${o.shapeKind === "star" ? `<label>Innere Grösse <input data-vector-key="innerRatio" type="range" min=".05" max=".95" step=".01" value="${o.innerRatio}"></label>` : ""}`,
+          `${carouselShapeButtons(o.shapeKind)}${o.shapeKind === "rect" ? num("radius", "Eckenradius · px", 0, 5000) : ""}${["polygon", "star"].includes(o.shapeKind) ? num("sides", o.shapeKind === "star" ? "Zacken" : "Seiten", 3, 24) : ""}${o.shapeKind === "star" ? `<label>Innere Grösse <input data-vector-key="innerRatio" type="range" min=".05" max=".95" step=".01" value="${o.innerRatio}"></label>` : ""}<button type="button" id="vectorShapePoints">Punkte &amp; Kurven bearbeiten</button>`,
+          "content",
+          0,
         )
       : section(
-          "Pfad",
-          `<button id="vectorEditPoints" aria-pressed="${!!carouselUI.vectorPoints}" >${carouselUI.vectorPoints ? "Punktbearbeitung beenden" : "Punkte & Kurven bearbeiten"}</button><label class="vector-check"><input data-vector-key="closed" type="checkbox" ${o.closed ? "checked" : ""} ${o.points.length < 3 ? "disabled" : ""}> Geschlossener Pfad</label>${o.contours ? `<label>Teilpfad<select id="vectorContour">${o.contours.map((_, i) => `<option value="${i}" ${i === (carouselUI.vectorContour || 0) ? "selected" : ""}>Teilpfad ${i + 1}</option>`).join("")}</select></label>` : ""}${carouselUI.vectorPoints ? `<output class="vector-point-count">${carouselUI.vectorNodes?.size || 1} Punkte ausgewählt</output><output class="vector-point-count">Punkt ${(carouselUI.vectorNode ?? 0) + 1} von ${o.points.length}</output><div class="carousel-fields"><button id="vectorCorner">Eckpunkt</button><button id="vectorSmooth">Kurvenpunkt</button><button id="vectorAddPoint">Punkt hinzufügen</button><button id="vectorRemovePoint">Punkt entfernen</button></div>` : ""}`,
+          carouselUI.tool === "curve" ? "Kurve" : "Pfad",
+          `<button type="button" id="vectorEditPoints" aria-pressed="${editing}">${editing ? "Punktbearbeitung beenden" : "Punkte & Kurven bearbeiten"}</button>
+          ${o.points.length >= 3 && !o.contours ? `<label class="vector-check"><input data-vector-key="closed" type="checkbox" ${o.closed ? "checked" : ""}> Geschlossener Pfad</label>` : ""}
+          ${editing ? carouselPathPointControls(o) : ""}`,
+          "content",
+          0,
         );
-  body += section(
-    "Fläche & Kontur",
-    studioPaintCards(o) +
-      `<div class="paint-stroke-details"><div class="carousel-fields">${num("strokeWidth", "Konturbreite · px", 0, 300)}${pick(
-        "dash",
-        "Linienart",
-        [
+  const lineEnds =
+    o.type === "path" && !o.closed
+      ? `<div class="inspector-line-ends">
+        <h5>Linienenden</h5>
+        <div class="vector-end">${pick("startEnd", "Anfang", carouselEndKinds)}${num("startSize", "Grösse am Anfang · px", 1, 500)}</div>
+        <div class="vector-end">${pick("endEnd", "Ende", carouselEndKinds)}${num("endSize", "Grösse am Ende · px", 1, 500)}</div>
+      </div>`
+      : "";
+  return (
+    geometry +
+    section(
+      "Fläche & Kontur",
+      studioPaintCards(o) +
+        `${num("strokeWidth", "Konturbreite · px", 0, 300)}
+      <details class="inspector-special-options">
+        <summary>Weitere Kontur- und Linienoptionen</summary>
+        ${pick("dash", "Linienart", [
           ["solid", "Durchgezogen"],
           ["dash", "Gestrichelt"],
           ["dot", "Gepunktet"],
-        ],
-      )}</div><div class="carousel-fields">${pick(
-        "lineCap",
-        "Linienabschluss",
-        [
+        ])}
+        <div class="carousel-fields">${pick("lineCap", "Linienabschluss", [
           ["butt", "Gerade"],
           ["round", "Rund"],
           ["square", "Überstehend"],
-        ],
-      )}${pick("lineJoin", "Ecken", [
-        ["round", "Rund"],
-        ["miter", "Spitz"],
-        ["bevel", "Abgeschrägt"],
-      ])}</div></div>`,
+        ])}${pick("lineJoin", "Ecken", [
+          ["round", "Rund"],
+          ["miter", "Spitz"],
+          ["bevel", "Abgeschrägt"],
+        ])}</div>
+        ${lineEnds}
+      </details>`,
+      "style",
+      10,
+    )
   );
-  if (o.type === "path" && !o.closed)
-    body += section(
-      "Linienenden",
-      `<div class="vector-end">${pick("startEnd", "Anfang", carouselEndKinds)}${num("startSize", "Grösse · px", 1, 500)}</div><div class="vector-end">${pick("endEnd", "Ende", carouselEndKinds)}${num("endSize", "Grösse · px", 1, 500)}</div>`,
-    );
-  return body;
 }
 function carouselBindVectorPanel(o, panel) {
   panel.querySelectorAll("[data-vector-key]").forEach((input) => {
@@ -881,10 +919,11 @@ function carouselBindVectorPanel(o, panel) {
             : input.value;
       if (
         ["number", "range"].includes(input.type) &&
-        (!Number.isFinite(value) || value < +input.min || value > +input.max)
+        (!MKWFields.validate(input, true) || !Number.isFinite(value))
       )
         return;
       if (input.dataset.vectorKey === "sides") value = Math.round(value);
+      if (value === o[input.dataset.vectorKey]) return;
       if (!begun) {
         checkpoint();
         begun = true;
@@ -892,10 +931,12 @@ function carouselBindVectorPanel(o, panel) {
       o[input.dataset.vectorKey] = value;
       changed(false);
       carouselSyncColourWells();
-      if (
-        ["fillEnabled", "closed", "fillMode"].includes(input.dataset.vectorKey)
-      )
+      if (input.dataset.vectorKey === "closed") {
         carouselPanel();
+        panel
+          .querySelector('[data-vector-key="closed"]')
+          ?.focus({ preventScroll: true });
+      }
     };
     if (["number", "color", "range"].includes(input.type))
       input.oninput = update;
@@ -914,7 +955,8 @@ function carouselBindVectorPanel(o, panel) {
   panel.querySelectorAll("[data-shape-kind]").forEach(
     (button) =>
       (button.onclick = () => {
-        if (carouselObjectLocked(o)) return;
+        if (carouselObjectLocked(o) || o.shapeKind === button.dataset.shapeKind)
+          return;
         checkpoint();
         o.shapeKind = carouselUI.shapeKind = button.dataset.shapeKind;
         changed(false);
@@ -926,8 +968,17 @@ function carouselBindVectorPanel(o, panel) {
       if (carouselObjectLocked(o)) return;
       carouselUI.vectorPoints = !carouselUI.vectorPoints;
       carouselUI.vectorNode = 0;
-      carouselRefresh();
-      carouselPanel();
+      carouselUI.vectorNodes = new Set();
+      if (
+        !carouselUI.vectorPoints &&
+        ["path", "curve"].includes(carouselUI.tool)
+      ) {
+        carouselTool("select");
+      } else {
+        carouselRefresh();
+        carouselPanel();
+      }
+      $("#vectorEditPoints")?.focus({ preventScroll: true });
     };
   if ($("#vectorAddPoint"))
     $("#vectorAddPoint").onclick = () => carouselSplitPath(o);

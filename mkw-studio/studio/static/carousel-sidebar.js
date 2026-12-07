@@ -37,9 +37,10 @@ function carouselPresentInspector() {
     panel: $("#carouselProperties"),
     title,
     subtitle,
-    scope: o?.imageSourceId
-      ? "Bild mit dem Hintergrund verknüpft. Ersetzen löst die Verbindung."
-      : "",
+    scope:
+      o?.imageSourceId && o.type !== "angle"
+        ? "Bild mit dem Hintergrund verknüpft. Ersetzen löst die Verbindung."
+        : "",
     icon: studioIcon(o?.type || (carouselPathDraft ? "path" : "builder")),
     key: [
       p.projectId,
@@ -62,13 +63,106 @@ function carouselPhotoScaleField(o) {
 }
 
 function carouselPhotoPresetControls(o) {
-  const cover =
-    '<button id="carouselImageFit" data-photo-preset="cover">Rahmen füllen</button>';
-  if (!["image", "angle"].includes(o.type)) return cover;
-  const disabled = p.images.some((asset) => asset.id === o.imageId)
-    ? ""
-    : " disabled";
-  return `<div class="carousel-fields" role="group" aria-label="Bildausschnitt anpassen">${cover}<button data-photo-preset="contain"${disabled} title="Das Bild innerhalb der Rahmenabmessungen einpassen">Bild einpassen</button><button data-photo-preset="center"${disabled}>Zentrieren</button><button data-photo-preset="original"${disabled} title="Ein Bildpixel entspricht einem Dokumentpixel">Originalgrösse</button></div><button data-photo-preset="reset"${disabled}>Ausschnitt zurücksetzen</button>`;
+  const unavailable = !p.images.some((asset) => asset.id === o.imageId);
+  const button = ([mode, label, title]) =>
+    `<button type="button" ${mode === "cover" ? 'id="carouselImageFit"' : ""} data-photo-preset="${mode}" ${title ? `title="${title}"` : ""} ${unavailable && mode !== "cover" ? "disabled" : ""}>${label}</button>`;
+  return [
+    [
+      ["cover", "Rahmen füllen"],
+      ["contain", "Bild einpassen", "Das Bild vollständig im Rahmen anzeigen"],
+    ],
+    [
+      ["center", "Zentrieren"],
+      [
+        "original",
+        "Originalgrösse",
+        "Ein Bildpixel entspricht einem Dokumentpixel",
+      ],
+      ["reset", "Ausschnitt zurücksetzen"],
+    ],
+  ].map((group) => group.map(button).join(""));
+}
+
+function carouselPhotoInspector(o, number) {
+  const linked =
+      o.imageSourceId &&
+      p.carousel.objects.find((source) => source.id === o.imageSourceId),
+    [fit, refine] = carouselPhotoPresetControls(o);
+  return `<section class="carousel-property-section photo-inspector" data-inspector-section="content" data-property-order="${o.type === "angle" ? 6 : 0}">
+    <h4>${o.type === "image" ? "Bild" : "Bildfüllung"}</h4>
+    ${linked ? `<p class="carousel-linked-source">Bildquelle: <strong>${esc(linked.name || "Hintergrund")}</strong>. Ersetzen löst die Verknüpfung.</p>` : ""}
+    <div class="carousel-fields photo-inspector-primary">
+      <button type="button" id="carouselReplace" class="primary">${o.imageId ? "Bild ersetzen …" : "Bild platzieren …"}</button>
+      <button type="button" id="carouselContentEdit" aria-pressed="${!!carouselUI.content}">${carouselUI.content ? "Zurück zum Rahmen" : "Bildausschnitt bearbeiten"}</button>
+    </div>
+    <div class="photo-inspector-tools" role="group" aria-label="Bildausschnitt anpassen">
+      <div class="carousel-fields">${fit}</div>
+      <div class="carousel-fields">${carouselPhotoScaleField(o)}${number("imageAngle", "Bilddrehung · °", -360, 360)}${number("panX", "Ausschnitt X", -100000)}${number("panY", "Ausschnitt Y", -100000)}</div>
+      <div class="carousel-flip-controls" role="group" aria-label="Bild spiegeln">${["flipX", "flipY"].map((key, i) => `<button type="button" data-flip="${key}" aria-pressed="${o[key] === -1}" aria-label="${i ? "Vertikal" : "Horizontal"} spiegeln">${studioIcon("flip", i ? "flip-vertical" : "")}<span>${i ? "Vertikal" : "Horizontal"}</span></button>`).join("")}</div>
+      <div class="carousel-fields photo-inspector-refine">${refine}</div>
+    </div>
+  </section>`;
+}
+
+function carouselAngleInspector(o, number, select) {
+  const directions = {
+    up: "Oben",
+    left: "Links",
+    down: "Unten",
+    right: "Rechts (bisher)",
+  };
+  return `<section class="carousel-property-section angle-inspector" data-inspector-section="content" data-property-order="0">
+    <h4>Winkel</h4>
+    <div class="carousel-fields">${select(
+      "direction",
+      "Richtung",
+      MKWAnglePolicy.choices(o.direction).map((key) => [key, directions[key]]),
+    )}${number("thickness", "Schenkelbreite", 1)}</div>
+    ${studioPaintCards(o, "Winkelfüllung")}
+  </section><section class="carousel-property-section angle-glow-inspector" data-inspector-section="style" data-property-order="22">
+    <h4 class="visually-hidden">Schein</h4>
+    <details class="inspector-special-options">
+      <summary>Schein &amp; Intensität</summary>
+      <div class="carousel-fields">${number("glow", "Schein · px", 0, 200)}${number("glowAlpha", "Intensität", 0, 1)}</div>
+      <button type="button" id="carouselAngleGlowColour" class="paint-edit" aria-haspopup="dialog">
+        <span class="paint-chip" aria-hidden="true" style="background:${esc(o.glowColor)}"></span>
+        <span>Scheinfarbe wählen</span>
+      </button>
+    </details>
+  </section>`;
+}
+
+function carouselGradientInspector(o) {
+  return `<section class="carousel-property-section gradient-inspector" data-inspector-section="style" data-property-order="1">
+    <h4>Verlauf</h4>
+    ${studioPaintCards(o, "Verlauf der Fläche")}
+    <button type="button" id="carouselGradientEdit" ${studioIsGradient(studioPaintRead(o, "fill").kind) ? "" : "hidden"}>Verlauf auf der Fläche bearbeiten</button>
+  </section>`;
+}
+
+function carouselBindAngleGlowColour(panel, o) {
+  const trigger = panel.querySelector("#carouselAngleGlowColour");
+  if (!trigger) return;
+  trigger.onclick = () => {
+    const project = p;
+    studioOpenColourPicker({
+      anchor: trigger,
+      colour: o.glowColor,
+      label: "Scheinfarbe",
+      isCurrent: () =>
+        trigger.isConnected &&
+        p === project &&
+        carouselSelected().includes(o) &&
+        !carouselObjectLocked(o),
+      onBegin: checkpoint,
+      onChange: (colour) => {
+        if (colour === o.glowColor) return;
+        o.glowColor = colour;
+        trigger.querySelector(".paint-chip").style.background = colour;
+        changed(false);
+      },
+    });
+  };
 }
 
 function carouselPanel() {
@@ -104,12 +198,10 @@ function carouselPanel() {
   }
   const number = (key, label, min = 0, max = 100000) =>
     `<label>${label}<input data-prop="${key}" type="number" value="${Math.round((carouselIsVector(o) && ["x", "y", "w", "h"].includes(key) ? (["w", "h"].includes(key) ? carouselLocalBounds(o)[key] : carouselObjectBounds(o)[key]) : (o[key] ?? 0)) * 100) / 100}" min="${min}" max="${max}" step="any"></label>`;
-  const color = (key, label) =>
-    `<label>${label}<input data-prop="${key}" type="color" value="${esc(o[key])}"></label>`;
   const select = (key, label, values) =>
     `<label>${label}<select data-prop="${key}">${options(values, o[key])}</select></label>`;
-  const section = (title, body) =>
-    `<section class="carousel-property-section"><h4>${title}</h4>${body}</section>`;
+  const section = (title, body, kind = "content", order = 10) =>
+    `<section class="carousel-property-section" data-inspector-section="${kind}" data-property-order="${order}"><h4>${title}</h4>${body}</section>`;
   const rowField = (object) => {
     const structure = c.pageStructure;
     if (
@@ -148,11 +240,11 @@ function carouselPanel() {
     $("#carouselDuplicate").onclick = carouselDuplicate;
     $("#carouselDelete").onclick = carouselDelete;
   } else if (items.length > 1) {
-    panel.innerHTML = `<h3>${items.length} Elemente ausgewählt</h3><div class="carousel-fields"><button id="carouselDuplicate">Duplizieren</button><button id="carouselDelete">Entfernen</button></div>`;
+    panel.innerHTML = `<h3>${items.length} Elemente ausgewählt</h3><p data-inspector-section="content">Einige Eigenschaften sind je nach Element unterschiedlich. Wähle eine einzelne Ebene, um sie anzupassen.</p><div class="carousel-fields"><button id="carouselDuplicate">Duplizieren</button><button id="carouselDelete">Entfernen</button></div>`;
     $("#carouselDuplicate").onclick = carouselDuplicate;
     $("#carouselDelete").onclick = carouselDelete;
   } else if (o) {
-    panel.innerHTML = `<div class="carousel-section-heading"><h3>${esc(o.name)}</h3><span>${carouselObjectLocked(o) ? "Gesperrt" : carouselUI.content ? "Bildinhalt" : "Eigenschaften"}</span></div>${carouselHasImage(o) ? '<button id="carouselReplace" class="primary carousel-place-image">Bild platzieren / ersetzen</button>' : ""}${section("Position & Grösse", `<div class="carousel-fields">${number("x", "X", -100000)}${number("y", "Y", -100000)}${number("w", "Breite", 1)}${number("h", "Höhe", 1)}</div>${rowField(o)}`)}
+    panel.innerHTML = `<div class="carousel-section-heading"><h3>${esc(o.name)}</h3><span>${carouselObjectLocked(o) ? "Gesperrt" : carouselUI.content ? "Bildinhalt" : "Eigenschaften"}</span></div>${section("Position & Grösse", `<div class="carousel-fields">${number("x", "X", -100000)}${number("y", "Y", -100000)}${number("w", "Breite", 1)}${number("h", "Höhe", 1)}</div>${rowField(o)}`, "layout", 60)}
  ${section(
    "Gestaltung",
    `<div class="carousel-fields carousel-appearance">${select(
@@ -164,40 +256,20 @@ function carouselPanel() {
        ["screen", "Negativ multiplizieren (Screen)"],
      ],
    )}<label class="carousel-slider"><span>Deckkraft <output>${Math.round(o.opacity * 100)} %</output></span><input data-prop="opacity" type="range" min="0" max="100" step="1" value="${Math.round(o.opacity * 100)}"></label></div>`,
+   "style",
+   50,
  )}
- ${o.imageSourceId && !MKWAnglePolicy.solid(o) ? `<p class="carousel-linked-source">Bild aus ${esc(c.objects.find((s) => s.id === o.imageSourceId)?.name || "Hintergrund")} · Ersetzen macht das Winkelbild unabhängig.</p>` : ""}
  ${o.type === "text" ? carouselTextContentPanel(o) + MKWTypography.panel() + carouselTextFramePanel(o) : ""}
  ${carouselIsVector(o) ? carouselVectorPanel(o) : ""}
- ${o.type === "gradient" ? section("Verlauf", studioPaintCards(o) + '<button id="carouselGradientEdit">Verlauf auf der Fläche bearbeiten</button>') : ""}
- ${
-   o.type === "angle"
-     ? section("Füllung", studioPaintCards(o)) +
-       section(
-         "Winkel",
-         select(
-           "direction",
-           "Richtung",
-           MKWAnglePolicy.choices(o.direction).map((key) => [
-             key,
-             {
-               up: "Oben",
-               left: "Links",
-               down: "Unten",
-               right: "Rechts (bisher)",
-             }[key],
-           ]),
-         ) +
-           `<div class="carousel-fields">${number("thickness", "Schenkelbreite", 1)}${number("glow", "Schein · px", 0, 200)}${color("glowColor", "Scheinfarbe")}${number("glowAlpha", "Intensität", 0, 1)}</div>`,
-       )
-     : ""
- }
- ${["image", "gradient"].includes(o.type) ? section("Rahmenform", carouselFramePicker(o) + `<button id="carouselFrameEdit" aria-pressed="${carouselUI.framePoints}">${carouselUI.framePoints ? "Punktbearbeitung beenden" : "Rahmenpunkte bearbeiten"}</button><button id="carouselFrameReset">Rechteck zurücksetzen</button>`) : ""}
- ${carouselHasImage(o) ? section("Inhalt", '<div class="carousel-fields">' + carouselPhotoScaleField(o) + number("panX", "Ausschnitt X", -100000) + number("panY", "Ausschnitt Y", -100000) + number("imageAngle", "Bilddrehung · °", -360, 360) + `</div><div class="carousel-flip-controls" role="group" aria-label="Bild spiegeln">${["flipX", "flipY"].map((key, i) => `<button data-flip="${key}" aria-pressed="${o[key] === -1}" title="${i ? "Vertikal" : "Horizontal"} spiegeln">${studioIcon("flip", i ? "flip-vertical" : "")}<span>${i ? "Vertikal" : "Horizontal"}</span></button>`).join("")}</div><button id="carouselContentEdit">${carouselUI.content ? "Zurück zum Rahmen" : "Bildausschnitt bearbeiten"}</button>` + carouselPhotoPresetControls(o)) : ""}
+ ${o.type === "gradient" ? carouselGradientInspector(o) : ""}
+ ${o.type === "angle" ? carouselAngleInspector(o, number, select) : ""}
+ ${["image", "gradient"].includes(o.type) ? `<section class="carousel-property-section" data-inspector-section="layout" data-property-order="30"><h4>Rahmenform</h4>${carouselFramePicker(o)}<button type="button" id="carouselFrameEdit" aria-pressed="${!!carouselUI.framePoints}">${carouselUI.framePoints ? "Punktbearbeitung beenden" : "Rahmenpunkte bearbeiten"}</button>${o.framePoints || o.framePointSlots ? '<button type="button" id="carouselFrameReset">Rechteck zurücksetzen</button>' : ""}</section>` : ""}
+ ${carouselHasImage(o) ? carouselPhotoInspector(o, number) : ""}
  ${
    o.type === "logo"
      ? section(
-         "MKW Logo",
-         select("source", p.campaign ? "Logo" : "Farbe", [
+         "Logo auswählen oder ersetzen",
+         select("source", p.campaign ? "Logo" : "Logo / Farbe", [
            ["white", "Weiss"],
            ["black", "Schwarz"],
            ...(p.campaign
@@ -210,50 +282,23 @@ function carouselPanel() {
            `<button id="carouselLogoReplace" class="carousel-place-image">${p.campaign ? "Eigenes Logo hinzufügen …" : "Logo ersetzen …"}</button>` +
            (p.campaign ? carouselProjectLogoControls() : "") +
            (p.campaign && MKWCampaignModel.logoTransferPlan(p, o.id)
-             ? '<button id="campaignTransferLogo">Logo auf alle Ausgaben übertragen …</button>'
+             ? '<div class="inspector-logo-transfer"><h5>Andere Ausgaben</h5><button id="campaignTransferLogo">Logo auf alle Ausgaben übertragen …</button></div>'
              : ""),
+         "content",
+         0,
        )
      : ""
  }
  <p class="carousel-warning" role="status">${carouselWarning(o)}</p><div class="carousel-fields"><button id="carouselDuplicate">Duplizieren</button>${o.type !== "logo" ? '<button id="carouselDelete">Entfernen</button>' : ""}</div>`;
-    const order = {
-        Inhalt: 0,
-        Text: 0,
-        Schrift: 5,
-        "Absätze & Abstände": 10,
-        Zeichen: 6,
-        "Text im Rahmen": 8,
-        Form: 0,
-        Pfad: 0,
-        "Fläche & Kontur": 10,
-        Linienenden: 15,
-        Verlauf: 20,
-        Winkel: 20,
-        Rahmenform: 30,
-        "MKW Logo": 0,
-        Gestaltung: 50,
-        "Position & Grösse": 60,
-      },
-      warning = panel.querySelector(".carousel-warning");
+    const warning = panel.querySelector(".carousel-warning");
     [...panel.children]
       .filter((el) => el.classList.contains("carousel-property-section"))
       .sort(
         (a, b) =>
-          (a.classList.contains("typography-inspector")
-            ? 5
-            : (order[a.querySelector("h4")?.textContent] ?? 10)) -
-          (b.classList.contains("typography-inspector")
-            ? 5
-            : (order[b.querySelector("h4")?.textContent] ?? 10)),
+          Number(a.dataset.propertyOrder ?? 10) -
+          Number(b.dataset.propertyOrder ?? 10),
       )
       .forEach((section) => panel.insertBefore(section, warning));
-    if (["image", "angle"].includes(o.type))
-      panel.querySelector("#carouselImageFit")?.after(warning);
-    const primary = panel.querySelector("#carouselGradientEdit");
-    if (primary) {
-      primary.classList.add("carousel-place-image");
-      panel.querySelector(".carousel-section-heading").after(primary);
-    }
     const rowPicker = panel.querySelector("[data-object-row]");
     if (rowPicker)
       rowPicker.onchange = () => carouselMoveObjectToRow(o, rowPicker.value);
@@ -422,19 +467,14 @@ function carouselPanel() {
               carouselRefreshTextStyles(o);
           };
     }
+    carouselBindAngleGlowColour(panel, o);
     if ($("#carouselGradientEdit"))
       $("#carouselGradientEdit").onclick = () => carouselTool("gradient");
-    if ($("#carouselContentEdit")) {
-      const content = $("#carouselContentEdit");
-      content.setAttribute("aria-pressed", String(!!carouselUI.content));
-      content.textContent = carouselUI.content
-        ? "Zurück zum Rahmen"
-        : "Bildinhalt bearbeiten";
-      const replace = panel.querySelector("#carouselReplace");
-      if (replace) replace.after(content);
-      content.onclick = () =>
+    if ($("#carouselContentEdit"))
+      $("#carouselContentEdit").onclick = () => {
         carouselTool(carouselUI.content ? "select" : "content");
-    }
+        $("#carouselContentEdit")?.focus({ preventScroll: true });
+      };
     panel.querySelectorAll("[data-flip]").forEach(
       (button) =>
         (button.onclick = () => {
@@ -504,7 +544,7 @@ function carouselPanel() {
         .querySelectorAll("button:not(#carouselDuplicate)")
         .forEach((btn) => (btn.disabled = true));
   } else {
-    panel.innerHTML = `<h3>Dein Design gestalten</h3><p>Wähle ein Element auf der Fläche oder füge etwas Neues hinzu.</p><div class="carousel-quick-start">${["image", "text", "gradient", "angle", "path", "shape"].map((type) => `<button data-quick-tool="${type}">${studioIcon(type)}<span>${carouselToolNames[type]}</span></button>`).join("")}</div><section class="designer-template-shortcut"><button type="button" id="carouselTemplates">${studioIcon("layers")}<span>Aus Vorlage starten</span></button><small>Erstellt ein neues Designer-Projekt.</small></section><div class="carousel-document-summary">${c.n} Slides · ${c.w} × ${c.h} px pro Slide</div>${section("Hintergrund", `<label>Zeichenflächenfarbe<input id="carouselBackground" type="color" value="${c.bg}"></label>`)}`;
+    panel.innerHTML = `<h3>Dein Design gestalten</h3><p>Wähle ein Element auf der Fläche oder füge etwas Neues hinzu.</p><div class="carousel-quick-start" data-inspector-section="content">${["image", "text", "gradient", "angle", "path", "shape"].map((type) => `<button data-quick-tool="${type}">${studioIcon(type)}<span>${carouselToolNames[type]}</span></button>`).join("")}</div><section class="designer-template-shortcut"><button type="button" id="carouselTemplates">${studioIcon("layers")}<span>Aus Vorlage starten</span></button><small>Erstellt ein neues Designer-Projekt.</small></section><div class="carousel-document-summary">${c.n} Slides · ${c.w} × ${c.h} px pro Slide</div>${section("Hintergrund", `<label>Zeichenflächenfarbe<input id="carouselBackground" type="color" value="${c.bg}"></label>`, "style")}`;
     panel
       .querySelectorAll("[data-quick-tool]")
       .forEach(

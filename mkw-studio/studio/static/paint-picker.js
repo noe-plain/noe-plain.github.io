@@ -62,13 +62,13 @@ function studioPaintBackground(el, value, fit = "cover") {
     );
   }
 }
-function studioPaintCards(o) {
+function studioPaintCards(o, fillLabel = "Fläche") {
   const channels = carouselIsVector(o) ? ["fill", "stroke"] : ["fill"];
   return `<div class="paint-inspector">${channels
     .map((channel) => {
       const value = studioPaintRead(o, channel),
-        label = channel === "fill" ? "Fläche" : "Kontur";
-      return `<div class="paint-row"><button class="paint-edit" data-paint-channel="${channel}" aria-haspopup="dialog"><span class="paint-chip" data-paint-chip="${channel}" style='background:${studioPaintSwatch(value)}'></span><span>${label}<small class="paint-kind">${studioPaintKindName(value)}</small></span></button>${carouselIsVector(o) ? `<button class="paint-visibility icon-button" data-paint-toggle="${channel}" title="${label} ein- oder ausblenden" aria-label="${label} ein- oder ausblenden" aria-pressed="${value.enabled}">${studioIcon(value.enabled ? "visible" : "hidden")}</button>` : ""}</div>`;
+        label = channel === "fill" ? fillLabel : "Kontur";
+      return `<div class="paint-row"><button class="paint-edit" data-paint-channel="${channel}" aria-haspopup="dialog"><span class="paint-chip" aria-hidden="true" data-paint-chip="${channel}" style='background:${studioPaintSwatch(value)}'></span><span>${label}<small class="paint-kind">${studioPaintKindName(value)}</small></span></button>${carouselIsVector(o) ? `<button class="paint-visibility icon-button" data-paint-toggle="${channel}" title="${label} ein- oder ausblenden" aria-label="${label} ein- oder ausblenden" aria-pressed="${value.enabled}">${studioIcon(value.enabled ? "visible" : "hidden")}</button>` : ""}</div>`;
     })
     .join("")}</div>`;
 }
@@ -211,6 +211,9 @@ function studioSyncPaintControls() {
     );
   }
   const o = studioPaintTarget();
+  const gradientEdit = $("#carouselProperties #carouselGradientEdit");
+  if (gradientEdit && o.type === "gradient")
+    gradientEdit.hidden = !studioIsGradient(studioPaintRead(o, "fill").kind);
   if (o.type === "angle") {
     const opacity = document.querySelector(
       '#carouselProperties [data-prop="opacity"]',

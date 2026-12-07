@@ -268,6 +268,37 @@ const {
       text: true,
       background: true,
     });
+    // The properties panel must distinguish the current Ausgabe, inherited
+    // values and explicit local edits, without changing the source layer.
+    const linkedLogo = await page.evaluate(() => {
+      const [source, follower] = MKWCampaignModel.formats(p).get("1080x1440");
+      const frame = p.carousel.artboards.findIndex((a) => a.id === follower.id);
+      const logo = p.carousel.objects.find(
+        (o) => o.pageId === follower.id && o.campaignRole === "logo",
+      );
+      carouselSlideSelect(frame);
+      carouselSelect([logo.id]);
+      return { id: logo.id, sourceId: source.id, x: logo.x };
+    });
+    const statusPanel = page.locator("#carouselProperties .campaign-link-info");
+    assert.match(await statusPanel.innerText(), /Verknüpft/);
+    assert.match(await statusPanel.locator("[data-campaign-output-name]").innerText(), /1080 × 1440 px/);
+    await page.evaluate(({ id, x }) => {
+      const logo = p.carousel.objects.find((o) => o.id === id);
+      checkpoint();
+      logo.x = x + 31;
+      changed(false);
+      carouselPanel();
+    }, linkedLogo);
+    await statusPanel.getByText("Lokale Änderungen", { exact: true }).click();
+    assert.match(await statusPanel.innerText(), /Lokal: Position und Grösse/);
+    const prior = await page.evaluate(({ sourceId }) =>
+      JSON.stringify(p.carousel.objects.find((o) => o.pageId === sourceId && o.campaignRole === "logo")), linkedLogo);
+    await statusPanel.locator("#campaignRelink").click();
+    assert.equal(await page.evaluate(({ id }) => p.carousel.objects.find((o) => o.id === id).x, linkedLogo), linkedLogo.x);
+    assert.equal(await page.evaluate(({ sourceId }) =>
+      JSON.stringify(p.carousel.objects.find((o) => o.pageId === sourceId && o.campaignRole === "logo")), linkedLogo), prior);
+    await page.evaluate(async () => { await undo(); await undo(); });
     // Legacy bulk logo workflow: the explicit action reaches all formats,
     // keeps locked logos and unrelated layers intact, and is one undo step.
     const logoSource = await page.evaluate((top) => {

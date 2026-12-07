@@ -167,13 +167,17 @@ const {
     const jump = page.locator('#toolsSidebar [data-inspector-jump="style"]');
     await jump.focus();
     await page.keyboard.press("Enter");
-    assert.equal(
-      await page.evaluate(
-        () =>
-          document.activeElement.closest("[data-inspector-group]")?.dataset
-            .inspectorGroup,
-      ),
-      "style",
+    assert(
+      await jump.evaluate((button) => {
+        const target = document.getElementById(
+          button.getAttribute("aria-controls"),
+        );
+        return (
+          target?.dataset.inspectorAnchor === "style" &&
+          document.activeElement === target
+        );
+      }),
+      "Keyboard navigation focuses the explicit style anchor, not the artwork",
     );
     assert.deepEqual(
       await page

@@ -231,16 +231,21 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright"),
     );
     // New objects use W01; explicit legacy values are covered in angle-fill.test.js.
     assert.equal((await object()).thickness, 200);
-    assert.equal(
-      await page.locator("#carouselReplace").getAttribute("class"),
-      "primary carousel-place-image",
-    );
-    const button = await page.locator("#carouselReplace").boundingBox(),
-      properties = await page.locator("#carouselProperties").boundingBox();
-    assert(
-      button.y < properties.y + 100,
-      "Place/replace must be prominent at the top",
-    );
+    const photo = page.locator('#carouselProperties .photo-inspector');
+    const place = photo.getByRole("button", { name: /Bild (platzieren|ersetzen)/ });
+    assert(await place.isVisible());
+    assert(await place.evaluate((button) => button.classList.contains("primary")));
+    const order = await page.locator('#carouselProperties').evaluate((panel) => {
+      const angle = panel.querySelector(".angle-inspector");
+      const photo = panel.querySelector(".photo-inspector");
+      const place = photo.querySelector("#carouselReplace");
+      const controls = photo.querySelector(".photo-inspector-tools");
+      const before = (a, b) =>
+        !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+      return { angleFirst: before(angle, photo), primaryFirst: before(place, controls) };
+    });
+    assert.deepEqual(order, { angleFirst: true, primaryFirst: true },
+      "Basic angle controls come first and place/replace remains the first image action");
     for (const direction of ["left", "up", "down"]) {
       await page.locator("[data-prop=direction]").selectOption(direction);
       await page.locator("[data-prop=x]").fill("430");

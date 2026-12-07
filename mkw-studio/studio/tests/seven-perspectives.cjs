@@ -289,6 +289,23 @@ const { launch, artifact } = require("./browser.cjs");
       await capture("fd-" + tool, tool === "text");
     }
     await page.evaluate(() => editBoardOptions(board()));
+    const formatJump = page.locator(
+      '#toolsSidebar [data-inspector-jump="layout"]',
+    );
+    await formatJump.focus();
+    await page.keyboard.press("Enter");
+    assert(
+      await formatJump.evaluate((button) => {
+        const target = document.getElementById(
+          button.getAttribute("aria-controls"),
+        );
+        return (
+          target?.closest(".post-format-section") &&
+          target === document.activeElement
+        );
+      }),
+      "FD format navigation reaches the current panel after replacing sponsor options",
+    );
     await capture("fd-format");
     await page.locator(".text-type-picker summary").first().click();
     await capture("fd-options", true);
@@ -425,7 +442,10 @@ const { launch, artifact } = require("./browser.cjs");
     assert.deepEqual(errors, []);
     if (phase !== "before") {
       const violations = records.flatMap((r) =>
-        r.violations.map((v) => `${r.name}: ${v.id}`),
+        r.violations.map(
+          (v) =>
+            `${r.name}: ${v.id} (${v.nodes.map((node) => node.target.join(" ")).join(", ")})`,
+        ),
       );
       assert.deepEqual(violations, []);
       assert.deepEqual(
