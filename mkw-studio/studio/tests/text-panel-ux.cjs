@@ -58,17 +58,31 @@ async function checkSingleScroll(page, mode) {
       studioApplyPreferences();
     }, width);
     for (const kind of ["paragraph", "line"]) {
+      const details = properties.locator(`[data-scope-picker=${kind}]`);
+      const summary = details.locator("summary");
       const button = expand(kind);
-      // Expanding the preceding list can push this control outside the viewport.
-      // Reveal it before focusing so scrolling and key activation are separate.
-      await button.scrollIntoViewIfNeeded();
-      await button.focus();
-      const focused = button.and(properties.locator(":focus"));
-      await focused.waitFor();
-      assert.equal(
-        await focused.getAttribute("aria-expanded"),
-        "false",
-        `${mode}, ${width}px: ${kind} starts collapsed and focused`,
+      // Reach the disclosure the way a keyboard user does: Tab forward
+      // from its own summary, not a jump straight into an offscreen list.
+      await summary.scrollIntoViewIfNeeded();
+      assert(
+        await details.evaluate((el) => el.open),
+        `${mode}: ${kind} details open`,
+      );
+      await summary.press("Tab");
+      const selectAll = details.locator(
+        kind === "paragraph" ? "[data-paragraph-all]" : "[data-lines-all]",
+      );
+      if (await selectAll.isEnabled()) {
+        assert(await selectAll.evaluate((el) => el === document.activeElement));
+        await page.keyboard.press("Tab");
+      }
+      assert(
+        await button.evaluate(
+          (el) =>
+            el === document.activeElement &&
+            el.getAttribute("aria-expanded") === "false",
+        ),
+        `${mode}, ${width}px: Tab reaches the collapsed ${kind} disclosure`,
       );
       await page.keyboard.press("Enter");
       await button.and(properties.locator('[aria-expanded="true"]')).waitFor();

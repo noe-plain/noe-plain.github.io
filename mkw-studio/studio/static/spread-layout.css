@@ -561,40 +561,103 @@
   color: var(--md-sys-color-error);
   border-top: 1px solid var(--md-sys-color-outline-variant);
 }
-:is(#movePagesDialog, #artboardRenameDialog, #spreadRowFormatDialog) {
-  width: min(440px, calc(100vw - 32px));
-}
-:is(#movePagesDialog, #artboardRenameDialog, #spreadRowFormatDialog) label {
-  display: grid;
-  gap: 8px;
-  margin-block: 20px;
-}
-:is(#movePagesDialog select, #artboardRenameDialog input) {
-  width: 100%;
-  min-width: 0;
-}
-:is(#movePagesDialog, #artboardRenameDialog, #spreadRowFormatDialog) {
-  font-family: var(--studio-font, inherit);
+/* One Material dialog and outlined-field treatment for page and row actions. */
+.studio-page-dialog {
+  --studio-field-radius: var(--studio-control-radius);
+  box-sizing: border-box;
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: clamp(16px, 4vw, 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 12px;
+  border: 0;
+  border-radius: var(--studio-shape-dialog);
   background: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-on-surface);
-  border: 0;
-  border-radius: 28px;
-  padding: 24px;
+  font-family: var(--studio-font, inherit);
 }
-#movePagesDialog p {
-  font-family: inherit;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--md-sys-color-on-surface-variant);
+.studio-page-dialog[open],
+.studio-page-dialog > form,
+.studio-page-dialog .carousel-row-format {
+  display: grid;
+  gap: var(--studio-space-4);
+  min-inline-size: 0;
 }
-:is(#movePagesDialog select, #artboardRenameDialog input) {
-  min-height: 48px;
-  padding: 10px 12px;
-  border: 1px solid var(--md-sys-color-outline);
-  border-radius: 8px;
-  background: var(--md-sys-color-surface);
+.studio-page-dialog :is(h2, p, label, .studio-feedback-actions) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.studio-page-dialog h2 {
   color: var(--md-sys-color-on-surface);
-  font: inherit;
+  font-weight: 400;
+  font-size: var(--studio-title-size);
+  line-height: var(--studio-title-line);
+}
+.studio-page-dialog p:not([role="status"]) {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--studio-body-size);
+  line-height: var(--studio-body-line);
+}
+.studio-page-dialog [role="status"] {
+  color: var(--md-sys-color-error);
+  font-size: var(--studio-label-size);
+  line-height: var(--studio-label-line);
+}
+.studio-page-dialog [role="status"]:empty {
+  margin: 0;
+  block-size: 0;
+}
+.studio-page-dialog .carousel-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--studio-space-3);
+}
+.studio-page-dialog .studio-floating-control {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding-inline-end: 10px;
+  border-width: 1px;
+  border-style: solid;
+  background: var(--md-sys-color-surface);
+  font-family: inherit;
+  font-size: var(--studio-control-font);
+  line-height: var(--studio-body-line);
+}
+.studio-page-dialog select.studio-floating-control {
+  padding-inline-end: 24px;
+}
+.studio-page-dialog .studio-feedback-actions button {
+  max-width: 100%;
+  white-space: normal;
+}
+.studio-page-dialog
+  .studio-feedback-actions
+  button:not(.primary, .studio-destructive) {
+  border-color: transparent;
+  color: var(--md-sys-color-primary);
+}
+.studio-page-dialog .studio-feedback-actions .studio-destructive {
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+}
+.studio-page-dialog .studio-feedback-actions .studio-destructive:hover {
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-on-error-container) 8%,
+    var(--md-sys-color-error-container)
+  );
+}
+/* Keep the colour chooser native and separate from outlined text fields. */
+.studio-page-dialog label:has(input[type="color"]) {
+  display: flex;
+  gap: var(--studio-space-3);
+  align-items: center;
+}
+@media (max-width: 380px) {
+  .studio-page-dialog .carousel-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .spread-scope-actions {
@@ -608,24 +671,6 @@
 }
 .carousel-row-format h5 {
   margin: 0 0 6px;
-}
-
-#spreadRowFormatDialog {
-  max-height: calc(100dvh - 32px);
-  overflow-y: auto;
-}
-#spreadRowFormatDialog .carousel-row-format {
-  display: grid;
-  gap: var(--studio-space-2, 8px);
-  min-inline-size: 0;
-}
-#spreadRowFormatDialog label {
-  margin: 0;
-}
-#spreadRowFormatDialog input:not([type="color"]),
-#spreadRowFormatDialog select {
-  width: 100%;
-  min-width: 0;
 }
 
 #carouselProperties .pages-artboard-heading button,

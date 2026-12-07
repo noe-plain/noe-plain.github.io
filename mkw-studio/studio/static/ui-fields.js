@@ -89,10 +89,47 @@ const MKWFields = (() => {
       );
     return false;
   }
+  // Only opted-in geometry fields accept expressions. A native number probe
+  // preserves their existing bounds, required state and fractional steps.
+  const arithmeticAttributes =
+    'type="text" inputmode="decimal" data-arithmetic title="Rechnen: +, -, *, / (z. B. 1200 / 3)"';
+  const numericProbe = document.createElement("input");
+  numericProbe.type = "number";
+  const plainNumber = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
+  function number(field) {
+    if (!field.matches("[data-arithmetic]")) return field.valueAsNumber;
+    const raw = field.value.trim();
+    return plainNumber.test(raw)
+      ? +raw
+      : (MKWNumericExpression.parse(raw) ?? NaN);
+  }
+  function numberValidity(field, required = false) {
+    if (!field.matches("[data-arithmetic]")) return field.validity;
+    for (const key of ["min", "max", "step"]) numericProbe[key] = field[key];
+    numericProbe.required = required || field.required;
+    const value = number(field);
+    numericProbe.value = Number.isFinite(value) ? String(value) : "";
+    return numericProbe.validity;
+  }
+  function numberIsValid(field) {
+    return (
+      numberValidity(field).valid &&
+      (!field.matches("[data-arithmetic]") || Number.isFinite(number(field)))
+    );
+  }
+  function calculating(field) {
+    return (
+      field.matches("[data-arithmetic]") &&
+      field.value.trim() &&
+      !plainNumber.test(field.value.trim())
+    );
+  }
   function message(field, required = false) {
-    const v = field.validity;
+    const v = numberValidity(field, required);
     if ((required || field.required) && !field.value.trim())
       return "Bitte einen Wert eingeben.";
+    if (calculating(field) && !Number.isFinite(number(field)))
+      return "Bitte eine gültige Rechnung eingeben, z. B. 1200 / 3.";
     if (v.badInput) return "Bitte eine gültige Zahl eingeben.";
     if (v.rangeUnderflow || v.rangeOverflow) {
       if (field.min !== "" && field.max !== "")
@@ -177,6 +214,29 @@ const MKWFields = (() => {
     const state = states.get(event.target);
     if (state?.native) validate(event.target, state.required);
   });
+  function commitCalculation(field) {
+    if (!eligible(field) || !calculating(field)) return false;
+    if (validate(field, true)) {
+      field.value = String(number(field));
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    return true;
+  }
+  document.addEventListener(
+    "change",
+    (event) => {
+      commitCalculation(event.target);
+    },
+    true,
+  );
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key !== "Enter" || event.isComposing) return;
+      if (commitCalculation(event.target)) event.preventDefault();
+    },
+    true,
+  );
   document.addEventListener(
     "invalid",
     (event) => {
@@ -338,6 +398,10 @@ const MKWFields = (() => {
   }
   return Object.freeze({
     floating,
+    number,
+    numberIsValid,
+    calculating,
+    arithmeticAttributes,
     error,
     clear,
     validate,
