@@ -349,6 +349,10 @@ Die Farbwahl öffnet bei verfügbaren Bild- oder neutralen Paletten mit «Vorsch
 
 Das bestätigte Farbfenster bleibt innen unverändert. Es öffnet am angeklickten Farbfeld neben der Werkzeug- oder Eigenschaftenleiste. Es behält seine Position beim Wechsel des Inhalts, solange dafür Platz ist, und weicht am Fensterrand nach innen aus. Eigene Platzierungsregeln in Dialogen bleiben bestehen.
 
+### Ebenenliste · Bereichs- und Einzelauswahl
+
+Shift wählt den Bereich vom Ausgangspunkt bis zur angeklickten Ebene in der sichtbaren Reihenfolge. Cmd auf dem Mac und Ctrl unter Windows schalten einzelne Ebenen um. Eingeklappte Ordner bleiben beim Bereich übersprungen; eine gezielte Ordnerauswahl greift wie bisher. Fokus, Sperren, Sichtbarkeit und Projektverlauf bleiben unverändert.
+
 ### S01 · Einheitlicher Start ohne Startbild
 
 Ohne eigenes Startbild bekommt der Studio-Einstieg die bildschirmfüllende Gestaltung, Akzentfarbe und Kartensprache der Tool-Übersicht. Ein gewähltes Bild behält den mittigen, bildfüllenden Ausschnitt und die bisherige Teilung. Das Logo führt in beiden Varianten per Maus und Tastatur zur Tool-Übersicht. Vorlagen, Designer, Kampagnen, Projekt öffnen, Hilfe und Einstellungen bleiben erreichbar.
