@@ -25,11 +25,11 @@ const {
           prefix = "/mkw-studio/";
         assert(url.pathname.startsWith(prefix));
         const file = path.resolve(
-            hubRoot,
-            "." +
-              decodeURIComponent(url.pathname.slice(prefix.length - 1)) +
-              (url.pathname.endsWith("/") ? "index.html" : ""),
-          );
+          hubRoot,
+          "." +
+            decodeURIComponent(url.pathname.slice(prefix.length - 1)) +
+            (url.pathname.endsWith("/") ? "index.html" : ""),
+        );
         assert(file.startsWith(hubRoot + path.sep));
         response.setHeader(
           "Content-Type",
@@ -210,9 +210,20 @@ const {
     const projectId = await page.evaluate(() => p.projectId);
     await page.reload();
     await openLatestProject(page);
-    assert(await page.evaluate((source) => p.campaign && p.projectId !== source, projectId));
+    assert(
+      await page.evaluate(
+        (source) => p.campaign && p.projectId !== source,
+        projectId,
+      ),
+    );
     assert.equal(await page.evaluate(() => p.images.length), 2);
-    assert(await page.evaluate(async (source) => !(await MKWProjectStore.open(source)).project.campaign, projectId));
+    assert(
+      await page.evaluate(
+        async (source) =>
+          !(await MKWProjectStore.open(source)).project.campaign,
+        projectId,
+      ),
+    );
     console.log(
       "PASS novice start choice, template scope, keyboard property navigation, browser reopening and document isolation",
     );
@@ -363,7 +374,15 @@ const {
     await hub.waitForURL(hubURL + "webp-konverter/");
     await hub.locator("#chooseMain").waitFor();
     await hub.goBack();
-    await hub.getByRole("link", { name: "Signaturengenerator öffnen" }).click();
+    const signatureAction = hub.getByRole("link", {
+      name: "Signatur erstellen",
+      exact: true,
+    });
+    assert.equal(
+      (await signatureAction.textContent()).trim(),
+      "Signatur erstellen",
+    );
+    await signatureAction.press("Enter");
     await hub.waitForURL(hubURL + "signaturgenerator/");
     await hub.locator("#signatureTitle").waitFor();
     await hub.getByRole("link", { name: "Toolübersicht", exact: true }).click();
@@ -371,11 +390,16 @@ const {
     await hub.locator('[data-tool="studio"] a').click();
     await hub.locator("#startCampaignPreview:not([disabled])").waitFor();
     assert.equal(await hub.locator("html").getAttribute("data-theme"), "dark");
-    const logo = hub.getByRole("link", { name: "MKW Studio – zur Tool-Übersicht" });
+    const logo = hub.getByRole("link", {
+      name: "MKW Studio – zur Tool-Übersicht",
+    });
     assert.equal(await logo.evaluate((link) => link.href), hubURL);
-    assert(await hub.locator("#startDialog").evaluate((el) =>
-      el.scrollWidth <= el.clientWidth + 1,
-    ), "The start screen fits a narrow Tools Hub journey");
+    assert(
+      await hub
+        .locator("#startDialog")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      "The start screen fits a narrow Tools Hub journey",
+    );
     await logo.focus();
     await hub.keyboard.press("Enter");
     await hub.waitForURL(hubURL);

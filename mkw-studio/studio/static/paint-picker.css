@@ -898,6 +898,21 @@
   outline-offset: 1px;
 }
 
+@media (pointer: coarse) {
+  .carousel-contextbar #advancedColours .paint-actions {
+    flex-direction: row;
+    width: auto;
+    height: auto;
+    gap: 4px;
+  }
+  .carousel-contextbar #advancedColours .paint-actions button {
+    width: 48px;
+    min-width: 48px;
+    height: 48px;
+    min-height: 48px;
+  }
+}
+
 .picker-samplers {
   display: flex;
   flex-wrap: wrap;

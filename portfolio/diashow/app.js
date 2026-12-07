@@ -177,9 +177,10 @@ function renderPicker() {
   const grid = $('picker-grid'); grid.replaceChildren();
   for (const [index, image] of state.images.entries()) {
     const button = document.createElement('button'); button.type = 'button'; button.className = 'picker-image'; button.dataset.index = index;
-    button.setAttribute('aria-label', `Bild ${index + 1} als Startbild wählen: ${image.alt || image.name}`); button.setAttribute('aria-pressed', String(index === state.startIndex));
+    const number = String(index + 1).padStart(2, '0');
+    button.setAttribute('aria-label', `Bild ${number} als Startbild wählen: ${image.alt || image.name}`); button.setAttribute('aria-pressed', String(index === state.startIndex));
     const img = new Image(); img.src = image.thumb; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.draggable = false;
-    const label = document.createElement('span'); label.textContent = `Bild ${String(index + 1).padStart(2, '0')}`; button.append(img, label);
+    const label = document.createElement('span'); label.textContent = `Bild ${number}`; button.append(img, label);
     button.addEventListener('click', () => { state.startIndex = index; updateStartImage(); $('image-picker').close(); });
     const card = document.createElement('div'); card.className = 'picker-card'; card.dataset.index = index;
     const handle = document.createElement('button'); handle.type = 'button'; handle.className = 'reorder-handle'; handle.dataset.index = index;

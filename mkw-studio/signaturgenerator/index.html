@@ -12,10 +12,10 @@
     <title>Signaturengenerator · MKW Studio</title>
     <link rel="stylesheet" href="../studio/static/ui-theme-tokens.css" />
     <link rel="stylesheet" href="../style.css?v=20261202" />
-    <link rel="stylesheet" href="style.css?v=20261202" />
+    <link rel="stylesheet" href="style.css?v=20261207-m3" />
     <script src="../studio/static/ui-colour-model.js" defer></script>
     <script src="../appearance.js?v=20261130" defer></script>
-    <script src="editor.js?v=20261202" defer></script>
+    <script src="editor.js?v=20261207-m3" defer></script>
   </head>
   <body class="signature-page">
     <a class="skip-link" href="#signatureTitle">Zum Signaturengenerator</a>
@@ -165,7 +165,13 @@
             <h2 id="previewTitle">Vorschau</h2>
             <span class="size-label">420 px</span>
           </div>
-          <div class="preview-surface">
+          <div
+            id="previewScroll"
+            class="preview-surface"
+            role="region"
+            aria-label="Signaturvorschau zum Scrollen"
+            tabindex="0"
+          >
             <iframe
               id="preview"
               title="Vorschau der E-Mail-Signatur"

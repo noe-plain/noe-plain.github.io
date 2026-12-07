@@ -395,18 +395,33 @@ const { launch, artifact } = require("./browser.cjs");
     });
     const touchPage = await touch.newPage();
     await touchPage.goto(process.env.STUDIO_URL);
-    await touchPage.waitForFunction(
-      () => !document.querySelector("#startCampaignPreview").disabled,
+    assert(
+      await touchPage.evaluate(() => matchMedia("(pointer: coarse)").matches),
     );
-    await touchPage.evaluate(() => {
-      const group = document.createElement("div");
-      group.id = "advancedColours";
-      group.innerHTML =
-        '<button class="paint-wells" id="auditCoarse">Farbe</button>';
-      document.body.append(group);
-    });
-    const coarse = await touchPage.locator("#auditCoarse").boundingBox();
-    assert(coarse.width >= 48 && coarse.height >= 48);
+    await touchPage.locator("#startDesigner").click();
+    await touchPage.locator('[data-designer-layout="free"]').click();
+    await touchPage.locator("#setupName").fill("Touch-Farbwerkzeuge");
+    await touchPage.locator("#createProject").click();
+    await require("./browser.cjs").waitForProjectReady(touchPage);
+    for (const viewport of [
+      { width: 1000, height: 1000 },
+      { width: 834, height: 1112 },
+    ]) {
+      await touchPage.setViewportSize(viewport);
+      for (const selector of [
+        "#toolPaintPicker",
+        "#toolSwapColours",
+        "#toolPaintNone",
+      ]) {
+        const target = touchPage.locator(selector);
+        await target.scrollIntoViewIfNeeded();
+        const { width, height } = await target.boundingBox();
+        assert(
+          width >= 48 && height >= 48,
+          `${selector}: coarse target ${width} × ${height}`,
+        );
+      }
+    }
     await touch.close();
     assert.deepEqual(nativeDialogs, []);
     assert.deepEqual(errors, []);

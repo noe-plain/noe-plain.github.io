@@ -63,7 +63,8 @@
           : tool.id === "signaturgenerator"
             ? "Signatur erstellen"
             : "Konverter öffnen";
-      link.setAttribute("aria-label", tool.name + " öffnen");
+      if (tool.id !== "signaturgenerator")
+        link.setAttribute("aria-label", tool.name + " öffnen");
       link.append(symbol("chevron_right"));
       article.append(link);
     } else {

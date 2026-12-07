@@ -477,6 +477,21 @@
     render();
   }
   $("preview").addEventListener("load", connectPreview);
+  const previewScroll = $("previewScroll");
+  previewScroll.addEventListener("keydown", (event) => {
+    if (
+      event.target !== previewScroll ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      previewScroll.scrollWidth <= previewScroll.clientWidth ||
+      !["ArrowLeft", "ArrowRight"].includes(event.key)
+    )
+      return;
+    event.preventDefault();
+    previewScroll.scrollLeft += event.key === "ArrowRight" ? 40 : -40;
+  });
   connectPreview();
   $("openHelp").onclick = () => $("helpDialog").showModal();
   $("closeHelp").onclick = () => $("helpDialog").close();

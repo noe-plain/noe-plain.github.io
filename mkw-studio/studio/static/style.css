@@ -146,6 +146,19 @@ header {
   background: none;
   color: var(--md-sys-color-on-surface-variant);
 }
+@media (pointer: coarse) {
+  .board-label > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .board-label > button {
+    flex: none;
+    min-width: 48px;
+    min-height: 48px;
+  }
+}
 .board-label input {
   accent-color: var(--blue);
 }

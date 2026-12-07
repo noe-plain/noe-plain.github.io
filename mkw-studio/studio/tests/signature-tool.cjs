@@ -365,11 +365,28 @@ const assert = require("node:assert/strict"),
         await preview.locator("table").first().getAttribute("width"),
         "420",
       );
-      if (width === 320)
+      if (width === 320) {
+        const track = page.getByRole("region", {
+          name: "Signaturvorschau zum Scrollen",
+        });
+        await track.focus();
+        await page.keyboard.press("Shift+Tab");
+        await page.keyboard.press("Tab");
+        assert(await track.evaluate((el) => el === document.activeElement));
+        assert(await track.evaluate((el) => el.scrollWidth > el.clientWidth));
+        await track.evaluate((el) => (el.scrollLeft = 0));
+        await page.keyboard.press("ArrowRight");
+        await page.waitForFunction(() => document.activeElement.scrollLeft > 0);
+        assert(
+          await track.evaluate(
+            (el) => getComputedStyle(el).outlineStyle === "solid",
+          ),
+        );
         await page.screenshot({
           path: artifact("signature-narrow.png"),
           fullPage: true,
         });
+      }
     }
     const previousTheme = await page.locator("html").getAttribute("data-theme");
     await page.evaluate(() => {
