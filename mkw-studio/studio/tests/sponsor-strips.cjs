@@ -57,7 +57,7 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     await page.locator("#setupName").fill("Designer Sponsor");
     await page.locator("#cw").fill("600");
     await page.locator("#ch").fill("750");
-    await page.locator("#cn").fill("2");
+    await page.locator("#cn").fill("3");
     await page.locator("#createProject").click();
     await waitForProjectReady(page);
     await page.evaluate(() => {
@@ -334,6 +334,66 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     });
     assert.deepEqual(psd, ["Kulturpartner"]);
 
+    await sponsor.click();
+    const picks = dialog.getByRole("group", { name: "Auf Slides anwenden" });
+    const slide = (n) =>
+      picks.getByRole("checkbox", {
+        name: new RegExp(`^Slide ${n}(?:$|:|\\s)`),
+      });
+    const selectAll = picks.getByRole("checkbox", {
+      name: "Alle Slides auswählen",
+    });
+    assert(await slide(2).isChecked());
+    assert(!(await slide(1).isChecked()));
+    assert(await picks.getByText("Sichtbar", { exact: true }).isVisible());
+    await slide(2).uncheck();
+    assert(
+      await dialog.getByRole("button", { name: "Übernehmen" }).isDisabled(),
+    );
+    await selectAll.check();
+    assert(
+      (await slide(1).isChecked()) &&
+        (await slide(2).isChecked()) &&
+        (await slide(3).isChecked()),
+    );
+    await slide(2).uncheck();
+    assert.equal(
+      await dialog.locator("[data-scope]").textContent(),
+      "Gilt für 2 ausgewählte Slides.",
+    );
+    await apply("bottom", false, "black");
+    const visibility = () =>
+      page.evaluate(() =>
+        p.boards.map((b) => (b.sponsors?.enabled ? b.sponsors.edge : null)),
+      );
+    assert.deepEqual(await visibility(), ["bottom", "left", "bottom"]);
+    const perSlide = await page.evaluate(async () => {
+      const saved = await MKWProjectFile.decode(
+        await MKWProjectFile.encodeZip(snapshot()),
+      );
+      return saved.boards.map((b) => b.sponsors?.edge);
+    });
+    assert.deepEqual(perSlide, ["bottom", "left", "bottom"]);
+    assert.equal((await checkBoard(0)).edge, "bottom");
+    assert.equal((await checkBoard(2)).edge, "bottom");
+    await sponsor.click();
+    await slide(2).uncheck();
+    await slide(1).check();
+    await dialog.locator("[data-enabled]").uncheck();
+    await dialog.getByRole("button", { name: "Übernehmen" }).click();
+    await dialog.waitFor({ state: "detached" });
+    assert.deepEqual(await visibility(), [null, "left", "bottom"]);
+    assert.equal(
+      await page.evaluate(() => p.boards[0].sponsors.edge),
+      "bottom",
+    );
+    await page.locator("#designerSponsors").focus();
+    await page.keyboard.press(
+      process.platform === "darwin" ? "Meta+z" : "Control+z",
+    );
+    await page.waitForFunction(() => p.boards[0].sponsors?.enabled);
+    assert.deepEqual(await visibility(), ["bottom", "left", "bottom"]);
+
     await page.reload();
     await page.locator("#startCampaignPreview").click();
     await page.locator("#setupName").fill("FD Sponsor");
@@ -357,6 +417,7 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
       await dialog.locator("[data-scope]").textContent(),
       "Gilt für alle Formate in Bildreihe 1.",
     );
+    assert.equal(await dialog.locator("[data-slide-target]").count(), 0);
     await apply("top", false, "black");
     assert.deepEqual(await checkBoard(0), {
       edge: "top",
