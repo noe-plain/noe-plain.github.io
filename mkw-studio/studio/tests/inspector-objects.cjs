@@ -169,6 +169,7 @@ async function testInspectorObjects(page) {
     await page.evaluate(() => studioPicker.adapter.label),
     "Scheinfarbe",
   );
+  await require("./browser.cjs").selectPaintPanel(page, "custom");
   await page.locator("#paintHex").fill("#221144");
   await page.locator("#paintHex").press("Tab");
   await page.locator("#paintClose").click();

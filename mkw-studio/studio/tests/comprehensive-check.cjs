@@ -111,9 +111,11 @@ const { launch, artifact } = require('./browser.cjs');
   assert.equal(await designer.evaluate(()=>carouselSelected()[0].x),250);
   await designer.evaluate(()=>{carouselObject('gradient',{x:100,y:200,w:500,h:400});});
   await designer.locator('[data-paint-channel=fill]').click();
+  await require('./browser.cjs').selectPaintPanel(designer,'custom');
   await designer.locator('#paintAlpha').fill('35');
   const paint = await designer.evaluate(()=>JSON.stringify(studioPicker.value));
   for (const selector of ['#paintAlpha','#paintAngle','#paintStopPosition','#paintMidPosition']) {
+    await require('./browser.cjs').selectPaintPanel(designer,selector==='#paintAlpha'?'custom':'gradient');
     await designer.locator(selector).fill('');
     assert.equal(await designer.evaluate(()=>JSON.stringify(studioPicker.value)),paint,'Incomplete colour value leaves artwork unchanged');
   }

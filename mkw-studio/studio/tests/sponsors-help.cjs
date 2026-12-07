@@ -464,6 +464,7 @@ const { launch, artifact } = require("./browser.cjs");
     await page.locator("#settings").click();
     await page.locator("#settings-tab-sponsors").click();
     await page.locator("#defaultSponsorColour").click();
+    await require("./browser.cjs").selectPaintPanel(page, "custom");
     await page.locator("#paintHex").fill("#fee8cc");
     assert.equal(
       await page.evaluate(() => sponsorDefaults().colour),
@@ -609,6 +610,7 @@ const { launch, artifact } = require("./browser.cjs");
     await page.locator("#sponsorColour").click();
     assert(await page.locator("#studioPaintPicker").isVisible());
     assert(await page.locator(".picker-opacity").isHidden());
+    await require("./browser.cjs").selectPaintPanel(page, "custom");
     await page.locator("#paintHex").fill("#14283c");
     assert.equal(await page.evaluate(() => board().sponsors.colour), "#14283c");
     assert.equal(
@@ -675,6 +677,7 @@ const { launch, artifact } = require("./browser.cjs");
     await page.locator("#settings").click();
     await page.locator("#settings-tab-guides").click();
     await page.locator("#guideColour").click();
+    await require("./browser.cjs").selectPaintPanel(page, "custom");
     await page.locator("#paintHex").fill("#987654");
     assert.equal(
       await page.evaluate(() => studioPreferences.guideColour),
@@ -689,6 +692,7 @@ const { launch, artifact } = require("./browser.cjs");
       renderPanel();
     });
     await page.locator("#bg").click();
+    await require("./browser.cjs").selectPaintPanel(page, "custom");
     await page.locator("#paintHex").fill("#214455");
     assert.equal(await page.evaluate(() => board().bg), "#214455");
     await page.locator("#paintClose").click();

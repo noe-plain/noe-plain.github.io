@@ -41,6 +41,7 @@ const { launch, artifact } = require("./browser.cjs");
       }));
     const before = await snapshot();
     const assertPicker = async () => {
+      await require("./browser.cjs").selectPaintPanel(page, "custom");
       const g = await page.locator("#studioPaintPicker").evaluate((el) => {
         const r = el.getBoundingClientRect(),
           rail = studioPicker.rail.getBoundingClientRect(),
@@ -131,6 +132,7 @@ const { launch, artifact } = require("./browser.cjs");
         path: artifact(`material-picker-${theme}.png`),
         animations: "disabled",
       });
+      await require("./browser.cjs").selectPaintPanel(page, "custom");
       // Native range remains inverted intentionally: value=transparency, top=opaque.
       await page.locator("#paintAlphaSlider").focus();
       await page.keyboard.press("End");
