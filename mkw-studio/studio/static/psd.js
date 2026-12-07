@@ -197,7 +197,8 @@ async function buildPSD(progress = () => {}) {
   };
   const registry = MKWPSD.sources();
   psd.linkedFiles = registry.files;
-  const boardCanvas = makeCanvas(1, 1);
+  const boardCanvas = makeCanvas(1, 1),
+    sponsorTones = new Map();
   for (const [index, { b, left, top }] of layout.boards.entries()) {
     progress(
       `Zeichenfläche ${index + 1} / ${layout.boards.length} vorbereiten …`,
@@ -211,7 +212,7 @@ async function buildPSD(progress = () => {}) {
     if (boardCanvas.height !== b.h) boardCanvas.height = b.h;
     const boardContext = exportContext(boardCanvas);
     boardContext.clearRect(0, 0, b.w, b.h);
-    await paint(boardContext, b);
+    await paint(boardContext, b, 1, { sponsorTones });
     ctx.drawImage(boardCanvas, left, top);
     for (const key of [
       "sponsors",
@@ -227,7 +228,14 @@ async function buildPSD(progress = () => {}) {
       "background",
     ]) {
       if (key === "sponsors") {
-        const group = await MKWPSDPost.sponsors(b, left, top, registry);
+        const group = await MKWPSDPost.sponsors(
+          b,
+          left,
+          top,
+          registry,
+          p,
+          sponsorTones.get(b.id),
+        );
         if (group) children.push(group);
         continue;
       }

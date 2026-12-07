@@ -106,7 +106,14 @@ const MKWPSDPost = (() => {
       };
     return MKWPSD.text(o, e.styled || carouselTextLayout(o), left, top);
   }
-  async function sponsors(b, left, top, registry, project = p) {
+  async function sponsors(
+    b,
+    left,
+    top,
+    registry,
+    project = p,
+    background = b.bg,
+  ) {
     const r = MKWSponsors.layout(b);
     if (!r) return null;
     const world = (x, y) =>
@@ -150,7 +157,7 @@ const MKWPSDPost = (() => {
         size = 24 * r.unit;
       ctx.font = `${size}px ${fontFamily("Replica LL")}`;
       ctx.textBaseline = "top";
-      ctx.fillStyle = MKWSponsors.labelColour(r, b.bg);
+      ctx.fillStyle = MKWSponsors.labelColour(r, background);
       const measure = ctx.measureText(group.name),
         labelWidth = Math.min(measure.width, group.w),
         bearing =
@@ -193,7 +200,7 @@ const MKWPSDPost = (() => {
       for (const logo of group.logos) {
         const asset = project.logos.find((a) => a.id === logo.id);
         if (!asset) continue;
-        const colour = r.transparent ? b.bg || r.colour : r.colour,
+        const colour = r.transparent ? background || r.colour : r.colour,
           mode = MKWSponsors.mode(logo, colour, r),
           blend = MKWSponsors.composite(mode, colour, r),
           bitmap = await sponsorBitmap(asset, mode, colour, r),

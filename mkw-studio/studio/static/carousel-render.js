@@ -142,6 +142,7 @@ async function carouselPaint(
   decorations = !objects,
   folderEffects = true,
   outputRegion = null,
+  sponsorTones = null,
 ) {
   const c = project.carousel;
   if (
@@ -366,7 +367,14 @@ async function carouselPaint(
     ctx.restore();
   }
   if (decorations && isCurrent())
-    await paintCarouselSponsors(ctx, project, slide, frames, decorations);
+    await paintCarouselSponsors(
+      ctx,
+      project,
+      slide,
+      frames,
+      decorations,
+      sponsorTones,
+    );
   ctx.restore();
 }
 
@@ -590,6 +598,16 @@ function carouselRender() {
           [board],
           `Gilt nur für diese Seite: ${frame.name || `Seite ${i + 1}`}.`,
           sponsors,
+          p.boards.map((item, index) => {
+            const slide = MKWCarouselPolicy.slideInfo(p.carousel, index);
+            const number = (p.carousel.pageStructure?.startNumber ?? 1) + index;
+            const name =
+              slide.title === `Slide ${slide.local + 1}` ? "" : slide.title;
+            return {
+              board: item,
+              label: `Slide ${number}${name ? `: ${name}` : ""}`,
+            };
+          }),
         );
     };
   $("#carouselExport").onclick = () => {

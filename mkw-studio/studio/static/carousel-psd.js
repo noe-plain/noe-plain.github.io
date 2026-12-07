@@ -120,7 +120,8 @@ async function buildCarouselPSD(progress = () => {}, sourceProject = p) {
     );
   await document.fonts.ready;
   carouselKeepLogosOnTop(c);
-  const composite = makeCanvas(width, height);
+  const composite = makeCanvas(width, height),
+    sponsorTones = new Map();
   await carouselPaint(
     exportContext(composite),
     null,
@@ -131,6 +132,11 @@ async function buildCarouselPSD(progress = () => {}, sourceProject = p) {
     () => true,
     image,
     project,
+    true,
+    true,
+    true,
+    null,
+    sponsorTones,
   );
   const background = makeCanvas(
       MKWCarouselPolicy.isFree(c) ? 1 : width,
@@ -460,6 +466,7 @@ async function buildCarouselPSD(progress = () => {}, sourceProject = p) {
       frame.y,
       sources,
       project,
+      sponsorTones.get(board.id),
     );
     if (group) children.push(group);
   }
