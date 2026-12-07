@@ -323,7 +323,7 @@ function studioOpenPicker(o, channel, anchor) {
   studioRenderPicker();
   studioPositionPicker();
   studioSyncPaintControls();
-  $("#paintMode").focus();
+  studioFocusPicker();
 }
 // Shared view and interaction state; callers own values, mutation and placement.
 function studioOpenColourPicker({
@@ -363,7 +363,7 @@ function studioOpenColourPicker({
   studioCreatePicker();
   studioShowPicker(anchor);
   studioRenderPicker();
-  $("#paintHex").focus();
+  studioFocusPicker();
 }
 function studioShowPicker(anchor) {
   const el = $("#studioPaintPicker"),
@@ -822,6 +822,46 @@ function studioPositionPicker() {
   el.style.top = "50%";
   el.style.translate = "0 -50%";
 }
+function studioFocusPicker() {
+  const field =
+    $("#paintPickerTabs:not([hidden]) [aria-selected=true]") ||
+    (studioPicker.value.kind === "image"
+      ? $("#paintPlaceImage")
+      : $("#paintHex"));
+  field.focus({ preventScroll: true });
+}
+function studioPickerView(view = studioPicker?.view, focus = false) {
+  const state = studioPicker;
+  if (!state) return;
+  const pane = $("#studioPaintPicker"),
+    mode = $("#paintMode"),
+    possible = {
+      suggest: !$("#paintRowPalette").hidden,
+      custom: true,
+      gradient:
+        !mode.disabled &&
+        !mode.querySelector('[value="gradient"]').disabled &&
+        state.value.kind !== "image",
+    };
+  const next = possible[view] ? view : possible.suggest ? "suggest" : "custom";
+  state.view = next;
+  const tabs = $("#paintPickerTabs");
+  tabs.hidden = !possible.suggest && !possible.gradient;
+  for (const tab of tabs.querySelectorAll("[data-paint-view]")) {
+    const key = tab.dataset.paintView,
+      selected = key === next;
+    tab.hidden = !possible[key];
+    tab.setAttribute("aria-selected", String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    $(`#paintView-${key}`).hidden = !selected;
+    if (selected && focus) tab.focus({ preventScroll: true });
+  }
+  pane.dataset.paintView = next;
+  if (focus) {
+    pane.scrollTop = 0;
+    studioPositionPicker();
+  }
+}
 function studioCreatePicker() {
   if ($("#studioPaintPicker")) return;
   const el = document.createElement("section");
@@ -832,12 +872,85 @@ function studioCreatePicker() {
   el.setAttribute("role", "dialog");
   el.setAttribute("aria-modal", "false");
   el.setAttribute("aria-labelledby", "paintPickerTitle");
-  el.innerHTML = `<div class="picker-heading"><strong id="paintPickerTitle">Fläche</strong><button id="paintClose" class="icon-button" aria-label="Farbfeld schliessen">${studioIcon("close")}</button></div>
- <div id="paintChannels" role="group" aria-label="Fläche oder Kontur"><button type="button" data-picker-channel="fill">Fläche</button><button type="button" data-picker-channel="stroke">Kontur</button></div><div class="picker-mode"><label>Füllung<select id="paintMode"><option value="solid">Farbe</option><option value="gradient">Verlauf</option><option value="image">Bild</option></select></label><button id="paintEnabled" class="icon-button" title="Ein- oder ausblenden" aria-label="Farbe ein- oder ausblenden">${studioIcon("visible")}</button></div>
+  el.innerHTML = `<div class="picker-heading"><div><strong id="paintPickerTitle">Fläche</strong><span id="paintPointContext" hidden></span></div><span id="paintPreview" class="paint-chip" aria-hidden="true"></span><button id="paintClose" class="icon-button" aria-label="Farbfeld schliessen">${studioIcon("close")}</button></div>
+ <div id="paintChannels" class="picker-segments" role="group" aria-label="Fläche oder Kontur"><button type="button" data-picker-channel="fill">Fläche</button><button type="button" data-picker-channel="stroke">Kontur</button></div><div class="picker-mode"><label>Farbart<select id="paintMode"><option value="solid">Farbe</option><option value="gradient">Verlauf</option><option value="image">Bild</option></select></label><button id="paintEnabled" class="icon-button" title="Ein- oder ausblenden" aria-label="Farbe ein- oder ausblenden">${studioIcon("visible")}</button></div>
  <div id="paintGradientPanel"><div class="picker-gradient-kind" role="group" aria-label="Verlaufsform"><button type="button" data-gradient-kind="linear">Linear</button><button type="button" data-gradient-kind="radial">Radial</button><button type="button" data-gradient-kind="angular">Winkel</button><button type="button" data-gradient-kind="pointMesh">Punkte</button><button type="button" data-gradient-kind="gridMesh">Raster</button><button type="button" data-gradient-kind="dots" hidden>Punktmuster (alt)</button><button type="button" data-gradient-kind="grid" hidden>Rastermuster (alt)</button></div><div class="picker-gradient-geometry"><label>Winkel<span class="picker-unit"><input id="paintAngle" type="number" required min="-360" max="360" aria-label="Verlaufswinkel"><span>°</span></span></label><label>Zentrum X<span class="picker-unit"><input id="paintCentreX" type="number" required min="0" max="100" step=".01" aria-label="Verlaufszentrum X"><span>%</span></span></label><label>Zentrum Y<span class="picker-unit"><input id="paintCentreY" type="number" required min="0" max="100" step=".01" aria-label="Verlaufszentrum Y"><span>%</span></span></label><label>Abstand<span class="picker-unit"><input id="paintSpacing" type="number" required min="5" max="100" aria-label="Abstand der Wiederholung"><span>%</span></span></label></div><div id="paintGradientTrack" role="group" aria-label="Verlaufsfarbwerte"><div id="paintGradientBar"></div><div id="paintGradientHandles"></div></div><div class="picker-stop-options"><label>Position<span class="picker-unit"><input id="paintStopPosition" type="number" min="0" max="100" step=".1" aria-label="Position des Farbwertes"><span>%</span></span></label><label>Mitte<span class="picker-unit"><input id="paintMidPosition" type="number" min="5" max="95" step="1" aria-label="Verlaufsmitte"><span>%</span></span></label><button id="paintDeleteStop" class="icon-button" title="Farbwert entfernen" aria-label="Farbwert entfernen">${studioIcon("trash")}</button></div></div>
- <div id="paintColourArea"><h3 id="paintActiveColour" hidden>Farbe des aktiven Farbwerts</h3><div class="picker-colour-space"><div id="paintHue" role="slider" tabindex="0" aria-label="Farbton" aria-valuemin="0" aria-valuemax="359" aria-orientation="vertical"><span></span></div><div id="paintSV" role="group" tabindex="0" aria-describedby="paintSVHelp" aria-label="Sättigung und Helligkeit"><span></span></div><div class="picker-opacity"><span aria-hidden="true">100</span><input id="paintAlphaSlider" type="range" min="0" max="100" step="1" aria-label="Deckkraft · oben 100 Prozent, unten 0 Prozent" aria-orientation="vertical"><span aria-hidden="true">0</span></div></div>
- <span id="paintSVHelp" class="visually-hidden">Links und rechts ändern die Sättigung, oben und unten die Helligkeit.</span><div class="picker-colour-values"><span id="paintPreview" class="paint-chip"></span><label>HEX<input id="paintHex" type="text" maxlength="7" pattern="#?[0-9a-fA-F]{6}" title="Bitte sechs Farbzeichen eingeben, zum Beispiel #3B7A71." spellcheck="false" aria-label="HEX-Farbwert"></label><label>Transparenz<span class="picker-unit"><input id="paintAlpha" type="number" min="0" max="100" aria-label="Transparenz"><span>%</span></span></label></div></div>
+ <div id="paintColourArea"><div class="picker-colour-space"><div id="paintHue" role="slider" tabindex="0" aria-label="Farbton" aria-valuemin="0" aria-valuemax="359" aria-orientation="vertical"><span></span></div><div id="paintSV" role="group" tabindex="0" aria-describedby="paintSVHelp" aria-label="Sättigung und Helligkeit"><span></span></div><div class="picker-opacity"><span aria-hidden="true">100</span><input id="paintAlphaSlider" type="range" min="0" max="100" step="1" aria-label="Deckkraft · oben 100 Prozent, unten 0 Prozent" aria-orientation="vertical"><span aria-hidden="true">0</span></div></div>
+ <span id="paintSVHelp" class="visually-hidden">Links und rechts ändern die Sättigung, oben und unten die Helligkeit.</span><div class="picker-colour-values"><label>HEX<input id="paintHex" type="text" maxlength="7" pattern="#?[0-9a-fA-F]{6}" title="Bitte sechs Farbzeichen eingeben, zum Beispiel #3B7A71." spellcheck="false" aria-label="HEX-Farbwert"></label><label>Transparenz<span class="picker-unit"><input id="paintAlpha" type="number" min="0" max="100" aria-label="Transparenz"><span>%</span></span></label></div></div>
  <div id="paintImagePanel"><div id="paintImagePreview"></div><button id="paintPlaceImage" class="primary">Bild auswählen / ersetzen</button></div><p id="paintMessage" role="status"></p>`;
+  const tabs = document.createElement("div");
+  tabs.id = "paintPickerTabs";
+  tabs.className = "picker-segments";
+  tabs.setAttribute("role", "tablist");
+  tabs.setAttribute("aria-label", "Farbauswahl");
+  const labels = {
+    suggest: "Vorschläge",
+    custom: "Eigene Farbe",
+    gradient: "Verlauf",
+  };
+  for (const [key, label] of Object.entries(labels)) {
+    const tab = document.createElement("button"),
+      panel = document.createElement("section");
+    tab.type = "button";
+    tab.id = `paintTab-${key}`;
+    tab.dataset.paintView = key;
+    tab.textContent = label;
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("aria-controls", `paintView-${key}`);
+    tab.setAttribute("aria-selected", "false");
+    tab.tabIndex = -1;
+    tab.onclick = () => studioPickerView(key, true);
+    panel.id = `paintView-${key}`;
+    panel.dataset.paintViewPanel = key;
+    panel.setAttribute("role", "tabpanel");
+    panel.setAttribute("aria-labelledby", tab.id);
+    // A single visible pane stays reachable even in an empty project.
+    panel.tabIndex = 0;
+    panel.hidden = true;
+    tabs.append(tab);
+    el.insertBefore(panel, el.querySelector("#paintMessage"));
+  }
+  tabs.onkeydown = (event) => {
+    const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
+    if (!keys.includes(event.key)) return;
+    const options = [...tabs.querySelectorAll("button:not([hidden])")];
+    const index = options.indexOf(event.target);
+    if (index < 0) return;
+    event.preventDefault();
+    const next =
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? options.length - 1
+          : (index + (event.key === "ArrowRight" ? 1 : -1) + options.length) %
+            options.length;
+    studioPickerView(options[next].dataset.paintView, true);
+  };
+  el.insertBefore(tabs, el.querySelector("#paintView-suggest"));
+  const gradientView = el.querySelector("#paintView-gradient"),
+    customView = el.querySelector("#paintView-custom");
+  gradientView.append(el.querySelector("#paintGradientPanel"));
+  customView.append(
+    el.querySelector("#paintImagePanel"),
+    el.querySelector("#paintColourArea"),
+  );
+  const intro = document.createElement("div");
+  intro.id = "paintGradientIntro";
+  intro.innerHTML = `<p>Verläufe verbinden mehrere Farben. Du kannst danach jeden Farbpunkt einzeln ändern.</p><button type="button" class="primary">Verlauf hinzufügen</button>`;
+  intro.querySelector("button").onclick = () => {
+    const mode = $("#paintMode");
+    mode.value = "gradient";
+    mode.onchange();
+    $("#paintGradientPanel [aria-pressed=true]")?.focus({
+      preventScroll: true,
+    });
+  };
+  const stopActions = document.createElement("div");
+  stopActions.id = "paintStopActions";
+  stopActions.innerHTML = `<button type="button" data-stop-view="suggest">Farbe vorschlagen</button><button type="button" data-stop-view="custom">Farbe einstellen</button>`;
+  for (const button of stopActions.querySelectorAll("button"))
+    button.onclick = () => studioPickerView(button.dataset.stopView, true);
+  gradientView.append(intro, stopActions);
   const familyButton = document.createElement("button");
   familyButton.id = "paintFamilyText";
   familyButton.type = "button";
@@ -880,7 +993,7 @@ function studioCreatePicker() {
     button.onclick = () => studioPickerSample(source, button);
     samplers.append(button);
   }
-  el.querySelector("#paintColourArea").append(samplers);
+  el.insertBefore(samplers, el.querySelector("#paintMessage"));
   const rowPalette = MKWRowPaletteUI.bind(el);
   rowPalette.box._resetPalette = rowPalette.reset;
   rowPalette.box._syncPalette = rowPalette.sync;
@@ -901,6 +1014,7 @@ function studioCreatePicker() {
       const mode = $("#paintMode").value,
         value = studioPicker.value;
       const previous = value.kind;
+      studioPicker.view = mode === "gradient" ? "gradient" : "custom";
       value.enabled = true;
       value.kind = mode === "gradient" ? "linear" : mode;
       value.mesh = null;
@@ -1287,7 +1401,24 @@ function studioRenderPicker(refreshHandles = true) {
     (!state.sampling && !$("#carouselCanvas")?.getClientRects().length);
   $("#studioPaintPicker").classList.toggle("is-image", value.kind === "image");
   $("#paintGradientPanel").hidden = !gradient;
-  $("#paintActiveColour").hidden = !gradient;
+  $("#paintGradientIntro").hidden = gradient;
+  $("#paintStopActions").hidden = !gradient;
+  $("#paintStopActions [data-stop-view=suggest]").hidden = palette.hidden;
+  const context = $("#paintPointContext"),
+    point = studioMeshGradient(value.kind)
+      ? value.kind === "gridMesh"
+        ? "Rasterpunkt"
+        : "Farbpunkt"
+      : "Farbwert";
+  context.hidden = !gradient;
+  context.textContent = gradient ? `${point} ${state.stop + 1}` : "";
+  $("#studioPaintPicker .picker-samplers").hidden =
+    $("#paintScreenSample").hidden && $("#paintArtworkSample").hidden;
+  const customLabel =
+    value.kind === "image" ? "Bild & Deckkraft" : "Eigene Farbe";
+  if ($("#paintTab-custom").textContent !== customLabel)
+    $("#paintTab-custom").textContent = customLabel;
+  studioPickerView();
   $("#paintImagePanel").hidden = value.kind !== "image";
   $("#paintHue").style.setProperty("--hue-y", (state.hsv.h / 359) * 100 + "%");
   $("#paintHue").setAttribute("aria-valuenow", String(Math.round(state.hsv.h)));

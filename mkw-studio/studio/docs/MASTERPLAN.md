@@ -341,6 +341,10 @@ UI03 ändert die Bedienung, nicht das vorhandene Reihenmodell.
 
 **Freigabe:** Den vollständigen GitHub-Prüflauf des vorgesehenen Commits eigenständig bis zum Ergebnis verfolgen, bei Fehlern die Logs prüfen und nach einer Korrektur den Gesamtlauf neu starten. Nur bei grünen Chromium-, Firefox-, Windows-MKW-ZIP- und Studio-Prüfungen auf Main übernehmen, danach GitHub Pages und den veröffentlichten Stand überprüfen. Ältere Prüfläufe sind keine Freigabe.
 
+### UI03 · Farbauswahl (Variante B)
+
+Die Farbwahl öffnet bei verfügbaren Bild- oder neutralen Paletten mit «Vorschläge». «Eigene Farbe» enthält Mischfeld und Deckkraft, «Verlauf» nur die Form- und Punktwerkzeuge. Fläche, Kontur und der aktive Punkt bleiben eindeutig; Reiterwechsel ändern das Motiv nicht. Die Auswahlleisten übernehmen die getrennten, aussen gerundeten Buttons des Exportformats. Vorhandene Füllungsarten, beide Pipetten, Bildfarben, kräftige Akzente und bestehende Verläufe bleiben erhalten.
+
 ### UI03 · Eigenschaften in Designer und FD
 
 Die Sprungnavigation verwendet stabile Abschnittskennungen. Der sichtbare Abschnitt wird beim Scrollen markiert; der Tastaturfokus bleibt unverändert. «Ebenen» bleibt ein eigener Sprung zum separaten Panel. Felder und Dropdowns folgen im Eigenschaftenbereich einem gemeinsamen Raster in Standard- und Kompaktdichte; lange Beschriftungen und Fehlertexte bleiben lesbar. Standardwerkzeuge erscheinen vor den jeweiligen Feinoptionen.

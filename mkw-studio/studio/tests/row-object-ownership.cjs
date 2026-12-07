@@ -98,6 +98,7 @@ const assert = require("node:assert/strict"),
     );
     await page.locator('[data-paint-channel="fill"]').first().click();
     await page.locator("#paintMode").selectOption("solid");
+    await require("./browser.cjs").selectPaintPanel(page, "custom");
     await page.locator("#paintHex").fill("#257547");
     await page.locator("#paintHex").press("Tab");
     await page.locator("#paintClose").click();

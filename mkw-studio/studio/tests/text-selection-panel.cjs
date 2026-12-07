@@ -115,6 +115,7 @@ const {
     assert(await page.locator("[data-typo-align=right]").isDisabled());
     assert(await page.locator("[data-typo=spaceAfter]").isDisabled());
     await page.locator("[data-typo-colour]").click();
+    await require("./browser.cjs").selectPaintPanel(page, "custom");
     await page.locator("#paintHex").fill("#cc2200");
     await page.keyboard.press("Escape");
     const after = await page.evaluate(() => {

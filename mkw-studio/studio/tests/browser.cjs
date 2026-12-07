@@ -344,7 +344,16 @@ async function verifyPhotoPresets(page, targetId) {
   }, targetId);
   assert(!(await action("reset").isDisabled()));
 }
+async function selectPaintPanel(page, name) {
+  const tab = page.locator(`#paintTab-${name}`);
+  if (await tab.isVisible()) {
+    if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
+  }
+  await page.locator(`#paintView-${name}`).waitFor();
+}
+
 module.exports = {
+  selectPaintPanel,
   verifyPhotoPresets,
   ensureCanvasTextEditing,
   fillCanvasText,

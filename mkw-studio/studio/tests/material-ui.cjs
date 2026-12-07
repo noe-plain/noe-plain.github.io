@@ -251,6 +251,7 @@ const digest = (value) =>
             .evaluate((el) => el.closest("dialog")?.id),
           "settingsDialog",
         );
+        await require("./browser.cjs").selectPaintPanel(page, "custom");
         await page.locator("#paintHex").fill("#8942ab");
         assert.equal(
           await page.locator("#primaryColour").inputValue(),
