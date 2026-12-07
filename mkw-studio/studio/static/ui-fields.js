@@ -275,6 +275,13 @@ const MKWFields = (() => {
     } else return;
     prepared.add(field);
     host.classList.add("studio-floating-field");
+    // Compact grid cells in the properties sidebar cannot fit long captions
+    // above their value on a single line. Keep the same native label in flow.
+    if (
+      field.closest("#carouselProperties,#stepPanel") &&
+      caption.textContent.trim().length > 26
+    )
+      host.classList.add("inspector-flow-caption");
     caption.classList.add("studio-floating-caption");
     field.classList.add("studio-floating-control");
     if (

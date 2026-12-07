@@ -207,17 +207,28 @@ function carouselConstructorSources() {
 }
 function carouselConstructorPanel(panel) {
   const sources = carouselConstructorSources();
-  panel.innerHTML = `<h3>Formkonstrukteur</h3><p>${sources.length < 2 ? "Wähle mindestens zwei geschlossene Formen mit Shift-Klick." : "Ziehe über die Bereiche, die du verbinden möchtest. Mit Alt/Option entfernst du Bereiche."}</p><div class="constructor-actions">${[
-    ["unite", "Vereinen"],
-    ["subtract", "Abziehen"],
-    ["intersect", "Schnittmenge"],
-    ["exclude", "Ausschliessen"],
-  ]
-    .map(
-      ([key, name]) =>
-        `<button data-boolean="${key}" ${sources.length < 2 ? "disabled" : ""}>${name}</button>`,
-    )
-    .join("")}</div>`;
+  const ready = sources.length >= 2;
+  panel.innerHTML = `<section class="carousel-property-section constructor-inspector" data-inspector-section="content">
+    <h4>Formen kombinieren</h4>
+    <p>${ready ? `${sources.length} geschlossene Formen ausgewählt. Für «Abziehen» bleibt die erste Form die Basis.` : "Wähle mindestens zwei sichtbare, ungesperrte und geschlossene Formen oder Pfade mit Umschalt-Klick."}</p>
+    ${
+      ready
+        ? `<div class="constructor-actions">${[
+            ["unite", "Vereinen"],
+            ["subtract", "Abziehen"],
+            ["intersect", "Schnittmenge"],
+            ["exclude", "Ausschliessen"],
+          ]
+            .map(
+              ([key, name]) =>
+                `<button type="button" data-boolean="${key}">${name}</button>`,
+            )
+            .join(
+              "",
+            )}</div><p>${sources.length <= 12 ? "Ziehe über Bereiche, um sie direkt zu verbinden. Mit Alt/Option entfernst du Bereiche." : "Direkt auf der Fläche lassen sich 2–12 Formen verbinden. Die Buttons oben wirken auf die ganze Auswahl."}</p>`
+        : ""
+    }
+  </section>`;
   panel
     .querySelectorAll("[data-boolean]")
     .forEach(

@@ -257,3 +257,104 @@ html[data-theme="light"] .vector-node.is-selected {
 .advanced-mode.carousel-mode .carousel-contextbar.studio-commandbar {
   --studio-export-action-width: 58px;
 }
+
+/* Inspector-only layouts; the same tools retain their existing canvas and picker surfaces. */
+#carouselProperties
+  :is(.photo-inspector-tools, .vector-point-inspector, .inspector-line-ends) {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--studio-space-2, 8px);
+}
+#carouselProperties
+  :is(
+    .photo-inspector,
+    .angle-inspector,
+    .angle-glow-inspector,
+    .gradient-inspector,
+    .vector-section,
+    .path-draft-inspector,
+    .constructor-inspector
+  )
+  :is(.carousel-fields, .constructor-actions) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-inline-size: 0;
+  gap: var(--studio-space-2, 8px);
+}
+#carouselProperties .photo-inspector-primary {
+  margin-block-end: var(--studio-space-3, 12px);
+}
+#carouselProperties .photo-inspector-primary > button {
+  margin: 0;
+}
+#carouselProperties .photo-inspector-refine [data-photo-preset="reset"] {
+  grid-column: 1 / -1;
+}
+#carouselProperties .inspector-special-options {
+  margin-block-start: var(--studio-space-2, 8px);
+  padding-block-start: var(--studio-space-1, 4px);
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+}
+#carouselProperties .inspector-special-options > summary {
+  min-block-size: 44px;
+  align-content: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+#carouselProperties .inspector-special-options > :not(summary) {
+  margin-block-end: var(--studio-space-2, 8px);
+}
+#carouselProperties .inspector-line-ends .vector-end {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--studio-space-2, 8px);
+}
+#carouselProperties .inspector-line-ends h5 {
+  margin: 0;
+}
+#carouselProperties
+  :is(
+    .photo-inspector,
+    .angle-inspector,
+    .angle-glow-inspector,
+    .gradient-inspector,
+    .vector-section,
+    .path-draft-inspector,
+    .constructor-inspector
+  )
+  button {
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#carouselProperties
+  :is(.angle-inspector, .gradient-inspector, .vector-section)
+  .paint-row {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+#carouselProperties .angle-glow-inspector .paint-edit {
+  inline-size: 100%;
+}
+#carouselProperties .angle-inspector .paint-inspector,
+#carouselProperties .gradient-inspector .paint-inspector {
+  margin-block-end: var(--studio-space-1, 4px);
+}
+#carouselProperties .gradient-inspector #carouselGradientEdit {
+  margin: 0;
+}
+#carouselProperties .vector-section .vector-shapes {
+  grid-template-columns: repeat(auto-fit, minmax(40px, 1fr));
+  gap: var(--studio-space-1, 4px);
+}
+#carouselProperties .vector-section .vector-shapes button {
+  min-block-size: 44px;
+}
+#carouselProperties .vector-point-inspector p,
+#carouselProperties .path-draft-inspector p {
+  margin: 0;
+}
+#carouselProperties .vector-section .paint-visibility {
+  flex: 0 0 44px;
+  inline-size: 44px;
+  block-size: 44px;
+}
