@@ -9,6 +9,9 @@ const { launch, artifact } = require("./browser.cjs");
       errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(process.env.STUDIO_URL);
+    // The startup task loads bundled fonts into the initial project before the
+    // editor entry buttons are enabled. Snapshot only after that task settles.
+    await page.locator("#startDesigner:enabled").waitFor({ state: "visible" });
     await page.locator("#startSettings").click();
     await page.addScriptTag({ content: require("axe-core").source });
     const before = await page.evaluate(() => JSON.stringify(p));
