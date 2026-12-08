@@ -1360,3 +1360,30 @@ html.studio-theme-changing #exportDialog .export-card {
     display: none;
   }
 }
+
+/* Transient keyline masks move independently of the real preview and controls. */
+#exportDialog .review-hero {
+  position: relative;
+}
+#exportDialog :is(.review-motion, .review-motion-hold) {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+#exportDialog .review-motion-mask {
+  position: absolute;
+  inset: 0 auto auto 0;
+  overflow: hidden;
+  border-radius: var(--review-card-radius);
+  will-change: transform, width, height;
+}
+#exportDialog .review-motion-mask canvas {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+#exportDialog .review-hero.is-moving .review-track {
+  opacity: 0;
+}

@@ -137,8 +137,9 @@ const MKWExportPanel = (() => {
         button.setAttribute("aria-label", `Sujet ${i + 1} von ${count}`);
         button.onclick = () => {
           if (reviewIndex === i) return;
+          const delta = i - reviewIndex;
           reviewIndex = i;
-          showReview();
+          showReview(Math.sign(Math.abs(delta) > count / 2 ? -delta : delta));
         };
         return button;
       });
@@ -198,6 +199,162 @@ const MKWExportPanel = (() => {
     const item = peeks.find((item) => item.peek.dataset.boardId === boardId);
     if (item) updatePeek(item, source);
   }
+  // The real preview stays in place for focus, notes and sizing. Only a
+  // short-lived, aria-hidden pair of masks moves between the carousel keylines.
+  let stopMotion;
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const rect = (node) => {
+    const box = node.getBoundingClientRect();
+    const root = hero.getBoundingClientRect();
+    return {
+      x: box.x - root.x,
+      y: box.y - root.y,
+      w: box.width,
+      h: box.height,
+    };
+  };
+  const pixels = (image, box) => {
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(devicePixelRatio, 2, 1600 / Math.max(box.w, box.h));
+    canvas.width = Math.max(1, Math.round(box.w * scale));
+    canvas.height = Math.max(1, Math.round(box.h * scale));
+    canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  };
+  const keyline = (box, side) => {
+    const peekWidth = peeks[1].peek.getBoundingClientRect().width;
+    return {
+      x: side > 0 ? box.x + box.w + 8 : box.x - peekWidth - 8,
+      y: box.y,
+      w: peekWidth,
+      h: box.h,
+    };
+  };
+  function captureMotion(image, direction) {
+    stopMotion?.();
+    if (
+      !direction ||
+      reduceMotion.matches ||
+      !hero.animate ||
+      image.hidden ||
+      !image.complete ||
+      !image.naturalWidth ||
+      stage.classList.contains("review-original-pixels")
+    )
+      return null;
+    const from = rect(stage);
+    if (!from.w || !from.h) return null;
+    try {
+      const old = pixels(image, from);
+      const checker = stage.classList.contains("checkerboard");
+      // Keep the old artwork painted while the next one decodes, but never
+      // present it to controls or tests as the newly selected image.
+      const hold = document.createElement("div");
+      hold.className = "review-motion-hold";
+      hold.setAttribute("aria-hidden", "true");
+      const mask = document.createElement("div");
+      mask.className = "review-motion-mask";
+      mask.classList.toggle("checkerboard", checker);
+      Object.assign(mask.style, {
+        transform: `translate(${from.x}px,${from.y}px)`,
+        width: `${from.w}px`,
+        height: `${from.h}px`,
+      });
+      old.style.width = `${from.w}px`;
+      old.style.height = `${from.h}px`;
+      mask.append(old);
+      hold.append(mask);
+      hero.append(hold);
+      const cleanup = () => {
+        if (stopMotion !== cleanup) return;
+        stopMotion = null;
+        hold.remove();
+      };
+      stopMotion = cleanup;
+      return {
+        from,
+        old,
+        incoming: keyline(from, direction),
+        direction,
+        checker,
+      };
+    } catch {
+      return null;
+    }
+  }
+  function cancelMotion() {
+    stopMotion?.();
+  }
+  function playMotion(move, image) {
+    cancelMotion();
+    if (
+      !move ||
+      reduceMotion.matches ||
+      stage.classList.contains("review-original-pixels")
+    )
+      return;
+    const to = rect(stage),
+      outgoing = keyline(to, -move.direction);
+    if (!to.w || !to.h || !outgoing.w) return;
+    let next;
+    try {
+      next = pixels(image, to);
+    } catch {
+      return;
+    }
+    const layer = document.createElement("div");
+    layer.className = "review-motion";
+    layer.setAttribute("aria-hidden", "true");
+    const style = getComputedStyle(hero);
+    const token = style.getPropertyValue("--studio-motion-spatial").trim();
+    const duration =
+      Number.parseFloat(token) * (token.endsWith("ms") ? 1 : 1000) || 350;
+    const frame = (box) => ({
+      transform: `translate(${box.x}px,${box.y}px)`,
+      width: `${box.w}px`,
+      height: `${box.h}px`,
+    });
+    hero.append(layer);
+    function moveMask(canvas, full, begin, end, checker) {
+      const mask = document.createElement("div");
+      mask.className = "review-motion-mask";
+      mask.classList.toggle("checkerboard", checker);
+      canvas.style.width = `${full.w}px`;
+      canvas.style.height = `${full.h}px`;
+      mask.append(canvas);
+      layer.append(mask);
+      // Settle without overshooting the narrow mask.
+      return mask.animate([frame(begin), frame(end)], {
+        duration,
+        easing: "cubic-bezier(.2,0,0,1)",
+        fill: "both",
+      });
+    }
+    const animations = [
+      moveMask(move.old, move.from, move.from, outgoing, move.checker),
+      moveMask(
+        next,
+        to,
+        move.incoming,
+        to,
+        stage.classList.contains("checkerboard"),
+      ),
+    ];
+    hero.classList.add("is-moving");
+    const cleanup = () => {
+      if (stopMotion !== cleanup) return;
+      stopMotion = null;
+      hero.classList.remove("is-moving");
+      layer.remove();
+      for (const animation of animations) animation.cancel();
+    };
+    stopMotion = cleanup;
+    Promise.all(animations.map((animation) => animation.finished)).then(
+      cleanup,
+      cleanup,
+    );
+  }
+  reduceMotion.addEventListener("change", () => stopMotion?.());
   let swipe;
   stage.addEventListener("pointerdown", (event) => {
     if (
@@ -262,6 +419,7 @@ const MKWExportPanel = (() => {
     true,
   );
   function review(open) {
+    if (!open) stopMotion?.();
     comments.hidden = !open;
     dialog.querySelector(".export-images").classList.toggle("is-preview", open);
     const tools = $("#reviewImageTools");
@@ -293,6 +451,7 @@ const MKWExportPanel = (() => {
     ["reviewPixels", true],
   ])
     $("#" + id).onclick = () => {
+      stopMotion?.();
       stage.classList.toggle("review-original-pixels", actual);
       stage.tabIndex = actual ? 0 : -1;
       $("#reviewFit").setAttribute("aria-pressed", String(!actual));
@@ -439,5 +598,15 @@ const MKWExportPanel = (() => {
       )
       .join("");
   }
-  return { sync, selection, review, filename, neighbours, thumbnail };
+  return {
+    sync,
+    selection,
+    review,
+    filename,
+    neighbours,
+    thumbnail,
+    captureMotion,
+    playMotion,
+    cancelMotion,
+  };
 })();

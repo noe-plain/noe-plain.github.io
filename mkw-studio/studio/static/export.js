@@ -706,7 +706,7 @@ function exportSetSelection(ids) {
 function reviewBoards() {
   return orderedBoards();
 }
-async function showReview() {
+async function showReview(direction = 0) {
   const generation = ++reviewGeneration,
     boards = reviewBoards();
   const current = $("#reviewCurrentExport");
@@ -717,7 +717,9 @@ async function showReview() {
   window.MKWReviewCommentsUI?.show(
     boards[(reviewIndex + boards.length) % boards.length],
   );
-  MKWExportPanel.neighbours(boards, reviewIndex, exportGeneration);
+  const image = $("#reviewImage"),
+    motion = MKWExportPanel.captureMotion(image, direction);
+  if (!motion) MKWExportPanel.neighbours(boards, reviewIndex, exportGeneration);
   if (!boards.length) {
     $("#reviewImage").hidden = true;
     $("#reviewPosition").textContent = "Keine Auswahl";
@@ -730,19 +732,22 @@ async function showReview() {
     index = reviewIndex;
   current.dataset.boardId = b.id;
   current.checked = b.checked;
-  const stage = document.querySelector(".review-stage"),
-    image = $("#reviewImage");
-  stage.style.setProperty("--review-ratio", String(b.w / b.h));
-  stage.classList.remove("checkerboard");
+  const stage = document.querySelector(".review-stage");
+  if (!motion) {
+    stage.style.setProperty("--review-ratio", String(b.w / b.h));
+    stage.classList.remove("checkerboard");
+  }
   const label =
     p.carousel && !p.campaign
       ? MKWCarouselPolicy.slideInfo(p.carousel, b.carouselSlide).label
       : asset(b).name;
   $("#reviewPosition").textContent =
     `${index + 1} / ${boards.length} · ${label}${b.checked ? "" : " · Nicht ausgewählt"} · ${MKW.ratio(b.w, b.h)} · ${b.w} × ${b.h} px`;
-  $("#reviewImage").hidden = true;
-  $("#reviewMessage").textContent = "Vorschau wird erstellt …";
-  const finishLoading = MKWUIControls.loading("#reviewMessage");
+  image.hidden = true;
+  if (!motion) $("#reviewMessage").textContent = "Vorschau wird erstellt …";
+  const finishLoading = motion
+    ? () => {}
+    : MKWUIControls.loading("#reviewMessage");
   let pendingURL;
   try {
     const entry = await encodedBoard(clone(b), exportSettings()),
@@ -765,19 +770,28 @@ async function showReview() {
     const previousURL = reviewURL;
     reviewURL = pendingURL;
     pendingURL = null;
-    image.src = reviewURL;
+    pendingImage.id = "reviewImage";
+    pendingImage.alt = asset(b).name;
+    image.replaceWith(pendingImage);
     if (previousURL) URL.revokeObjectURL(previousURL);
     stage.style.setProperty(
       "--review-ratio",
       String(pendingImage.naturalWidth / pendingImage.naturalHeight),
     );
     stage.classList.toggle("checkerboard", hasTransparency);
-    image.alt = asset(b).name;
-    image.hidden = false;
     $("#reviewMessage").textContent = "";
+    if (motion) {
+      MKWExportPanel.neighbours(boards, reviewIndex, exportGeneration);
+      MKWExportPanel.playMotion(motion, pendingImage);
+    }
   } catch (e) {
-    if (generation === reviewGeneration)
+    if (generation === reviewGeneration) {
+      MKWExportPanel.cancelMotion();
+      image.hidden = true;
+      if (motion)
+        MKWExportPanel.neighbours(boards, reviewIndex, exportGeneration);
       $("#reviewMessage").textContent = e.message;
+    }
   } finally {
     if (pendingURL) URL.revokeObjectURL(pendingURL);
     finishLoading();
@@ -810,11 +824,11 @@ function openReview(boardId) {
 $("#reviewExport").onclick = () => openReview();
 $("#reviewPrevious").onclick = () => {
   reviewIndex--;
-  showReview();
+  showReview(-1);
 };
 $("#reviewNext").onclick = () => {
   reviewIndex++;
-  showReview();
+  showReview(1);
 };
 $("#closeReview").onclick = () => {
   $("#reviewDialog").close();
@@ -834,8 +848,9 @@ $("#reviewDialog").addEventListener("keydown", (ev) => {
     (ev.key === "ArrowLeft" || ev.key === "ArrowRight")
   ) {
     ev.preventDefault();
-    reviewIndex += ev.key === "ArrowRight" ? 1 : -1;
-    showReview();
+    const direction = ev.key === "ArrowRight" ? 1 : -1;
+    reviewIndex += direction;
+    showReview(direction);
   }
 });
 $("#reviewDialog").addEventListener("close", () => {

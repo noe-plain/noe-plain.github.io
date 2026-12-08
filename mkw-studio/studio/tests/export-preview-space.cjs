@@ -74,10 +74,46 @@ const assert = require("node:assert/strict"),
         Math.abs(side.x - image.x - image.width - 8) <= 1,
       "the next card is aligned and sits 8px beside the image",
     );
+    await page.evaluate(() => {
+      const native = Element.prototype.animate;
+      Element.prototype.animate = function (...args) {
+        const animation = native.apply(this, args);
+        if (this.classList.contains("review-motion-mask")) animation.pause();
+        return animation;
+      };
+      window.restoreReviewAnimate = () => {
+        Element.prototype.animate = native;
+        delete window.restoreReviewAnimate;
+      };
+    });
     await hero.locator('.review-peek[data-position="nachher"]').click();
     assert.match(await position.innerText(), /^2 \/ 2/);
+    const motion = hero.locator(".review-motion");
+    await motion.waitFor();
+    const transition = await motion.evaluate((layer) => {
+      const masks = [...layer.querySelectorAll(".review-motion-mask")];
+      const animations = masks.map((mask) => mask.getAnimations()[0]);
+      const fromTo = animations.map(({ effect }) =>
+        effect.getKeyframes().map(({ width }) => parseFloat(width)),
+      );
+      const durations = animations.map(
+        ({ effect }) => effect.getTiming().duration,
+      );
+      animations.forEach((animation) => animation.finish());
+      window.restoreReviewAnimate();
+      return { fromTo, durations };
+    });
+    assert.equal(await motion.count(), 0);
+    assert.deepEqual(transition.durations, [350, 350]);
+    const [[leavingStart, leavingEnd], [incomingStart, incomingEnd]] =
+      transition.fromTo;
+    assert(leavingStart > leavingEnd && incomingStart < incomingEnd);
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await indicators.getByRole("button", { name: "Sujet 1 von 2" }).click();
     assert.match(await position.innerText(), /^1 \/ 2/);
+    await shown.waitFor({ state: "visible" });
+    assert.equal(await motion.count(), 0);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
 
     await page.locator("#reviewNext").press("ArrowRight");
     assert.match(await position.innerText(), /^2 \/ 2/);
