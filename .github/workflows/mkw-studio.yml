@@ -22,9 +22,14 @@ jobs:
         browser: [chromium, firefox]
         shard: [1, 2]
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
+    container:
+      # Update the version and digest together with the Playwright lockfile.
+      image: mcr.microsoft.com/playwright:v1.58.2-noble@sha256:6446946a1d9fd62d9ae501312a2d76a43ee688542b21622056a372959b65d63d
+      options: --user 1001 --init --shm-size=1g
     defaults:
       run:
+        shell: bash
         working-directory: mkw-studio/studio
     env:
       MKW_TEST_OUTPUT: /tmp/mkw-test-results
@@ -33,6 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /mkw-studio/studio/
@@ -49,7 +55,9 @@ jobs:
           cache: npm
           cache-dependency-path: mkw-studio/studio/package-lock.json
       - run: npm ci
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Verify Playwright matches the container
+        run: |
+          node -e "require('node:assert/strict').equal(require('playwright/package.json').version, JSON.parse(require('node:fs').readFileSync('/ms-playwright/.docker-info', 'utf8')).driverVersion)"
       # Shards use the checked-in bundles. One shard per browser still checks
       # units, formatting and exact reproducibility of those bundles.
       - if: ${{ matrix.shard == 1 }}
