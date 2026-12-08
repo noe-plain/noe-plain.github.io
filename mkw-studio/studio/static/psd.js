@@ -151,6 +151,30 @@ async function withPSDProfile(buffer) {
     { type: "image/vnd.adobe.photoshop" },
   );
 }
+let studioPSDLibrary;
+function loadPSDLibrary() {
+  if (typeof window.agPsd?.writePsd === "function")
+    return Promise.resolve(window.agPsd);
+  return (studioPSDLibrary ??= new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = $("#psd-library").dataset.src;
+    const failed = () => {
+      script.remove();
+      studioPSDLibrary = null;
+      reject(
+        Error(
+          "Die PSD-Bibliothek konnte nicht geladen werden. Bitte die Verbindung prüfen und erneut exportieren.",
+        ),
+      );
+    };
+    script.onload = () => {
+      if (typeof window.agPsd?.writePsd === "function") resolve(window.agPsd);
+      else failed();
+    };
+    script.onerror = failed;
+    document.head.append(script);
+  }));
+}
 async function buildPSD(progress = () => {}) {
   if (p.carousel) return buildCarouselPSD(progress);
   const layout = psdArrangement();
@@ -163,7 +187,7 @@ async function buildPSD(progress = () => {}) {
     throw Error(
       "Dieses Projekt ist für eine einzelne PSD zu gross (max. 30 000 px je Seite / 80 Mio. Gesamtpixel). Bitte in kleinere MKW-Projekte aufteilen.",
     );
-  await document.fonts.ready;
+  const [codec] = await Promise.all([loadPSDLibrary(), document.fonts.ready]);
   const composite = makeCanvas(layout.width, layout.height),
     ctx = exportContext(composite);
   const psd = {
@@ -409,7 +433,7 @@ async function buildPSD(progress = () => {}) {
   progress("PSD mit Zeichenflächen und Ebenen schreiben …");
   await new Promise((r) => setTimeout(r, 50));
   psd.children.reverse();
-  const buffer = agPsd.writePsd(psd, {
+  const buffer = codec.writePsd(psd, {
     generateThumbnail: true,
     trimImageData: true,
   });

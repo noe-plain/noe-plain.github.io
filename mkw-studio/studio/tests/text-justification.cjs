@@ -156,7 +156,7 @@ const { launch, artifact } = require("./browser.cjs");
       actual.getContext("2d").drawImage(im, 0, 0);
       const a = expected.getContext("2d").getImageData(0, 0, b.w, b.h).data,
         c = actual.getContext("2d").getImageData(0, 0, b.w, b.h).data,
-        psd = agPsd.readPsd(await (await buildPSD()).arrayBuffer()),
+        psd = (await loadPSDLibrary()).readPsd(await (await buildPSD()).arrayBuffer()),
         ps = psd.canvas.getContext("2d").getImageData(0, 0, b.w, b.h).data;
       const opts = carouselPDFPreset("original"),
         pdf = await encodedBoard(b, { format: "pdf", pdf: opts }),
@@ -297,7 +297,7 @@ const { launch, artifact } = require("./browser.cjs");
       let ps;
       try {
         p.boards = [b];
-        ps = agPsd
+        ps = (await loadPSDLibrary())
           .readPsd(await (await buildPSD()).arrayBuffer())
           .canvas.getContext("2d")
           .getImageData(0, 0, b.w, b.h).data;

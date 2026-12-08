@@ -110,7 +110,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
       ctx.drawImage(bitmap, 0, 0);
       bitmap.close();
       const png = ctx.getImageData(0, 0, 600, 750).data;
-      const psd = agPsd.readPsd(await (await buildPSD()).arrayBuffer());
+      const psd = (await loadPSDLibrary()).readPsd(await (await buildPSD()).arrayBuffer());
       const pixels = psd.canvas
         .getContext("2d")
         .getImageData(0, 0, 600, 750).data;

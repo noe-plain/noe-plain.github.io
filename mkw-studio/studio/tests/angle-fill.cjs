@@ -70,7 +70,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
         ctx = exportContext(canvas);
       await carouselPaint(ctx, 0);
       const pixel = [...ctx.getImageData(230, 375, 1, 1).data];
-      const psd = agPsd.readPsd(await (await buildCarouselPSD()).arrayBuffer());
+      const psd = (await loadPSDLibrary()).readPsd(await (await buildCarouselPSD()).arrayBuffer());
       const psdPixel = [
         ...psd.canvas.getContext("2d").getImageData(230, 375, 1, 1).data,
       ];
@@ -193,7 +193,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
       ];
       const composite = makeCanvas(b.w, b.h);
       await paint(exportContext(composite), b, 1);
-      const actual = agPsd.readPsd(await (await buildPSD()).arrayBuffer());
+      const actual = (await loadPSDLibrary()).readPsd(await (await buildPSD()).arrayBuffer());
       const expected = composite
         .getContext("2d")
         .getImageData(...point, 1, 1).data;

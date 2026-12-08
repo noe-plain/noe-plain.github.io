@@ -323,7 +323,7 @@ const { launch, artifact, waitForProjectReady } = require("./browser.cjs");
           format: "pdf",
           pdf: carouselPDFPreset("original"),
         }),
-        psd = agPsd.readPsd(await (await buildPSD()).arrayBuffer()),
+        psd = (await loadPSDLibrary()).readPsd(await (await buildPSD()).arrayBuffer()),
         layers = (nodes) =>
           nodes.flatMap((n) => [n, ...layers(n.children || [])]);
       const source = await MKWProjectStore.open(sourceId);

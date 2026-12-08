@@ -109,7 +109,7 @@ const { launch, artifact } = require("./browser.cjs");
         pages.push((await encodedBoard(clone(b), settings)).pdfImage);
       const pdf = await carouselBuildPDF(pages, "Freie Formate");
       const parsed = await MKWPDF.PDFDocument.load(await pdf.arrayBuffer());
-      const psd = agPsd.readPsd(await (await buildPSD()).arrayBuffer());
+      const psd = (await loadPSDLibrary()).readPsd(await (await buildPSD()).arrayBuffer());
       const bounds = psd.imageResources.slices[0].slices.map((s) => s.bounds);
       const gap = [
         ...psd.canvas.getContext("2d").getImageData(700, 800, 1, 1).data,

@@ -319,7 +319,7 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     });
     assert.deepEqual(portable, ["left", true, "white", undefined]);
     const psd = await page.evaluate(async () => {
-      const data = agPsd.readPsd(
+      const data = (await loadPSDLibrary()).readPsd(
         await (await buildCarouselPSD()).arrayBuffer(),
         {
           skipLayerImageData: true,
@@ -465,7 +465,7 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
           restored: await paintAt("auto"),
         });
       }
-      const psd = agPsd.readPsd(
+      const psd = (await loadPSDLibrary()).readPsd(
         await (await buildCarouselPSD()).arrayBuffer(),
         {
           skipLayerImageData: true,
@@ -650,7 +650,7 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
         target.id,
         carouselPaintBounds,
       );
-      const psd = agPsd.readPsd(
+      const psd = (await loadPSDLibrary()).readPsd(
         await (
           await buildCarouselPSD(() => {}, { ...p, carousel })
         ).arrayBuffer(),

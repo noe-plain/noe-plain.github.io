@@ -70,7 +70,7 @@ const { launch, artifact } = require('./browser.cjs');
     });
     pdf.text.forEach((line, i) => assert(Math.abs(line.x - pdf.expected[i]) < 1e-8, 'PDF selectable text must align with the artwork'));
     const psd = await page.evaluate(async () => {
-      const data = agPsd.readPsd(await (await buildPSD()).arrayBuffer()), text = data.children.filter(layer => layer.text).map(layer => layer.text);
+      const data = (await loadPSDLibrary()).readPsd(await (await buildPSD()).arrayBuffer()), text = data.children.filter(layer => layer.text).map(layer => layer.text);
       const expected = makeCanvas(data.width, data.height); await carouselPaint(exportContext(expected));
       const a = data.canvas.getContext('2d').getImageData(0, 0, data.width, data.height).data, b = expected.getContext('2d').getImageData(0, 0, data.width, data.height).data;
       return { alignments: text.flatMap(t => t.paragraphStyleRuns.map(r => r.style.justification)), anchors: text.map(t => t.transform[4]), coherent: text.length===1&&text[0].text===p.carousel.objects.find(o=>o.id===carouselSelection).text&&text[0].shapeType==='box', exact: a.every((v, i) => v === b[i]) };

@@ -967,7 +967,7 @@ const { launch, artifact } = require("./browser.cjs");
       exportContext(expected).drawImage(baseline, 0, 0);
       const a = exportContext(actual).getImageData(0, 0, b.w, b.h).data,
         e = exportContext(expected).getImageData(0, 0, b.w, b.h).data,
-        psd = agPsd.readPsd(await (await buildPSD()).arrayBuffer()),
+        psd = (await loadPSDLibrary()).readPsd(await (await buildPSD()).arrayBuffer()),
         strip = psd.children
           .flatMap((l) => l.children || [])
           .find((l) => l.name === "Sponsorenleiste");

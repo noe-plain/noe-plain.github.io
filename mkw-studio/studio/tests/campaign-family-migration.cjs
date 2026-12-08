@@ -42,7 +42,7 @@ const {launch,waitForProjectReady,artifact}=require('./browser.cjs');
       const bitmap=await createImageBitmap(entry.blob),canvas=makeCanvas(600,750),ctx=exportContext(canvas);
       ctx.drawImage(bitmap,0,0);bitmap.close();const pixels=ctx.getImageData(0,0,600,750).data;
       const pngExact=pixels.every((v,i)=>v===familyExpected[i]);
-      const psd=agPsd.readPsd(await(await buildPSD()).arrayBuffer()),frame=p.carousel.artboards[0];
+      const psd=(await loadPSDLibrary()).readPsd(await(await buildPSD()).arrayBuffer()),frame=p.carousel.artboards[0];
       const psdPixels=psd.canvas.getContext('2d').getImageData(frame.x,frame.y,600,750).data;
       let psdMax=0;for(let i=0;i<pixels.length;i++)psdMax=Math.max(psdMax,Math.abs(pixels[i]-psdPixels[i]));
       const pdf=await encodedBoard(clone(p.boards[0]),{format:'pdf',pdf:carouselPDFPreset('original')});

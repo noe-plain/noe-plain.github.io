@@ -118,7 +118,7 @@ async function buildCarouselPSD(progress = () => {}, sourceProject = p) {
     throw Error(
       "Dieses Design ist für PSD zu gross (max. 30 000 px je Seite / 80 Mio. Gesamtpixel). Bitte kleinere oder weniger Zeichenflächen verwenden; freie Flächen kannst du auch näher zusammenrücken.",
     );
-  await document.fonts.ready;
+  const [codec] = await Promise.all([loadPSDLibrary(), document.fonts.ready]);
   carouselKeepLogosOnTop(c);
   const composite = makeCanvas(width, height),
     sponsorTones = new Map();
@@ -496,7 +496,7 @@ async function buildCarouselPSD(progress = () => {}, sourceProject = p) {
   progress("PSD mit Ebenen und Slide-Slices schreiben …");
   await new Promise((resolve) => setTimeout(resolve, 0));
   return withPSDProfile(
-    agPsd.writePsd(
+    codec.writePsd(
       {
         width,
         height,

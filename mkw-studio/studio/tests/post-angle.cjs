@@ -299,7 +299,7 @@ const { launch, artifact } = require("./browser.cjs");
         exportContext(actual).drawImage(bitmap, 0, 0);
         const a = exportContext(actual).getImageData(0, 0, b.w, b.h).data,
           e = exportContext(expected).getImageData(0, 0, b.w, b.h).data;
-        const psd = agPsd.readPsd(await (await buildPSD()).arrayBuffer()),
+        const psd = (await loadPSDLibrary()).readPsd(await (await buildPSD()).arrayBuffer()),
           layer = psd.children[0].children.find((l) => l.name === "Winkel"),
           direct = await layerBitmap(b, "postAngle"),
           layerCanvas = makeCanvas(b.w, b.h),

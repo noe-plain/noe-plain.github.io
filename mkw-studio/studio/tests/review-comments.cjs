@@ -46,7 +46,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
         format: "pdf",
         pdf: { ...carouselPDFPreset("original"), w: 400, h: 500 },
       });
-      const psd = agPsd.readPsd(await (await buildCarouselPSD()).arrayBuffer());
+      const psd = (await loadPSDLibrary()).readPsd(await (await buildCarouselPSD()).arrayBuffer());
       return {
         id: p.carousel.artboards[0].id,
         png: await digest(await png.blob.arrayBuffer()),
@@ -135,7 +135,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
         format: "pdf",
         pdf: { ...carouselPDFPreset("original"), w: 400, h: 500 },
       });
-      const psd = agPsd.readPsd(await (await buildCarouselPSD()).arrayBuffer());
+      const psd = (await loadPSDLibrary()).readPsd(await (await buildCarouselPSD()).arrayBuffer());
       await autosave();
       const restored = MKWProjectAssets.hydrate(
         await MKWProjectFile.decode(await MKWProjectFile.encode(snapshot())),

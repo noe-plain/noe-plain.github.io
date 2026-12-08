@@ -363,7 +363,7 @@ const { launch, artifact, verifyPhotoPresets } = require("./browser.cjs");
         bitmap = await createImageBitmap(png.blob),
         actual = makeCanvas(p.carousel.w, p.carousel.h);
       exportContext(actual).drawImage(bitmap, 0, 0);
-      const psd = agPsd.readPsd(await (await buildCarouselPSD()).arrayBuffer()),
+      const psd = (await loadPSDLibrary()).readPsd(await (await buildCarouselPSD()).arrayBuffer()),
         pixels = exportContext(expected).getImageData(
           0,
           0,

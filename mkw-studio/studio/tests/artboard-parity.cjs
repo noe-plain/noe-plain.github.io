@@ -179,7 +179,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
       "Invisible PDF text cannot leak into another Artboard",
     );
     const psd = await page.evaluate(async () => {
-      const doc = agPsd.readPsd(await (await buildCarouselPSD()).arrayBuffer()),
+      const doc = (await loadPSDLibrary()).readPsd(await (await buildCarouselPSD()).arrayBuffer()),
         y = p.carousel.artboards[3].y;
       return {
         pixel: [

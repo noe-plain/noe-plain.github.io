@@ -228,7 +228,7 @@ const { launch, artifact } = require("./browser.cjs");
       let psd;
       try {
         p.boards = [b];
-        psd = agPsd
+        psd = (await loadPSDLibrary())
           .readPsd(await (await buildPSD()).arrayBuffer())
           .canvas.getContext("2d")
           .getImageData(0, 0, b.w, b.h).data;

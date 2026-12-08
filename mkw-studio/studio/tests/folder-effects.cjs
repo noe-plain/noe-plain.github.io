@@ -191,7 +191,7 @@ const { launch, artifact, waitForProjectReady } = require("./browser.cjs");
       const hiCtx = exportContext(makeCanvas(900, 600));
       await carouselPaint(hiCtx, 0, 2, true);
       const hiHalo = hiCtx.getImageData(184, 300, 1, 1).data[3];
-      const psd = agPsd.readPsd(await (await buildCarouselPSD()).arrayBuffer());
+      const psd = (await loadPSDLibrary()).readPsd(await (await buildCarouselPSD()).arrayBuffer());
       const name = p.carousel.folders.find((f) => f.id === folder).name;
       const group = psd.children.find((v) => v.name === name);
       return {

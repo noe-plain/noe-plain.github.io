@@ -73,7 +73,7 @@ const { launch, artifact } = require('./browser.cjs');
       await carouselPaint(exportContext(expected),0); actual.getContext('2d').drawImage(im,0,0);
       const a = expected.getContext('2d').getImageData(0,0,b.w,b.h).data, c = actual.getContext('2d').getImageData(0,0,b.w,b.h).data;
       const saved = MKWProjectAssets.compact(snapshot()); validate(MKWProjectAssets.hydrate(saved)); validateCarousel(saved);
-      const psd = agPsd.readPsd(await (await buildPSD()).arrayBuffer());
+      const psd = (await loadPSDLibrary()).readPsd(await (await buildPSD()).arrayBuffer());
       const pixels = psd.canvas.getContext('2d').getImageData(0,0,b.w,b.h).data;
       const pdf = carouselPDFText(b, carouselPDFPreset('original'));
       return { png: a.every((v,i) => v === c[i]), psd: a.every((v,i) => v === pixels[i]), fonts: pdf.map(r => r.font), chars: saved.carousel.objects[0].characterStyles };
@@ -115,7 +115,7 @@ const { launch, artifact } = require('./browser.cjs');
     const postRoundtrip = await post.evaluate(async()=>{
       const data=MKWProjectAssets.compact(snapshot());validate(MKWProjectAssets.hydrate(data));
       const expected=makeCanvas(board().w,board().h);await paint(exportContext(expected),board());
-      const psd=agPsd.readPsd(await(await buildPSD()).arrayBuffer());
+      const psd=(await loadPSDLibrary()).readPsd(await(await buildPSD()).arrayBuffer());
       const e=textBlock(board()).mainRecords.find(e=>e.key==='title');
       return {styled:!!e.styled, chars:data.boards[0].elements.title.characterStyles, safe:e.h<=textBlock(board()).safe.h, raster: (()=>{const flat=ls=>ls.flatMap(l=>[l,...flat(l.children||[])]);return flat(psd.children).some(l=>l.children?.some(c=>c.name==='Darstellung · gerastert'&&c.canvas)&&l.children.some(c=>c.hidden&&c.text?.text===board().elements.title.text))})(), exact: (()=>{ const position=psdArrangement().boards[0], a=expected.getContext('2d').getImageData(0,0,board().w,board().h).data, b=psd.canvas.getContext('2d').getImageData(position.left,position.top,board().w,board().h).data; let count=0,max=0; for(let i=0;i<a.length;i++)if(a[i]!==b[i]){count++;max=Math.max(max,Math.abs(a[i]-b[i]));} return {count,max,first:Array.from(a).findIndex((v,i)=>v!==b[i])}; })()};
     });

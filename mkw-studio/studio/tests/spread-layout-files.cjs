@@ -44,7 +44,7 @@ const {launch,artifact,waitForProjectReady}=require('./browser.cjs');
    const instance=MKWTemplateModel.instantiate(template,{values:{}});const newDocument=MKWTemplates.documentFor(instance);validate(newDocument);validateCarousel(newDocument);
    const options={format:'pdf',pdf:carouselPDFPreset('original')},pages=[];for(const b of p.boards)pages.push((await encodedBoard(clone(b),options)).pdfImage);
    const pdf=await carouselBuildPDF(pages,'Druckbogen'),doc=await MKWPDF.PDFDocument.load(await pdf.arrayBuffer());
-   const psd=agPsd.readPsd(await(await buildPSD()).arrayBuffer());
+   const psd=(await loadPSDLibrary()).readPsd(await(await buildPSD()).arrayBuffer());
    const a=p.carousel.artboards[1],reference=makeCanvas(MKWCarouselPolicy.extent(p.carousel).w,MKWCarouselPolicy.extent(p.carousel).h);await carouselPaint(exportContext(reference));
    const pixel=(canvas,x,y)=>[...canvas.getContext('2d').getImageData(x,y,1,1).data];
    const invalid=clone(q);invalid.carousel.objects.find(o=>o.pageFragment).pageId='missing';let rejected=false;try{validateCarousel(invalid);}catch{rejected=true;}

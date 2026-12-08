@@ -4,7 +4,8 @@ const { launch, artifact } = require('./browser.cjs');
   const browser = await launch();
   try {
     const page = await browser.newPage({ viewport: { width: 1650, height: 1100 } });
-    const errors = [];
+    const errors = [], psdRequests = [];
+    page.on('request', request => { if (/\/static\/vendor\/ag-psd\.js(?:\?|$)/.test(request.url())) psdRequests.push(request.url()); });
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(process.env.STUDIO_URL || 'http://127.0.0.1:8912/');
     await page.locator('#startDesigner').click();
@@ -31,6 +32,7 @@ const { launch, artifact } = require('./browser.cjs');
       p.carousel.objects.push({ ...first, id: uid(), x: 2000, y: 1250, w: 60, h: 100, framePoints: [{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 4, y: 1 }, { x: 0, y: 1 }] });
       changed(); await carouselWaitForPaint();
     });
+    assert.deepEqual(psdRequests, [], 'PSD codec is not needed at startup or during editing');
     const result = await page.evaluate(async () => {
       const expected = [[168, 55, 64], [40, 123, 88], [49, 91, 204]], checks = [];
       const originalImage = image, calls = [];
@@ -58,11 +60,14 @@ const { launch, artifact } = require('./browser.cjs');
           checks.push({ format: 'pdf', slide: i, pixel: Array.from(ctx.getImageData(540, 500, 1, 1).data), expected: expected[i] });
           canvas.width = canvas.height = 1;
         }
-        const psd = agPsd.readPsd(await (await buildPSD()).arrayBuffer());
+        if (window.agPsd) throw Error('PNG/JPG/WebP/PDF export should not load the PSD codec');
+        const blob = await buildPSD();
+        const psd = agPsd.readPsd(await blob.arrayBuffer());
         for (let i = 0; i < 3; i++) checks.push({ format: 'psd', slide: i, pixel: Array.from(psd.canvas.getContext('2d').getImageData(i * 1080 + 540, 500, 1, 1).data), expected: expected[i] });
         return checks;
       } finally { image = originalImage; }
     });
+    assert.equal(psdRequests.length, 1, 'first PSD export loads the codec once');
     for (const check of result) {
       assert.equal(check.pixel[3], 255);
       check.expected.forEach((v, i) => assert(Math.abs(v - check.pixel[i]) <= 5, `${check.format} slide ${check.slide + 1} must contain its large photo`));
