@@ -88,9 +88,20 @@ const assert = require("node:assert/strict"),
     await drag([lower.x + 600, lower.y + 350], [upper.x + 250, upper.y + 100]);
     const angle = await page.evaluate(() => {
       const o = carouselSelected()[0];
-      return { id: o.id, pageId: o.pageId, type: o.type };
+      return {
+        id: o.id,
+        pageId: o.pageId,
+        type: o.type,
+        w: o.w,
+        h: o.h,
+        t: o.thickness,
+      };
     });
     assert.equal(angle.type, "angle");
+    assert(
+      angle.w >= angle.h / 2 + angle.t * Math.SQRT2,
+      "A tall narrow left angle retains both full-length arms and the chosen stroke",
+    );
     assert.equal(
       angle.pageId,
       lower.id,
