@@ -21,7 +21,7 @@ jobs:
       matrix:
         browser: [chromium, firefox]
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     defaults:
       run:
         working-directory: mkw-studio/studio
