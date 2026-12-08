@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const http = require("node:http");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 const { launch } = require("./browser.cjs");
 const basePath = path.resolve(__dirname, "..", "..");
 
@@ -38,9 +39,12 @@ const basePath = path.resolve(__dirname, "..", "..");
       acceptDownloads: true,
     });
     const errors = [],
-      foreign = [];
+      foreign = [],
+      codecRequests = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("request", (r) => {
+      if (r.url().endsWith("/assets/webp-codec.js"))
+        codecRequests.push(r.url());
       if (!r.url().startsWith(home) && !/^(blob|data):/.test(r.url()))
         foreign.push(r.url());
     });
@@ -61,13 +65,11 @@ const basePath = path.resolve(__dirname, "..", "..");
       ctx.fillRect(10, 4, 42, 24);
       return canvas.toDataURL().split(",")[1];
     });
-    await page
-      .locator("#fileInput")
-      .setInputFiles({
-        name: "Test Bild.png",
-        mimeType: "image/png",
-        buffer: Buffer.from(source, "base64"),
-      });
+    await page.locator("#fileInput").setInputFiles({
+      name: "Test Bild.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(source, "base64"),
+    });
     const exportButton = page.getByRole("button", { name: "Zum Export" });
     await exportButton.waitFor();
     assert.equal(
@@ -127,13 +129,11 @@ const basePath = path.resolve(__dirname, "..", "..");
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
     assert(await exportButton.evaluate((el) => el === document.activeElement));
-    await page
-      .locator("#addFileInput")
-      .setInputFiles({
-        name: "ungueltig.png",
-        mimeType: "image/png",
-        buffer: Buffer.from("kein Bild"),
-      });
+    await page.locator("#addFileInput").setInputFiles({
+      name: "ungueltig.png",
+      mimeType: "image/png",
+      buffer: Buffer.from("kein Bild"),
+    });
     await page
       .getByRole("status")
       .filter({ hasText: "ungueltig.png" })
@@ -179,6 +179,81 @@ const basePath = path.resolve(__dirname, "..", "..");
     await page.waitForURL(home);
     assert.deepEqual(errors, []);
     assert.deepEqual(foreign, []);
+    assert.deepEqual(codecRequests, [], "native WebP and JPG need no fallback");
+    for (const target of [
+      home + "webp-konverter/",
+      pathToFileURL(path.join(basePath, "webp-konverter/index.html")).href,
+    ]) {
+      const fallback = await browser.newPage({ acceptDownloads: true });
+      try {
+        const requests = [];
+        const isHTTP = target.startsWith("http:");
+        const matcher = "**/assets/webp-codec.js";
+        fallback.on("request", (request) => {
+          if (request.url().endsWith("/assets/webp-codec.js"))
+            requests.push(request.url());
+        });
+        await fallback.addInitScript(() => {
+          const native = HTMLCanvasElement.prototype.toBlob;
+          HTMLCanvasElement.prototype.toBlob = function (
+            callback,
+            type,
+            quality,
+          ) {
+            return native.call(
+              this,
+              callback,
+              type === "image/webp" ? "image/png" : type,
+              quality,
+            );
+          };
+        });
+        await fallback.goto(target);
+        await fallback.locator("#fileInput").setInputFiles({
+          name: "Test Bild.png",
+          mimeType: "image/png",
+          buffer: Buffer.from(source, "base64"),
+        });
+        await fallback.locator("#workflowExport").click();
+        assert.deepEqual(
+          requests,
+          [],
+          "codec not loaded before a WebP download",
+        );
+        const button = fallback.locator("#download");
+        if (isHTTP) {
+          await fallback.route(matcher, (route) => route.abort());
+          await button.click();
+          await fallback
+            .getByText("Der lokale WebP-Encoder konnte nicht geladen werden.", {
+              exact: false,
+            })
+            .waitFor();
+          await fallback.unroute(matcher);
+        }
+        for (const _ of [1, 2]) {
+          const [downloaded] = await Promise.all([
+            fallback.waitForEvent("download"),
+            button.click(),
+          ]);
+          const bytes = await fs.readFile(await downloaded.path());
+          assert.equal(bytes.toString("ascii", 8, 12), "WEBP");
+          assert.deepEqual(await decode(bytes, "image/webp"), [
+            64,
+            32,
+            [0, 0, 0, 0],
+          ]);
+        }
+        if (isHTTP)
+          assert.equal(
+            requests.length,
+            2,
+            "one failed load and one shared retry",
+          );
+      } finally {
+        await fallback.close();
+      }
+    }
     console.log(
       "PASS compact WebP entry, keyboard and focus, transparent single download, JPG ZIP in two sizes, local-only and hub return",
     );
