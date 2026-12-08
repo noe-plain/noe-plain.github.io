@@ -626,23 +626,26 @@ async function restore(q, { beforeCommit } = {}) {
 const loadedFaces = [];
 async function loadFonts(project = p) {
   await studioMergeUserFonts(project);
-  for (const [role, name] of [
+  const missing = [
     ["Replica LL", "ReplicaLL-Bold.otf"],
     ["Replica LL Regular", "ReplicaLL-Regular.otf"],
     ["Replica LL Light", "ReplicaLL-Light.otf"],
     ["Harriet Regular", "Harrietv2Text-Regular.otf"],
     ["Harriet", "HarrietText-Bold.otf"],
     ["Harriet Italic", "HarrietText-BoldItalic.otf"],
-  ])
-    if (!project.fonts.some((f) => f.role === role)) {
+  ].filter(([role]) => !project.fonts.some((font) => font.role === role));
+  // Independent font downloads need not wait for one another. Promise.all
+  // preserves the existing library order, and saved custom resources win.
+  const bundled = await Promise.all(
+    missing.map(async ([role, name]) => {
       const response = await fetch("static/fonts/" + name);
       if (!response.ok) throw Error("Schrift fehlt: " + name);
-      project.fonts.push({
-        role,
-        name,
-        data: await dataURL(await response.blob()),
-      });
-    }
+      return { role, name, data: await dataURL(await response.blob()) };
+    }),
+  );
+  for (const font of bundled)
+    if (!project.fonts.some((present) => present.role === font.role))
+      project.fonts.push(font);
   const wanted = new Set(project.fonts.map((f) => f.role));
   for (let i = loadedFaces.length - 1; i >= 0; i--)
     if (!wanted.has(loadedFaces[i].family)) {

@@ -59,7 +59,7 @@ const assert = require("node:assert/strict"),
       assert.equal(await help.locator("figure image").count(), 0);
     }
     const frame = page.frames().find((f) => f.url().includes("/hilfe/"));
-    await frame.addScriptTag({ content: require("axe-core").source });
+    await frame.evaluate(require("axe-core").source);
     const violations = await frame.evaluate(async () =>
       (
         await axe.run(".wiki-figure", {

@@ -49,6 +49,12 @@ const basePath = path.resolve(__dirname, "..", "..");
         foreign.push(r.url());
     });
     await page.goto(home);
+    assert.match(
+      await page
+        .locator('meta[http-equiv="Content-Security-Policy"]')
+        .getAttribute("content"),
+      /script-src 'self'/,
+    );
     const hubLink = page.getByRole("link", { name: "WebP-Konverter öffnen" });
     await hubLink.focus();
     await hubLink.press("Enter");

@@ -114,7 +114,7 @@ const assert = require("node:assert/strict"),
       123,
     );
     const f = page.frames().find((f) => f.name() === "mkwHelp");
-    await f.addScriptTag({ content: require("axe-core").source });
+    await f.evaluate(require("axe-core").source);
     const violations = await f.evaluate(async () =>
       (
         await axe.run("#tastatur", {

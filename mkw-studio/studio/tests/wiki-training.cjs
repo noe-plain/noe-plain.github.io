@@ -9,6 +9,13 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
     });
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
+    page.on("console", (message) => {
+      if (
+        message.type() === "error" &&
+        /Content[- ]Security[- ]Policy/i.test(message.text())
+      )
+        errors.push(message.text());
+    });
     await page.addInitScript(() =>
       Object.defineProperty(navigator, "connection", {
         value: { saveData: true },
@@ -17,6 +24,12 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
     );
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(new URL("hilfe/", process.env.STUDIO_URL).href);
+    assert.match(
+      await page
+        .locator('meta[http-equiv="Content-Security-Policy"]')
+        .getAttribute("content"),
+      /script-src 'self'/,
+    );
     const legacy = page.locator("#fd-umwandlung-hilfe");
     assert.equal(await legacy.evaluate((el) => el.open), false);
     assert.equal(await page.locator("main section").count(), 10);
@@ -34,13 +47,15 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
     await page.locator("#helpSearchClear").click();
     assert.equal(await legacy.evaluate((el) => el.open), true);
     await legacy.locator("summary").click();
-    await page.goto(new URL("hilfe/#mkw-umwandlungsfehler", process.env.STUDIO_URL).href);
+    await page.goto(
+      new URL("hilfe/#mkw-umwandlungsfehler", process.env.STUDIO_URL).href,
+    );
     await page.waitForFunction(
       () => document.querySelector("#fd-umwandlung-hilfe").open,
     );
     assert(await page.locator("#mkw-umwandlungsfehler").isVisible());
     await page.goto(new URL("hilfe/#grundlagen", process.env.STUDIO_URL).href);
-    await page.addScriptTag({ content: require("axe-core").source });
+    await page.evaluate(require("axe-core").source);
     const violations = await page.evaluate(async () =>
       (
         await axe.run("main", {

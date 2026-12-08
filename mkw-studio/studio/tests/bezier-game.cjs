@@ -412,7 +412,7 @@ const assert = require("node:assert/strict"),
     await key("Control+z");
     await check();
     const frame = page.frames().find((f) => f.name() === "mkwHelp");
-    await frame.addScriptTag({ content: require("axe-core").source });
+    await frame.evaluate(require("axe-core").source);
     const violations = await frame.evaluate(async () =>
       (
         await axe.run("#bezierHost", {

@@ -62,7 +62,7 @@ const {
           .map((animation) => animation.finished),
       );
     });
-    await page.addScriptTag({ content: require("axe-core").source });
+    await page.evaluate(require("axe-core").source);
     const issues = await page.evaluate(
       async (selector) =>
         (
