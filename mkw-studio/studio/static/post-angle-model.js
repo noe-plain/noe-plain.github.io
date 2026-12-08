@@ -61,24 +61,22 @@
               ? { x: x - length, y, w: 2 * length, h: length }
               : { x: x - length, y: y - length, w: 2 * length, h: length }),
       };
-    const canonical = [
-      { x: 0, y: 0 },
-      { x: length, y: length },
-      { x: 0, y: 2 * length },
-      { x: 0, y: 2 * length - t },
-      { x: length - t, y: length },
-      { x: 0, y: t },
-    ];
-    const points = canonical.map((p) =>
-      a.direction === "right"
-        ? { x: o.x + p.x, y: o.y + p.y }
-        : a.direction === "left"
-          ? { x: o.x + length - p.x, y: o.y + 2 * length - p.y }
-          : a.direction === "up"
-            ? { x: o.x + p.y, y: o.y + length - p.x }
-            : { x: o.x + 2 * length - p.y, y: o.y + p.x },
-    );
-    return { o, points, tip: { x, y }, inner: points[4] };
+    if (a.direction === "left")
+      Object.assign(
+        o,
+        policy.leftFrame({ w, h, thickness: a.thickness, tip: a.tip.x }),
+        { thickness: a.thickness },
+      );
+    const points = policy.points(o).map((point) => ({
+      x: o.x + point.x,
+      y: o.y + point.y,
+    }));
+    return {
+      o,
+      points,
+      tip: a.direction === "left" ? points[0] : { x, y },
+      inner: a.direction === "left" ? points[3] : points[4],
+    };
   }
   function visiblePoints(b, content = b) {
     return clip

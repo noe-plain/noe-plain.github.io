@@ -324,6 +324,7 @@ function render() {
 }
 function updateDock() {
   studioSyncZoomLimits(false, view, 0.2, 3);
+  MKWQuickExport.setShortcutEnabled($("#export"), !!p.boards.length);
   document.querySelectorAll(".dock [data-step]").forEach((b) => {
     b.classList.toggle("active", b.dataset.step === step);
     b.setAttribute("aria-current", b.dataset.step === step ? "true" : "false");
@@ -331,7 +332,7 @@ function updateDock() {
   $("#viewValue").textContent =
     Math.round(MKWZoom.percent(view, studioZoomReference(false))) + "%";
 }
-function chooseStep(value) {
+function chooseStep(value, exportPreset) {
   if (editingText) editingText.el.blur();
   if (value === "import") {
     add();
@@ -348,7 +349,7 @@ function chooseStep(value) {
   renderPanel();
   syncOverlays(true);
   draw();
-  if (value === "export") openExport();
+  if (value === "export") openExport(exportPreset);
 }
 const postInspector = MKWPostInspector.create({
   read: () => ({

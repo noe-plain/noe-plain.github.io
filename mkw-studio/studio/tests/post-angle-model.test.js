@@ -9,7 +9,7 @@ const board = () => ({
   image: { x: 540, y: 675, scale: 0.6, angle: 0, flipX: 1, flipY: 1 },
   elements: {},
 });
-test("all chevron directions retain only the two front vertices inside the content area, including extreme tip positions and sponsor strips", () => {
+test("angle artwork clips its outer ends, including extreme tip positions and sponsor strips", () => {
   for (const [w, h] of [
     [1080, 1920],
     [1080, 1080],
@@ -29,15 +29,19 @@ test("all chevron directions retain only the two front vertices inside the conte
                 p.x >= 0 && p.x <= area.w && p.y >= 0 && p.y <= area.h;
             assert.equal(
               points.filter(inside).length,
-              2,
+              direction === "left" && !inside(inner) ? 1 : 2,
               JSON.stringify({ w, h, direction, x, y, points }),
             );
-            assert(inside(tip) && inside(inner));
+            assert(inside(tip));
+            if (direction !== "left") assert(inside(inner));
             assert(A.visiblePoints(b, area).every(inside));
             assert(
               A.contains(
                 b,
-                { x: (tip.x + inner.x) / 2, y: (tip.y + inner.y) / 2 },
+                {
+                  x: (tip.x + Math.min(inner.x, area.w)) / 2,
+                  y: (tip.y + inner.y) / 2,
+                },
                 area,
               ),
             );

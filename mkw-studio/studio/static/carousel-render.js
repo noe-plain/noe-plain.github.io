@@ -609,10 +609,13 @@ function carouselRender() {
           }),
         );
     };
-  $("#carouselExport").onclick = () => {
+  const exportButton = $("#carouselExport");
+  const open = (preset) => {
     carouselEndText();
-    openExport();
+    void openExport(preset);
   };
+  exportButton.onclick = () => open();
+  MKWQuickExport.mountShortcut(exportButton, open);
   $("#carouselZoom").oninput = ({ target }) => {
     if (MKWFields.arithmeticDraft(target) || !MKWFields.validate(target, true))
       return;
@@ -939,6 +942,7 @@ function carouselRefresh() {
   const structured = MKWSpreadUI.active();
   $("#carouselEditor").classList.toggle("structured-pages", structured);
   $("#carouselExport").disabled = !c.n;
+  MKWQuickExport.setShortcutEnabled($("#carouselExport"), !!c.n);
   if ($("#designerSponsors")) $("#designerSponsors").disabled = !c.n;
   const s = carouselZoom,
     rasterScale = Math.min(

@@ -1,5 +1,8 @@
 "use strict";
 icons();
+MKWQuickExport.mountShortcut($("#export"), (preset) =>
+  chooseStep("export", preset),
+);
 busy = true;
 const startDialog = $("#startDialog");
 startDialog.addEventListener("cancel", (event) => event.preventDefault());

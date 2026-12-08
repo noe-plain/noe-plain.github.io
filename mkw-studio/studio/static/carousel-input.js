@@ -289,6 +289,14 @@ function carouselCreateDrag(ev, type, start) {
       );
       if (type === "angle") {
         rect.direction = MKWAnglePolicy.drawingDirection(rect.w, rect.h);
+        if (rect.direction === "left") {
+          // The left profile projects 45° arms across half this height.
+          // Keep room for the full stroke even when the drag is narrow.
+          rect.w = Math.max(
+            rect.w,
+            rect.h / 2 + MKWAnglePolicy.defaults.thickness * Math.SQRT2,
+          );
+        }
         sketch.textContent =
           rect.direction === "down" ? "Spitze unten" : "Spitze links";
         sketch.classList.add("carousel-angle-draft");

@@ -1,20 +1,5 @@
 "use strict";
 // Designer geometry: see ARCHITECTURE.md for ownership and load order.
-function carouselAnglePath(o) {
-  const path = new Path2D(),
-    w = o.w,
-    h = o.h,
-    t = Math.min(o.thickness * Math.SQRT2, w * 0.9, h * 0.44);
-  path.moveTo(0, 0);
-  path.lineTo(w, h / 2);
-  path.lineTo(0, h);
-  path.lineTo(0, h - t);
-  path.lineTo(w - t, h / 2);
-  path.lineTo(0, t);
-  path.closePath();
-  return path;
-}
-
 function carouselAngleBleed(o, c = p.carousel, lockedAxis = null) {
   if (MKWCarouselPolicy.isFree(c)) {
     const index = MKWCarouselPolicy.nearest(c, carouselObjectBounds(o));
@@ -59,18 +44,12 @@ function carouselAngleBleed(o, c = p.carousel, lockedAxis = null) {
 }
 
 function carouselAngleMask(o) {
-  const canonical = MKWAnglePolicy.horizontal(o.direction)
-      ? o
-      : { ...o, w: o.h, h: o.w },
-    path = carouselAnglePath(canonical);
-  if (o.direction === "right") return path;
-  const result = new Path2D(),
-    matrix = new DOMMatrix()
-      .translate(o.w / 2, o.h / 2)
-      .rotate(o.direction === "left" ? 180 : o.direction === "up" ? -90 : 90)
-      .translate(-canonical.w / 2, -canonical.h / 2);
-  result.addPath(path, matrix);
-  return result;
+  const path = new Path2D();
+  MKWAnglePolicy.points(o).forEach(({ x, y }, i) =>
+    path[i ? "lineTo" : "moveTo"](x, y),
+  );
+  path.closePath();
+  return path;
 }
 
 function carouselImageBounds(o, project = p) {
@@ -94,34 +73,7 @@ function carouselPhotoCoversFrame(o) {
     x: point.x * o.w,
     y: point.y * o.h,
   }));
-  if (o.type === "angle") {
-    const horizontal = MKWAnglePolicy.horizontal(o.direction),
-      w = horizontal ? o.w : o.h,
-      h = horizontal ? o.h : o.w,
-      t = Math.min(o.thickness * Math.SQRT2, w * 0.9, h * 0.44),
-      angle =
-        o.direction === "left"
-          ? 180
-          : o.direction === "up"
-            ? -90
-            : o.direction === "down"
-              ? 90
-              : 0;
-    local = [
-      [0, 0],
-      [w, h / 2],
-      [0, h],
-      [0, h - t],
-      [w - t, h / 2],
-      [0, t],
-    ].map(([x, y]) => {
-      const rotated = carouselRotatePoint(
-        { x: x - w / 2, y: y - h / 2 },
-        angle,
-      );
-      return { x: rotated.x + o.w / 2, y: rotated.y + o.h / 2 };
-    });
-  }
+  if (o.type === "angle") local = MKWAnglePolicy.points(o);
   let world = local.map((point) => carouselToWorld(o, point));
   const content = MKWCarouselPolicy.contentFrame(p.carousel, o);
   if (content) world = MKWPolygonClip.rectangle(world, content);
@@ -200,24 +152,42 @@ function carouselAngleTip(o) {
   });
 }
 
-function carouselInitialAngle(o, c = p.carousel) {
+function carouselInitialAngle(o, c = p.carousel, automaticLeft = false) {
   if (MKWCarouselPolicy.isFree(c)) {
     const index = MKWCarouselPolicy.nearest(c, carouselObjectBounds(o)),
       a = MKWCarouselPolicy.frame(c, Math.max(0, index)),
       local = { ...o, x: o.x - a.x, y: o.y - a.y };
-    carouselInitialAngle(local, {
-      ...c,
-      layout: undefined,
-      artboards: undefined,
-      w: a.w,
-      h: a.h,
-      n: 1,
+    carouselInitialAngle(
+      local,
+      {
+        ...c,
+        layout: undefined,
+        artboards: undefined,
+        w: a.w,
+        h: a.h,
+        n: 1,
+      },
+      automaticLeft,
+    );
+    Object.assign(o, {
+      x: local.x + a.x,
+      y: local.y + a.y,
+      w: local.w,
+      h: local.h,
     });
-    o.x = local.x + a.x;
-    o.y = local.y + a.y;
     return;
   }
   if (o.angle) return carouselRotatedAngleAlign(o, c);
+  if (automaticLeft && o.direction === "left") {
+    const slide = Math.max(0, Math.min(c.n - 1, Math.floor(o.x / c.w)));
+    const frame = MKWAnglePolicy.leftFrame({
+      w: c.w,
+      h: c.h,
+      thickness: o.thickness,
+    });
+    Object.assign(o, frame, { x: frame.x + slide * c.w });
+    return;
+  }
   const tip = carouselAngleTip(o),
     axis = MKWAnglePolicy.horizontal(o.direction) ? "y" : "x";
   const target =
