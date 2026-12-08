@@ -29,6 +29,42 @@ const assert = require("node:assert/strict"),
     console.log("Portrait preview height:", geometry.height);
     if (!process.env.MKW_MEASURE_BASELINE)
       assert(geometry.height >= 500, JSON.stringify(geometry));
+    const hero = page.getByRole("group", { name: "Exportvorschau der Sujets" });
+    assert(await hero.isVisible());
+    assert.equal(await hero.locator(".review-peek:visible").count(), 1);
+    await hero
+      .locator('.review-peek[data-position="nachher"] img:visible')
+      .waitFor();
+    const position = page.locator("#reviewPosition");
+    assert.match(await position.innerText(), /^1 \/ 2/);
+    await page.locator("#reviewNext").press("ArrowRight");
+    assert.match(await position.innerText(), /^2 \/ 2/);
+    await page.locator("#reviewPrevious").press("ArrowLeft");
+    assert.match(await position.innerText(), /^1 \/ 2/);
+    const stage = hero.locator(".review-stage");
+    for (const [kind, clientX] of [
+      ["pointerdown", 250],
+      ["pointerup", 110],
+    ])
+      await stage.dispatchEvent(kind, {
+        pointerType: "touch",
+        isPrimary: true,
+        pointerId: 1,
+        clientX,
+        clientY: 100,
+      });
+    assert.match(await position.innerText(), /^2 \/ 2/);
+    await page.locator("#reviewPixels").click();
+    await stage.focus();
+    await page.keyboard.press("ArrowLeft");
+    assert.match(
+      await position.innerText(),
+      /^2 \/ 2/,
+      "Arrow keys pan the full-resolution image rather than switching slides",
+    );
+    await page.locator("#reviewFit").click();
+    await page.locator("#reviewPrevious").click();
+    await page.locator("#reviewImage").waitFor({ state: "visible" });
     const previous = await page.locator("#reviewNext").boundingBox();
     await page.locator("#reviewNext").click();
     await page.locator("#reviewImage").waitFor({ state: "visible" });

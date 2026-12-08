@@ -1170,3 +1170,114 @@ html.studio-theme-changing #exportDialog .export-card {
     display: none;
   }
 }
+
+/* M3 centred hero: keep the export itself fitted; only the side cards peek. */
+@media (min-width: 1000px) {
+  #exportDialog .export-layout:has(.is-preview) {
+    grid-template-columns: minmax(0, 1fr) clamp(300px, 28%, 380px);
+  }
+}
+#exportDialog .review-hero {
+  grid-area: image;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  min-width: 0;
+  min-height: 140px;
+}
+#exportDialog .review-hero.has-neighbours {
+  --review-peek-size: clamp(28px, 6vw, 88px);
+  grid-template-columns: var(--review-peek-size) minmax(0, 1fr) var(
+      --review-peek-size
+    );
+  gap: 8px;
+}
+#exportDialog .review-hero .review-stage {
+  grid-column: 1;
+  grid-row: 1;
+  min-height: 0;
+  border-radius: 24px;
+  touch-action: pan-y pinch-zoom;
+}
+#exportDialog .review-hero.has-neighbours .review-stage {
+  grid-column: 2;
+}
+#exportDialog .review-hero .review-original-pixels {
+  touch-action: auto;
+}
+#exportDialog .review-original-pixels:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: -3px;
+}
+#exportDialog .review-peek {
+  position: relative;
+  display: grid;
+  place-items: center;
+  grid-row: 1;
+  align-self: center;
+  height: 68%;
+  max-height: 260px;
+  overflow: hidden;
+  border-radius: 16px;
+  background-color: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+#exportDialog .review-peek[data-position="vorher"] {
+  grid-column: 1;
+}
+#exportDialog .review-peek[data-position="nachher"] {
+  grid-column: 3;
+}
+#exportDialog .review-peek img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  position: absolute;
+}
+#exportDialog .review-peek img:not([hidden]) + span,
+#exportDialog .review-peek [hidden],
+#exportDialog .review-peek[hidden] {
+  display: none;
+}
+#exportDialog .review-controls button {
+  border: 0;
+  border-radius: 999px;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  min-width: 48px;
+  min-height: 48px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+#exportDialog .review-controls button:disabled {
+  opacity: 0.45;
+}
+#exportDialog .review-controls button:hover:not(:disabled) {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+#exportDialog .review-controls button:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+#exportDialog .review-controls svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+@media (max-width: 760px) {
+  #exportDialog .review-hero.has-neighbours {
+    --review-peek-size: clamp(16px, 6vw, 32px);
+    gap: 4px;
+  }
+  #exportDialog .review-hero .review-stage {
+    border-radius: 16px;
+  }
+  #exportDialog .review-peek {
+    border-radius: 12px;
+  }
+}

@@ -81,6 +81,98 @@ const MKWExportPanel = (() => {
 
   reviewDialog.querySelector(".dialog-heading").hidden = true;
   dialog.querySelector(".export-images").append(reviewDialog);
+  const stage = reviewDialog.querySelector(".review-stage"),
+    hero = document.createElement("div");
+  hero.className = "review-hero";
+  hero.setAttribute("role", "group");
+  hero.setAttribute("aria-roledescription", "Karussell");
+  hero.setAttribute("aria-label", "Exportvorschau der Sujets");
+  stage.before(hero);
+  const peeks = ["vorher", "nachher"].map((position) => {
+    const peek = document.createElement("div"),
+      img = new Image(),
+      fallback = document.createElement("span");
+    peek.className = "review-peek";
+    peek.dataset.position = position;
+    peek.setAttribute("aria-hidden", "true");
+    peek.hidden = true;
+    img.alt = "";
+    img.draggable = false;
+    img.hidden = true;
+    img.onerror = () => (img.hidden = true);
+    peek.append(img, fallback);
+    return { peek, img, fallback };
+  });
+  hero.append(peeks[0].peek, stage, peeks[1].peek);
+  stage.setAttribute("aria-label", "Exportbild");
+  stage.setAttribute("role", "group");
+  $("#reviewPosition").setAttribute("role", "status");
+  $("#reviewPrevious").innerHTML = studioIcon("chevron_left");
+  $("#reviewNext").innerHTML = studioIcon("chevron_right");
+  function updatePeek(item, source) {
+    if (!source || item.img.getAttribute("src") === source.src) return;
+    item.img.src = source.src;
+    item.img.hidden = false;
+    item.peek.classList.toggle(
+      "checkerboard",
+      source.parentElement.classList.contains("checkerboard"),
+    );
+  }
+  let lastGeneration;
+  function neighbours(boards, index, generation) {
+    const size = boards.length;
+    hero.classList.toggle("has-neighbours", size > 1);
+    for (const [i, item] of peeks.entries()) {
+      const position = (index + size + (i === 0 ? -1 : 1)) % size,
+        board = size > (i === 0 ? 2 : 1) ? boards[position] : null;
+      item.peek.hidden = !board;
+      if (
+        lastGeneration === generation &&
+        item.peek.dataset.boardId === (board?.id || "")
+      )
+        continue;
+      item.peek.dataset.boardId = board?.id || "";
+      item.img.removeAttribute("src");
+      item.img.hidden = true;
+      item.peek.classList.remove("checkerboard");
+      item.fallback.textContent = board ? String(position + 1) : "";
+      if (board) {
+        const card = $("#exportNames").querySelector(
+          `[data-id="${CSS.escape(board.id)}"]`,
+        );
+        updatePeek(
+          item,
+          card?.querySelector(
+            `.export-preview img[data-generation="${generation}"]`,
+          ),
+        );
+      }
+    }
+    lastGeneration = generation;
+  }
+  function thumbnail(boardId, source) {
+    if (!reviewDialog.open) return;
+    const item = peeks.find((item) => item.peek.dataset.boardId === boardId);
+    if (item) updatePeek(item, source);
+  }
+  let swipe;
+  stage.addEventListener("pointerdown", (event) => {
+    if (
+      event.pointerType === "touch" &&
+      event.isPrimary &&
+      !stage.classList.contains("review-original-pixels")
+    )
+      swipe = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  });
+  stage.addEventListener("pointercancel", () => (swipe = null));
+  stage.addEventListener("pointerup", (event) => {
+    if (!swipe || swipe.id !== event.pointerId) return;
+    const dx = event.clientX - swipe.x,
+      dy = event.clientY - swipe.y;
+    swipe = null;
+    if (Math.abs(dx) >= 44 && Math.abs(dx) > 1.5 * Math.abs(dy))
+      $(dx < 0 ? "#reviewNext" : "#reviewPrevious").click();
+  });
   const cancel = document.createElement("button");
   cancel.id = "cancelImageExport";
   cancel.type = "button";
@@ -158,7 +250,8 @@ const MKWExportPanel = (() => {
     ["reviewPixels", true],
   ])
     $("#" + id).onclick = () => {
-      $(".review-stage").classList.toggle("review-original-pixels", actual);
+      stage.classList.toggle("review-original-pixels", actual);
+      stage.tabIndex = actual ? 0 : -1;
       $("#reviewFit").setAttribute("aria-pressed", String(!actual));
       $("#reviewPixels").setAttribute("aria-pressed", String(actual));
       $(".review-stage").scrollTop = $(".review-stage").scrollLeft = 0;
@@ -303,5 +396,5 @@ const MKWExportPanel = (() => {
       )
       .join("");
   }
-  return { sync, selection, review, filename };
+  return { sync, selection, review, filename, neighbours, thumbnail };
 })();

@@ -402,10 +402,12 @@ async function refreshExportPreviews(generation) {
         const img = new Image();
         img.src = entry.url;
         img.alt = asset(b).name;
+        img.dataset.generation = generation;
         cell.querySelector(".export-preview").replaceChildren(img);
         cell
           .querySelector(".export-preview")
           .classList.toggle("checkerboard", entry.hasTransparency);
+        MKWExportPanel.thumbnail(b.id, img);
         const size = cell.querySelector(".export-size");
         size.textContent = "ca. " + exportBytes(entry.blob.size);
         size.dataset.bytes = entry.blob.size;
@@ -715,6 +717,7 @@ async function showReview() {
   window.MKWReviewCommentsUI?.show(
     boards[(reviewIndex + boards.length) % boards.length],
   );
+  MKWExportPanel.neighbours(boards, reviewIndex, exportGeneration);
   if (!boards.length) {
     $("#reviewImage").hidden = true;
     $("#reviewPosition").textContent = "Keine Auswahl";
@@ -784,7 +787,7 @@ function openReview(boardId) {
       );
   }
   MKWExportPanel.review(true);
-  $("#reviewDialog").show();
+  if (!$("#reviewDialog").open) $("#reviewDialog").show();
   showReview();
 }
 $("#reviewExport").onclick = () => openReview();
@@ -803,11 +806,16 @@ $("#closeReview").onclick = () => {
 };
 $("#reviewDialog").addEventListener("keydown", (ev) => {
   if (
-    ev.target.closest("input,textarea,select,[contenteditable=true]") ||
+    ev.target.closest(
+      "input,textarea,select,[contenteditable=true],.review-original-pixels",
+    ) ||
     window.MKWReviewCommentsUI?.editing()
   )
     return;
-  if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") {
+  if (
+    reviewBoards().length > 1 &&
+    (ev.key === "ArrowLeft" || ev.key === "ArrowRight")
+  ) {
     ev.preventDefault();
     reviewIndex += ev.key === "ArrowRight" ? 1 : -1;
     showReview();
