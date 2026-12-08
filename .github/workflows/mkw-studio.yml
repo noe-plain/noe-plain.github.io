@@ -15,21 +15,30 @@ permissions:
   contents: read
 jobs:
   browser_checks:
-    name: browser (${{ matrix.browser }})
+    name: browser (${{ matrix.browser }}, ${{ matrix.shard }}/2)
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, firefox]
+        shard: [1, 2]
     runs-on: ubuntu-24.04
     timeout-minutes: 35
+    container:
+      # Update the version and digest together with the Playwright lockfile.
+      image: mcr.microsoft.com/playwright:v1.58.2-noble@sha256:6446946a1d9fd62d9ae501312a2d76a43ee688542b21622056a372959b65d63d
+      options: --user 1001 --init --shm-size=1g
     defaults:
       run:
+        shell: bash
         working-directory: mkw-studio/studio
     env:
       MKW_TEST_OUTPUT: /tmp/mkw-test-results
+      MKW_TEST_SHARD: ${{ matrix.shard }}
+      MKW_TEST_SHARD_COUNT: '2'
     steps:
       - uses: actions/checkout@v5
         with:
+          persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /mkw-studio/studio/
@@ -46,11 +55,31 @@ jobs:
           cache: npm
           cache-dependency-path: mkw-studio/studio/package-lock.json
       - run: npm ci
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - run: npm test
-      - run: npm run format:check
-      - run: npm run build
+      - name: Provide independent ZIP verifier
+        run: |
+          if command -v unzip >/dev/null; then exit 0; fi
+          # Keep the external Info-ZIP check used by review-comments.cjs.
+          # Ubuntu Noble amd64 package checksum: packages.ubuntu.com/noble/amd64/unzip/download
+          dest="$(mktemp -d "${RUNNER_TEMP}/mkw-unzip.XXXXXX")"
+          curl --fail --silent --show-error --location --proto '=https' --max-time 25 --retry 2 --retry-max-time 75 \
+            https://security.ubuntu.com/ubuntu/pool/main/u/unzip/unzip_6.0-28ubuntu4.1_amd64.deb -o "$dest/unzip.deb"
+          echo "a505b9d491386167bd8e14e3383315a4a7d6539e4406745901ccf009a7988271  $dest/unzip.deb" | sha256sum --check -
+          dpkg-deb --extract "$dest/unzip.deb" "$dest"
+          test -x "$dest/usr/bin/unzip"
+          echo "$dest/usr/bin" >> "$GITHUB_PATH"
+      - name: Verify Playwright matches the container
+        run: |
+          node -e "require('node:assert/strict').equal(require('playwright/package.json').version, JSON.parse(require('node:fs').readFileSync('/ms-playwright/.docker-info', 'utf8')).driverVersion)"
+      # Shards use the checked-in bundles. One shard per browser still checks
+      # units, formatting and exact reproducibility of those bundles.
+      - if: ${{ matrix.shard == 1 }}
+        run: npm test
+      - if: ${{ matrix.shard == 1 }}
+        run: npm run format:check
+      - if: ${{ matrix.shard == 1 }}
+        run: npm run build
       - name: Verify committed build
+        if: ${{ matrix.shard == 1 }}
         id: verify_build
         run: git diff --exit-code -- index.html static/editor.bundle.js static/editor.bundle.css static/editor.bundle.js.map
       - name: Browser regression checks
@@ -78,7 +107,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: mkw-studio-test-results-${{ matrix.browser }}
+          name: mkw-studio-test-results-${{ matrix.browser }}-${{ matrix.shard }}
           path: /tmp/mkw-test-results
 
   zip_windows:
