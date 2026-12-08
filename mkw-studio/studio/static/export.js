@@ -214,6 +214,7 @@ async function encodeBoardFile(b, settings) {
   return entry;
 }
 async function openExport() {
+  MKWQuickExport.reset();
   if (!p.boards.length) {
     status("Zuerst Bilder importieren.");
     return;
@@ -323,6 +324,7 @@ function syncExportSettings() {
     ?.closest("label")
     .toggleAttribute("hidden", exportOptions.format === "pdf");
   carouselPDFUI();
+  MKWQuickExport.sync();
 }
 function exportOptionsChanged() {
   exportOptions = {
@@ -384,7 +386,8 @@ async function refreshExportPreviews(generation) {
       if (generation !== exportGeneration || !$("#exportDialog").open) return;
       const cell = cells.get(b.id);
       if (!cell) continue;
-      if (settings.format === "jxl") {
+      const boardSettings = MKWQuickExport.preview(b, settings);
+      if (boardSettings.format === "jxl") {
         const root = $("#exportNames").getBoundingClientRect(),
           rect = cell.getBoundingClientRect();
         if (
@@ -397,7 +400,7 @@ async function refreshExportPreviews(generation) {
           continue;
       }
       try {
-        const entry = await encodedBoard(clone(b), settings);
+        const entry = await encodedBoard(clone(b), boardSettings);
         if (generation !== exportGeneration) return;
         const img = new Image();
         img.src = entry.url;
@@ -449,11 +452,17 @@ function updateExportNames() {
   if (dateError) $("#exportFields").closest("details").open = true;
   try {
     if (dateError) throw Error(dateError);
-    if (exportOptions.format === "jxl" && bs.some((b) => b.w * b.h > 16000000))
+    if (
+      !MKWQuickExport.active &&
+      exportOptions.format === "jxl" &&
+      bs.some((b) => b.w * b.h > 16000000)
+    )
       throw Error(
         "JPG+ unterstützt bis zu 16 Megapixel pro Bild. Wähle für grössere Ausgaben JPG oder PNG.",
       );
-    if (exportOptions.format === "pdf") {
+    const quick = MKWQuickExport.plan(bs);
+    if (quick) names = quick.names;
+    else if (exportOptions.format === "pdf") {
       if (!bs.every((board) => carouselValidatePDF(exportOptions.pdf, board)))
         throw Error("Bitte PDF-Seitengrösse und Einstellungen prüfen.");
       const name = MKW.projectName(p.meta);
@@ -463,6 +472,7 @@ function updateExportNames() {
         name.replace(/\.jpg$/, "." + exportOptions.format),
       );
     if (
+      !quick &&
       p.carousel?.pageStructure &&
       !p.campaign &&
       exportOptions.format !== "pdf"
@@ -500,6 +510,7 @@ function updateExportNames() {
   MKWExportPanel.filename(names[0] || "—");
   $("#zip").disabled = $("#folder").disabled = !!error;
   $("#reviewExport").disabled = !bs.length;
+  MKWQuickExport.button(bs.length);
 }
 function setExportProgress(done, total, text) {
   const percent = total ? Math.round((done / total) * 100) : 0;
@@ -518,6 +529,7 @@ function hideInterruptedExportProgress() {
 }
 let exportAbort = false;
 async function runExport(mode) {
+  if (MKWQuickExport.active && mode === "zip") return MKWQuickExport.run();
   if (exportOptions.format === "pdf") return carouselRunPDF();
   if (busy || !exportPlan.length) return;
   busy = true;
@@ -695,6 +707,7 @@ function exportSetSelection(ids) {
   if (dirty) changed(false);
   updateExportNames();
   updateExportTotal();
+  if (MKWQuickExport.active === "linkedin") scheduleExportPreviews();
   if ($("#reviewDialog").open) showReview();
 }
 function reviewBoards() {
@@ -723,12 +736,17 @@ async function showReview(direction = 0) {
   }
   reviewIndex = (reviewIndex + boards.length) % boards.length;
   const b = boards[reviewIndex],
-    index = reviewIndex;
+    index = reviewIndex,
+    settings = MKWQuickExport.preview(b, exportSettings()),
+    target =
+      MKWQuickExport.active === "linkedin" && settings.format === "pdf"
+        ? settings.pdf
+        : b;
   current.dataset.boardId = b.id;
   current.checked = b.checked;
   const stage = document.querySelector(".review-stage");
   if (!motion) {
-    stage.style.setProperty("--review-ratio", String(b.w / b.h));
+    stage.style.setProperty("--review-ratio", String(target.w / target.h));
     stage.classList.remove("checkerboard");
   }
   const label =
@@ -736,7 +754,7 @@ async function showReview(direction = 0) {
       ? MKWCarouselPolicy.slideInfo(p.carousel, b.carouselSlide).label
       : asset(b).name;
   $("#reviewPosition").textContent =
-    `${index + 1} / ${boards.length} · ${label}${b.checked ? "" : " · Nicht ausgewählt"} · ${MKW.ratio(b.w, b.h)} · ${b.w} × ${b.h} px`;
+    `${index + 1} / ${boards.length} · ${label}${b.checked ? "" : " · Nicht ausgewählt"} · ${target === b ? "" : "PDF · "}${MKW.ratio(target.w, target.h)} · ${target.w} × ${target.h} px`;
   image.hidden = true;
   if (!motion) $("#reviewMessage").textContent = "Vorschau wird erstellt …";
   const finishLoading = motion
@@ -744,7 +762,7 @@ async function showReview(direction = 0) {
     : MKWUIControls.loading("#reviewMessage");
   let pendingURL;
   try {
-    const entry = await encodedBoard(clone(b), exportSettings()),
+    const entry = await encodedBoard(clone(b), settings),
       blob = entry.previewBlob || entry.blob,
       hasTransparency = entry.hasTransparency;
     const isCurrent = () =>

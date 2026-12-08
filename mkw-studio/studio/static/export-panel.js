@@ -27,6 +27,14 @@ const MKWExportPanel = (() => {
   projectFile.innerHTML =
     '<input type="checkbox" id="exportIncludeProject" checked><span>MKW-Projekt im ZIP</span>';
   settings.append(projectFile);
+  MKWQuickExport.mount(preset, [
+    buttons,
+    format,
+    options,
+    pdf,
+    hint,
+    projectFile,
+  ]);
   projectFile.querySelector("input").onchange = (e) => {
     exportOptions.includeProject = e.target.checked;
     exportSessions.set(p.projectId, clone(exportOptions));

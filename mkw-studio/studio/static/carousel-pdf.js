@@ -53,7 +53,7 @@ function carouselValidatePDF(settings, board) {
   if (!opts) return false;
   const originalCampaign = board && p.campaign && opts.preset === "original";
   return (
-    (originalCampaign
+    (originalCampaign || opts.preset === "quick-linkedin"
       ? MKWCarouselPolicy.validLegacySize(opts.w, opts.h)
       : [opts.w, opts.h].every(
           (n) => Number.isInteger(n) && n >= 240 && n <= 4000,
@@ -85,7 +85,25 @@ async function carouselEncodePDFPage(b, settings) {
     );
     ctx.save();
     ctx.translate((opts.w - b.w * scale) / 2, (opts.h - b.h * scale) / 2);
-    await paint(ctx, b, scale, { transparent: false });
+    if (
+      opts.preset === "quick-linkedin" &&
+      p.carousel &&
+      Number.isInteger(b.carouselSlide)
+    ) {
+      // The renderer can normalize logo ordering. Give that operation a
+      // separate carousel object so this quick download never changes the project.
+      await carouselPaint(
+        ctx,
+        b.carouselSlide,
+        scale,
+        false,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        { ...p, carousel: { ...p.carousel } },
+      );
+    } else await paint(ctx, b, scale, { transparent: false });
     ctx.restore();
     if (opts.compression === "jpeg") {
       previewBlob = await new Promise((resolve) =>
@@ -131,7 +149,11 @@ async function carouselEncodePDFPage(b, settings) {
         w: opts.w,
         h: opts.h,
         source: previewBlob,
-        text: carouselPDFText(b, opts),
+        text:
+          opts.preset === "quick-linkedin" &&
+          (!p.carousel || !Number.isInteger(b.carouselSlide))
+            ? []
+            : carouselPDFText(b, opts),
       },
     };
   while (
@@ -247,7 +269,8 @@ function carouselLoadPDFLibrary() {
     document.head.append(script);
   }));
 }
-async function carouselBuildPDF(pages, title) {
+async function carouselBuildPDF(pages, title, { signal } = {}) {
+  signal?.throwIfAborted();
   await carouselLoadPDFLibrary();
   if (!pages.length || pages.length > 300)
     throw Error("Eine PDF benötigt 1–300 Seiten.");
@@ -281,6 +304,8 @@ async function carouselBuildPDF(pages, title) {
   document.setCreator("MKW Studio");
   document.setProducer("MKW Studio / pdf-lib");
   for (const record of pages) {
+    if (signal) await new Promise((resolve) => setTimeout(resolve, 0));
+    signal?.throwIfAborted();
     const page = document.addPage([record.w * 0.75, record.h * 0.75]);
     if (!record.source)
       throw Error("PDF-Vorschaudaten fehlen. Bitte den Export erneut öffnen.");
@@ -356,7 +381,79 @@ async function carouselBuildPDF(pages, title) {
           MKWPDF.PDFName.of("OpenType"),
         );
     }
-  return new Blob([await document.save()], { type: "application/pdf" });
+  signal?.throwIfAborted();
+  const bytes = await document.save();
+  signal?.throwIfAborted();
+  return new Blob([bytes], { type: "application/pdf" });
+}
+function quickLinkedInSettings(w, h) {
+  return {
+    format: "pdf",
+    pdf: {
+      preset: "quick-linkedin",
+      w,
+      h,
+      compression: "jpeg",
+      quality: 92,
+      fit: "contain",
+      paper: "#ffffff",
+    },
+  };
+}
+// LinkedIn document posts require one page size. Use the chosen format
+// throughout; the ordinary PDF export still supports mixed original sizes.
+async function quickExportPDF(
+  boards,
+  { w, h },
+  { title = "MKW Studio", onProgress, signal } = {},
+) {
+  signal?.throwIfAborted();
+  const selection = [...boards],
+    maxBytes = 100_000_000;
+  if (!selection.length || selection.length > 300)
+    throw Error("Wähle für LinkedIn 1 bis 300 Seiten aus.");
+  if (
+    !MKWCarouselPolicy.validLegacySize(w, h) ||
+    selection.some(
+      (board) => !MKWCarouselPolicy.validLegacySize(board.w, board.h),
+    )
+  )
+    throw Error(
+      "Dieses Seitenformat ist für den PDF-Schnellexport zu gross oder ungültig.",
+    );
+  const [first] = selection;
+  if (
+    selection.every((board) => board.w === first.w && board.h === first.h) &&
+    (w !== first.w || h !== first.h)
+  )
+    throw Error("Gleich grosse Slides behalten ihr Originalformat.");
+  const settings = quickLinkedInSettings(w, h);
+  const pages = [],
+    total = selection.length + 1;
+  let bytes = 0;
+  onProgress?.(0, total);
+  for (const board of selection) {
+    // Cached pages can resolve synchronously; allow status and cancellation
+    // to reach the screen between them as well as on the uncached path.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    signal?.throwIfAborted();
+    const entry = await encodedBoard(board, settings);
+    signal?.throwIfAborted();
+    bytes += entry.blob.size;
+    if (bytes > maxBytes)
+      throw Error(
+        "Die PDF überschreitet 100 MB. Wähle weniger Seiten oder nutze die Exportoptionen.",
+      );
+    pages.push(entry.pdfImage);
+    onProgress?.(pages.length, total);
+  }
+  const blob = await carouselBuildPDF(pages, title, { signal });
+  if (blob.size > maxBytes)
+    throw Error(
+      "Die PDF überschreitet 100 MB. Wähle weniger Seiten oder nutze die Exportoptionen.",
+    );
+  onProgress?.(total, total);
+  return blob;
 }
 function carouselPDFUI() {
   const pdf = exportOptions.format === "pdf";
@@ -482,6 +579,7 @@ function carouselInitPDF() {
   $(".export-format-buttons").after(label);
   $("#exportPreset").onchange = () => {
     const key = $("#exportPreset").value;
+    if (MKWQuickExport.changePreset(key)) return;
     if (carouselPDFPresets[key] && p.carousel) {
       exportOptions.format = "pdf";
       exportOptions.pdf = carouselPDFPreset(key);
