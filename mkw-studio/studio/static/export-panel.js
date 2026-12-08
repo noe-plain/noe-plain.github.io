@@ -152,15 +152,35 @@ const MKWExportPanel = (() => {
   $("#reviewPrevious").innerHTML = studioIcon("chevron_left");
   $("#reviewNext").innerHTML = studioIcon("chevron_right");
   function updatePeek(item, source) {
-    if (!source || item.img.getAttribute("src") === source.src) return;
-    item.img.src = source.src;
-    item.img.hidden = false;
-    item.peek.classList.toggle(
-      "checkerboard",
-      source.parentElement.classList.contains("checkerboard"),
+    if (
+      !source ||
+      (item.pending || item.img).getAttribute("src") === source.src
+    )
+      return;
+    const pending = new Image();
+    const checker = source.parentElement.classList.contains("checkerboard");
+    pending.alt = "";
+    pending.draggable = false;
+    item.pending = pending;
+    pending.src = source.src;
+    pending.decode().then(
+      () => {
+        if (item.pending !== pending || !reviewDialog.open) return;
+        item.img.replaceWith(pending);
+        item.img = pending;
+        item.pending = null;
+        item.peek.classList.toggle("checkerboard", checker);
+      },
+      () => {
+        if (item.pending === pending) item.pending = null;
+      }, // The numbered placeholder remains if decoding fails.
     );
   }
   let lastGeneration;
+  const peekSource = (boardId, generation) =>
+    $("#exportNames")
+      .querySelector(`[data-id="${CSS.escape(boardId)}"]`)
+      ?.querySelector(`.export-preview img[data-generation="${generation}"]`);
   function neighbours(boards, index, generation) {
     const size = boards.length;
     hero.classList.toggle("has-neighbours", size > 1);
@@ -176,21 +196,12 @@ const MKWExportPanel = (() => {
       )
         continue;
       item.peek.dataset.boardId = board?.id || "";
+      item.pending = null;
       item.img.removeAttribute("src");
       item.img.hidden = true;
       item.peek.classList.remove("checkerboard");
       item.fallback.textContent = board ? String(position + 1) : "";
-      if (board) {
-        const card = $("#exportNames").querySelector(
-          `[data-id="${CSS.escape(board.id)}"]`,
-        );
-        updatePeek(
-          item,
-          card?.querySelector(
-            `.export-preview img[data-generation="${generation}"]`,
-          ),
-        );
-      }
+      if (board) updatePeek(item, peekSource(board.id, generation));
     }
     lastGeneration = generation;
   }
@@ -199,8 +210,8 @@ const MKWExportPanel = (() => {
     const item = peeks.find((item) => item.peek.dataset.boardId === boardId);
     if (item) updatePeek(item, source);
   }
-  // The real preview stays in place for focus, notes and sizing. Only a
-  // short-lived, aria-hidden pair of masks moves between the carousel keylines.
+  // The real preview stays in place for focus, notes and sizing. Only
+  // short-lived, aria-hidden masks move between the carousel keylines.
   let stopMotion;
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const rect = (node) => {
@@ -213,12 +224,25 @@ const MKWExportPanel = (() => {
       h: box.height,
     };
   };
-  const pixels = (image, box) => {
+  const pixels = (image, box, cover = false) => {
     const canvas = document.createElement("canvas");
     const scale = Math.min(devicePixelRatio, 2, 1600 / Math.max(box.w, box.h));
     canvas.width = Math.max(1, Math.round(box.w * scale));
     canvas.height = Math.max(1, Math.round(box.h * scale));
-    canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+    const context = canvas.getContext("2d");
+    const fit = Math.max(
+      canvas.width / image.naturalWidth,
+      canvas.height / image.naturalHeight,
+    );
+    const w = cover ? image.naturalWidth * fit : canvas.width;
+    const h = cover ? image.naturalHeight * fit : canvas.height;
+    context.drawImage(
+      image,
+      (canvas.width - w) / 2,
+      (canvas.height - h) / 2,
+      w,
+      h,
+    );
     return canvas;
   };
   const keyline = (box, side) => {
@@ -230,6 +254,36 @@ const MKWExportPanel = (() => {
       h: box.h,
     };
   };
+  const atSide = (side) => peeks[side > 0 ? 1 : 0];
+  const closedEdge = (box, side) => ({
+    ...box,
+    x: side > 0 ? box.x + box.w : box.x,
+    w: 0,
+  });
+  function snapshotEdge(side) {
+    const item = atSide(side);
+    if (item.peek.hidden) return null;
+    const box = rect(item.peek);
+    if (!box.w || !box.h) return null;
+    const src = [
+      item.img,
+      peekSource(item.peek.dataset.boardId, lastGeneration),
+    ].find((img) => img?.complete && img.naturalWidth);
+    let artwork;
+    try {
+      if (src) artwork = pixels(src, box, true);
+    } catch {}
+    if (!artwork) {
+      artwork = document.createElement("span");
+      artwork.className = "review-motion-placeholder";
+      artwork.textContent = item.fallback.textContent;
+    }
+    return {
+      box,
+      artwork,
+      checker: !!src && item.peek.classList.contains("checkerboard"),
+    };
+  }
   function captureMotion(image, direction) {
     stopMotion?.();
     if (
@@ -275,6 +329,7 @@ const MKWExportPanel = (() => {
         from,
         old,
         incoming: keyline(from, direction),
+        farSide: snapshotEdge(-direction),
         direction,
         checker,
       };
@@ -294,8 +349,16 @@ const MKWExportPanel = (() => {
     )
       return;
     const to = rect(stage),
-      outgoing = keyline(to, -move.direction);
-    if (!to.w || !to.h || !outgoing.w) return;
+      opposite = -move.direction;
+    const side = keyline(to, opposite);
+    if (!to.w || !to.h || !side.w) return;
+    const outgoing = atSide(opposite).peek.hidden
+      ? closedEdge(side, opposite)
+      : side;
+    const reveal = snapshotEdge(move.direction);
+    // In a two-item loop the one side preview occupies only the right slot.
+    // Don't introduce an extra far-side image of the same incoming item.
+    const recede = peeks[0].peek.hidden ? null : move.farSide;
     let next;
     try {
       next = pixels(image, to);
@@ -315,9 +378,10 @@ const MKWExportPanel = (() => {
       height: `${box.h}px`,
     });
     hero.append(layer);
-    function moveMask(canvas, full, begin, end, checker) {
+    function moveMask(canvas, full, begin, end, checker, role) {
       const mask = document.createElement("div");
       mask.className = "review-motion-mask";
+      mask.dataset.motionRole = role;
       mask.classList.toggle("checkerboard", checker);
       canvas.style.width = `${full.w}px`;
       canvas.style.height = `${full.h}px`;
@@ -331,15 +395,38 @@ const MKWExportPanel = (() => {
       });
     }
     const animations = [
-      moveMask(move.old, move.from, move.from, outgoing, move.checker),
+      moveMask(move.old, move.from, move.from, outgoing, move.checker, "leave"),
       moveMask(
         next,
         to,
         move.incoming,
         to,
         stage.classList.contains("checkerboard"),
+        "enter",
       ),
     ];
+    if (recede)
+      animations.push(
+        moveMask(
+          recede.artwork,
+          recede.box,
+          recede.box,
+          closedEdge(recede.box, opposite),
+          recede.checker,
+          "edge-leave",
+        ),
+      );
+    if (reveal)
+      animations.push(
+        moveMask(
+          reveal.artwork,
+          reveal.box,
+          closedEdge(reveal.box, move.direction),
+          reveal.box,
+          reveal.checker,
+          "edge-enter",
+        ),
+      );
     hero.classList.add("is-moving");
     const cleanup = () => {
       if (stopMotion !== cleanup) return;
@@ -419,7 +506,11 @@ const MKWExportPanel = (() => {
     true,
   );
   function review(open) {
-    if (!open) stopMotion?.();
+    if (!open) {
+      stopMotion?.();
+      for (const item of peeks) item.pending = null;
+      lastGeneration = undefined;
+    }
     comments.hidden = !open;
     dialog.querySelector(".export-images").classList.toggle("is-preview", open);
     const tools = $("#reviewImageTools");
