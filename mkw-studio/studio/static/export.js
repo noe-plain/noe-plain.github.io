@@ -743,24 +743,33 @@ async function showReview() {
   $("#reviewImage").hidden = true;
   $("#reviewMessage").textContent = "Vorschau wird erstellt …";
   const finishLoading = MKWUIControls.loading("#reviewMessage");
+  let pendingURL;
   try {
     const entry = await encodedBoard(clone(b), exportSettings()),
       blob = entry.previewBlob || entry.blob,
       hasTransparency = entry.hasTransparency;
-    if (
-      generation !== reviewGeneration ||
-      index !== reviewIndex ||
-      !$("#reviewDialog").open
-    )
-      return;
-    URL.revokeObjectURL(reviewURL);
-    reviewURL = URL.createObjectURL(blob);
+    const isCurrent = () =>
+      generation === reviewGeneration &&
+      index === reviewIndex &&
+      $("#reviewDialog").open;
+    if (!isCurrent()) return;
+
+    // Decode on a fresh element: reassigning the shared image while its last
+    // decode is still in flight can reject the new Firefox request as well.
+    pendingURL = URL.createObjectURL(blob);
+    const pendingImage = new Image();
+    pendingImage.src = pendingURL;
+    await pendingImage.decode();
+    if (!isCurrent()) return;
+
+    const previousURL = reviewURL;
+    reviewURL = pendingURL;
+    pendingURL = null;
     image.src = reviewURL;
-    await image.decode();
-    if (generation !== reviewGeneration || !$("#reviewDialog").open) return;
+    if (previousURL) URL.revokeObjectURL(previousURL);
     stage.style.setProperty(
       "--review-ratio",
-      String(image.naturalWidth / image.naturalHeight),
+      String(pendingImage.naturalWidth / pendingImage.naturalHeight),
     );
     stage.classList.toggle("checkerboard", hasTransparency);
     image.alt = asset(b).name;
@@ -770,6 +779,7 @@ async function showReview() {
     if (generation === reviewGeneration)
       $("#reviewMessage").textContent = e.message;
   } finally {
+    if (pendingURL) URL.revokeObjectURL(pendingURL);
     finishLoading();
   }
 }

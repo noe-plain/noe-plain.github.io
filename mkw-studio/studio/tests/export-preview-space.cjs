@@ -111,6 +111,17 @@ const assert = require("node:assert/strict"),
     await page.locator("#reviewNext").click();
     await page.locator("#reviewImage").waitFor({ state: "visible" });
     assert.deepEqual(await page.locator("#reviewNext").boundingBox(), previous);
+    await page.evaluate(() => {
+      // Overlap several renders, as when moving quickly through the carousel.
+      for (const id of ["reviewPrevious", "reviewNext", "reviewPrevious"])
+        document.getElementById(id).click();
+    });
+    assert.match(await position.innerText(), /^1 \/ 2/);
+    await shown.waitFor({ state: "visible" });
+    await shown.evaluate((img) => img.decode());
+    assert.equal(await page.locator("#reviewMessage").textContent(), "");
+    await page.locator("#reviewNext").click();
+    await shown.waitFor({ state: "visible" });
     await page.screenshot({ path: artifact("export-taller-preview.png") });
     const sizes = [
       { width: 1500, height: 1100 },
