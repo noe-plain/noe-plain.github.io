@@ -55,6 +55,18 @@ jobs:
           cache: npm
           cache-dependency-path: mkw-studio/studio/package-lock.json
       - run: npm ci
+      - name: Provide independent ZIP verifier
+        run: |
+          if command -v unzip >/dev/null; then exit 0; fi
+          # Keep the external Info-ZIP check used by review-comments.cjs.
+          # Ubuntu Noble amd64 package checksum: packages.ubuntu.com/noble/amd64/unzip/download
+          dest="$(mktemp -d "${RUNNER_TEMP}/mkw-unzip.XXXXXX")"
+          curl --fail --silent --show-error --location --proto '=https' --max-time 25 --retry 2 --retry-max-time 75 \
+            https://security.ubuntu.com/ubuntu/pool/main/u/unzip/unzip_6.0-28ubuntu4.1_amd64.deb -o "$dest/unzip.deb"
+          echo "a505b9d491386167bd8e14e3383315a4a7d6539e4406745901ccf009a7988271  $dest/unzip.deb" | sha256sum --check -
+          dpkg-deb --extract "$dest/unzip.deb" "$dest"
+          test -x "$dest/usr/bin/unzip"
+          echo "$dest/usr/bin" >> "$GITHUB_PATH"
       - name: Verify Playwright matches the container
         run: |
           node -e "require('node:assert/strict').equal(require('playwright/package.json').version, JSON.parse(require('node:fs').readFileSync('/ms-playwright/.docker-info', 'utf8')).driverVersion)"
