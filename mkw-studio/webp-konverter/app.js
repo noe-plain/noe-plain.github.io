@@ -8,12 +8,7 @@
     loading: false, exporting: false, boards: [], drag: null, viewZoom: 100, excluded: new Set(), exportCards: []
   };
   const prettyBytes = n => n < 1_000_000 ? `${(n / 1000).toFixed(1)} KB` : `${(n / 1_000_000).toFixed(2)} MB`;
-  const nativeWebP = (() => {
-    try { const c = document.createElement('canvas'); c.width = c.height = 1; return c.toDataURL('image/webp').startsWith('data:image/webp'); }
-    catch { return false; }
-  })();
-  const supportsWebP = nativeWebP || !!window.MKWWebPCodec;
-  const canExport = () => s.format === 'jpg' || supportsWebP;
+  const codecURL = new URL('assets/webp-codec.js', document.currentScript.src);
   const busy = () => s.loading || s.exporting;
   let codecPromise;
 
@@ -119,15 +114,14 @@
     $('workflowExport').disabled = busy() || !count;
     document.querySelectorAll('[data-add-board], [data-replace-board]').forEach(button => { button.hidden = s.step !== 'edit'; });
     $('addImages').hidden = s.step !== 'edit';
-    $('download').disabled = s.step !== 'export' || busy() || !outputs || !canExport() || !!error;
+    $('download').disabled = s.step !== 'export' || busy() || !outputs || !!error;
     $('exportSelectionCount').textContent = `${outputs} von ${jobs().length} ausgewählt`;
     $('viewZoomOut').disabled = busy() || s.viewZoom <= 25; $('viewZoomIn').disabled = busy() || s.viewZoom >= 200;
   }
   function ready() {
     updateControls();
     if (busy()) return;
-    if (!canExport()) status('Der lokale WebP-Encoder konnte nicht geladen werden. Bitte das gesamte Tool entpacken.', true);
-    else if (sizeError()) status(sizeError(), true);
+    if (sizeError()) status(sizeError(), true);
     else status(s.items.length ? (s.step === 'edit' ? '' : 'Wähle aus, welche Dateien du herunterladen möchtest.') : '');
   }
   function geometry(image, w, h, crop) {
@@ -484,20 +478,54 @@
   drop.addEventListener('dragover', event => { event.preventDefault(); event.dataTransfer.dropEffect = busy() ? 'none' : 'copy'; });
   drop.addEventListener('dragleave', event => { event.preventDefault(); dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) { drop.classList.remove('drag-active'); $('dragOverlay').hidden = true; } });
   drop.addEventListener('drop', event => { event.preventDefault(); dragDepth = 0; drop.classList.remove('drag-active'); $('dragOverlay').hidden = true; loadFiles(Array.from(event.dataTransfer.files), true); });
-  async function fallbackWebP(canvas,quality){
-    if(!codecPromise){
-      codecPromise=(async()=>{const base64=window.MKWWebPWasm,raw=atob(base64),binary=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)binary[i]=raw.charCodeAt(i);const module=await window.MKWWebPCodec({wasmBinary:binary});window.MKWWebPWasm=null;return module})();
+  function loadCodec() {
+    if (!codecPromise) {
+      codecPromise = (async () => {
+        if (typeof window.MKWWebPCodec !== 'function') {
+          // A classic local script also works for the unpacked offline copy.
+          await new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.addEventListener('load', resolve, { once: true });
+            script.addEventListener('error', () => {
+              script.remove();
+              reject(Error('Der lokale WebP-Encoder konnte nicht geladen werden. Bitte das gesamte Tool entpacken und es erneut versuchen.'));
+            }, { once: true });
+            script.src = codecURL.href;
+            document.head.append(script);
+          });
+        }
+        const base64 = window.MKWWebPWasm;
+        if (typeof window.MKWWebPCodec !== 'function' || typeof base64 !== 'string')
+          throw Error('Der lokale WebP-Encoder ist unvollständig.');
+        const raw = atob(base64), binary = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; i++) binary[i] = raw.charCodeAt(i);
+        const module = await window.MKWWebPCodec({ wasmBinary: binary });
+        window.MKWWebPWasm = null;
+        return module;
+      })().catch(error => {
+        codecPromise = undefined;
+        throw error;
+      });
     }
-    const module=await codecPromise, rgba=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+    return codecPromise;
+  }
+  async function fallbackWebP(canvas, quality) {
+    const module=await loadCodec(), rgba=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
     const pointer=module._malloc(rgba.length),sizePointer=module._malloc(4);
     if(!pointer||!sizePointer){if(pointer)module._free(pointer);if(sizePointer)module._free(sizePointer);throw Error('Zu wenig Speicher für dieses Bild.')}
     let output=0;
     try{module.HEAPU8.set(rgba,pointer);output=module._webp_encode_rgba(pointer,canvas.width,canvas.height,Math.round(quality*100),0,sizePointer);const length=module.HEAPU32[sizePointer>>>2];if(!output||!length)throw Error('WebP-Kodierung fehlgeschlagen.');return new Blob([module.HEAPU8.slice(output,output+length)],{type:'image/webp'})}
     finally{if(output)module._webp_free(output);module._free(pointer);module._free(sizePointer)}
   }
-  async function encodeWebP(canvas,quality){
-    if(nativeWebP){try{const blob=await new Promise((resolve,reject)=>canvas.toBlob(result=>result?resolve(result):reject(Error('Leere Bildausgabe.')),'image/webp',quality));if(blob.type==='image/webp')return blob}catch{/* Use local encoder. */}}
-    return fallbackWebP(canvas,quality);
+  async function encodeWebP(canvas, quality) {
+    // Unrecognised formats may return PNG, so check the MIME type before naming.
+    try {
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', quality));
+      if (blob?.type === 'image/webp') return blob;
+    } catch {
+      // Some browsers cannot encode a particular size natively.
+    }
+    return fallbackWebP(canvas, quality);
   }
   async function encodeJPG(canvas,quality){
     const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));
@@ -521,7 +549,7 @@
     return new Blob([...local,...central,end],{type:'application/zip'});
   }
   $('download').addEventListener('click', async () => {
-    if (busy() || s.step !== 'export' || !s.items.length || !canExport() || sizeError()) return;
+    if (busy() || s.step !== 'export' || !s.items.length || sizeError()) return;
     const plan = selectedJobs(), format = s.format, quality = Number($('quality').value) / 100, files = [];
     if (!plan.length) return;
     s.exporting = true; updateControls(); $('exportProgress').hidden = false; $('exportProgress').value = 0;
