@@ -15,11 +15,12 @@ permissions:
   contents: read
 jobs:
   browser_checks:
-    name: browser (${{ matrix.browser }})
+    name: browser (${{ matrix.browser }}, ${{ matrix.shard }}/2)
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, firefox]
+        shard: [1, 2]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     defaults:
@@ -27,6 +28,8 @@ jobs:
         working-directory: mkw-studio/studio
     env:
       MKW_TEST_OUTPUT: /tmp/mkw-test-results
+      MKW_TEST_SHARD: ${{ matrix.shard }}
+      MKW_TEST_SHARD_COUNT: '2'
     steps:
       - uses: actions/checkout@v5
         with:
@@ -47,10 +50,16 @@ jobs:
           cache-dependency-path: mkw-studio/studio/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - run: npm test
-      - run: npm run format:check
-      - run: npm run build
+      # Shards use the checked-in bundles. One shard per browser still checks
+      # units, formatting and exact reproducibility of those bundles.
+      - if: ${{ matrix.shard == 1 }}
+        run: npm test
+      - if: ${{ matrix.shard == 1 }}
+        run: npm run format:check
+      - if: ${{ matrix.shard == 1 }}
+        run: npm run build
       - name: Verify committed build
+        if: ${{ matrix.shard == 1 }}
         id: verify_build
         run: git diff --exit-code -- index.html static/editor.bundle.js static/editor.bundle.css static/editor.bundle.js.map
       - name: Browser regression checks
@@ -78,7 +87,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: mkw-studio-test-results-${{ matrix.browser }}
+          name: mkw-studio-test-results-${{ matrix.browser }}-${{ matrix.shard }}
           path: /tmp/mkw-test-results
 
   zip_windows:
