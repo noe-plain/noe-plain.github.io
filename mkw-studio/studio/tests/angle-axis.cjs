@@ -180,7 +180,7 @@ const assert = require("node:assert/strict"),
         ctx = exportContext(canvas);
       await carouselPaint(ctx, 0);
       const at = (x, y) => Array.from(ctx.getImageData(x, y, 1, 1).data);
-      const carousel = [at(106, 600), at(540, 120)];
+      const carousel = [at(106, 600), at(500, 416)];
       const b = basicBoard(im, 1080, 1350);
       b.angle = MKWPostAngle.defaults(b, { direction: "left" });
       Object.assign(b.angle, { glow: 0 });

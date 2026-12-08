@@ -120,7 +120,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
     assert.equal(check.mode, "solid");
     assert.equal(check.opacity, 0.5);
     assert.equal(check.warning, "");
-    assert.deepEqual(check.defaults, [200, 50, 0.8, 200]);
+    assert.deepEqual(check.defaults, [250, 50, 0.8, 250]);
     for (const pixel of [check.pixel, check.psdPixel, check.pdfPixel]) {
       assert(
         Math.abs(pixel[0] - 128) <= 2 &&
@@ -171,7 +171,17 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
       MKWPostAngleEditor.select(b, false);
       return { defaults: [b.angle.thickness, b.angle.glow, b.angle.glowAlpha] };
     });
-    assert.deepEqual(legacy.defaults, [200, 50, 0.8]);
+    assert.deepEqual(legacy.defaults, [250, 50, 0.8]);
+    await page.locator("#postAngleThickness").fill("2 × 140");
+    await page.locator("#postAngleThickness").press("Tab");
+    const stroke = await page.evaluate(() => {
+      const b = p.boards[0];
+      const { tip, inner } = MKWPostAngle.geometry(b, MKWPostAngleEditor.area(b));
+      return [b.angle.thickness, (inner.x - tip.x) / Math.SQRT2];
+    });
+    assert.equal(stroke[0], 280);
+    assert(Math.abs(stroke[1] - 280) < 1e-9);
+
     await page.locator("#postAngleFillMode").selectOption("solid");
     await page.locator("#postAngleColour").fill("#00ff00");
     await page.locator("#postAngleColour").dispatchEvent("change");

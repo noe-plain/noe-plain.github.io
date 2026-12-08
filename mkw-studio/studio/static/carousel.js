@@ -806,7 +806,7 @@ function carouselObject(type, rect = {}) {
     o.h = 1100;
   }
   if (type === "angle" && rect.x === undefined && rect.y === undefined)
-    carouselInitialAngle(o);
+    carouselInitialAngle(o, p.carousel, !rect.w && !rect.h);
   if (
     p.campaign &&
     type === "gradient" &&

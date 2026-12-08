@@ -234,7 +234,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright"),
       carouselObject("angle", { x: 230, y: 350, w: 300, h: 600 }),
     );
     // New objects use W01; explicit legacy values are covered in angle-fill.test.js.
-    assert.equal((await object()).thickness, 200);
+    assert.equal((await object()).thickness, 250);
     const photo = page.locator('#carouselProperties .photo-inspector');
     const place = photo.getByRole("button", { name: /Bild (platzieren|ersetzen)/ });
     assert(await place.isVisible());
@@ -326,7 +326,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright"),
     });
     assert.deepEqual(errors, []);
     console.log(
-      "PASS create/move/resize snapping for image, text and gradients; feedback guides; stop transparency and export alpha; opacity beside blend; topmost logo; 200 px default; free angle placement and optional tip guides; prominent image action; bottom-right zoom and Alt scroll; legacy restore",
+      "PASS create/move/resize snapping for image, text and gradients; feedback guides; stop transparency and export alpha; opacity beside blend; topmost logo; 250 px default; free angle placement and optional tip guides; prominent image action; bottom-right zoom and Alt scroll; legacy restore",
     );
   } finally {
     await browser.close();
