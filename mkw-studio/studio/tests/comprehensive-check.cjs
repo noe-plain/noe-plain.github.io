@@ -124,7 +124,15 @@ const { launch, artifact } = require('./browser.cjs');
   const paint = await designer.evaluate(()=>JSON.stringify(studioPicker.value));
   for (const selector of ['#paintAlpha','#paintAngle','#paintStopPosition','#paintMidPosition']) {
     await require('./browser.cjs').selectPaintPanel(designer,selector==='#paintAlpha'?'custom':'gradient');
-    if(selector==='#paintAngle') await designer.locator('#paintGradientDetails summary').click();
+    if (selector !== '#paintAlpha') {
+      const precision = designer.locator('#paintGradientDetails');
+      await precision.waitFor({ state: 'visible' });
+      // The browser may already have opened the disclosure during focus/scroll.
+      // Reveal it by keyboard only if closed, without toggling it shut.
+      if (!(await precision.evaluate(el => el.open)))
+        await precision.locator('summary').press('Enter');
+      await precision.locator(selector).waitFor({ state: 'visible' });
+    }
     await designer.locator(selector).fill('');
     assert.equal(await designer.evaluate(()=>JSON.stringify(studioPicker.value)),paint,'Incomplete colour value leaves artwork unchanged');
   }
