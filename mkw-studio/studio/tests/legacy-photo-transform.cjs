@@ -116,7 +116,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
       assert.equal(r.imageAngle, r.sourceImageAngle);
     }
     const angleInput = page.locator("[data-prop=imageAngle]");
-    await angleInput.fill("31");
+    await angleInput.fill("35 − 4");
     await angleInput.press("Tab");
     assert.equal(
       await page.evaluate(() => carouselSelected()[0].imageAngle),

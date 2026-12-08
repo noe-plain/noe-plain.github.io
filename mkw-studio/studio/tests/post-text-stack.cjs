@@ -95,12 +95,14 @@ const { launch, artifact } = require("./browser.cjs");
         h: r.h,
       })),
     );
-    await input("date:title").fill("38");
+    await input("date:title").fill("19 × 2");
+    await input("date:title").press("Enter");
     assert.deepEqual(
       (await gaps()).map((b) => b.gaps?.["date:title"]),
       [38, 38, 38, 38, 38, 38],
     );
-    await input("title:subtitle").fill("28");
+    await input("title:subtitle").fill("30 − 2");
+    await input("title:subtitle").press("Enter");
     assert.deepEqual(
       (await gaps()).map((b) => b.gaps?.["title:subtitle"]),
       [28, 28, 28, 28, undefined, undefined],
@@ -182,6 +184,7 @@ const { launch, artifact } = require("./browser.cjs");
       1,
     );
     await input("title:subtitle").fill("52");
+    await input("title:subtitle").press("Enter");
     assert.deepEqual(
       (await gaps()).map((b) => b.gaps?.["title:subtitle"]),
       [30, 30, 52, 52, undefined, undefined],

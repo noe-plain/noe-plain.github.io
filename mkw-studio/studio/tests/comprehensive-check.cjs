@@ -30,6 +30,12 @@ const { launch, artifact } = require('./browser.cjs');
   const scale = await page.evaluate(() => board().image.scale);
   await page.locator('#scale').fill('');await page.locator('#angle').focus();
   assert.equal(await page.evaluate(() => board().image.scale),scale);
+  await page.locator('#scale').fill('251 ÷ 2');
+  await page.locator('#scale').press('Enter');
+  assert.equal(await page.evaluate(() => board().image.scale),1.255);
+  await page.locator('#angle').fill('40 − 10');
+  await page.locator('#angle').press('Tab');
+  assert.equal(await page.evaluate(() => board().image.angle),30);
   async function checkScroll(id, label) {
     await page.evaluate(async () => {
       if (carouselActive()) await carouselWaitForPaint();
@@ -114,7 +120,7 @@ const { launch, artifact } = require('./browser.cjs');
   await designer.evaluate(()=>{carouselObject('gradient',{x:100,y:200,w:500,h:400});});
   await designer.locator('[data-paint-channel=fill]').click();
   await require('./browser.cjs').selectPaintPanel(designer,'custom');
-  await designer.locator('#paintAlpha').fill('35');
+  await designer.locator('#paintAlpha').fill('35'); await designer.locator('#paintAlpha').press("Enter");
   const paint = await designer.evaluate(()=>JSON.stringify(studioPicker.value));
   for (const selector of ['#paintAlpha','#paintAngle','#paintStopPosition','#paintMidPosition']) {
     await require('./browser.cjs').selectPaintPanel(designer,selector==='#paintAlpha'?'custom':'gradient');

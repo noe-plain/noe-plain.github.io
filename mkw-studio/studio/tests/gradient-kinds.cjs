@@ -72,22 +72,31 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     await page.locator("#paintMode").selectOption("gradient");
     await setKind("radial");
     await page.locator("#paintGradientDetails summary").click();
-    await page.locator("#paintCentreX").fill("25");
-    await page.locator("#paintCentreY").fill("75");
+    const centre = page.locator("#paintCentreX");
+    await centre.fill("");
+    await centre.pressSequentially("80/0");
+    assert.equal(await page.evaluate(() => studioPicker.value.centre?.x ?? 0.5), 0.5);
+    await centre.press("Escape");
+    assert.equal(await centre.inputValue(), "50");
+    await page.locator("#paintCentreX").fill("100 ÷ 4");
+    await page.locator("#paintCentreX").press("Enter");
+    await page.locator("#paintCentreY").fill("75"); await page.locator("#paintCentreY").press("Enter");
     assert(!(await page.locator("#paintSpacing").isVisible()));
     assert.deepEqual(
       await page.evaluate(() => carouselSelected().at(-1).fillCentre),
       { x: 0.25, y: 0.75 },
     );
     await setKind("angular");
-    await page.locator("#paintAngle").fill("90");
+    await page.locator("#paintAngle").fill("100 − 10");
+    await page.locator("#paintAngle").press("Enter");
     await setKind("pointMesh");
     assert(!(await page.locator("#paintSpacing").isVisible()));
     assert(!(await page.locator("#paintGradientBar").isVisible()));
     await page.locator("#paintAddPoint").click();
-    await page.locator("#paintPointRadius").fill("80");
-    await page.locator("#paintPointX").fill("54");
-    await page.locator("#paintPointY").fill("69");
+    await page.locator("#paintPointRadius").fill("80"); await page.locator("#paintPointRadius").press("Enter");
+    await page.locator("#paintPointX").fill("9 × 6");
+    await page.locator("#paintPointX").press("Enter");
+    await page.locator("#paintPointY").fill("69"); await page.locator("#paintPointY").press("Enter");
     await require("./browser.cjs").selectPaintPanel(page, "custom");
     await page.locator("#paintHex").fill("#00ff00");
     await require("./browser.cjs").selectPaintPanel(page, "gradient");
@@ -113,8 +122,9 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     await page
       .getByRole("button", { name: "Kreuzung 2, 2", exact: true })
       .click();
-    await page.locator("#paintGridX").fill("38");
-    await page.locator("#paintGridY").fill("62");
+    await page.locator("#paintGridX").fill("38"); await page.locator("#paintGridX").press("Enter");
+    await page.locator("#paintGridY").fill("81 − 19");
+    await page.locator("#paintGridY").press("Enter");
     await require("./browser.cjs").selectPaintPanel(page, "custom");
     await page.locator("#paintHex").fill("#00ff00");
     const mesh = await page.evaluate(() => carouselSelected().at(-1).fillMesh);

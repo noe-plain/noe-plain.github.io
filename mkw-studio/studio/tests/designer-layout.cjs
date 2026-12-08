@@ -171,7 +171,7 @@ const assert = require("node:assert/strict"),
       20,
       "invalid gap must not replace the valid preference",
     );
-    await page.locator('[data-designer-grid="gap"]').fill("20");
+    await page.locator('[data-designer-grid="gap"]').fill("8 + 12");
     await page.locator('[data-designer-grid="gap"]').dispatchEvent("change");
     assert.notEqual(
       await page

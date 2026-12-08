@@ -249,7 +249,7 @@ async function verifyPhotoPresets(page, targetId) {
   const before = await inspect();
   const scale = page.locator("[data-prop=scale]");
   assert.equal(await scale.inputValue(), "180");
-  await scale.fill("125.5");
+  await scale.fill("251 ÷ 2");
   await scale.press("Tab");
   const sized = await inspect();
   assert.deepEqual(sized.crop, [1.255, 40, -20, 37, -1, 1]);
@@ -263,6 +263,7 @@ async function verifyPhotoPresets(page, targetId) {
   assert.equal((await inspect()).revision, sized.revision);
   assert.equal((await inspect()).history, sized.history);
   await scale.fill("0");
+  await scale.press("Enter");
   assert.equal(await scale.getAttribute("aria-invalid"), "true");
   assert.deepEqual((await inspect()).crop, sized.crop);
   assert.equal((await inspect()).revision, sized.revision);

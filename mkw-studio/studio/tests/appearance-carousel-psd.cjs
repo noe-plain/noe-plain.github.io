@@ -203,13 +203,15 @@ const assert = require("node:assert/strict");
     await page.locator("#settings-tab-guides").click();
     await page.locator("#guideColour").fill("#1c8e5b");
     await page.locator("#snapColour").fill("#ea4156");
-    await page.locator("#snapDistance").fill("2");
+    const previousSnap = await page.evaluate(() => studioPreferences.snapDistance);
+    await page.locator("#snapDistance").fill("4 ÷ 2");
     assert.equal(
       await page.evaluate(() => studioPreferences.snapDistance),
-      2,
-      "Snap preference applies immediately while typing",
+      previousSnap,
+      "Draft does not persist the snap preference",
     );
     await page.locator("#snapDistance").press("Tab");
+    assert.equal(await page.evaluate(() => studioPreferences.snapDistance), 2);
     const snapAt = () =>
       page.evaluate(() => {
         const zoom = carouselZoom;

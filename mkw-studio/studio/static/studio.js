@@ -380,6 +380,7 @@ const postInspector = MKWPostInspector.create({
   },
   views: {
     inspector: (options) => MKWInspectorUI.present(options),
+    fields: MKWFields,
     textEditor: postTextContent,
     query: $,
     esc,

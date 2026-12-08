@@ -27,7 +27,7 @@ const MKWDesignerGrid = (() => {
     ]
       .map(
         ([key, label, min, max]) =>
-          `<label>${label}<input data-designer-grid="${key}" aria-label="Designer-Raster ${label}" type="number" min="${min}" max="${max}" step="1" value="${settings[key]}"></label>`,
+          `<label>${label}<input data-designer-grid="${key}" aria-label="Designer-Raster ${label}" ${MKWFields.arithmeticAttributes} data-arithmetic-live min="${min}" max="${max}" step="1" value="${settings[key]}"></label>`,
       )
       .join(
         "",
@@ -45,8 +45,9 @@ const MKWDesignerGrid = (() => {
     };
     draw();
     for (const input of section.querySelectorAll("input"))
-      input.onchange = () => {
-        const value = Number(input.value),
+      input.oninput = () => {
+        if (MKWFields.arithmeticDraft(input)) return;
+        const value = MKWFields.number(input),
           key = input.dataset.designerGrid;
         if (!MKWFields.validate(input, true)) return;
         studioPreferences.designerGrid = { ...settings, [key]: value };

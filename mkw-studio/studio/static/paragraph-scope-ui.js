@@ -257,12 +257,17 @@
       began = false;
     };
     input.oninput = () => {
-      if (locked || !MKWFields.validate(input, true)) return;
+      if (
+        locked ||
+        MKWFields.calculating(input) ||
+        !MKWFields.validate(input, true)
+      )
+        return;
       if (!began) {
         remember();
         began = true;
       }
-      leading(targets(), input.valueAsNumber);
+      leading(targets(), MKWFields.number(input));
     };
     return { update };
   }

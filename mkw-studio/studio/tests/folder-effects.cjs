@@ -68,7 +68,14 @@ const { launch, artifact, waitForProjectReady } = require("./browser.cjs");
       members: [{ noise: 13, noiseEnabled: false }, null, null],
     });
     await fx.locator("[data-effect-edit=blur]").click();
-    await page.locator("#carouselEffectNumber").fill("16");
+    const effectNumber = page.locator("#carouselEffectNumber");
+    await effectNumber.fill("");
+    await effectNumber.pressSequentially("30/0");
+    assert.equal(await layers().then((v) => v.folder.blur), 8);
+    await effectNumber.press("Escape");
+    assert.equal(await effectNumber.inputValue(), "8");
+    await page.locator("#carouselEffectNumber").fill("8 + 8");
+    await page.locator("#carouselEffectNumber").press("Enter");
     await page.locator("[data-effect-done]").click();
     assert.equal(
       await fx.locator("[data-effect-summary=blur]").textContent(),

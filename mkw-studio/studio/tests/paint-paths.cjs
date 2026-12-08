@@ -79,7 +79,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright"),
     await require("./browser.cjs").selectPaintPanel(page, "custom");
     await page.locator("#paintHex").fill("#d54837");
     await require("./browser.cjs").selectPaintPanel(page, "custom");
-    await page.locator("#paintAlpha").fill("75");
+    await page.locator("#paintAlpha").fill("75"); await page.locator("#paintAlpha").press("Enter");
     assert.equal((await chosen()).fill, "#d54837");
     assert.equal((await chosen()).fillAlpha, 0.75);
     await require("./browser.cjs").selectPaintPanel(page, "custom");
@@ -99,7 +99,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright"),
     await require("./browser.cjs").selectPaintPanel(page, "custom");
     await page.locator("#paintHex").fill("#32b77b");
     await require("./browser.cjs").selectPaintPanel(page, "custom");
-    await page.locator("#paintAlpha").fill("40");
+    await page.locator("#paintAlpha").fill("40"); await page.locator("#paintAlpha").press("Enter");
     assert.equal((await chosen()).fillStops[1].alpha, 0.4);
     await require("./browser.cjs").selectPaintPanel(page, "gradient");
     await page.locator('[data-picker-stop="1"]').focus();

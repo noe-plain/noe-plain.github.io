@@ -435,7 +435,7 @@ function carouselTextStylePanel(o) {
   const label = (text) => text.trim().slice(0, 60) || "Leerer Absatz",
     round = (value) => Math.round(value * 100) / 100;
   const stepper = (id, value, min, max, name) =>
-    `<div class="type-stepper"><button data-type-target="${id}" data-type-step="-1" aria-label="${name} verkleinern">${studioIcon("minus")}</button><span class="type-unit"><input id="${id}" type="number" aria-label="${name}" min="${min}" max="${max}" step="any" value="${round(value)}"><span>px</span></span><button data-type-target="${id}" data-type-step="1" aria-label="${name} vergrössern">${studioIcon("plus")}</button></div>`;
+    `<div class="type-stepper"><button data-type-target="${id}" data-type-step="-1" aria-label="${name} verkleinern">${studioIcon("minus")}</button><span class="type-unit"><input id="${id}" ${MKWFields.arithmeticAttributes} aria-label="${name}" min="${min}" max="${max}" step="any" value="${round(value)}"><span>px</span></span><button data-type-target="${id}" data-type-step="1" aria-label="${name} vergrössern">${studioIcon("plus")}</button></div>`;
   return `<section id="carouselTextStyles" class="carousel-property-section" data-inspector-section="style"><h4>Absätze & Abstände</h4><div class="type-paragraphs" role="group" aria-label="Absatz auswählen">${paragraphs.map((text, i) => `<button data-paragraph="${i}" aria-pressed="${i === paragraph}" title="Absatz ${i + 1}: ${esc(text || "Leer")}"><span class="type-paragraph-number">${i + 1}</span><span class="type-paragraph-preview">${esc(label(text))}</span><span class="type-paragraph-size">${round(o.textStyles?.[i]?.size ?? o.size)} px</span></button>`).join("")}</div><p class="type-context" id="carouselTypographyContext">Absatz ${paragraph + 1} von ${paragraphs.length} ausgewählt</p><div class="type-control-heading"><span>Ausrichtung dieses Absatzes</span><button id="carouselParagraphAlignReset" ${style?.align === undefined ? "disabled" : ""}>Vom Textfeld</button></div>${carouselTextAlignButtons(carouselTextAlign(o, paragraph).value, "data-paragraph-align", "Ausrichtung des ausgewählten Absatzes", carouselObjectLocked(o))}<div class="type-control-heading"><label for="carouselParagraphSize">Schriftgrösse</label><button id="carouselParagraphReset" title="Grundgrösse (${o.size} px) übernehmen" ${!custom ? "disabled" : ""}>Grundgrösse</button></div>${stepper("carouselParagraphSize", style?.size ?? o.size, 1, 1000, "Schriftgrösse des Absatzes")}<label class="type-line-picker" ${lines.length === 1 ? "hidden" : ""}>Zeile im Absatz<select id="carouselTextLine">${options(
     lines.map((line, i) => [String(i), `${i + 1} · ${label(line.text)}`]),
     String(carouselUI.textLine),
@@ -501,8 +501,13 @@ function carouselBindTextStyles(o, panel) {
   const edit = (input, key) => {
     input.onfocus = () => (carouselUI.propertyUndo = false);
     input.oninput = () => {
-      if (carouselObjectLocked(o)) return;
-      const value = +input.value;
+      if (
+        carouselObjectLocked(o) ||
+        MKWFields.calculating(input) ||
+        !MKWFields.validate(input, true)
+      )
+        return;
+      const value = MKWFields.number(input);
       if (!Number.isFinite(value) || value < +input.min || value > +input.max)
         return;
       if (!carouselUI.propertyUndo) {

@@ -46,7 +46,7 @@ function carouselOpenEffectEditor(o, effect) {
   popup.setAttribute("popover", "auto");
   popup.setAttribute("role", "dialog");
   popup.setAttribute("aria-labelledby", "carouselEffectTitle");
-  popup.innerHTML = `<div class="carousel-effect-editor-heading"><h3 id="carouselEffectTitle">${effect.name}</h3><button data-effect-close aria-label="Effekteinstellungen schliessen">${studioIcon("close")}</button></div><p>${esc(o.name)}</p><label class="carousel-effect-strength" for="carouselEffectStrength">Stärke <span><input id="carouselEffectNumber" type="number" min="0" max="100" step="1" value="${o.effects[effect.key]}" aria-label="${effect.name}: ${effect.unit}">${effect.unit}</span></label><input id="carouselEffectStrength" type="range" min="0" max="100" step="1" value="${o.effects[effect.key]}" aria-label="${effect.name}: Stärke"><div class="carousel-effect-editor-footer"><label><input id="carouselEffectEnabled" type="checkbox" ${o.effects[effect.key + "Enabled"] !== false ? "checked" : ""}> Effekt sichtbar</label><button data-effect-done>Fertig</button></div>`;
+  popup.innerHTML = `<div class="carousel-effect-editor-heading"><h3 id="carouselEffectTitle">${effect.name}</h3><button data-effect-close aria-label="Effekteinstellungen schliessen">${studioIcon("close")}</button></div><p>${esc(o.name)}</p><label class="carousel-effect-strength" for="carouselEffectStrength">Stärke <span><input id="carouselEffectNumber" ${MKWFields.arithmeticAttributes} data-arithmetic-live min="0" max="100" step="1" value="${o.effects[effect.key]}" aria-label="${effect.name}: ${effect.unit}">${effect.unit}</span></label><input id="carouselEffectStrength" type="range" min="0" max="100" step="1" value="${o.effects[effect.key]}" aria-label="${effect.name}: Stärke"><div class="carousel-effect-editor-footer"><label><input id="carouselEffectEnabled" type="checkbox" ${o.effects[effect.key + "Enabled"] !== false ? "checked" : ""}> Effekt sichtbar</label><button data-effect-done>Fertig</button></div>`;
   document.body.append(popup);
   const strength = popup.querySelector("#carouselEffectStrength");
   strength.setAttribute(
@@ -74,6 +74,11 @@ function carouselOpenEffectEditor(o, effect) {
     const input = popup.querySelector("#" + id);
     input.oninput = () => {
       if (!editable()) return carouselCloseEffectEditor();
+      if (
+        id === "carouselEffectNumber" &&
+        (MKWFields.arithmeticDraft(input) || !MKWFields.validate(input, true))
+      )
+        return;
       if (!input.value || !input.validity.valid) return;
       begin();
       o.effects[effect.key] = +input.value;

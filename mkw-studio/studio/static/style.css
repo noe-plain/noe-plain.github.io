@@ -342,7 +342,7 @@ header {
   align-items: center;
   gap: 6px;
 }
-.panel-row input[type="number"] {
+.panel-row input:is([type="number"], [data-arithmetic]) {
   width: 65px;
 }
 .panel-row input[type="color"] {
@@ -1492,7 +1492,7 @@ header {
   padding: 9px 10px;
   max-width: 100%;
 }
-.tool-sidebar .panel-row input[type="number"] {
+.tool-sidebar .panel-row input:is([type="number"], [data-arithmetic]) {
   width: 90px;
 }
 .tool-sidebar .panel-row input[type="checkbox"] {

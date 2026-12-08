@@ -2,7 +2,7 @@
 /* Native fields keep their values and handlers; feedback belongs to the UI only. */
 const MKWFields = (() => {
   const scope =
-      "dialog,#toolsSidebar,#carouselProperties,.image-info-card,#studioPaintPicker",
+      "dialog,#toolsSidebar,#carouselProperties,.image-info-card,#studioPaintPicker,#carouselEffectEditor,#carouselZoom",
     selector =
       'input:not([type]),input[type="text"],input[type="number"],input[type="search"],input[type="email"],input[type="url"],textarea,select',
     states = new WeakMap();

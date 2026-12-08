@@ -97,7 +97,7 @@ const MKWTypography = (() => {
   function panel() {
     const prefix = "typo-" + ++panelSequence;
     const field = (key, label, unit, min, max, step = "any") => {
-      const input = `<span class="type-unit"><input id="${prefix}-${key}" data-typo="${key}" aria-label="${label}" type="number" min="${min}" max="${max}" step="${step}"><span>${unit}</span></span>`;
+      const input = `<span class="type-unit"><input id="${prefix}-${key}" data-typo="${key}" aria-label="${label}" ${MKWFields.arithmeticAttributes} min="${min}" max="${max}" step="${step}"><span>${unit}</span></span>`;
       return `<label for="${prefix}-${key}">${label}${input}</label>`;
     };
     return `<section class="carousel-property-section typography-inspector" data-inspector-section="style" data-property-order="5"><h3 class="visually-hidden">Textformatierung</h3><div class="typo-scope"><span data-typo-scope role="status"></span><button data-typo-all>Absatz-/Zeilenauswahl verwenden</button></div>${MKWParagraphScopeUI.markup(prefix, studioIcon)}<div class="typo-control-group" data-typo-page="character"><h4 data-inspector-anchor="style">Schrift &amp; Farbe</h4><label>Schriftfamilie<select data-typo="font" aria-label="Schriftfamilie"></select></label><div class="typo-grid">${field("size", "Schriftgrösse", "px", 1, 5000)}${field("tracking", "Laufweite", "‰", -500, 2000)}</div><div class="typo-colour-row"><span>Textfarbe</span><button data-typo-colour aria-label="Textfarbe wählen"><i></i><span data-typo-colour-label></span></button></div><div class="typo-format" role="group" aria-label="Zeichenformatierung">${[
@@ -124,7 +124,7 @@ const MKWTypography = (() => {
       )
       .join(
         "",
-      )}</div></div>${carouselJustificationHint(true, "data-typo-hyphenate")}<label class="typo-optical-align" title="Sichtbare Buchstabenkanten links, rechts oder mittig ausrichten; bewusste Einzüge bleiben erhalten."><input type="checkbox" data-typo-optical><span>Optischer Randausgleich</span></label><div class="typo-grid">${field("lineHeight", "Zeilenabstand", "%", 20, 500)}<label data-line-spacing>Zeilenabstand (px)<span class="type-unit"><input data-lines-leading aria-label="Zeilenabstand in Pixeln" type="number" min="1" max="3000" step="any"><span>px</span></span></label></div><button data-typo-leading-auto>Automatischen Zeilenabstand verwenden</button><div class="typo-grid">${field("spaceBefore", "Abstand davor", "px", 0, 5000)}${field("spaceAfter", "Abstand danach", "px", 0, 5000)}</div><div data-typo-extra></div></div></section>`;
+      )}</div></div>${carouselJustificationHint(true, "data-typo-hyphenate")}<label class="typo-optical-align" title="Sichtbare Buchstabenkanten links, rechts oder mittig ausrichten; bewusste Einzüge bleiben erhalten."><input type="checkbox" data-typo-optical><span>Optischer Randausgleich</span></label><div class="typo-grid">${field("lineHeight", "Zeilenabstand", "%", 20, 500)}<label data-line-spacing>Zeilenabstand (px)<span class="type-unit"><input data-lines-leading aria-label="Zeilenabstand in Pixeln" ${MKWFields.arithmeticAttributes} min="1" max="3000" step="any"><span>px</span></span></label></div><button data-typo-leading-auto>Automatischen Zeilenabstand verwenden</button><div class="typo-grid">${field("spaceBefore", "Abstand davor", "px", 0, 5000)}${field("spaceAfter", "Abstand danach", "px", 0, 5000)}</div><div data-typo-extra></div></div></section>`;
   }
   function values(key) {
     return current.targets.flatMap((o) => {
@@ -553,9 +553,13 @@ const MKWTypography = (() => {
       };
       input.oninput = () => {
         const key = input.dataset.typo,
-          numeric = input.type === "number";
-        let value = numeric ? Number(input.value) : input.value;
-        if (numeric && !MKWFields.validate(input, true)) return;
+          numeric = input.hasAttribute("data-arithmetic");
+        if (
+          numeric &&
+          (MKWFields.calculating(input) || !MKWFields.validate(input, true))
+        )
+          return;
+        const value = numeric ? MKWFields.number(input) : input.value;
         if (
           !input.value ||
           (numeric &&

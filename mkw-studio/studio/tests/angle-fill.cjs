@@ -175,7 +175,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
     await page.locator("#postAngleFillMode").selectOption("solid");
     await page.locator("#postAngleColour").fill("#00ff00");
     await page.locator("#postAngleColour").dispatchEvent("change");
-    await page.locator("#postAngleOpacity").fill("40");
+    await page.locator("#postAngleOpacity").fill("2 × 20");
     await page.locator("#postAngleOpacity").press("Tab");
     assert(await page.locator("#postAngleImageControls").isHidden());
     const fd = await page.evaluate(async () => {

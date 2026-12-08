@@ -100,11 +100,11 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright"),
     // Start and end colour transparency are independent from the layer opacity and blend mode.
     await page.locator("[data-paint-channel=fill]").click();
     await require("./browser.cjs").selectPaintPanel(page, "custom");
-    await page.locator("#paintAlpha").fill("75");
+    await page.locator("#paintAlpha").fill("75"); await page.locator("#paintAlpha").press("Enter");
     await require("./browser.cjs").selectPaintPanel(page, "gradient");
     await page.locator('[data-picker-stop="1"]').click();
     await require("./browser.cjs").selectPaintPanel(page, "custom");
-    await page.locator("#paintAlpha").fill("25");
+    await page.locator("#paintAlpha").fill("25"); await page.locator("#paintAlpha").press("Enter");
     await page.locator("#paintClose").click();
     await page.locator("[data-prop=opacity]").fill("60");
     await page.locator("[data-prop=blend]").selectOption("multiply");
@@ -172,7 +172,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright"),
     );
     await page.locator("[data-paint-channel=fill]").click();
     await require("./browser.cjs").selectPaintPanel(page, "custom");
-    await page.locator("#paintAlpha").fill("100");
+    await page.locator("#paintAlpha").fill("100"); await page.locator("#paintAlpha").press("Enter");
     await page.locator("#paintClose").click();
     gradient = await object();
     close(gradient.startAlpha, 1, "Opaque start");

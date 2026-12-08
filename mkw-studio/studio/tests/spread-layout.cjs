@@ -52,10 +52,10 @@ const {launch,artifact,waitForProjectReady,openLatestProject}=require('./browser
   assert(await inlineName.evaluate(input=>document.activeElement===input),'inline rename keeps focus after floating-label preparation');
   await inlineName.fill('Titelseite');await page.keyboard.press('Enter');
   assert.equal(await page.evaluate(()=>p.carousel.artboards[0].name),'Titelseite');
-  await page.locator('.spread-advanced summary').click();await page.locator('#spreadNumber').fill('10');await page.locator('#spreadNumber').press('Tab');
+  await page.locator('.spread-advanced summary').click();await page.locator('#spreadNumber').fill('5 × 2');await page.locator('#spreadNumber').press('Tab');
   assert.equal(await page.evaluate(()=>p.carousel.pageStructure.startNumber),10);
   await page.locator('.spread-advanced summary').click();
-  const old=await page.evaluate(()=>JSON.stringify(p.carousel));await page.locator('#spreadGap').fill('1');await page.locator('#spreadGap').press('Tab');assert.equal(await page.evaluate(()=>JSON.stringify(p.carousel)),old);assert(await page.locator('#spreadError').textContent());
+  const old=await page.evaluate(()=>JSON.stringify(p.carousel));await page.locator('#spreadGap').fill('1');await page.locator('#spreadGap').press('Tab');assert.equal(await page.evaluate(()=>JSON.stringify(p.carousel)),old);assert.equal(await page.locator('#spreadGap').getAttribute('aria-invalid'),'true');assert.match(await page.locator('#spreadGap').evaluate(el=>el.getAttribute('aria-describedby')?.split(/\s+/).map(id=>document.getElementById(id)?.textContent).join(' ')),/zwischen 32 und 1000/);
   await page.locator('#spreadGap').fill('120');await page.locator('#spreadGap').press('Tab');
   // Batch format from numeric modal, no mutation before apply.
   await rows.nth(0).click();await rows.nth(1).click({modifiers:[process.platform==='darwin'?'Meta':'Control']});await page.locator('#spreadFormat').selectOption('custom');

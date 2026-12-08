@@ -44,14 +44,19 @@ const MKWPostTextStack = (() => {
     if (!visible.length) return;
     const section = document.createElement("section");
     section.className = "tool-section post-text-stack";
-    section.innerHTML = `<h3>Abstände im Textstapel</h3>${visible.map(({ before, after, key }) => `<div class="post-stack-control"><label><span>${label(before.key, after.key)}</span><span class="post-stack-unit"><input data-stack-gap="${key}" type="number" min="0" max="${MKWLayout.maxStackGap}" step="0.5" aria-label="Abstand ${label(before.key, after.key)}" value="${round(MKWLayout.stackGap(b, before.key, after.key))}"><span>px</span></span></label><button data-stack-reset="${key}" title="Ursprünglichen Abstand übernehmen" ${b.textBox?.gaps?.[key] === undefined ? "disabled" : ""}>Standard</button></div>`).join("")}`;
+    section.innerHTML = `<h3>Abstände im Textstapel</h3>${visible.map(({ before, after, key }) => `<div class="post-stack-control"><label><span>${label(before.key, after.key)}</span><span class="post-stack-unit"><input data-stack-gap="${key}" ${MKWFields.arithmeticAttributes} data-arithmetic-live min="0" max="${MKWLayout.maxStackGap}" step="0.5" aria-label="Abstand ${label(before.key, after.key)}" value="${round(MKWLayout.stackGap(b, before.key, after.key))}"><span>px</span></span></label><button data-stack-reset="${key}" title="Ursprünglichen Abstand übernehmen" ${b.textBox?.gaps?.[key] === undefined ? "disabled" : ""}>Standard</button></div>`).join("")}`;
     host.append(section);
     section.querySelectorAll("[data-stack-gap]").forEach((input) => {
       const [before, after] = input.dataset.stackGap.split(":");
       let begun = false;
       input.onfocus = () => (begun = false);
       input.oninput = () => {
-        const value = Number(input.value);
+        if (
+          MKWFields.arithmeticDraft(input) ||
+          !MKWFields.validate(input, true)
+        )
+          return;
+        const value = MKWFields.number(input);
         if (
           !input.value ||
           !Number.isFinite(value) ||

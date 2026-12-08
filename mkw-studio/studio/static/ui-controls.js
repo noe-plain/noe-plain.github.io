@@ -430,7 +430,12 @@ const MKWUIControls = (function () {
   });
   for (const name of ["input", "change"])
     document.addEventListener(name, (event) => {
-      if (!event.target.matches?.('input[type="number"],select')) return;
+      if (
+        !event.target.matches?.(
+          'input[type="number"],input[data-arithmetic],select',
+        )
+      )
+        return;
       const root = event.target.closest?.(
         "dialog,#toolsSidebar,#carouselSidebar,[popover]",
       );

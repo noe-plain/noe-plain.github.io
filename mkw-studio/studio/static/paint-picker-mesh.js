@@ -10,17 +10,17 @@ function studioBindMeshPicker() {
       <div class="paint-mesh-nodes"></div>
     </div>
     <div id="paintPointTools" class="paint-mesh-tools">
-      <label>X (%)<input id="paintPointX" type="number" min="0" max="100" step=".1" required></label>
-      <label>Y (%)<input id="paintPointY" type="number" min="0" max="100" step=".1" required></label>
-      <label>Grösse (%)<input id="paintPointRadius" type="number" min="3" max="100" step=".1" required></label>
+      <label>X (%)<input id="paintPointX" ${MKWFields.arithmeticAttributes} data-arithmetic-live min="0" max="100" step=".1" required></label>
+      <label>Y (%)<input id="paintPointY" ${MKWFields.arithmeticAttributes} data-arithmetic-live min="0" max="100" step=".1" required></label>
+      <label>Grösse (%)<input id="paintPointRadius" ${MKWFields.arithmeticAttributes} data-arithmetic-live min="3" max="100" step=".1" required></label>
       <button type="button" id="paintAddPoint">Punkt hinzufügen</button>
       <button type="button" id="paintRemovePoint">Punkt entfernen</button>
     </div>
     <div id="paintGridTools" class="paint-mesh-tools">
       <button type="button" id="paintAddCol">Senkrechte Linie +</button>
       <button type="button" id="paintAddRow">Waagrechte Linie +</button>
-      <label>Senkrecht (%)<input id="paintGridX" type="number" step=".1" required></label>
-      <label>Waagrecht (%)<input id="paintGridY" type="number" step=".1" required></label>
+      <label>Senkrecht (%)<input id="paintGridX" ${MKWFields.arithmeticAttributes} data-arithmetic-live step=".1" required></label>
+      <label>Waagrecht (%)<input id="paintGridY" ${MKWFields.arithmeticAttributes} data-arithmetic-live step=".1" required></label>
       <button type="button" id="paintRemoveCol">Senkrechte entfernen</button>
       <button type="button" id="paintRemoveRow">Waagrechte entfernen</button>
     </div>`;
@@ -103,7 +103,12 @@ function studioMeshNumber(id, change) {
     if (studioPicker) studioPicker.editing = false;
   };
   input.oninput = () => {
-    if (!input.validity.valid || !change(input.valueAsNumber / 100)) return;
+    if (
+      MKWFields.arithmeticDraft(input) ||
+      !MKWFields.validate(input, true) ||
+      !change(MKWFields.number(input) / 100)
+    )
+      return;
     studioPickerApply();
     studioRenderPicker(false);
   };

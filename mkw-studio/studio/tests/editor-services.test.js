@@ -159,10 +159,15 @@ test("injected crop inspector keeps icon arguments and scopes event lookups to i
         return "";
       },
       bindFamilyTools: () => {},
+      fields: { arithmeticAttributes: 'type="text" data-arithmetic' },
     },
   });
   ui.render();
   assert.deepEqual(icons, ["flip", "flip"]);
+  assert.equal(
+    (panel.innerHTML.match(/\bdata-arithmetic(?=\s|>)/g) || []).length,
+    2,
+  );
   for (const id of ["#scale", "#angle", "#flipX", "#flipY", "#bg"])
     assert(controls.has(id));
   assert.equal(nodes["#toolTitle"].textContent, "Bildausschnitt");

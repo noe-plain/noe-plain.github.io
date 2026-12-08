@@ -440,13 +440,18 @@ function carouselRefinementsPanel(panel, items) {
     if (section) {
       const label = document.createElement("label");
       label.className = "rotation-value";
-      label.innerHTML = `Drehung <span class="type-unit"><input id="carouselRotation" type="number" min="-180" max="180" step="1" value="${Math.round((o.angle || 0) * 10) / 10}"><span>°</span></span>`;
+      label.innerHTML = `Drehung <span class="type-unit"><input id="carouselRotation" ${MKWFields.arithmeticAttributes} data-arithmetic-live min="-180" max="180" step="any" value="${Math.round((o.angle || 0) * 10) / 10}"><span>°</span></span>`;
       section.append(label);
       let begun = false;
       $("#carouselRotation").disabled = carouselObjectLocked(o);
       $("#carouselRotation").onfocus = () => (begun = false);
       $("#carouselRotation").oninput = (e) => {
-        const n = Number(e.target.value);
+        if (
+          MKWFields.arithmeticDraft(e.target) ||
+          !MKWFields.validate(e.target, true)
+        )
+          return;
+        const n = MKWFields.number(e.target);
         if (!Number.isFinite(n) || Math.abs(n) > 180) return;
         if (!begun) {
           checkpoint();

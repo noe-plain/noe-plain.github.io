@@ -84,8 +84,18 @@ for (const id of ["guideColour", "snapColour"])
     studioPreferences[id] = event.target.value;
     studioApplyPreferences();
   };
-$("#snapDistance").oninput = (event) => {
-  const value = Number(event.target.value);
+const snapDistanceField = $("#snapDistance");
+snapDistanceField.type = "text";
+snapDistanceField.setAttribute("data-arithmetic", "");
+snapDistanceField.setAttribute("data-arithmetic-live", "");
+snapDistanceField.title = "Rechnen: +, −, ×, ÷ (z. B. 2 × 3)";
+snapDistanceField.oninput = (event) => {
+  if (
+    MKWFields.arithmeticDraft(event.target) ||
+    !MKWFields.validate(event.target, true)
+  )
+    return;
+  const value = MKWFields.number(event.target);
   if (
     !event.target.value ||
     !Number.isInteger(value) ||
@@ -94,11 +104,6 @@ $("#snapDistance").oninput = (event) => {
   )
     return;
   studioPreferences.snapDistance = value;
-  studioApplyPreferences();
-};
-$("#snapDistance").onchange = (event) => {
-  if (!MKWFields.validate(event.target, true)) return;
-  studioPreferences.snapDistance = Number(event.target.value);
   studioApplyPreferences();
 };
 $("#defaultExportFormat").onchange = (event) => {

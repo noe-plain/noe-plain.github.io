@@ -111,12 +111,12 @@ const MKWPostAngleEditor = (() => {
         ],
       ]),
       a.direction,
-    )}</select></label><label>Schenkelbreite (px)<input id="postAngleThickness" type="number" min="1" max="1000" value="${a.thickness}"></label></section><section class="tool-section" id="postAngleImageControls"><h3>Bildinhalt</h3><div class="tool-button-grid"><button data-angle-flip="flipX">${studioIcon("flip")}Horizontal</button><button data-angle-flip="flipY">${studioIcon("flip", "flip-vertical")}Vertikal</button></div><button id="postAngleFill">Winkel vollständig füllen</button><button id="postAngleReset" class="tool-secondary">Bildausschnitt zurücksetzen</button></section><section class="tool-section" data-inspector-section="style"><h3>Schein</h3><label>Weichheit (px)<input id="postAngleGlow" type="number" min="0" max="300" value="${a.glow}"></label><label>Deckkraft (%)<input id="postAngleGlowAlpha" type="number" min="0" max="100" value="${Math.round(a.glowAlpha * 100)}"></label><label>Farbe<input id="postAngleGlowColor" type="color" value="${a.glowColor}"></label></section></div>`;
+    )}</select></label><label>Schenkelbreite (px)<input id="postAngleThickness" ${MKWFields.arithmeticAttributes} data-arithmetic-live min="1" max="1000" value="${a.thickness}"></label></section><section class="tool-section" id="postAngleImageControls"><h3>Bildinhalt</h3><div class="tool-button-grid"><button data-angle-flip="flipX">${studioIcon("flip")}Horizontal</button><button data-angle-flip="flipY">${studioIcon("flip", "flip-vertical")}Vertikal</button></div><button id="postAngleFill">Winkel vollständig füllen</button><button id="postAngleReset" class="tool-secondary">Bildausschnitt zurücksetzen</button></section><section class="tool-section" data-inspector-section="style"><h3>Schein</h3><label>Weichheit (px)<input id="postAngleGlow" ${MKWFields.arithmeticAttributes} data-arithmetic-live min="0" max="300" value="${a.glow}"></label><label>Deckkraft (%)<input id="postAngleGlowAlpha" ${MKWFields.arithmeticAttributes} data-arithmetic-live min="0" max="100" value="${Math.round(a.glowAlpha * 100)}"></label><label>Farbe<input id="postAngleGlowColor" type="color" value="${a.glowColor}"></label></section></div>`;
     const solid = MKWAnglePolicy.solid(a),
       value = MKWAnglePolicy.fill(a);
     const fill = document.createElement("section");
     fill.className = "tool-section";
-    fill.innerHTML = `<h3>Füllung</h3><label>Inhalt<select id="postAngleFillMode"><option value="image">Bild</option><option value="solid">Farbe</option></select></label><label id="postAngleColourLabel">Farbe<input id="postAngleColour" type="color" value="${value.colour}"></label><label>Deckkraft (%)<input id="postAngleOpacity" type="number" min="0" max="100" step="1" value="${Math.round(value.alpha * 100)}"></label>`;
+    fill.innerHTML = `<h3>Füllung</h3><label>Inhalt<select id="postAngleFillMode"><option value="image">Bild</option><option value="solid">Farbe</option></select></label><label id="postAngleColourLabel">Farbe<input id="postAngleColour" type="color" value="${value.colour}"></label><label>Deckkraft (%)<input id="postAngleOpacity" ${MKWFields.arithmeticAttributes} data-arithmetic-live min="0" max="100" step="1" value="${Math.round(value.alpha * 100)}"></label>`;
     panel.querySelector(".panel-row").prepend(fill);
     $("#postAngleFillMode").value = value.kind;
     $("#postAngleColourLabel").hidden = !solid;
@@ -136,8 +136,13 @@ const MKWPostAngleEditor = (() => {
           a.angleColour = event.target.value;
         }, false);
     });
-    on("postAngleOpacity", "change", (event) => {
-      const value = Number(event.target.value);
+    on("postAngleOpacity", "input", (event) => {
+      if (
+        MKWFields.arithmeticDraft(event.target) ||
+        !MKWFields.validate(event.target, true)
+      )
+        return;
+      const value = MKWFields.number(event.target);
       if (
         !event.target.value ||
         !Number.isFinite(value) ||
@@ -171,8 +176,13 @@ const MKWPostAngleEditor = (() => {
       ["postAngleGlow", "glow", 0, 300, 1],
       ["postAngleGlowAlpha", "glowAlpha", 0, 100, 0.01],
     ])
-      on(id, "change", (e) => {
-        const value = Number(e.target.value);
+      on(id, "input", (e) => {
+        if (
+          MKWFields.arithmeticDraft(e.target) ||
+          !MKWFields.validate(e.target, true)
+        )
+          return;
+        const value = MKWFields.number(e.target);
         if (
           !e.target.value ||
           !Number.isFinite(value) ||

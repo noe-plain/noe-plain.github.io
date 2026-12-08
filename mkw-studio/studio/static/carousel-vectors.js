@@ -840,7 +840,7 @@ function carouselVectorPanel(o) {
   const pick = (key, label, values) =>
       `<label>${label}<select data-vector-key="${key}">${options(values, o[key])}</select></label>`,
     num = (key, label, min, max) =>
-      `<label>${label}<input data-vector-key="${key}" type="number" min="${min}" max="${max}" step="${key === "sides" ? "1" : "any"}" value="${o[key]}"></label>`,
+      `<label>${label}<input data-vector-key="${key}" ${MKWFields.arithmeticAttributes} data-arithmetic-live min="${min}" max="${max}" step="${key === "sides" ? "1" : "any"}" value="${o[key]}"></label>`,
     section = (title, body, category, order) =>
       `<section class="carousel-property-section vector-section" data-inspector-section="${category}" data-property-order="${order}"><h4>${title}</h4>${body}</section>`,
     editing = !!carouselUI.vectorPoints;
@@ -904,14 +904,18 @@ function carouselBindVectorPanel(o, panel) {
     input.onfocus = () => (begun = false);
     const update = () => {
       if (carouselObjectLocked(o)) return;
+      const arithmetic = input.hasAttribute("data-arithmetic");
+      if (arithmetic && MKWFields.arithmeticDraft(input)) return;
       let value =
         input.type === "checkbox"
           ? input.checked
-          : ["number", "range"].includes(input.type)
-            ? Number(input.value)
-            : input.value;
+          : arithmetic
+            ? MKWFields.number(input)
+            : input.type === "range"
+              ? Number(input.value)
+              : input.value;
       if (
-        ["number", "range"].includes(input.type) &&
+        (arithmetic || input.type === "range") &&
         (!MKWFields.validate(input, true) || !Number.isFinite(value))
       )
         return;

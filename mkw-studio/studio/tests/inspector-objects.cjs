@@ -229,7 +229,7 @@ async function testInspectorObjects(page) {
   assert(!(await stroke.locator("[data-vector-key=dash]").isVisible()));
   await stroke.locator("summary").press("Enter");
   assert(await stroke.locator("[data-vector-key=dash]").isVisible());
-  await stroke.locator("[data-vector-key=strokeWidth]").fill("12");
+  await stroke.locator("[data-vector-key=strokeWidth]").fill("12"); await stroke.locator("[data-vector-key=strokeWidth]").press("Enter");
   assert.equal(
     await page.evaluate(() => carouselSelected()[0].strokeWidth),
     12,

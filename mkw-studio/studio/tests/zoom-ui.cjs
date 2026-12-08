@@ -63,10 +63,14 @@ const { launch, artifact } = require("./browser.cjs");
         );
       assert.equal(await percent(), 100);
       if (mode === "carousel") {
+        await page.locator("#carouselZoom").fill("3 × 40");
+        await page.locator("#carouselZoom").press("Enter");
+        assert.equal(await percent(), 120);
+        await page.evaluate(() => studioSetZoomPercent(100));
         assert(
           await page
             .locator("#carouselZoom")
-            .evaluate((el) => el.checkValidity()),
+            .evaluate((el) => MKWFields.numberIsValid(el)),
           "100% must be valid in the new units",
         );
         for (const percentage of [0, 10000]) {
@@ -77,7 +81,7 @@ const { launch, artifact } = require("./browser.cjs");
           assert(
             await page
               .locator("#carouselZoom")
-              .evaluate((el) => el.checkValidity()),
+              .evaluate((el) => MKWFields.numberIsValid(el)),
             "clamped limits must remain valid numeric input",
           );
         }
