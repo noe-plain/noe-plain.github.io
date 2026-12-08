@@ -58,14 +58,20 @@ const { launch, artifact } = require("./browser.cjs");
           y: r.y,
           right: r.right,
           bottom: r.bottom,
-          anchorOffset: Math.abs(r.y - Math.min(
-            Math.max(12, (
-              studioPicker.anchor.isConnected && studioPicker.anchor.getClientRects().length
-                ? studioPicker.anchor.getBoundingClientRect()
-                : studioPicker.rect
-            ).top),
-            innerHeight - r.height - 12,
-          )),
+          anchorOffset: Math.abs(
+            r.y -
+              Math.min(
+                Math.max(
+                  12,
+                  (studioPicker.anchor.isConnected &&
+                  studioPicker.anchor.getClientRects().length
+                    ? studioPicker.anchor.getBoundingClientRect()
+                    : studioPicker.rect
+                  ).top,
+                ),
+                innerHeight - r.height - 12,
+              ),
+          ),
           gap: rail.left - r.right,
           radius: parseFloat(s.borderTopLeftRadius),
           overflow: el.scrollWidth > el.clientWidth + 1,
@@ -81,11 +87,16 @@ const { launch, artifact } = require("./browser.cjs");
       assert(g.colourOrder);
       assert.match(g.font, /MKW UI/);
       assert((await page.locator("#paintHex").boundingBox()).height >= 48);
-      const closeGeometry = await page.locator("#paintClose").evaluate((el) => ({
-        height: el.getBoundingClientRect().height,
-        minimum: el.offsetHeight,
-      }));
-      assert(closeGeometry.minimum >= 40 && closeGeometry.height >= 39.99, JSON.stringify(closeGeometry));
+      const closeGeometry = await page
+        .locator("#paintClose")
+        .evaluate((el) => ({
+          height: el.getBoundingClientRect().height,
+          minimum: el.offsetHeight,
+        }));
+      assert(
+        closeGeometry.minimum >= 40 && closeGeometry.height >= 39.99,
+        JSON.stringify(closeGeometry),
+      );
       assert(
         await page.locator("#paintMode").isVisible(),
         "Native paint type selector remains visible and clickable",
@@ -307,6 +318,11 @@ const { launch, artifact } = require("./browser.cjs");
     await page.keyboard.press("Escape");
     assert.equal(await search.inputValue(), "");
     assert(await help.locator(".intro").isVisible());
+    const chapters = help.locator("#helpChaptersToggle");
+    await chapters.waitFor();
+    assert.equal(await chapters.getAttribute("aria-expanded"), "false");
+    assert(await help.locator("nav").isHidden());
+    await chapters.press("Enter");
     assert(await help.locator("nav").isVisible());
     await search.fill("keinpassendeskapitel123");
     assert(

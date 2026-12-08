@@ -64,7 +64,12 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
       true,
       "programmatic zero is not empty",
     );
-    assert.equal(await zero.getAttribute("type"), "number");
+    assert.equal(await zero.getAttribute("type"), "text");
+    assert.equal(await zero.getAttribute("data-arithmetic"), "");
+    await zero.fill("12−12");
+    await zero.press("Tab");
+    assert.equal(await zero.inputValue(), "0");
+    assert.equal((await caption("#cl")).floated, true);
     assert.equal((await caption("#cn")).text, "Anzahl Slides");
 
     await field("#createProject").click();

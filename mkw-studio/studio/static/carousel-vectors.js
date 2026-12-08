@@ -935,7 +935,10 @@ function carouselBindVectorPanel(o, panel) {
           ?.focus({ preventScroll: true });
       }
     };
-    if (["number", "color", "range"].includes(input.type))
+    if (
+      input.hasAttribute("data-arithmetic") ||
+      ["number", "color", "range"].includes(input.type)
+    )
       input.oninput = update;
     else input.onchange = update;
   });

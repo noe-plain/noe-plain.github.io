@@ -286,7 +286,9 @@ const MKWFields = (() => {
         event.preventDefault();
       } else if (event.key === "Escape" && arithmeticStart.has(field)) {
         const initial = arithmeticStart.get(field);
-        if (field.value === initial && !states.has(field)) return;
+        // A group error can describe an untouched field. Escape must still
+        // reach its dialog when this field has no draft to cancel.
+        if (field.value === initial) return;
         field.value = initial;
         clear(field);
         event.preventDefault();

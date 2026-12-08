@@ -229,7 +229,11 @@ async function testInspectorObjects(page) {
   assert(!(await stroke.locator("[data-vector-key=dash]").isVisible()));
   await stroke.locator("summary").press("Enter");
   assert(await stroke.locator("[data-vector-key=dash]").isVisible());
-  await stroke.locator("[data-vector-key=strokeWidth]").fill("12"); await stroke.locator("[data-vector-key=strokeWidth]").press("Enter");
+  const strokeWidth = stroke.locator("[data-vector-key=strokeWidth]");
+  await strokeWidth.fill("24 ÷ 2");
+  assert.equal(await page.evaluate(() => carouselSelected()[0].strokeWidth), 8);
+  await strokeWidth.press("Enter");
+  assert.equal(await strokeWidth.inputValue(), "12");
   assert.equal(
     await page.evaluate(() => carouselSelected()[0].strokeWidth),
     12,
@@ -248,15 +252,30 @@ async function testInspectorObjects(page) {
   assert.equal(await builder.locator("[data-boolean]").count(), 4);
   const resultIcons = builder.locator(".constructor-result-icon");
   assert.equal(await resultIcons.count(), 4);
-  assert.equal(await resultIcons.evaluateAll((icons) => new Set(
-    icons.map((icon) => icon.querySelector("[fill=currentColor]").getAttribute("d")),
-  ).size), 4);
-  assert(await resultIcons.evaluateAll((icons) =>
-    icons.every((icon) => icon.getAttribute("aria-hidden") === "true" &&
-      icon.getBoundingClientRect().width === 24),
-  ));
+  assert.equal(
+    await resultIcons.evaluateAll(
+      (icons) =>
+        new Set(
+          icons.map((icon) =>
+            icon.querySelector("[fill=currentColor]").getAttribute("d"),
+          ),
+        ).size,
+    ),
+    4,
+  );
+  assert(
+    await resultIcons.evaluateAll((icons) =>
+      icons.every(
+        (icon) =>
+          icon.getAttribute("aria-hidden") === "true" &&
+          icon.getBoundingClientRect().width === 24,
+      ),
+    ),
+  );
   assert.deepEqual(await scrollers(), [0]);
-  await builder.screenshot({ path: artifact("mkw-shape-result-icons-light.png") });
+  await builder.screenshot({
+    path: artifact("mkw-shape-result-icons-light.png"),
+  });
   const operations = [
     ["Vereinen", 192500, [true, true, true]],
     ["Abziehen", 130000, [true, false, false]],
@@ -272,21 +291,41 @@ async function testInspectorObjects(page) {
       const item = object && carouselPaperItem(object);
       return {
         type: object?.type,
-        area: item && (item.children || [item]).reduce(
-          (sum, path) => sum + Math.abs(path.area), 0,
-        ),
-        retained: item && [[125, 305], [410, 520], [550, 545]].map(
-          (point) => item.contains(new (carouselPaper().Point)(...point)),
-        ),
+        area:
+          item &&
+          (item.children || [item]).reduce(
+            (sum, path) => sum + Math.abs(path.area),
+            0,
+          ),
+        retained:
+          item &&
+          [
+            [125, 305],
+            [410, 520],
+            [550, 545],
+          ].map((point) =>
+            item.contains(new (carouselPaper().Point)(...point)),
+          ),
       };
     });
     assert.equal(result.type, "path");
-    assert(Math.abs(result.area - expectedArea) < 0.1, `${name}: actual retained area (${result.area})`);
-    assert.deepEqual(result.retained, retained, `${name}: left, overlap and right`);
+    assert(
+      Math.abs(result.area - expectedArea) < 0.1,
+      `${name}: actual retained area (${result.area})`,
+    );
+    assert.deepEqual(
+      result.retained,
+      retained,
+      `${name}: left, overlap and right`,
+    );
     await page.keyboard.press("Control+z");
-    assert(await page.evaluate(() => ["first-shape", "second-shape"].every(
-      (id) => p.carousel.objects.some((object) => object.id === id),
-    )));
+    assert(
+      await page.evaluate(() =>
+        ["first-shape", "second-shape"].every((id) =>
+          p.carousel.objects.some((object) => object.id === id),
+        ),
+      ),
+    );
   }
 
   await select("source-image");
