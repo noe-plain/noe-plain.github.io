@@ -111,7 +111,7 @@
     $('zoom').disabled = $('resetCrop').disabled = busy() || !count;
     for (const id of ['modeOriginal', 'modeResize', 'targetWidth', 'targetHeight', 'addSize']) $(id).disabled = busy() || !count;
     document.querySelectorAll('[data-size]').forEach(button => { button.disabled = busy() || !count; });
-    $('workflowExport').disabled = busy() || !count;
+    $('workflowExport').disabled = busy() || !count || !!document.querySelector('.dimensions [aria-invalid="true"]');
     document.querySelectorAll('[data-add-board], [data-replace-board]').forEach(button => { button.hidden = s.step !== 'edit'; });
     $('addImages').hidden = s.step !== 'edit';
     $('download').disabled = s.step !== 'export' || busy() || !outputs || !!error;
@@ -174,6 +174,8 @@
     $('sizeImageName').textContent = activeSource ? activeSource.file.name : 'Zuerst ein Bild auswählen';
     $('targetWidth').value = Number.isFinite(target.w) && target.w ? target.w : '';
     $('targetHeight').value = Number.isFinite(target.h) && target.h ? target.h : '';
+    for (const id of ['targetWidth', 'targetHeight']) $(id).removeAttribute('aria-invalid');
+    $('dimensionFeedback').textContent = '';
     $('selectedImageNumber').textContent = item ? String(s.selected + 1).padStart(2, '0') : '–';
     $('selectedImageMeta').textContent = activeSource ? `${activeSource.image.naturalWidth} × ${activeSource.image.naturalHeight} px · ${prettyBytes(activeSource.file.size)}` : 'Wähle ein Bild auf der Arbeitsfläche.';
     const crop = item ? cropFor(item, target.id) : { zoom: 1 };
@@ -380,15 +382,32 @@
     addSize(w, h);
   });
   document.querySelectorAll('[data-size]').forEach(button => button.addEventListener('click', () => addSize(...button.dataset.size.split('x').map(Number))));
-  function dimensions() {
-    if (busy()) return;
-    const target = activeSize(); target.w = Number($('targetWidth').value); target.h = Number($('targetHeight').value);
+  function dimensionValue(raw) {
+    // If only the WebP folder was copied offline, ordinary numbers still work.
+    return globalThis.MKWNumericExpression ? MKWNumericExpression.parse(raw) : (raw.trim() ? Number(raw) : NaN);
+  }
+  function dimensionFeedback(field, valid) {
+    if (valid) field.removeAttribute('aria-invalid');
+    else field.setAttribute('aria-invalid', 'true');
+    const invalid = document.querySelector('.dimensions [aria-invalid="true"]');
+    $('dimensionFeedback').classList.toggle('error', !!invalid);
+    $('dimensionFeedback').textContent = invalid ? 'Bitte 1 bis 10 000 px je Seite und maximal 50 Megapixel eingeben.' : '';
+    $('workflowExport').disabled = busy() || !s.items.length || !!invalid;
+  }
+  function dimensions(field, key, commit) {
+    if (busy() || !selectedItem()) return;
+    const target = activeSize(), value = dimensionValue(field.value),
+      proposed = { ...target, [key]: value }, valid = validSize(proposed);
+    dimensionFeedback(field, valid);
+    if (!valid || !commit) return;
+    field.value = String(value);
+    if (target[key] === value) return;
+    target[key] = value;
     delete selectedItem().crops[target.id];
     renderSizes();
     s.boards.filter(board => board.sizeId === target.id).forEach(board => {
       board.select.setAttribute('aria-label', `${s.items[board.imageIndex].file.name}, ${target.w} × ${target.h} Pixel bearbeiten`); drawBoard(board);
     });
-    // Do not replace the focused dimension input while typing.
     $('zoom').value = 100; $('zoomValue').textContent = '100 %';
     $('activeArtboard').textContent = s.items[s.selected] ? `${s.items[s.selected].file.name} · ${target.w} × ${target.h} px` : 'Noch kein Bild ausgewählt';
     $('sizeList').querySelectorAll('[data-select-size]').forEach(button => {
@@ -397,7 +416,18 @@
     });
     updateNames(); ready();
   }
-  $('targetWidth').addEventListener('input', dimensions); $('targetHeight').addEventListener('input', dimensions);
+  for (const [id, key] of [['targetWidth', 'w'], ['targetHeight', 'h']]) {
+    const field = $(id);
+    field.addEventListener('input', () => dimensions(field, key, false));
+    field.addEventListener('change', () => dimensions(field, key, true));
+    field.addEventListener('keydown', event => {
+      if (event.isComposing || busy() || !selectedItem()) return;
+      if (event.key === 'Enter') { event.preventDefault(); dimensions(field, key, true); }
+      else if (event.key === 'Escape' && field.value !== String(activeSize()[key])) {
+        event.preventDefault(); event.stopPropagation(); field.value = activeSize()[key]; dimensionFeedback(field, true);
+      }
+    });
+  }
   $('zoom').addEventListener('input', event => {
     if (busy() || !s.items.length) return;
     const crop = cropFor(s.items[s.selected], s.selectedSize); crop.zoom = Number(event.target.value) / 100;

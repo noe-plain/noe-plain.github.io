@@ -398,7 +398,6 @@ const MKWCampaignDocument = (() => {
     let added = 0;
     const failures = [];
     $("#importDialog").showModal();
-    const finish = MKWUIControls.loading("#importExplanation");
     MKWSubject.beginBatch();
     try {
       for (const [index, file] of [...files].entries()) {
@@ -420,6 +419,7 @@ const MKWCampaignDocument = (() => {
           } catch {
             im.people = [];
           }
+          showImportStage(index, files.length, file.name, 2);
           const next = {
             ...q,
             boards: clone(q.boards),
@@ -445,10 +445,10 @@ const MKWCampaignDocument = (() => {
           validateCarousel(next);
           Object.assign(q, next);
           added++;
-          showImportStage(index, files.length, file.name, 2);
         } catch (error) {
           failures.push(file.name + ": " + error.message);
         }
+        markImportFileProcessed(index, files.length);
       }
       if (added) {
         checkpoint();
@@ -466,7 +466,6 @@ const MKWCampaignDocument = (() => {
         `${added} Bilder importiert${failures.length ? " · " + failures.join(" · ") : ""}`,
       );
     } finally {
-      finish();
       $("#importDialog").close();
       busy = false;
       $("#files").value = "";

@@ -136,6 +136,7 @@ const { launch, artifact, waitForProjectReady } = require("./browser.cjs");
     );
     await page.screenshot({ path: artifact("template-text-narrow.png") });
     const goodText = await input.inputValue();
+    await input.focus();
     await input.evaluate((el) => {
       el.value = "x\n".repeat(10000);
       el.dispatchEvent(
@@ -151,8 +152,52 @@ const { launch, artifact, waitForProjectReady } = require("./browser.cjs");
       await host.locator("[data-template-text-error]").innerText(),
       /vorherige Text bleibt erhalten/,
     );
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((theme) => studioSetTheme(theme), theme);
+      await page.waitForFunction(
+        () =>
+          !document.documentElement.classList.contains("studio-theme-changing"),
+      );
+      await input.focus();
+      await page.waitForFunction(() => {
+        const field = document.activeElement;
+        const note = field
+          .closest(".template-text-field")
+          ?.querySelector("[data-template-text-error]");
+        if (!note || note.hidden) return false;
+        const labelled = field.getAttribute("aria-describedby").split(" ");
+        const style = getComputedStyle(field),
+          detail = getComputedStyle(note),
+          label = field
+            .closest(".studio-floating-field")
+            ?.querySelector(".studio-floating-caption");
+        return (
+          label &&
+          getComputedStyle(label).color === detail.color &&
+          labelled[0] === note.id &&
+          labelled.some((id) =>
+            document.getElementById(id)?.textContent.includes("neuer Absatz"),
+          ) &&
+          note.getBoundingClientRect().top >=
+            field.getBoundingClientRect().bottom - 1 &&
+          note.getBoundingClientRect().bottom <=
+            document.querySelector(".template-footer").getBoundingClientRect()
+              .top +
+              1 &&
+          style.borderTopColor === detail.color &&
+          style.boxShadow !== "none"
+        );
+      });
+      await page.screenshot({
+        path: artifact("template-text-error-" + theme + ".png"),
+      });
+    }
     await input.fill(goodText);
     assert.equal(await input.getAttribute("aria-invalid"), null);
+    assert.equal(
+      (await input.getAttribute("aria-describedby")).split(" ").length,
+      1,
+    );
     const expected = await page.evaluate(() =>
       structuredClone(previewTextValues["menschen-6"]),
     );

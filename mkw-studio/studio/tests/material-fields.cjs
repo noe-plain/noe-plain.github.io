@@ -211,8 +211,23 @@ async function checkSidebarFields(browser, errors) {
       await name.getAttribute("aria-describedby"),
       /studioFieldFeedback/,
     );
+    assert.match(await name.ariaSnapshot(), /textbox "Projektname"/);
+    assert.equal(
+      await name.evaluate((el) =>
+        el
+          .getAttribute("aria-describedby")
+          .split(" ")
+          .some(
+            (id) =>
+              document.getElementById(id)?.textContent ===
+              "Bitte einen Wert eingeben.",
+          ),
+      ),
+      true,
+    );
     await name.fill("Musik im Herbst");
     assert.notEqual(await name.getAttribute("aria-invalid"), "true");
+    assert.match(await name.ariaSnapshot(), /textbox "Projektname"/);
     const row = page.locator('[data-format="0"]'),
       top = page.locator('#setupSafeFields [data-format-key="top"]');
     await top.fill("1900");
@@ -368,6 +383,51 @@ async function checkSidebarFields(browser, errors) {
       "true",
       "concert date stays optional",
     );
+    const saveDate = page.locator("#saveDate");
+    const calendar = page.locator("#saveDateCalendar");
+    const dateToggle = page.locator("#saveDialog .studio-calendar-toggle");
+    await saveDate.fill("31.01.2028");
+    await dateToggle.press("Enter");
+    assert.equal(await dateToggle.getAttribute("aria-expanded"), "true");
+    assert.equal(
+      await calendar.locator('[aria-selected="true"] button').textContent(),
+      "31",
+    );
+    await page.keyboard.press("PageDown");
+    assert.equal(
+      await calendar.locator("strong").textContent(),
+      "Februar 2028",
+    );
+    assert.equal(
+      await calendar.evaluate(
+        (el) =>
+          el.contains(document.activeElement) &&
+          document.activeElement.textContent,
+      ),
+      "29",
+    );
+    await page.keyboard.press("Escape");
+    assert(await page.locator("#saveDialog").isVisible());
+    assert.equal(await calendar.isVisible(), false);
+    assert(await dateToggle.evaluate((el) => el === document.activeElement));
+    assert.equal(await saveDate.inputValue(), "31.01.2028");
+    await dateToggle.press("Enter");
+    await page.keyboard.press("PageDown");
+    await page.keyboard.press("Enter");
+    assert.equal(await saveDate.inputValue(), "29.02.2028");
+    assert.equal(await page.evaluate(() => p.meta.dateSource), "manual");
+    assert(await dateToggle.evaluate((el) => el === document.activeElement));
+    await dateToggle.press("Enter");
+    await calendar.getByRole("button", { name: "Datum entfernen" }).click();
+    assert.equal(await saveDate.inputValue(), "");
+    assert.notEqual(await saveDate.getAttribute("aria-invalid"), "true");
+    await saveDate.fill("31.02.2028");
+    await dateToggle.press("Enter");
+    assert.equal(await calendar.locator('[aria-selected="true"]').count(), 0);
+    await calendar.getByRole("button", { name: "Abbrechen" }).click();
+    assert.equal(await saveDate.inputValue(), "31.02.2028");
+    assert.equal(await saveDate.getAttribute("aria-invalid"), "true");
+    await saveDate.fill("");
     await page.locator("#closeSave").click();
     const beforeLibraryError = await artwork();
     await page.locator("#settings").click();

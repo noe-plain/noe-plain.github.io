@@ -1,7 +1,26 @@
 "use strict";
 /* Short decisions/errors share one native modal; document mutations stay with callers. */
 const MKWFeedback = (() => {
-  let active = null;
+  let active = null,
+    snackbarNode = null,
+    snackbarTimer;
+  function hideSnackbar() {
+    clearTimeout(snackbarTimer);
+    snackbarNode?.remove();
+    snackbarNode = null;
+  }
+  function snackbar(message) {
+    hideSnackbar();
+    // The permanent footer status is the sole announcement. The transient
+    // visual surface does not steal focus or add a temporary tab stop.
+    status(message);
+    snackbarNode = document.createElement("div");
+    snackbarNode.id = "studioSnackbar";
+    snackbarNode.setAttribute("aria-hidden", "true");
+    snackbarNode.textContent = message;
+    document.body.append(snackbarNode);
+    snackbarTimer = setTimeout(hideSnackbar, 4500);
+  }
   function ask({
     title,
     message,
@@ -61,5 +80,5 @@ const MKWFeedback = (() => {
       dialog.showModal();
     });
   }
-  return Object.freeze({ ask });
+  return Object.freeze({ ask, snackbar, hideSnackbar });
 })();

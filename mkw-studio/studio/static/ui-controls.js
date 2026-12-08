@@ -75,10 +75,61 @@ const MKWUIControls = (function () {
     };
     animation.finished.then(remove, remove);
   }
-  let tooltip, target, showTimer, hideTimer, savedTitle;
+  const toolHints = {
+    select: ["Elemente auswählen und auf der Arbeitsfläche verschieben.", "V"],
+    text: ["Einen Textrahmen aufziehen und Text eingeben.", "T"],
+    image: ["Einen Rahmen für ein Bild aufziehen.", "F"],
+    angle: ["Einen angewinkelten Bildrahmen aufziehen.", "W"],
+    gradient: ["Eine Fläche mit einem Farbverlauf aufziehen.", "G"],
+    path: ["Punkte setzen und zu einem Pfad verbinden.", "P"],
+    curve: ["Punkte und Griffe eines Pfads bearbeiten.", "Shift+C"],
+    shape: ["Ein Rechteck oder eine Ellipse aufziehen.", "M L"],
+    builder: ["Überlappende Formen verbinden oder Teile entfernen.", "B"],
+    hand: ["Die Ansicht verschieben, ohne Elemente zu bewegen.", "H"],
+  };
+  const campaignHints = {
+    import: "Bilder zur Kampagne hinzufügen.",
+    text: "Titel, Datum und weitere Texte auf den Slides bearbeiten.",
+    logo: "Das Logo auf den Slides auswählen und einstellen.",
+    sponsors: "Die Sponsorenleiste für die Slides einstellen.",
+    crop: "Den sichtbaren Ausschnitt eines Bildes verschieben.",
+    export: "Slides prüfen und als Dateien herunterladen.",
+  };
+  const focusDelay = 250;
+  let tooltip, target, trigger, showTimer, hideTimer, savedTitle;
+  const targetObserver = new MutationObserver(() => {
+    if (
+      !target?.isConnected ||
+      unavailable(target) ||
+      !target.getClientRects().length
+    )
+      hideTooltip();
+  });
+  function unavailable(button) {
+    return button.disabled || button.getAttribute("aria-disabled") === "true";
+  }
+  function explain(root) {
+    root.querySelectorAll(".studio-commandbar button").forEach((button) => {
+      const [description, keys] =
+        toolHints[button.dataset.tool] ||
+        (button.id === "designerSponsors"
+          ? ["Sponsorenlogos auf der ausgewählten Slide einstellen.", "S"]
+          : button.id === "carouselExport"
+            ? [campaignHints.export]
+            : [campaignHints[button.dataset.step]]);
+      if (!description) return;
+      button.dataset.toolHint = description;
+      if (keys) button.setAttribute("aria-keyshortcuts", keys);
+      // Give assistive tech the action detail at focus time, not just after the
+      // visual hover delay. The open tooltip temporarily supplies this detail.
+      button.setAttribute("aria-description", description);
+      button.removeAttribute("title");
+    });
+  }
   function hideTooltip() {
     clearTimeout(showTimer);
     clearTimeout(hideTimer);
+    targetObserver.disconnect();
     if (target) {
       const ids = (target.getAttribute("aria-describedby") || "")
         .split(/\s+/)
@@ -88,36 +139,71 @@ const MKWUIControls = (function () {
       if (savedTitle !== null && !target.hasAttribute("title"))
         target.setAttribute("title", savedTitle);
     }
-    if (tooltip) {
-      tooltip.hidden = true;
-    }
+    if (tooltip) tooltip.hidden = true;
     target = null;
+    trigger = null;
     savedTitle = null;
   }
-  function scheduleTooltip(button, immediate) {
+  function dismissToolHint(event) {
+    if (
+      event.key !== "Escape" ||
+      !target?.dataset.toolHint ||
+      !tooltip ||
+      tooltip.hidden
+    )
+      return false;
+    hideTooltip();
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    return true;
+  }
+  function scheduleTooltip(button, origin) {
     if (button === target) {
       clearTimeout(hideTimer);
-      // Tabbing to an icon already under the pointer must not inherit the
-      // hover delay. A visible hint can stay in place.
-      if (!immediate || (tooltip && !tooltip.hidden)) return;
+      // Keyboard focus on an already hovered control uses the focus delay.
+      if (
+        origin !== "focus" ||
+        trigger === "focus" ||
+        (tooltip && !tooltip.hidden)
+      )
+        return;
     }
     hideTooltip();
+    const hint = button?.dataset.toolHint;
     if (
       !button ||
-      button.disabled ||
+      unavailable(button) ||
       button.matches(excluded) ||
-      button.innerText.trim()
+      (!hint && button.innerText.trim())
     )
       return;
     const label =
-      button.getAttribute("aria-label") || button.getAttribute("title");
+      hint || button.getAttribute("aria-label") || button.getAttribute("title");
     if (!label) return;
     target = button;
+    trigger = origin;
     savedTitle = button.getAttribute("title");
     button.removeAttribute("title");
+    if (hint) {
+      targetObserver.observe(button, {
+        attributes: true,
+        attributeFilter: ["disabled", "aria-disabled", "hidden"],
+      });
+      // Watch only the trigger's ancestor chain, not the repainting artwork subtree.
+      for (
+        let parent = button.parentElement;
+        parent;
+        parent = parent.parentElement
+      )
+        targetObserver.observe(parent, { childList: true });
+    }
     showTimer = setTimeout(
       () => {
-        if (!button.isConnected || !button.getClientRects().length) {
+        if (
+          !button.isConnected ||
+          unavailable(button) ||
+          !button.getClientRects().length
+        ) {
           hideTooltip();
           return;
         }
@@ -126,18 +212,24 @@ const MKWUIControls = (function () {
           tooltip.id = "studioTooltip";
           tooltip.setAttribute("role", "tooltip");
         }
-        // Keep the hint in its control's landmark after programmatic focus
-        // restoration, not as an orphan widget outside the page regions.
         const host =
           button.closest("dialog,[popover]") ||
           button.closest("header,nav,main,aside,footer,[role=region]") ||
           document.body;
         if (tooltip.parentElement !== host) host.append(tooltip);
-        tooltip.textContent = label;
+        const keys = hint && button.getAttribute("aria-keyshortcuts");
+        const shortcut =
+          keys === "M L"
+            ? "M: Rechteck · L: Ellipse"
+            : keys?.replace("Shift+", "Umschalt+");
+        tooltip.textContent = shortcut ? `${label} · ${shortcut}` : label;
+        tooltip.toggleAttribute("data-tool-hint", !!hint);
         tooltip.style.left = "0px";
         tooltip.style.top = "0px";
         tooltip.hidden = false;
         const rect = button.getBoundingClientRect(),
+          // A translated command bar is the containing block for this fixed
+          // tooltip. Measure its origin instead of assuming the viewport.
           box = tooltip.getBoundingClientRect();
         let top = button.closest("header")
           ? rect.bottom + 4
@@ -151,15 +243,19 @@ const MKWUIControls = (function () {
               innerWidth - box.width - 8,
               rect.left + (rect.width - box.width) / 2,
             ),
-          ) + "px";
-        tooltip.style.top = top + "px";
+          ) -
+          box.left +
+          "px";
+        tooltip.style.top = top - box.top + "px";
         const ids = (button.getAttribute("aria-describedby") || "")
           .split(/\s+/)
           .filter(Boolean);
         button.setAttribute("aria-describedby", [...ids, tooltip.id].join(" "));
       },
-      immediate
-        ? 0
+      origin === "focus"
+        ? hint
+          ? focusDelay
+          : 0
         : Math.max(
             500,
             Math.min(2000, Number(button.dataset.tooltipDelay) || 500),
@@ -178,6 +274,7 @@ const MKWUIControls = (function () {
   document.addEventListener(
     "keydown",
     (event) => {
+      if (dismissToolHint(event)) return;
       hideTooltip();
       const button = event.target.closest?.("button");
       if (button && !event.repeat && ["Enter", " "].includes(event.key))
@@ -185,29 +282,49 @@ const MKWUIControls = (function () {
     },
     true,
   );
+  const triggerSelector = "button,a.icon-button";
   document.addEventListener("pointerover", (event) => {
     if (event.pointerType === "touch") return;
-    const button = event.target.closest?.("button,a.icon-button");
-    if (!button && target?.matches(":focus-visible")) return;
-    scheduleTooltip(button, false);
+    if (tooltip?.contains(event.target)) {
+      clearTimeout(hideTimer);
+      return;
+    }
+    const button = event.target.closest?.(triggerSelector);
+    if (button?.contains(event.relatedTarget)) return;
+    if (!button && (trigger === "focus" || hideTimer)) return;
+    scheduleTooltip(button, "hover");
   });
   document.addEventListener("pointerout", (event) => {
+    if (!target || trigger === "focus") return;
+    const leavingTrigger = target.contains(event.target),
+      leavingTooltip = tooltip?.contains(event.target);
     if (
-      target &&
-      !target.matches(":focus-visible") &&
-      !target.contains(event.relatedTarget)
-    ) {
-      clearTimeout(showTimer);
-      hideTimer = setTimeout(hideTooltip, 1500);
+      (!leavingTrigger && !leavingTooltip) ||
+      target.contains(event.relatedTarget) ||
+      tooltip?.contains(event.relatedTarget)
+    )
+      return;
+    if (!tooltip || tooltip.hidden) {
+      hideTooltip();
+      return;
     }
+    // Allow crossing the small gap from the button to its plain hint.
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(hideTooltip, target.dataset.toolHint ? 350 : 1500);
   });
-  document.addEventListener("focusin", (event) =>
-    scheduleTooltip(event.target.closest?.("button,a.icon-button"), true),
-  );
-  document.addEventListener("focusout", hideTooltip);
+  document.addEventListener("focusin", (event) => {
+    const button = event.target.closest?.(triggerSelector);
+    if (button?.dataset.toolHint && !button.matches(":focus-visible")) return;
+    scheduleTooltip(button, "focus");
+  });
+  document.addEventListener("focusout", (event) => {
+    if (target?.contains(event.target)) hideTooltip();
+  });
   document.addEventListener("scroll", hideTooltip, true);
   window.addEventListener("resize", hideTooltip);
+  window.addEventListener("blur", hideTooltip);
   document.addEventListener("mkw-ui-theme-change", hideTooltip);
+  queueMicrotask(() => explain(document));
 
   const loadingStates = new WeakMap();
   function loading(target) {
@@ -319,5 +436,11 @@ const MKWUIControls = (function () {
       );
       if (root) syncRanges(root);
     });
-  return Object.freeze({ designer, loading, progress });
+  return Object.freeze({
+    designer,
+    loading,
+    progress,
+    explain,
+    dismissToolHint,
+  });
 })();

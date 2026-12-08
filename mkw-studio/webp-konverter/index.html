@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>WebP-Konverter · Musikkollegium Winterthur</title>
   <link rel="stylesheet" href="style.css?v=20261208-adaptive">
-  <script src="app.js?v=20261208-encoder" defer></script>
+  <script src="../studio/static/numeric-expression.js?v=20261208" defer></script>
+  <script src="app.js?v=20261208-arithmetic" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -57,7 +58,8 @@
             <div class="preset-row"><button type="button" data-size="300x600">＋ 300 × 600</button><button type="button" data-size="600x500">＋ 600 × 500</button></div>
             <button id="addSize" class="add-size" type="button">＋ Zeichenfläche hinzufügen</button>
             <p class="microcopy">Weitere Grössen nur für dieses Bild hinzufügen. Wähle eine Zeichenfläche zum Bearbeiten.</p>
-            <div class="dimensions"><label>Breite <span>PX</span><input id="targetWidth" type="number" min="1" max="10000" step="1" value="300" inputmode="numeric"></label><span class="dimension-cross">×</span><label>Höhe <span>PX</span><input id="targetHeight" type="number" min="1" max="10000" step="1" value="600" inputmode="numeric"></label></div>
+            <div class="dimensions"><label>Breite <span>PX</span><input id="targetWidth" type="text" value="300" aria-describedby="dimensionFeedback"></label><span class="dimension-cross">×</span><label>Höhe <span>PX</span><input id="targetHeight" type="text" value="600" aria-describedby="dimensionFeedback"></label></div>
+            <p id="dimensionFeedback" class="microcopy status" role="status"></p>
             <div class="crop-settings"><span class="eyebrow">AKTIVE ZEICHENFLÄCHE</span><strong id="activeArtboard">Noch kein Bild ausgewählt</strong>
               <p class="microcopy">Ausschnitt direkt in der Zeichenfläche verschieben. Zoom und Ausschnitt gelten nur hier.</p>
               <label class="range-label" for="zoom">Zoom <output id="zoomValue">100 %</output></label><input id="zoom" type="range" min="100" max="300" value="100" step="1">

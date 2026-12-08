@@ -77,7 +77,7 @@ const { launch, artifact } = require("./browser.cjs");
       await input.fill(String(value));
       await input.press("Tab");
     }
-    await page.locator("#defaultLineHeight").fill("110");
+    await page.locator("#defaultLineHeight").fill("55 × 2");
     await page.locator("#defaultLineHeight").press("Tab");
     await page.locator("#customFontFiles").setInputFiles({
       name: "Team.otf",

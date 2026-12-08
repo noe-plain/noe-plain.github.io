@@ -254,6 +254,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright"),
       await page.locator("[data-prop=direction]").selectOption(direction);
       await page.locator("[data-prop=x]").fill("430");
       await page.locator("[data-prop=y]").fill("325");
+      await page.locator("[data-prop=y]").press("Enter");
       const angle = await object();
       close(angle.x, 430, `${direction} x position`);
       close(angle.y, 325, `${direction} y position`);

@@ -443,6 +443,7 @@ const MKWProjects = (() => {
   }
   async function saveFile(asNew = false) {
     if (busy) return;
+    MKWFeedback.hideSnackbar();
     const previous = fileLink(),
       linked = !asNew && previous?.stamp?.zip ? previous : null,
       name = saveFileName("mkw"),
@@ -470,7 +471,7 @@ const MKWProjects = (() => {
         versions.set(p.projectId, 0);
         revision++;
       }
-      let backupError;
+      let backupError, completion;
       const backup = await autosave({ writeFile: false, lossless: true }).catch(
         (error) => {
           backupError = error;
@@ -485,7 +486,7 @@ const MKWProjects = (() => {
           throw Error(
             "Die Datei konnte nicht aktualisiert werden. Bitte den Speicherhinweis beachten.",
           );
-        status("Browser und MKW-Datei aktualisiert.");
+        completion = "Browser und MKW-Datei aktualisiert.";
       } else if (handle) {
         const { plan, known } = await MKWProjectFile.prepareZip(project);
         await writeFilePlan(handle, {
@@ -512,10 +513,11 @@ const MKWProjects = (() => {
           links.set(project.projectId, link);
           zipCache = { link, known };
         }
-        status("MKW-Datei gespeichert.");
+        completion = "MKW-Datei gespeichert.";
       } else {
         download(await MKWProjectFile.encodeZip(project), name);
-        status("MKW-Datei heruntergeladen · Browsersicherung bleibt aktiv.");
+        completion =
+          "MKW-Datei heruntergeladen · Browsersicherung bleibt aktiv.";
       }
       notice(
         backupError
@@ -525,6 +527,8 @@ const MKWProjects = (() => {
         !!backupError,
       );
       $("#saveDialog").close();
+      if (backupError) status("MKW-Datei gespeichert.");
+      else MKWFeedback.snackbar(completion);
     } catch (error) {
       if (error.name === "AbortError")
         MKWFields.notice(field, "Speichern abgebrochen.");

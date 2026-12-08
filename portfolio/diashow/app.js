@@ -54,7 +54,12 @@ const presentationView = viewport($('presenter-viewport'), () => {
 });
 
 function notice(message = '', error = false) { text($('import-status'), message); $('import-status').classList.toggle('is-error', error); }
-function canLaunch(mode = 'images') { if (state.projectBusy) return false; if (mode === 'texts') return state.textDeck.length > 0 && !state.importing && !state.restoring; return state.images.length > 0 && state.startReady && !state.importing && !state.restoring && durationValue($('duration').value) !== null && (!$('scheduled').checked || state.scheduledAt !== null); }
+function durationInputValue() {
+  const raw = $('duration').value;
+  const integer = globalThis.MKWNumericExpression?.parse(raw);
+  return durationValue(integer ?? raw);
+}
+function canLaunch(mode = 'images') { if (state.projectBusy) return false; if (mode === 'texts') return state.textDeck.length > 0 && !state.importing && !state.restoring; return state.images.length > 0 && state.startReady && !state.importing && !state.restoring && durationInputValue() !== null && (!$('scheduled').checked || state.scheduledAt !== null); }
 function updateAvailability() {
   state.textDeck = playableTextSlides(textEditor?.slides || [], state.images.length, state.collectionId);
   textEditor?.setImages(state.images, state.fit, state.collectionId);
@@ -67,7 +72,7 @@ function updateAvailability() {
   $('preview-prev').disabled = $('preview-next').disabled = state.images.length < 2 || state.importing;
   $('upload-button').disabled = $('restore-defaults').disabled = state.importing || state.restoring;
   $('project-open').disabled = state.restoring || state.importing || state.projectBusy;
-  $('project-save').disabled = state.restoring || state.importing || state.projectBusy || !textEditor?.isReady || !state.images.length && !textEditor?.slides.length || durationValue($('duration').value) === null || $('scheduled').checked && !scheduleTime($('start-time').value);
+  $('project-save').disabled = state.restoring || state.importing || state.projectBusy || !textEditor?.isReady || !state.images.length && !textEditor?.slides.length || durationInputValue() === null || $('scheduled').checked && !scheduleTime($('start-time').value);
   $('export-text-slides').disabled = $('export-conflict').disabled = $('project-save').disabled;
   $('import-text-slides').disabled = $('project-open').disabled;
 }
@@ -88,12 +93,12 @@ function restoreSettings() {
     applySettings(saved);
   } catch { applySettings({}); }
 }
-function updateDuration() {
-  const value = durationValue($('duration').value), valid = value !== null;
+function updateDuration(commit = true) {
+  const value = durationInputValue(), valid = value !== null;
   $('duration').setAttribute('aria-invalid', String(!valid));
   $('duration-note').classList.toggle('sr-only', valid); $('duration-note').classList.toggle('field-note', !valid); $('duration-note').classList.toggle('is-error', !valid);
   text($('duration-note'), !valid ? 'Bitte 1 bis 3600 Sekunden eingeben.' : value === 60 ? '1 Minute pro Bild' : value % 60 === 0 ? `${value / 60} Minuten pro Bild` : `${value} Sekunden pro Bild`);
-  if (valid) { state.seconds = value; rememberSettings(); }
+  if (valid && commit) { $('duration').value = value; state.seconds = value; rememberSettings(); }
   updateAvailability();
 }
 function rememberSchedule() { updateSchedule(); rememberSettings(); }
@@ -520,7 +525,16 @@ $('restart-texts').addEventListener('click', () => activateTexts({ restart: true
 $('resume-texts').addEventListener('click', () => activateTexts({ resume: true })); $('exit').addEventListener('click', closePresentation);
 $('pause').addEventListener('click', pause); $('presentation-prev').addEventListener('click', () => next(-1)); $('presentation-next').addEventListener('click', () => next(1));
 $('start-now').addEventListener('click', () => { state.playback?.startNow(); tick(); });
-$('duration').addEventListener('input', updateDuration); document.querySelectorAll('input[name="fit"]').forEach(input => input.addEventListener('change', updateFit));
+$('duration').addEventListener('input', () => updateDuration(false));
+$('duration').addEventListener('change', () => updateDuration());
+$('duration').addEventListener('keydown', event => {
+  if (event.isComposing) return;
+  if (event.key === 'Enter') { event.preventDefault(); updateDuration(); }
+  else if (event.key === 'Escape' && $('duration').value !== String(state.seconds)) {
+    event.preventDefault(); event.stopPropagation(); $('duration').value = state.seconds; updateDuration(false);
+  }
+});
+document.querySelectorAll('input[name="fit"]').forEach(input => input.addEventListener('change', updateFit));
 $('scheduled').addEventListener('change', () => {
   if ($('scheduled').checked && !$('start-time').value) { const future = new Date(Date.now() + 60000); $('start-time').value = `${String(future.getHours()).padStart(2, '0')}:${String(future.getMinutes()).padStart(2, '0')}`; }
   rememberSchedule();

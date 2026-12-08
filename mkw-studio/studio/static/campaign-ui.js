@@ -753,7 +753,7 @@ const MKWCampaignUI = (() => {
     dialog.className = "campaign-format-dialog";
     dialog.setAttribute("aria-labelledby", "campaignResizeTitle");
     const field = (key, dimension) =>
-      `<label>${labels[key]} (px)<input type="number" data-size="${key}" min="${dimension ? 16 : 0}" max="10000" step="${dimension ? 1 : "any"}" value="${frame[key]}" required></label>`;
+      `<label>${labels[key]} (px)<input ${MKWFields.arithmeticAttributes} data-size="${key}" min="${dimension ? 16 : 0}" max="10000" step="${dimension ? 1 : "any"}" value="${frame[key]}" required></label>`;
     dialog.innerHTML = `<form><h2 id="campaignResizeTitle">Fläche und Schutzzonen ändern</h2><div class="carousel-fields">${field("w", true)}${field("h", true)}</div><fieldset class="campaign-resize-mode"><legend>Verhalten beim Formatwechsel</legend><label><input type="radio" name="campaignResizeMode" aria-describedby="campaignResizeModeHelp" value="canvas" checked>Nur Fläche ändern</label><label><input type="radio" name="campaignResizeMode" aria-describedby="campaignResizeModeHelp" value="layout">Layout proportional skalieren</label><p id="campaignResizeModeHelp" data-mode-description></p></fieldset><fieldset><legend>Schutzzonen</legend><div class="carousel-fields">${keys
       .slice(2)
       .map((key) => field(key, false))
@@ -768,8 +768,8 @@ const MKWCampaignUI = (() => {
       edited = new Set();
     const update = () => {
       const scale = scales(),
-        w = control("w").valueAsNumber,
-        h = control("h").valueAsNumber,
+        w = MKWFields.number(control("w")),
+        h = MKWFields.number(control("h")),
         valid = MKWCarouselPolicy.validLegacySize(w, h),
         transform = valid
           ? MKWCampaignModel.layoutTransform(frame, { w, h })
@@ -803,7 +803,7 @@ const MKWCampaignUI = (() => {
         return;
       }
       const format = Object.fromEntries(
-        keys.map((key) => [key, control(key).valueAsNumber]),
+        keys.map((key) => [key, MKWFields.number(control(key))]),
       );
       if (!MKWCarouselPolicy.validFormat(format, true)) {
         error.textContent =
@@ -967,7 +967,7 @@ const MKWCampaignUI = (() => {
     dialog.innerHTML = `<form novalidate><h2 id="campaignAddFormatTitle">Format hinzufügen</h2>
       <p data-description></p>
       <label>Format<select data-preset autofocus>${[...presets].map(([key, { w, h }]) => `<option value="${key}" ${used.has(key) ? "disabled" : ""}>${MKW.ratio(w, h).replace("x", ":")} · ${w} × ${h} px${used.has(key) ? " (vorhanden)" : ""}</option>`).join("")}<option value="">Eigenes Format</option></select></label>
-      <div class="carousel-fields">${dimensions.map(([key, label]) => `<label>${label} (px)<input type="number" data-${key} min="240" max="4000" step="1" required></label>`).join("")}</div>
+      <div class="carousel-fields">${dimensions.map(([key, label]) => `<label>${label} (px)<input ${MKWFields.arithmeticAttributes} data-${key} min="240" max="4000" step="1" required></label>`).join("")}</div>
       <p id="campaignAddFormatError" class="format-feedback" role="status"></p>
       <div class="campaign-format-actions"><button type="button" data-cancel>Abbrechen</button><button type="submit" class="primary" data-add>Hinzufügen</button></div></form>`;
     const choice = dialog.querySelector("[data-preset]"),
@@ -1009,7 +1009,7 @@ const MKWCampaignUI = (() => {
           "Das Projekt hat sich geändert. Öffne den Dialog erneut.";
         return;
       }
-      const [w, h] = inputs.map((input) => input.valueAsNumber),
+      const [w, h] = inputs.map(MKWFields.number),
         im = p.images.find((i) => i.id === row.imageId);
       if (!im) return;
       const format = presets.get(choice.value) ?? {

@@ -142,6 +142,34 @@ const { launch, artifact } = require("./browser.cjs");
       await page.locator("#selectAllExports").click();
       await page.locator("#date").fill("151126");
       assert(!(await page.locator("#zip").isDisabled()));
+      const calendarToggle = page.locator(
+        "#exportDialog .studio-calendar-toggle",
+      );
+      const viewport = page.viewportSize();
+      if (mode === "carousel")
+        await page.setViewportSize({ width: 820, height: 560 });
+      await calendarToggle.press("Enter");
+      const calendarGrid = page.locator("#dateCalendar .studio-calendar-grid");
+      assert(
+        await calendarGrid.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return r.left >= 0 && r.right <= innerWidth;
+        }),
+        "The docked calendar fits the short editor viewport",
+      );
+      assert.equal(
+        await page
+          .locator('#dateCalendar [aria-selected="true"] button')
+          .textContent(),
+        "15",
+      );
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("Space");
+      assert.equal(await page.locator("#date").inputValue(), "16.11.2026");
+      assert(
+        await calendarToggle.evaluate((el) => el === document.activeElement),
+      );
+      if (mode === "carousel") await page.setViewportSize(viewport);
       await page.locator("#date").fill("");
       assert(!(await page.locator("#zip").isDisabled()));
       await page.locator("[data-export-format=png]").click();
@@ -200,6 +228,19 @@ const { launch, artifact } = require("./browser.cjs");
         assert(await first.isChecked());
         assert.equal(await page.locator("[data-export-id]:checked").count(), 1);
         assert(await page.locator("#exportProgress").isHidden());
+        await page.evaluate(() => {
+          const progress = document.getElementById("downloadProgress");
+          const text = document.getElementById("progressText");
+          window.exportProgressSamples = [];
+          new MutationObserver(() =>
+            window.exportProgressSamples.push([
+              progress.value,
+              progress.max,
+              text.textContent,
+              text.classList.contains("studio-loading"),
+            ]),
+          ).observe(progress, { attributes: true });
+        });
         const download = page.waitForEvent("download");
         await page.locator("#zip").click();
         assert.match((await download).suggestedFilename(), /\.zip$/i);
@@ -208,6 +249,29 @@ const { launch, artifact } = require("./browser.cjs");
           await page.locator("#progressPercent").innerText(),
           "100 %",
         );
+        const samples = await page.evaluate(() => window.exportProgressSamples);
+        assert(
+          samples.length >= 3,
+          "The actual export exposes its completed work",
+        );
+        const total = samples.at(-1)[1];
+        assert(
+          samples.every(
+            ([value, max, text, spinner], i) =>
+              max === total &&
+              value >= (samples[i - 1]?.[0] || 0) &&
+              !spinner &&
+              (!/zusammengestellt/.test(text) || value < max),
+          ),
+          "The progress is monotonic, with a fixed total and no second spinner",
+        );
+        assert(
+          samples.some(
+            ([value, max, text]) =>
+              /ZIP wird zusammengestellt/.test(text) && value === max - 1,
+          ),
+        );
+        assert.equal(samples.at(-1)[0], total);
         await fits();
       }
       await page.locator("#closeExport").click();

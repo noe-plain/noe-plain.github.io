@@ -212,16 +212,6 @@
   background: var(--md-sys-color-on-primary-container);
   clip-path: var(--studio-loading-shape);
 }
-#importDialog[open] .import-animation::before {
-  animation:
-    studio-loading-morph 4550ms var(--studio-ease-spatial) infinite,
-    studio-loading-rotate 2800ms linear infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  #importDialog[open] .import-animation::before {
-    animation: none;
-  }
-}
 @media (forced-colors: active) {
   .import-animation {
     background: Canvas;
@@ -233,13 +223,6 @@
     forced-color-adjust: none;
   }
 }
-#importExplanation.studio-loading {
-  padding-inline-start: 0 !important;
-}
-#importExplanation.studio-loading::before,
-#importExplanation.studio-loading::after {
-  display: none;
-}
 .import-stages {
   list-style: none;
   padding: 0;
@@ -250,17 +233,18 @@
 .import-stages li {
   flex: 1;
   font-size: 11px;
-  color: #8796b1;
-  border-top: 3px solid #414d64;
+  color: var(--md-sys-color-on-surface-variant);
+  border-top: 3px solid var(--md-sys-color-outline-variant);
   padding-top: 10px;
 }
 .import-stages .active {
-  color: #d9e3ff;
-  border-color: #b1c2ff;
+  color: var(--md-sys-color-primary);
+  border-color: var(--md-sys-color-primary);
+  font-weight: 600;
 }
 .import-stages .done {
-  color: #a4d9c1;
-  border-color: #74b498;
+  color: var(--md-sys-color-success);
+  border-color: var(--md-sys-color-success);
 }
 #importExplanation {
   font-size: 13px;

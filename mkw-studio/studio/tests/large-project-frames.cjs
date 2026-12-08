@@ -304,6 +304,7 @@ const { launch, artifact } = require("./browser.cjs");
     assert.equal(await carousel.evaluate(() => carouselUI.tool), "shape");
     const firstShape = await carousel.evaluate(() => carouselSelected()[0].id);
     await carousel.locator('[data-prop="w"]').fill("300");
+    await carousel.locator('[data-prop="w"]').press("Enter");
     assert.equal(
       await carousel.evaluate(() => Math.round(carouselSelected()[0].w)),
       300,

@@ -262,19 +262,50 @@ function basicBoard(im, w = 1080, h = 1080, metadata = p.meta) {
     },
   };
 }
-function showImportStage(index, total, file, stage) {
+const importPhases = {
+  campaign: [
+    [
+      "Bild laden",
+      "Dein Bild wird geladen und für die Bearbeitung vorbereitet.",
+    ],
+    [
+      "Personen erkennen",
+      "Gesichter werden direkt im Browser erkannt. Bei langsamer Verbindung oder zu langer Ladezeit wird die Erkennung übersprungen.",
+    ],
+    [
+      "Formate & Logo erstellen",
+      "Die gewählten Formate werden zugeschnitten und mit dem weissen MKW-Logo versehen.",
+    ],
+  ],
+  designer: [
+    ["Bild laden", "Dein Bild wird für die Bearbeitung vorbereitet."],
+    ["Bild platzieren", "Dein Bild wird in den Designer-Rahmen eingesetzt."],
+  ],
+};
+function showImportStage(index, total, file, stage, mode = "campaign") {
+  const phases = importPhases[mode];
   $("#importFile").textContent = file;
   $("#importCount").textContent = `Bild ${index + 1} von ${total}`;
-  MKWUIControls.progress("#importProgress", index * 3 + stage, total * 3);
-  $("#importExplanation").textContent = [
-    "Dein Bild wird geladen und für die Bearbeitung vorbereitet.",
-    "Gesichter werden direkt im Browser erkannt. Bei langsamer Verbindung oder zu langer Ladezeit wird die Erkennung übersprungen.",
-    "Die gewählten Formate werden zugeschnitten und mit dem weissen MKW-Logo versehen.",
-  ][stage];
+  MKWUIControls.progress(
+    "#importProgress",
+    index * phases.length + stage,
+    total * phases.length,
+  );
+  $("#importExplanation").textContent = phases[stage][1];
   document.querySelectorAll("[data-import-stage]").forEach((el) => {
-    el.classList.toggle("active", +el.dataset.importStage === stage);
-    el.classList.toggle("done", +el.dataset.importStage < stage);
+    const step = Number(el.dataset.importStage);
+    el.hidden = step >= phases.length;
+    if (!el.hidden && el.textContent !== phases[step][0])
+      el.textContent = phases[step][0];
+    el.classList.toggle("active", step === stage);
+    el.classList.toggle("done", step < stage);
+    if (step === stage) el.setAttribute("aria-current", "step");
+    else el.removeAttribute("aria-current");
   });
+}
+function markImportFileProcessed(index, total, mode = "campaign") {
+  const count = importPhases[mode].length;
+  MKWUIControls.progress("#importProgress", (index + 1) * count, total * count);
 }
 $("#importDialog").addEventListener("cancel", (ev) => ev.preventDefault());
 async function importFiles(files) {
@@ -288,7 +319,6 @@ async function importFiles(files) {
     recognitionSkipped = 0;
   MKWSubject.beginBatch();
   $("#importDialog").showModal();
-  const finishLoading = MKWUIControls.loading("#importExplanation");
   try {
     for (const [index, f] of [...files].entries()) {
       showImportStage(index, files.length, f.name, 0);
@@ -360,6 +390,7 @@ async function importFiles(files) {
       } catch (e) {
         errors.push(`${f.name}: ${e.message}`);
       }
+      markImportFileProcessed(index, files.length);
     }
     if (ok) {
       step = "text";
@@ -370,7 +401,6 @@ async function importFiles(files) {
       `${ok} Bilder importiert${recognitionSkipped ? " · Erkennung übersprungen; Ausschnitte bitte prüfen." : ""}${recognitionFailed ? " · Personenerkennung nicht verfügbar; Ausschnitte bitte prüfen." : ""}${errors.length ? " · " + errors.join(" · ") : ""}`,
     );
   } finally {
-    finishLoading();
     $("#importDialog").close();
     busy = false;
     replaceId = null;

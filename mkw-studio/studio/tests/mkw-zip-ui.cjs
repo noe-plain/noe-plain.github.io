@@ -97,13 +97,73 @@ async function openMkw(page, file) {
       document.querySelector("#startDialog").close();
     }, title);
     await waitForProjectReady(page);
-    await page.locator("#save").click();
+    const save = page.locator("#save");
+    const snackbar = page.locator("#studioSnackbar");
+    await page.evaluate(() => {
+      window.showSaveFilePicker = async () => {
+        throw Error("Speicherort für die Prüfung nicht verfügbar.");
+      };
+    });
+    await save.click();
+    await page.locator("#saveProject").click();
+    const saveError = page.locator("#psdStatus.save-error");
+    await saveError.waitFor();
+    assert.match(await saveError.textContent(), /Speicherort.*nicht verfügbar/);
+    assert.equal(await snackbar.count(), 0);
+    await page.locator("#closeSave").click();
+    const storageNotice = page.locator("#projectStorageNotice");
+    assert.match(
+      await storageNotice.locator("[data-notice-message]").textContent(),
+      /Speichern nicht abgeschlossen/,
+    );
+    assert.equal(await storageNotice.getAttribute("role"), "alert");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await save.click();
     const downloadZip = page.waitForEvent("download");
     await page.evaluate(() => (window.showSaveFilePicker = undefined));
     await page.locator("#saveProject").click();
     const file = artifact("mkw-zip-ui-copy.mkw");
     const saved = await downloadZip;
     assert(saved.suggestedFilename().endsWith(".mkw"));
+    await snackbar.waitFor();
+    assert.equal(await page.locator("#saveDialog").isVisible(), false);
+    assert.match(await snackbar.textContent(), /MKW-Datei heruntergeladen/);
+    assert.equal(
+      await page.locator("#status").textContent(),
+      await snackbar.textContent(),
+    );
+    assert.equal(await snackbar.getAttribute("aria-hidden"), "true");
+    assert.equal(await snackbar.evaluate((el) => el.getAnimations().length), 0);
+    assert(await save.evaluate((button) => document.activeElement === button));
+    await page.setViewportSize({ width: 820, height: 560 });
+    assert(
+      await snackbar.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        return (
+          rect.left >= 0 &&
+          rect.right <= innerWidth &&
+          rect.top >= 0 &&
+          [...document.querySelectorAll("footer,.studio-commandbar")].every(
+            (control) => {
+              if (!control.getClientRects().length) return true;
+              const bar = control.getBoundingClientRect();
+              return (
+                rect.bottom <= bar.top ||
+                rect.right <= bar.left ||
+                rect.left >= bar.right
+              );
+            },
+          )
+        );
+      }),
+      "The snackbar stays clear of the footer and command bars in a short window",
+    );
+    await snackbar.waitFor({ state: "detached", timeout: 7000 });
+    assert.match(
+      await page.locator("#status").textContent(),
+      /MKW-Datei heruntergeladen/,
+    );
+    await page.setViewportSize({ width: 1440, height: 1000 });
     await saved.saveAs(file);
     assert.equal(
       fs.readFileSync(file).subarray(0, 4).toString("hex"),

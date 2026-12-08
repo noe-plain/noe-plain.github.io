@@ -509,6 +509,13 @@ function setExportProgress(done, total, text) {
   $("#progressPercent").textContent = percent + " %";
   $("#progressText").textContent = text;
 }
+function hideInterruptedExportProgress() {
+  // The persistent feedback below the settings explains what happened.
+  // Do not keep a halfway-filled progress indicator after the task stops.
+  const indicator = $("#exportProgress");
+  indicator.hidden = true;
+  indicator.classList.remove("is-running");
+}
 let exportAbort = false;
 async function runExport(mode) {
   if (exportOptions.format === "pdf") return carouselRunPDF();
@@ -517,7 +524,6 @@ async function runExport(mode) {
   exportAbort = false;
   $("#cancelImageExport").hidden = false;
   MKWJXL.cancel();
-  const finishLoading = MKWUIControls.loading("#progressText");
   exportGeneration++;
   clearTimeout(previewTimer);
   window.MKWFooterFeedback?.report("", "info", "export");
@@ -535,33 +541,25 @@ async function runExport(mode) {
       el.disabled = el.id !== "cancelImageExport";
     });
   const failures = [],
-    items = [];
-  let folder;
+    items = [],
+    archive = mode === "zip",
+    total = plan.length + Number(!!projectSnapshot) + Number(archive);
+  let folder,
+    done = 0;
   try {
     if (projectSnapshot)
-      setExportProgress(
-        0,
-        plan.length + 1,
-        "Projektdatei für ZIP wird vorbereitet …",
-      );
+      setExportProgress(0, total, "Projektdatei für ZIP wird vorbereitet …");
     const projectFile = projectSnapshot
       ? await MKWProjectFile.encodeZip(projectSnapshot)
       : null;
+    if (projectFile) done++;
     if (mode === "folder")
       folder = await window.showDirectoryPicker({ mode: "readwrite" });
-    setExportProgress(
-      0,
-      plan.length + (projectSnapshot ? 1 : 0),
-      "Bilder werden vorbereitet …",
-    );
+    setExportProgress(done, total, "Bilder werden vorbereitet …");
     for (const [i, x] of plan.entries()) {
       if (exportAbort)
         throw new DOMException("Export abgebrochen.", "AbortError");
-      setExportProgress(
-        i,
-        plan.length + (projectSnapshot ? 1 : 0),
-        `${i + 1} / ${plan.length} · ${x.name}`,
-      );
+      setExportProgress(done, total, `${i + 1} / ${plan.length} · ${x.name}`);
       await new Promise((resolve) => setTimeout(resolve, 20));
       try {
         const { blob } = await encodedBoard(x.board, settings);
@@ -592,11 +590,7 @@ async function runExport(mode) {
         if (e.name === "AbortError") throw e;
         failures.push(`${x.name}: ${e.message}`);
       }
-      setExportProgress(
-        i + 1,
-        plan.length + (projectSnapshot ? 1 : 0),
-        `${i + 1} / ${plan.length} verarbeitet`,
-      );
+      setExportProgress(++done, total, `${i + 1} / ${plan.length} verarbeitet`);
     }
     if (exportAbort)
       throw new DOMException("Export abgebrochen.", "AbortError");
@@ -606,16 +600,15 @@ async function runExport(mode) {
           name: "Projekt/" + MKW.projectName(projectSnapshot.meta) + ".mkw",
           bytes: new Uint8Array(await projectFile.arrayBuffer()),
         });
-      setExportProgress(
-        plan.length,
-        plan.length + 1,
-        "ZIP wird zusammengestellt …",
-      );
+      setExportProgress(done, total, "ZIP wird zusammengestellt …");
       await new Promise((resolve) => setTimeout(resolve, 20));
+      if (exportAbort)
+        throw new DOMException("Export abgebrochen.", "AbortError");
       download(
         MKWBrowser.zip(items),
         MKW.projectName(p.meta) + "_" + settings.format.toUpperCase() + ".zip",
       );
+      done++;
     }
     const successes = plan.length - failures.length;
     MKWFields.notice(
@@ -623,13 +616,15 @@ async function runExport(mode) {
       `${successes} von ${plan.length} Dateien ${mode === "zip" ? "als ZIP an den Browser übergeben" : "gespeichert"}.${projectSnapshot && successes ? " Vollständiges MKW-Projekt enthalten." : ""}${failures.length ? " " + failures.join(" · ") : ""}`,
       failures.length > 0,
     );
-    setExportProgress(
-      plan.length,
-      plan.length,
-      failures.length
-        ? "Abgeschlossen mit Hinweisen"
-        : "Fertig · " + successes + " Dateien",
-    );
+    if (successes)
+      setExportProgress(
+        done,
+        total,
+        failures.length
+          ? "Abgeschlossen mit Hinweisen"
+          : "Fertig · " + successes + " Dateien",
+      );
+    else hideInterruptedExportProgress();
     status(`${successes} Bilder exportiert`);
     if (failures.length)
       window.MKWFooterFeedback?.report(failures.join("\n"), "error", "export");
@@ -644,9 +639,8 @@ async function runExport(mode) {
       e.name === "AbortError" ? "Export abgebrochen." : e.message,
       e.name !== "AbortError",
     );
-    $("#exportProgress").classList.remove("is-running");
+    hideInterruptedExportProgress();
   } finally {
-    finishLoading();
     $("#cancelImageExport").hidden = true;
     busy = false;
     for (const [el, value] of disabled) el.disabled = value;

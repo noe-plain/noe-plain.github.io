@@ -694,6 +694,7 @@ const MKWSpreadUI = (() => {
         commit(
           { type: "rename-artboard", id: info.id, name },
           "Reihe umbenannt.",
+          false,
         )
       )
         dialog.close();
@@ -702,7 +703,12 @@ const MKWSpreadUI = (() => {
       "close",
       () => {
         dialog.remove();
-        document.querySelector("#spreadPages")?.focus({ preventScroll: true });
+        const trigger = document.querySelector(
+          `[data-artboard="${CSS.escape(info.id)}"] .pages-board-menu`,
+        );
+        (trigger || document.querySelector("#spreadPages"))?.focus({
+          preventScroll: true,
+        });
       },
       { once: true },
     );
@@ -1079,7 +1085,7 @@ const MKWSpreadUI = (() => {
     dialog.classList.add("studio-page-dialog");
     dialog.setAttribute("aria-labelledby", "spreadEditTitle");
     const field = (key, label, value, min, max) =>
-      `<label>${label}<input data-bogen="${key}" ${["x", "y", "w", "h"].includes(key) ? MKWFields.arithmeticAttributes : 'type="number"'} step="1" min="${min}" max="${max}" value="${value}" required></label>`;
+      `<label>${label}<input data-bogen="${key}" ${MKWFields.arithmeticAttributes} step="1" min="${min}" max="${max}" value="${value}" required></label>`;
     dialog.innerHTML = `<h2 id="spreadEditTitle">${esc(c.pageStructure.artboardInfo[c.pageStructure.groups.indexOf(group)].name)} bearbeiten</h2><p>Die Änderungen gelten nur für diese Reihe. Weniger Slides entfernen die überzähligen Slides nach deiner Bestätigung.</p>${field("count", "Slides nebeneinander (1–20)", group.length, 1, 20)}<div class="carousel-fields">${field("x", "Position X (px)", x, 0, 100000)}${field("y", "Position Y (px)", y, 0, 100000)}</div><label class="spread-format-toggle"><input id="spreadUniform" type="checkbox">Für alle Seiten dieses Bogens dasselbe Format verwenden</label><div id="spreadUniformFields" class="carousel-fields" hidden>${policy.formatKeys.map((k) => field(k, { w: "Breite (px)", h: "Höhe (px)", top: "Schutzzone oben", bottom: "Schutzzone unten", left: "Schutzzone links", right: "Schutzzone rechts" }[k], base[k], k === "w" || k === "h" ? 240 : 0, 4000)).join("")}</div><p id="spreadEditError" role="status"></p><div class="studio-feedback-actions"><button data-bogen-cancel autofocus>Abbrechen</button><button data-bogen-apply class="primary">Artboard übernehmen</button></div>`;
     const uniform = dialog.querySelector("#spreadUniform"),
       button = dialog.querySelector("[data-bogen-apply]"),
@@ -1190,7 +1196,7 @@ const MKWSpreadUI = (() => {
       dialog.id = "spreadFormatDialog";
       dialog.classList.add("studio-page-dialog");
       dialog.setAttribute("aria-labelledby", "spreadFormatTitle");
-      dialog.innerHTML = `<h2 id="spreadFormatTitle">${ids.length} Seiten formatieren</h2><p>Inhalte behalten ihre Grösse. Die Schutzzonen gelten für alle gewählten Seiten.</p><div class="carousel-fields">${policy.formatKeys.map((k) => `<label>${{ w: "Breite", h: "Höhe", top: "Oben", bottom: "Unten", left: "Links", right: "Rechts" }[k]} (px)<input data-spread-format="${k}" ${k === "w" || k === "h" ? MKWFields.arithmeticAttributes : 'type="number"'} step="1" min="${k === "w" || k === "h" ? 240 : 0}" max="4000" value="${a[k]}" required></label>`).join("")}</div><p id="spreadFormatError" role="status"></p><div class="studio-feedback-actions"><button data-format-cancel autofocus>Abbrechen</button><button data-format-apply class="primary">Übernehmen</button></div>`;
+      dialog.innerHTML = `<h2 id="spreadFormatTitle">${ids.length} Seiten formatieren</h2><p>Inhalte behalten ihre Grösse. Die Schutzzonen gelten für alle gewählten Seiten.</p><div class="carousel-fields">${policy.formatKeys.map((k) => `<label>${{ w: "Breite", h: "Höhe", top: "Oben", bottom: "Unten", left: "Links", right: "Rechts" }[k]} (px)<input data-spread-format="${k}" ${MKWFields.arithmeticAttributes} step="1" min="${k === "w" || k === "h" ? 240 : 0}" max="4000" value="${a[k]}" required></label>`).join("")}</div><p id="spreadFormatError" role="status"></p><div class="studio-feedback-actions"><button data-format-cancel autofocus>Abbrechen</button><button data-format-apply class="primary">Übernehmen</button></div>`;
       const read = () =>
           Object.fromEntries(
             [...dialog.querySelectorAll("input")].map((f) => [

@@ -247,55 +247,50 @@
   display: none !important;
 }
 
-.carousel-folder-delete {
-  width: min(420px, calc(100vw - 32px));
-  padding: 24px;
-  background: var(--studio-panel);
-  color: var(--studio-ink);
-  border: 1px solid var(--line);
-  border-radius: 16px;
+/* The compact dialog shell and action row are shared; these options explain
+   the two distinct consequences without compressing them into footer buttons. */
+.carousel-folder-delete-options {
+  display: grid;
+  gap: var(--studio-space-2);
+  min-width: 0;
 }
-.carousel-folder-delete h3 {
-  margin: 0;
-  font-size: 18px;
-}
-.carousel-folder-delete p {
-  margin: 12px 0 20px;
-  color: var(--studio-muted);
-  font-size: 12px;
-  line-height: 1.6;
-}
-.carousel-folder-delete > button {
+.carousel-folder-delete-options button {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--studio-space-3);
   width: 100%;
-  padding: 14px;
-  margin-top: 9px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--studio-panel);
-  color: inherit;
-  text-align: left;
+  min-height: 48px;
+  padding: var(--studio-space-3);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--studio-control-radius);
+  background: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--studio-body-size);
+  line-height: var(--studio-body-line);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
-.carousel-folder-delete > button small {
+.carousel-folder-delete-options [data-folder-delete="content"]:not(:disabled) {
+  color: var(--md-sys-color-on-error-container);
+  background: var(--md-sys-color-error-container);
+}
+.carousel-folder-delete-options button:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 100vmax rgba(127, 127, 127, 0.12);
+}
+.carousel-folder-delete-options button:disabled {
+  opacity: 0.5;
+}
+.carousel-folder-delete-options button svg {
+  flex: none;
+}
+.carousel-folder-delete-options small {
   display: block;
-  margin-top: 5px;
-  font-size: 11px;
-  line-height: 1.5;
-  color: var(--studio-muted);
-}
-.carousel-folder-delete > button:disabled {
-  opacity: 0.4;
-}
-.carousel-folder-delete [data-folder-delete="cancel"] {
-  justify-content: center;
-  margin-top: 18px;
-}
-.carousel-folder-delete::backdrop {
-  background: #101a2f66;
+  margin-top: 4px;
+  color: inherit;
+  font-size: var(--studio-label-size);
+  line-height: var(--studio-label-line);
 }
 
 .carousel-folder[draggable="true"] {

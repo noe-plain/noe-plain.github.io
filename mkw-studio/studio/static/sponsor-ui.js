@@ -143,7 +143,7 @@ function sponsorPanel(b, panel) {
   root.id = "postSponsors";
   root.className = "tool-section sponsor-inspector";
   root.dataset.inspectorSection = "content";
-  root.innerHTML = `<h3>Leiste gestalten</h3><label><input type="checkbox" id="postSponsorEnabled" ${s.enabled ? "checked" : ""}> Auf diesem Bild anzeigen</label><div class="sponsor-group-choices"><h4>Gruppen auf diesem Bild</h4>${groups.map((g) => `<label><input type="checkbox" data-sponsor-group="${esc(g.id)}" data-sponsor-image="${esc(b.imageId)}" ${s.groups.some((a) => a.id === g.id && a.enabled) ? "checked" : ""}>${esc(g.name)}</label>`).join("") || "<p>Noch keine Sponsorgruppen. Lege sie in den Einstellungen an.</p>"}</div><label>Balkenfarbe<input id="sponsorColour" type="color" aria-label="Balkenfarbe" value="${s.colour}"></label><label>Mindesthöhe bei 1080 px<input id="sponsorHeight" type="number" min="120" max="600" step="10" value="${s.height}"></label>${s.groups.map((g) => `<div class="sponsor-project-group"><div class="sponsor-project-heading"><strong>${esc(g.name)}</strong><button data-sponsor-remove-group="${esc(g.id)}" class="icon-button" aria-label="Gruppe aus diesem Bild entfernen: ${esc(g.name)}">${studioIcon("trash")}</button></div>${g.logos.map((l) => `<button class="sponsor-logo-button" data-sponsor-select="${esc(l.id)}" aria-pressed="${sponsorSelection === l.id}">${esc(l.name)}<small>${sponsorLogoCaption(l, s.colour)}</small></button>`).join("")}</div>`).join("")}<button id="sponsorRefreshTemplates">Gruppen aus Bibliothek aktualisieren</button><div id="sponsorLogoProperties"></div><p class="carousel-warning">${esc(MKWSponsors.layout(b)?.warning || "")}</p><button type="button" data-sponsor-settings>Sponsorgruppen verwalten</button>`;
+  root.innerHTML = `<h3>Leiste gestalten</h3><label><input type="checkbox" id="postSponsorEnabled" ${s.enabled ? "checked" : ""}> Auf diesem Bild anzeigen</label><div class="sponsor-group-choices"><h4>Gruppen auf diesem Bild</h4>${groups.map((g) => `<label><input type="checkbox" data-sponsor-group="${esc(g.id)}" data-sponsor-image="${esc(b.imageId)}" ${s.groups.some((a) => a.id === g.id && a.enabled) ? "checked" : ""}>${esc(g.name)}</label>`).join("") || "<p>Noch keine Sponsorgruppen. Lege sie in den Einstellungen an.</p>"}</div><label>Balkenfarbe<input id="sponsorColour" type="color" aria-label="Balkenfarbe" value="${s.colour}"></label><label>Mindesthöhe bei 1080 px<input id="sponsorHeight" ${MKWFields.arithmeticAttributes} data-arithmetic-live min="120" max="600" step="10" value="${s.height}"></label>${s.groups.map((g) => `<div class="sponsor-project-group"><div class="sponsor-project-heading"><strong>${esc(g.name)}</strong><button data-sponsor-remove-group="${esc(g.id)}" class="icon-button" aria-label="Gruppe aus diesem Bild entfernen: ${esc(g.name)}">${studioIcon("trash")}</button></div>${g.logos.map((l) => `<button class="sponsor-logo-button" data-sponsor-select="${esc(l.id)}" aria-pressed="${sponsorSelection === l.id}">${esc(l.name)}<small>${sponsorLogoCaption(l, s.colour)}</small></button>`).join("")}</div>`).join("")}<button id="sponsorRefreshTemplates">Gruppen aus Bibliothek aktualisieren</button><div id="sponsorLogoProperties"></div><p class="carousel-warning">${esc(MKWSponsors.layout(b)?.warning || "")}</p><button type="button" data-sponsor-settings>Sponsorgruppen verwalten</button>`;
   panel.append(root);
   if (!sponsorGroupsLoaded)
     sponsorLoadGroups()
@@ -165,11 +165,11 @@ function sponsorPanel(b, panel) {
     if (!studioPicker?.editing) checkpoint();
     apply((s) => (s.colour = e.target.value));
   };
-  root.querySelector("#sponsorHeight").onchange = (e) => {
+  root.querySelector("#sponsorHeight").oninput = ({ target }) => {
+    if (MKWFields.arithmeticDraft(target) || !MKWFields.validate(target, true))
+      return;
     checkpoint();
-    apply(
-      (s) => (s.height = Math.max(120, Math.min(600, +e.target.value || 180))),
-    );
+    apply((s) => (s.height = MKWFields.number(target)));
     renderPanel();
   };
   root.querySelectorAll("[data-sponsor-remove-group]").forEach(
@@ -260,7 +260,7 @@ function sponsorPanel(b, panel) {
         : logo.mode === "white"
           ? "screen"
           : logo.mode,
-    )}</select></label><label>Grösse · %<input id="sponsorLogoSize" type="number" min="25" max="200" step="5" value="${Math.round(logo.scale * 100)}"></label><button id="sponsorLogoReset">Optische Grösse zurücksetzen</button><button id="sponsorLogoMatte">Hintergrund prüfen &amp; entfernen</button><p id="sponsorMatteStatus" role="status"></p>`;
+    )}</select></label><label>Grösse · %<input id="sponsorLogoSize" ${MKWFields.arithmeticAttributes} data-arithmetic-live min="25" max="200" step="5" value="${Math.round(logo.scale * 100)}"></label><button id="sponsorLogoReset">Optische Grösse zurücksetzen</button><button id="sponsorLogoMatte">Hintergrund prüfen &amp; entfernen</button><p id="sponsorMatteStatus" role="status"></p>`;
     properties.querySelector("#sponsorLogoMatte").onclick = async (event) => {
       const button = event.currentTarget,
         project = p,
@@ -317,7 +317,12 @@ function sponsorPanel(b, panel) {
       );
       renderPanel();
     };
-    properties.querySelector("#sponsorLogoSize").onchange = (e) => {
+    properties.querySelector("#sponsorLogoSize").oninput = ({ target }) => {
+      if (
+        MKWFields.arithmeticDraft(target) ||
+        !MKWFields.validate(target, true)
+      )
+        return;
       checkpoint();
       apply(
         (s) =>
@@ -325,7 +330,7 @@ function sponsorPanel(b, panel) {
             .flatMap((g) => g.logos)
             .find((l) => l.id === logo.id).scale = Math.max(
             0.25,
-            Math.min(2, +e.target.value / 100 || 1),
+            Math.min(2, MKWFields.number(target) / 100 || 1),
           )),
       );
       renderPanel();
@@ -669,7 +674,7 @@ async function openSponsorStrip(boards, scope, trigger, slides = []) {
             config.logoMode || "auto",
           )}</select></label>
         </div>
-        <label>Mindestdicke bei 1080 px<input type="number" min="120" max="600" step="any" data-height value="${config.height}" required></label>
+        <label>Mindestdicke bei 1080 px<input ${MKWFields.arithmeticAttributes} min="120" max="600" step="any" data-height value="${config.height}" required></label>
         <div class="sponsor-strip-background">
           <label class="sponsor-strip-switch"><span>Transparenter Balken</span><input type="checkbox" role="switch" data-transparent ${config.transparent ? "checked" : ""}></label>
           <label class="sponsor-strip-colour">Balkenfarbe<input type="color" data-colour value="${esc(config.colour)}"></label>
@@ -782,7 +787,7 @@ async function openSponsorStrip(boards, scope, trigger, slides = []) {
       transparent: field("transparent").checked,
       colour: field("colour").value,
       logoMode: field("logo-mode").value,
-      height: field("height").valueAsNumber,
+      height: MKWFields.number(field("height")),
       groups: groups.flatMap((group) => {
         const selected = dialog.querySelector(
           `[data-group="${CSS.escape(group.id)}"]`,

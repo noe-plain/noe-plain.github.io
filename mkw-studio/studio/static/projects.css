@@ -157,7 +157,7 @@
   gap: 8px;
   color: var(--studio-ink);
 }
-.sponsor-inspector input[type="number"],
+.sponsor-inspector input[data-arithmetic],
 .sponsor-inspector select {
   box-sizing: border-box;
   min-width: 0;
@@ -191,7 +191,7 @@
   font-size: 13px;
   overflow-wrap: anywhere;
 }
-#sponsorLogoProperties input[type="number"] {
+#sponsorLogoProperties input[data-arithmetic] {
   width: 100%;
 }
 .sponsor-project-heading .icon-button {

@@ -108,8 +108,7 @@ function studioSettingsUI() {
   panels.fonts.append(dialog.querySelector(".settings-fonts"));
   const leading = document.createElement("section");
   leading.className = "settings-leading";
-  leading.innerHTML =
-    '<h3>Zeilenabstand im Designer</h3><p id="settingsLeadingHint">95 % entspricht dem üblichen Zeilenabstand. Gilt für neue Textfelder.</p><label>Standard-Zeilenhöhe<span class="settings-leading-value"><input id="defaultLineHeight" type="number" min="20" max="300" step="any" aria-label="Standard-Zeilenhöhe in Prozent" aria-describedby="settingsLeadingHint"><span>%</span></span></label>';
+  leading.innerHTML = `<h3>Zeilenabstand im Designer</h3><p id="settingsLeadingHint">95 % entspricht dem üblichen Zeilenabstand. Gilt für neue Textfelder.</p><label>Standard-Zeilenhöhe<span class="settings-leading-value"><input id="defaultLineHeight" ${MKWFields.arithmeticAttributes} data-arithmetic-live min="20" max="300" step="any" aria-label="Standard-Zeilenhöhe in Prozent" aria-describedby="settingsLeadingHint"><span>%</span></span></label>`;
   const textSizes = document.createElement("section");
   textSizes.className = "settings-text-sizes";
   textSizes.innerHTML = `<h3>Standard-Textgrössen &amp; Copyright</h3><p>Bestehende Gestaltungen bleiben unverändert.</p><div class="settings-size-grid">${[
@@ -120,7 +119,7 @@ function studioSettingsUI() {
   ]
     .map(
       ([key, label]) =>
-        `<label>${label}<span class="settings-size-value"><input type="number" data-default-text-size="${key}" aria-label="Standard-Schriftgrösse ${label}" min="1" max="5000" step="any" value="${studioPreferences.textSizes[key]}"><span>px</span></span></label>`,
+        `<label>${label}<span class="settings-size-value"><input ${MKWFields.arithmeticAttributes} data-arithmetic-live data-default-text-size="${key}" aria-label="Standard-Schriftgrösse ${label}" min="1" max="5000" step="any" value="${studioPreferences.textSizes[key]}"><span>px</span></span></label>`,
     )
     .join("")}</div>`;
   const brandFonts = document.createElement("section");
@@ -134,11 +133,12 @@ function studioSettingsUI() {
     .join("")}</dl>`;
   panels.fonts.prepend(brandFonts, textSizes, leading);
   for (const input of textSizes.querySelectorAll("input"))
-    input.onchange = () => {
-      if (!MKWFields.validate(input, true)) return;
+    input.oninput = () => {
+      if (MKWFields.arithmeticDraft(input) || !MKWFields.validate(input, true))
+        return;
       studioPreferences.textSizes = {
         ...studioPreferences.textSizes,
-        [input.dataset.defaultTextSize]: Number(input.value),
+        [input.dataset.defaultTextSize]: MKWFields.number(input),
       };
       studioApplyPreferences();
     };
@@ -462,9 +462,13 @@ function studioSettingsUI() {
   );
   select("general", { animate: false });
   $("#defaultLineHeight").value = studioPreferences.lineHeight;
-  $("#defaultLineHeight").onchange = (event) => {
-    if (!MKWFields.validate(event.target, true)) return;
-    studioPreferences.lineHeight = Number(event.target.value);
+  $("#defaultLineHeight").oninput = (event) => {
+    if (
+      MKWFields.arithmeticDraft(event.target) ||
+      !MKWFields.validate(event.target, true)
+    )
+      return;
+    studioPreferences.lineHeight = MKWFields.number(event.target);
     studioApplyPreferences();
   };
   $("#defaultPDFPreset").value = studioPreferences.pdfPreset;

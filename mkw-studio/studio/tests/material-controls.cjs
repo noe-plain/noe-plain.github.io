@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { launch, artifact } = require("./browser.cjs");
+const { launch, artifact, openLegacyFD } = require("./browser.cjs");
 (async () => {
   const browser = await launch();
   try {
@@ -268,6 +268,85 @@ const { launch, artifact } = require("./browser.cjs");
       await page.locator("html").getAttribute("data-density"),
       "compact",
     );
+    const hintPage = await browser.newPage({
+      viewport: { width: 1500, height: 1000 },
+      reducedMotion: "reduce",
+    });
+    hintPage.setDefaultTimeout(8000);
+    hintPage.on("pageerror", (e) => errors.push(e.message));
+    await hintPage.goto(process.env.STUDIO_URL);
+    await hintPage.locator("#startDesigner").click();
+    await hintPage.locator("#setupName").fill("Werkzeughinweise");
+    await hintPage.locator("#cn").fill("1");
+    await hintPage.locator("#createProject").click();
+    const tipNode = hintPage.locator("#studioTooltip"),
+      designerTools = hintPage.locator(".carousel-toolrail button[data-tool]"),
+      gradient = designerTools.filter({ hasText: "Verlauf" }),
+      sponsor = hintPage.locator("#designerSponsors");
+    await gradient.waitFor();
+    assert.equal(await gradient.getAttribute("title"), null);
+    assert.equal(await sponsor.getAttribute("title"), null);
+    assert.equal(await sponsor.getAttribute("aria-keyshortcuts"), "S");
+    assert.match(await sponsor.getAttribute("aria-description"), /Sponsorenlogos/);
+
+    // Crossing three real tool buttons must not show any stale hover hints.
+    await designerTools.nth(0).hover();
+    await designerTools.nth(1).hover();
+    await gradient.hover();
+    await hintPage.mouse.move(0, 0);
+    await hintPage.waitForTimeout(550);
+    assert.equal(await tipNode.isVisible(), false);
+    await gradient.hover();
+    assert.equal(await tipNode.isVisible(), false);
+    await tipNode.waitFor({ state: "visible" });
+    assert.match(await tipNode.textContent(), /Fläche mit einem Farbverlauf.* · G/);
+    const anchorBox = await gradient.boundingBox(),
+      hintBox = await tipNode.boundingBox();
+    assert(
+      hintBox.y + hintBox.height <= anchorBox.y &&
+        Math.abs(hintBox.x + hintBox.width / 2 - anchorBox.x - anchorBox.width / 2) < 2,
+      "the hint is placed above its trigger even inside the translated toolbar",
+    );
+    await tipNode.hover();
+    await hintPage.waitForTimeout(400);
+    assert.equal(await tipNode.isVisible(), true);
+    await hintPage.mouse.move(0, 0);
+    await tipNode.waitFor({ state: "hidden" });
+
+    await gradient.evaluate((el) => el.previousElementSibling.focus());
+    await hintPage.keyboard.press("Tab");
+    await tipNode.waitFor({ state: "visible" });
+    assert.equal(await gradient.getAttribute("aria-describedby"), "studioTooltip");
+    assert.equal(await gradient.evaluate((el) => document.activeElement === el), true);
+    await hintPage.keyboard.press("Escape");
+    await tipNode.waitFor({ state: "hidden" });
+    assert.equal(await gradient.evaluate((el) => document.activeElement === el), true);
+    assert.equal(await gradient.getAttribute("aria-describedby"), null);
+    await hintPage.keyboard.press("Enter");
+    assert.equal(await gradient.getAttribute("aria-pressed"), "true");
+
+    await sponsor.hover();
+    await tipNode.waitFor({ state: "visible" });
+    assert.match(await tipNode.textContent(), /Sponsorenlogos.* · S/);
+    await hintPage.setViewportSize({ width: 1366, height: 768 });
+    await tipNode.waitFor({ state: "hidden" });
+    await hintPage.keyboard.press("s");
+    await hintPage.locator("#sponsorStripDialog").waitFor({ state: "visible" });
+
+    const fd = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+    fd.setDefaultTimeout(8000);
+    fd.on("pageerror", (e) => errors.push(e.message));
+    await fd.goto(process.env.STUDIO_URL);
+    await openLegacyFD(fd, "Hinweise in FD");
+    const fdSponsor = fd.locator('.dock [data-step="sponsors"]'),
+      fdHint = fd.locator("#studioTooltip");
+    await fdSponsor.hover();
+    await fdHint.waitFor({ state: "visible" });
+    assert.equal(await fdSponsor.getAttribute("title"), null);
+    assert.match(await fdHint.textContent(), /Sponsorenleiste für die Slides/);
+    await fdSponsor.click();
+    await fdHint.waitFor({ state: "hidden" });
+    assert.equal(await fdSponsor.getAttribute("aria-current"), "true");
     assert.deepEqual(errors, []);
     console.log(
       "PASS usable density, keyboard switches, selected shape, single accessible tooltip, reduced motion, transient ripple cleanup, native slider synchronization, narrow themes and unchanged document/history/export",

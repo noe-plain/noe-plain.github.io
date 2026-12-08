@@ -408,7 +408,6 @@ function carouselPDFUI() {
 async function carouselRunPDF() {
   if (busy || !exportPlan.length) return;
   busy = true;
-  const finishLoading = MKWUIControls.loading("#progressText");
   exportGeneration++;
   clearTimeout(previewTimer);
   const plan = clone(exportPlan),
@@ -448,8 +447,8 @@ async function carouselRunPDF() {
       throw Error("PDF zu gross für LinkedIn. Bitte stärker komprimieren.");
     download(blob, MKW.projectName(p.meta) + ".pdf");
     setExportProgress(
-      1,
-      1,
+      plan.length + 1,
+      plan.length + 1,
       `Fertig · ${pages.length} Seiten · ${exportBytes(blob.size)}`,
     );
     MKWFields.notice(
@@ -459,9 +458,8 @@ async function carouselRunPDF() {
     status("Designer als PDF exportiert");
   } catch (e) {
     MKWFields.notice($("#exportStatus"), e.message, e.name !== "AbortError");
-    $("#exportProgress").classList.remove("is-running");
+    hideInterruptedExportProgress();
   } finally {
-    finishLoading();
     busy = false;
     for (const [el, value] of disabled) el.disabled = value;
   }
@@ -470,7 +468,7 @@ function carouselInitPDF() {
   const host = document.createElement("section");
   host.id = "pdfExportSettings";
   host.hidden = true;
-  host.innerHTML = `<div class="carousel-fields"><label>Breite · px<input id="pdf-w" type="number" min="240" max="4000"></label><label>Höhe · px<input id="pdf-h" type="number" min="240" max="4000"></label></div><label>Komprimierung<select id="pdf-compression"><option value="lossless">Verlustfrei · scharfe Schrift</option><option value="jpeg">JPG · kleinere Datei</option></select></label><label id="pdfQualityField">Bildqualität <output id="pdfQualityValue"></output><input id="pdf-quality" type="range" min="50" max="100" step="1"></label><label>Artwork auf der Seite<select id="pdf-fit"><option value="contain">Einpassen · ganzes Artwork erhalten</option><option value="cover">Füllen · Ränder beschneiden</option></select></label><label>Seitenfarbe<input id="pdf-paper" type="color" value="#ffffff"></label><p id="pdfFitHint"></p><small>LinkedIn: maximal 100 MB / 300 Seiten. <a href="https://www.linkedin.com/help/linkedin/answer/a523054/document-uploads-on-linkedin-faq?lang=en" target="_blank" rel="noopener">Vorgaben ansehen</a></small>`;
+  host.innerHTML = `<div class="carousel-fields"><label>Breite · px<input id="pdf-w" ${MKWFields.arithmeticAttributes} data-arithmetic-live min="240" max="4000"></label><label>Höhe · px<input id="pdf-h" ${MKWFields.arithmeticAttributes} data-arithmetic-live min="240" max="4000"></label></div><label>Komprimierung<select id="pdf-compression"><option value="lossless">Verlustfrei · scharfe Schrift</option><option value="jpeg">JPG · kleinere Datei</option></select></label><label id="pdfQualityField">Bildqualität <output id="pdfQualityValue"></output><input id="pdf-quality" type="range" min="50" max="100" step="1"></label><label>Artwork auf der Seite<select id="pdf-fit"><option value="contain">Einpassen · ganzes Artwork erhalten</option><option value="cover">Füllen · Ränder beschneiden</option></select></label><label>Seitenfarbe<input id="pdf-paper" type="color" value="#ffffff"></label><p id="pdfFitHint"></p><small>LinkedIn: maximal 100 MB / 300 Seiten. <a href="https://www.linkedin.com/help/linkedin/answer/a523054/document-uploads-on-linkedin-faq?lang=en" target="_blank" rel="noopener">Vorgaben ansehen</a></small>`;
   $(".export-options").after(host);
   const label = document.createElement("label");
   label.className = "export-preset-field";
@@ -510,10 +508,17 @@ function carouselInitPDF() {
   host.querySelectorAll("input,select").forEach((input) => {
     const update = () => {
       const key = input.id.slice(4);
+      const arithmetic = input.hasAttribute("data-arithmetic");
+      if (
+        arithmetic &&
+        (MKWFields.arithmeticDraft(input) || !MKWFields.validate(input, true))
+      )
+        return;
       exportOptions.pdf = {
         ...exportOptions.pdf,
-        [key]:
-          input.type === "number" || input.type === "range"
+        [key]: arithmetic
+          ? MKWFields.number(input)
+          : input.type === "range"
             ? Number(input.value)
             : input.value,
         preset: "custom",
@@ -524,7 +529,7 @@ function carouselInitPDF() {
       scheduleExportPreviews();
     };
     if (
-      input.type === "number" ||
+      input.hasAttribute("data-arithmetic") ||
       input.type === "range" ||
       input.type === "color"
     )

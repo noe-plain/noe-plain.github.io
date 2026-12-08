@@ -12,6 +12,10 @@
   // digits. The form control still owns rounding, units, bounds and steps.
   function parse(source) {
     if (typeof source !== "string" || source.length > maxLength) return null;
+    source = source.replace(
+      /[−×÷]/g,
+      (operator) => ({ "−": "-", "×": "*", "÷": "/" })[operator],
+    );
     const digits = /(?:[0-9]+(?:[.,][0-9]+)?|[.,][0-9]+)/y;
     const whitespace = /\s*/y;
     let cursor = 0;

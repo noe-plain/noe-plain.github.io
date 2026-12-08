@@ -209,7 +209,6 @@ const MKWProjectDialogs = (() => {
     summary.textContent = "Projektangaben";
     naming.querySelector("h3").remove();
     metadata.append(summary, naming);
-    if ($("#saveDateFormats")) $("#saveDateFormats").classList.add("sr-only");
     main.append(file, metadata);
     alternative.className = "save-alternatives";
     alternative.setAttribute("aria-labelledby", "saveAlternativesTitle");

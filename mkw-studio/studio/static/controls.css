@@ -336,6 +336,9 @@ mkw-state-ripple > mkw-state-wave {
   z-index: 1000;
   box-shadow: 0 2px 8px #0002;
 }
+#studioTooltip[data-tool-hint] {
+  pointer-events: auto;
+}
 /* Tooltip text must have full contrast as soon as focus reveals it. */
 .studio-paint-picker:popover-open,
 .carousel-effect-menu:popover-open {

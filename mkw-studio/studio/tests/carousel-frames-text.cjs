@@ -334,6 +334,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright"),
       ),
     );
     await page.locator("[data-prop=h]").fill("700");
+    await page.locator("[data-prop=h]").press("Enter");
     assert(
       Math.abs(
         (await page.evaluate(() =>
@@ -362,6 +363,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright"),
     );
     await page.locator("[data-lines-leading]").fill("130");
     await page.locator("[data-prop=h]").fill("650");
+    await page.locator("[data-prop=h]").press("Enter");
     await page.locator("[data-text-anchor=top]").click();
     assert.equal(
       await page.evaluate(() =>
@@ -415,6 +417,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright"),
     assert((await chosen()).text.endsWith("DANKE!\nNEU"));
     await page.keyboard.press("Escape");
     await page.locator("[data-prop=w]").fill("250");
+    await page.locator("[data-prop=w]").press("Enter");
     await require("./browser.cjs").selectTextScope(page, '[data-paragraph-selection]', '1');
     assert((await page.locator("[data-line-selection] input").count()) >= 2);
     await require("./browser.cjs").selectTextScope(page, '[data-line-selection]', "1:1");

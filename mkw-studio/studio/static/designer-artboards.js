@@ -492,10 +492,10 @@ const MKWArtboardUI = (() => {
             },
           ];
     const input = (key, label, min = 0, max = 100000) =>
-      `<label>${label} (px)<input data-artboard="${key}" type="number" min="${min}" max="${max}" step="1" value="${a[key]}"></label>`;
+      `<label>${label} (px)<input data-artboard="${key}" ${MKWFields.arithmeticAttributes} min="${min}" max="${max}" step="1" value="${a[key]}"></label>`;
     if (MKWSpreadUI.active()) {
       const input = (key, label, min = 0, max = 100000) =>
-        `<label>${label} (px)<input data-artboard="${key}" type="number" min="${min}" max="${max}" step="1" value="${a[key]}"></label>`;
+        `<label>${label} (px)<input data-artboard="${key}" ${MKWFields.arithmeticAttributes} min="${min}" max="${max}" step="1" value="${a[key]}"></label>`;
       host.innerHTML = `<section class="carousel-property-section"><h4>Zeichenflächen</h4><label>Auswahl<select id="designerArtboardChoice">${c.artboards.map((f, i) => `<option value="${i}" ${i === index ? "selected" : ""}>${esc(f.name)} · ${f.w} × ${f.h}</option>`).join("")}</select></label><button id="designerAddArtboard" ${c.n >= 20 ? "disabled" : ""}>${studioIcon("plus")}Zeichenfläche hinzufügen</button></section><section class="carousel-property-section"><h4>Position &amp; Grösse</h4><label>Name<input type="text" data-artboard-name maxlength="80" value="${esc(a.name)}" required></label><div class="carousel-fields">${input("x", "X")}${input("y", "Y")}${input("w", "Breite", 240, 4000)}${input("h", "Höhe", 240, 4000)}</div><label class="artboard-move-content"><input type="checkbox" id="designerMoveContent" ${moveContent ? "checked" : ""}>Inhalt mitverschieben</label><label class="artboard-move-content"><input type="checkbox" id="designerSnapArtboards" ${carouselUI.snap ? "checked" : ""}>An Zeichenflächen einrasten</label><p class="artboard-help">Zugeordnet sind die Elemente mit der grössten Überschneidung mit dieser Fläche. Ziehe den Namen über der Fläche oder gib die Position ein.</p></section><section class="carousel-property-section"><h4>Schutzzone &amp; Hintergrund</h4><div class="carousel-fields">${input("top", "Oben", 0, 4000)}${input("bottom", "Unten", 0, 4000)}${input("left", "Links", 0, 4000)}${input("right", "Rechts", 0, 4000)}</div><label>Hintergrundfarbe<input type="color" data-artboard-bg data-colour-draft aria-label="Hintergrundfarbe dieser Zeichenfläche" value="${a.bg}"></label></section><p id="designerArtboardError" role="status"></p><button id="designerApplyArtboard" class="primary" disabled>Änderungen übernehmen</button><section class="carousel-property-section"><h4>Reihenfolge &amp; Aktionen</h4><p class="artboard-help">Die Reihenfolge bestimmt den Export. Positionen auf der Montagefläche bleiben erhalten.</p><div class="carousel-fields"><button id="designerArtboardPrevious" ${index === 0 ? "disabled" : ""}>Im Export vor</button><button id="designerArtboardNext" ${index === c.n - 1 ? "disabled" : ""}>Im Export zurück</button><button id="designerDuplicateArtboard" ${c.n >= 20 ? "disabled" : ""}>Duplizieren</button><button id="designerDeleteArtboard" ${c.n <= 1 ? "disabled" : ""}>Entfernen …</button></div></section>`;
       if (MKWSpreadUI.active()) {
         const sections = host.querySelectorAll(":scope > section"),
@@ -671,10 +671,7 @@ const MKWArtboardUI = (() => {
       error = host.querySelector("#designerArtboardError");
     const read = () => ({
       ...Object.fromEntries(
-        fields.map((f) => [
-          f.dataset.artboard,
-          f.value === "" ? NaN : f.valueAsNumber,
-        ]),
+        fields.map((f) => [f.dataset.artboard, MKWFields.number(f)]),
       ),
       name: name.value.trim(),
       bg: bg.value,

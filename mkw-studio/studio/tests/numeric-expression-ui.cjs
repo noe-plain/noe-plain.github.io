@@ -12,9 +12,15 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     await page.goto(process.env.STUDIO_URL);
     await page.locator("#startDesigner").click();
     await page.locator("#setupName").fill("Rechnen im Feld");
-    await page.locator("#cn").fill("2");
+    await page.locator("#cn").fill("1 + 1");
+    await page.locator("#cw").fill("360 × 3");
+    await page.locator("#ch").fill("2700 ÷ 2");
     await page.locator("#createProject").click();
     await waitForProjectReady(page);
+    assert.deepEqual(
+      await page.evaluate(() => [p.boards.length, p.boards[0].w, p.boards[0].h]),
+      [2, 1080, 1350],
+    );
     await page.evaluate(() =>
       carouselObject("gradient", {
         id: "arithmetic-frame",
@@ -27,7 +33,13 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     const value = (key) => page.evaluate((k) => carouselSelected()[0][k], key);
     const w = page.locator("[data-prop=w]");
     const x = page.locator("[data-prop=x]");
-    await w.fill("1200 / 3");
+    await w.fill("");
+    await w.pressSequentially("800/0");
+    assert.equal(await value("w"), 420, "Digit drafts are not committed");
+    await w.press("Escape");
+    assert.equal(await w.inputValue(), "420");
+    assert.equal(await value("w"), 420);
+    await w.fill("1200 ÷ 3");
     assert.equal(
       await value("w"),
       420,

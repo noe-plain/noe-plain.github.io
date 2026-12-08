@@ -855,13 +855,10 @@ async function carouselImport(files, target) {
   carouselEndText();
   busy = true;
   $("#importDialog").showModal();
-  const finishLoading = MKWUIControls.loading("#importExplanation");
   let imported = 0;
   try {
     for (const [index, file] of [...files].entries()) {
-      showImportStage(index, files.length, file.name, 0);
-      $("#importExplanation").textContent =
-        "Dein Bild wird geladen und in den Designer-Rahmen eingesetzt.";
+      showImportStage(index, files.length, file.name, 0, "designer");
       if (file.size > 100 * 1024 * 1024)
         throw Error("Maximal 100 MB pro Bild.");
       const normalized = await (await api("/api/import", file)).json(),
@@ -872,6 +869,7 @@ async function carouselImport(files, target) {
           original: normalized.data,
         };
       await image(im.data);
+      showImportStage(index, files.length, file.name, 1, "designer");
       if (!imported) checkpoint();
       p.images.push(im);
       let o = p.carousel.objects.find((o) => o.id === target);
@@ -910,6 +908,7 @@ async function carouselImport(files, target) {
       carouselSelection = o.id;
       carouselUI.ids = new Set([o.id]);
       imported++;
+      markImportFileProcessed(index, files.length, "designer");
     }
     changed();
     status(`${imported} Bilder im Designer platziert.`);
@@ -918,7 +917,6 @@ async function carouselImport(files, target) {
     status(e, "error");
   } finally {
     busy = false;
-    finishLoading();
     $("#importDialog").close();
     carouselPanel();
   }

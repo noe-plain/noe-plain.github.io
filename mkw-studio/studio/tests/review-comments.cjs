@@ -70,7 +70,20 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
     assert(await page.locator("#reviewCommentSave").isDisabled());
-    await page.locator("#reviewCommentInput").fill("Nicht speichern");
+    const input = page.getByRole("textbox", { name: "Interne Notiz" });
+    assert.equal(await input.getAttribute("aria-invalid"), "true");
+    await input.press("Tab");
+    await input.hover();
+    await page.waitForFunction(() => {
+      const field = document.getElementById("reviewCommentInput");
+      const css = getComputedStyle(field);
+      return document.activeElement !== field &&
+        css.borderTopColor === getComputedStyle(document.getElementById("reviewCommentError")).borderInlineStartColor;
+    });
+    assert.match(await input.getAttribute("aria-describedby"), /reviewCommentError/);
+    await input.fill("Nicht speichern");
+    assert.equal(await input.getAttribute("aria-invalid"), "false");
+    assert(await page.locator("#reviewCommentSave").isEnabled());
     await page.keyboard.press("ArrowLeft");
     assert.equal(await page.evaluate(() => reviewIndex), 0);
     assert(await page.locator("#reviewNext").isDisabled());

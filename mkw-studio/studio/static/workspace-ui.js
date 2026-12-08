@@ -128,7 +128,7 @@ function studioFitCommandbars() {
         button.getAttribute("aria-label") || button.textContent.trim();
       if (label) {
         button.setAttribute("aria-label", label);
-        if (!button.title) button.title = label;
+        if (!button.title && !button.dataset.toolHint) button.title = label;
       }
     });
     bar.classList.remove("studio-icons-only");

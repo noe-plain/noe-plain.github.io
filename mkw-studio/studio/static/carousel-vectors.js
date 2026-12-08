@@ -55,14 +55,6 @@ function carouselSyncTools() {
       button = document.createElement("button");
       button.dataset.tool = tool;
       button.setAttribute("aria-label", carouselToolNames[tool]);
-      button.title =
-        carouselToolNames[tool] +
-        {
-          path: " (P)",
-          shape: " (M: Rechteck / L: Ellipse)",
-          builder: " (B)",
-          curve: " (Shift+C)",
-        }[tool];
       button.innerHTML =
         studioIcon(tool) + `<span>${carouselToolNames[tool]}</span>`;
       button.onclick = () => carouselTool(tool);
@@ -74,6 +66,7 @@ function carouselSyncTools() {
     if (button)
       rail.insertBefore(button, rail.querySelector("[data-tool=hand]"));
   }
+  MKWUIControls.explain(rail.closest("#carouselEditor"));
   carouselToolUI();
   carouselPanel();
   carouselRefresh();

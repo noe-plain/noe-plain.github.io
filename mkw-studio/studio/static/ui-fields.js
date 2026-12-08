@@ -36,6 +36,11 @@ const MKWFields = (() => {
     const state = states.get(field);
     if (!state) return;
     describe(field, state.host.id, false);
+    if (
+      state.captionId &&
+      field.getAttribute("aria-labelledby") === state.captionId
+    )
+      field.removeAttribute("aria-labelledby");
     field.removeAttribute("data-field-error");
     if (state.previous === null) field.removeAttribute("aria-invalid");
     else field.setAttribute("aria-invalid", state.previous);
@@ -61,18 +66,35 @@ const MKWFields = (() => {
     }
     if (!state) {
       const own = !host;
+      let captionId;
       if (!host) {
         host = document.createElement("span");
         host.className = "studio-field-feedback";
         host.setAttribute("role", "status");
         const label = field.closest("label");
-        if (label) label.append(host);
-        else field.after(host);
+        if (label) {
+          // Keeping visual feedback inside the grid's label is useful for
+          // layout, but the error belongs to the description, not the name.
+          const caption = label.querySelector(
+            ":scope > .studio-floating-caption",
+          );
+          if (
+            caption &&
+            !field.hasAttribute("aria-label") &&
+            !field.hasAttribute("aria-labelledby")
+          ) {
+            caption.id ||= "studioFieldCaption" + ++nextId;
+            captionId = caption.id;
+            field.setAttribute("aria-labelledby", captionId);
+          }
+          label.append(host);
+        } else field.after(host);
       }
       if (!host.id) host.id = "studioFieldFeedback" + ++nextId;
       state = {
         host,
         own,
+        captionId,
         previous: field.getAttribute("aria-invalid"),
         native,
       };
@@ -89,19 +111,23 @@ const MKWFields = (() => {
       );
     return false;
   }
-  // Only opted-in geometry fields accept expressions. A native number probe
+  // Only opted-in numeric fields accept expressions. A native number probe
   // preserves their existing bounds, required state and fractional steps.
   const arithmeticAttributes =
-    'type="text" inputmode="decimal" data-arithmetic title="Rechnen: +, -, *, / (z. B. 1200 / 3)"';
+    'type="text" data-arithmetic title="Rechnen: +, −, ×, ÷ (z. B. 1200 ÷ 3)"';
   const numericProbe = document.createElement("input");
   numericProbe.type = "number";
   const plainNumber = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
   function number(field) {
     if (!field.matches("[data-arithmetic]")) return field.valueAsNumber;
     const raw = field.value.trim();
-    return plainNumber.test(raw)
+    const value = plainNumber.test(raw)
       ? +raw
-      : (MKWNumericExpression.parse(raw) ?? NaN);
+      : MKWNumericExpression.parse(raw);
+    return typeof value === "number" &&
+      Math.abs(value) <= Number.MAX_SAFE_INTEGER
+      ? value
+      : NaN;
   }
   function numberValidity(field, required = false) {
     if (!field.matches("[data-arithmetic]")) return field.validity;
@@ -214,11 +240,33 @@ const MKWFields = (() => {
     const state = states.get(event.target);
     if (state?.native) validate(event.target, state.required);
   });
+  const arithmeticStart = new WeakMap();
+  const calculatingCommit = new WeakSet();
+  function arithmeticDraft(field) {
+    return document.activeElement === field && !calculatingCommit.has(field);
+  }
+  document.addEventListener("focusin", (event) => {
+    const field = event.target;
+    if (
+      field.matches("[data-arithmetic]") &&
+      (!arithmeticStart.has(field) || !states.has(field))
+    )
+      arithmeticStart.set(field, field.value);
+  });
   function commitCalculation(field) {
-    if (!eligible(field) || !calculating(field)) return false;
+    if (!eligible(field) || !field.matches("[data-arithmetic]")) return false;
+    const live = field.hasAttribute("data-arithmetic-live"),
+      initial = arithmeticStart.get(field);
+    if (!calculating(field) && !(live && initial !== field.value)) return false;
     if (validate(field, true)) {
       field.value = String(number(field));
-      field.dispatchEvent(new Event("input", { bubbles: true }));
+      calculatingCommit.add(field);
+      try {
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        if (!states.has(field)) arithmeticStart.set(field, field.value);
+      } finally {
+        calculatingCommit.delete(field);
+      }
     }
     return true;
   }
@@ -232,8 +280,21 @@ const MKWFields = (() => {
   document.addEventListener(
     "keydown",
     (event) => {
-      if (event.key !== "Enter" || event.isComposing) return;
-      if (commitCalculation(event.target)) event.preventDefault();
+      if (event.isComposing) return;
+      const field = event.target;
+      if (event.key === "Enter" && commitCalculation(field)) {
+        event.preventDefault();
+      } else if (event.key === "Escape" && arithmeticStart.has(field)) {
+        const initial = arithmeticStart.get(field);
+        if (field.value === initial && !states.has(field)) return;
+        field.value = initial;
+        clear(field);
+        event.preventDefault();
+        event.stopPropagation();
+        field.dispatchEvent(new Event("mkw-arithmetic-cancel"));
+        if (!field.hasAttribute("data-arithmetic-live"))
+          field.dispatchEvent(new Event("input", { bubbles: true }));
+      }
     },
     true,
   );
@@ -402,6 +463,7 @@ const MKWFields = (() => {
     numberIsValid,
     calculating,
     arithmeticAttributes,
+    arithmeticDraft,
     error,
     clear,
     validate,

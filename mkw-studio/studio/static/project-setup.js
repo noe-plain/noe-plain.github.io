@@ -14,15 +14,15 @@ const MKWProjectSetup = (() => {
     Number.isInteger(f.w) && Number.isInteger(f.h) && f.w > 0 && f.h > 0
       ? MKW.ratio(f.w, f.h).replace("x", ":")
       : "Eigenes Format";
-  const number = (input) => (input.value === "" ? NaN : input.valueAsNumber);
+  const number = MKWFields.number;
   const inputHTML = (key, label, id = "", max = 10000) =>
-    `<label>${label} (px)<input ${id ? `id="${id}"` : ""} data-format-key="${key}" type="number" min="${key === "w" || key === "h" ? 240 : 0}" ${key === "w" || key === "h" ? `max="${max}"` : ""} step="1" required></label>`;
+    `<label>${label} (px)<input ${id ? `id="${id}"` : ""} data-format-key="${key}" ${MKWFields.arithmeticAttributes} min="${key === "w" || key === "h" ? 240 : 0}" ${key === "w" || key === "h" ? `max="${max}"` : ""} step="1" required></label>`;
   dialog.innerHTML = `<div class="dialog-heading"><div><h2 id="setupTitle">Neues Projekt</h2><p>Wähle deinen Arbeitsbereich und die passenden Formate.</p></div></div>
     <div class="new-project-content">
       <div class="new-project-basics"><div class="mode-buttons" role="group" aria-label="Projektmodus"><button type="button" data-project-mode="preview" aria-pressed="true">${studioIcon("image")}<span>FD-Kampagnen</span></button><button type="button" data-project-mode="carousel" aria-pressed="false">${studioIcon("builder")}<span>Designer</span></button></div><p id="setupInstructions"></p>
       <div class="setup-project-fields"><label>Projektname<input id="setupName" type="text" maxlength="80" placeholder="Zum Beispiel: Herbstkonzerte" required autofocus></label><label>Kürzel<input id="setupCode" type="text" maxlength="24" placeholder="E2" aria-describedby="setupCodeHint"></label></div><p id="setupCodeHint">Das Kürzel wird für deine Dateinamen verwendet.</p></div>
       <div class="new-project-grid"><section class="new-project-formats" aria-label="Formate einrichten"><div id="postSetup"><div class="new-project-section-heading"><h3>Formate auswählen</h3><span id="setupFormatCount"></span></div><div id="formatChoices"></div><button type="button" id="addFormat">${studioIcon("add")}<span>Eigenes Format hinzufügen</span></button></div>
-      <section id="carouselSetup" hidden><h3>Designer einrichten</h3><div class="designer-arrangement" role="group" aria-label="Anordnung der Zeichenflächen"><button type="button" data-designer-layout="slides" aria-pressed="true">${studioIcon("layers")}<span><strong>Erste Slide-Reihe</strong><small>1–20 Slides nebeneinander; weitere Reihen später hinzufügen</small></span></button><button type="button" data-designer-layout="free" aria-pressed="false">${studioIcon("builder")}<span><strong>Unabhängige Artboards</strong><small>Einzelne Entwürfe mit eigenen Formaten</small></span></button></div><label class="setup-designer-preset">Startformat<select id="designerSetupPreset"><option value="custom">Eigene Grösse</option><option value="1080x1350">4:5 · 1080 × 1350 px</option><option value="1080x1920">9:16 · 1080 × 1920 px</option><option value="1080x1080">1:1 · 1080 × 1080 px</option><option value="1080x1440">3:4 · 1080 × 1440 px</option></select></label><div class="setup-designer-size">${inputHTML("w", "Breite pro Slide", "cw", 4000)}${inputHTML("h", "Höhe pro Slide", "ch", 4000)}</div><p id="carouselFormatFeedback" class="format-feedback" role="status"></p><div class="setup-count"><div><button type="button" id="setupSlideMinus" class="icon-button" aria-label="Eine Slide weniger">${studioIcon("minus")}</button><label><span id="setupCountLabel">Anzahl Slides</span><input id="cn" type="number" min="1" max="20" step="1" required aria-describedby="setupCountHint"></label><button type="button" id="setupSlidePlus" class="icon-button" aria-label="Eine Slide mehr">${studioIcon("add")}</button></div><small id="setupCountHint">1–20 Slides je Reihe · ein gemeinsames Format</small></div><p id="carouselCountFeedback" class="format-feedback" role="status"></p><div class="setup-slide-overview"><strong id="carouselArtworkSize"></strong><div id="carouselSetupStrip" aria-label="Vorschau der Slide-Anordnung"></div><div id="carouselSetupGroups" role="group" aria-label="Carousel-Gruppen"></div><button type="button" id="setupSplitPageGroup">Letzte Seite in neue Gruppe verschieben</button></div></section></section>
+      <section id="carouselSetup" hidden><h3>Designer einrichten</h3><div class="designer-arrangement" role="group" aria-label="Anordnung der Zeichenflächen"><button type="button" data-designer-layout="slides" aria-pressed="true">${studioIcon("layers")}<span><strong>Erste Slide-Reihe</strong><small>1–20 Slides nebeneinander; weitere Reihen später hinzufügen</small></span></button><button type="button" data-designer-layout="free" aria-pressed="false">${studioIcon("builder")}<span><strong>Unabhängige Artboards</strong><small>Einzelne Entwürfe mit eigenen Formaten</small></span></button></div><label class="setup-designer-preset">Startformat<select id="designerSetupPreset"><option value="custom">Eigene Grösse</option><option value="1080x1350">4:5 · 1080 × 1350 px</option><option value="1080x1920">9:16 · 1080 × 1920 px</option><option value="1080x1080">1:1 · 1080 × 1080 px</option><option value="1080x1440">3:4 · 1080 × 1440 px</option></select></label><div class="setup-designer-size">${inputHTML("w", "Breite pro Slide", "cw", 4000)}${inputHTML("h", "Höhe pro Slide", "ch", 4000)}</div><p id="carouselFormatFeedback" class="format-feedback" role="status"></p><div class="setup-count"><div><button type="button" id="setupSlideMinus" class="icon-button" aria-label="Eine Slide weniger">${studioIcon("minus")}</button><label><span id="setupCountLabel">Anzahl Slides</span><input id="cn" ${MKWFields.arithmeticAttributes} min="1" max="20" step="1" required aria-describedby="setupCountHint"></label><button type="button" id="setupSlidePlus" class="icon-button" aria-label="Eine Slide mehr">${studioIcon("add")}</button></div><small id="setupCountHint">1–20 Slides je Reihe · ein gemeinsames Format</small></div><p id="carouselCountFeedback" class="format-feedback" role="status"></p><div class="setup-slide-overview"><strong id="carouselArtworkSize"></strong><div id="carouselSetupStrip" aria-label="Vorschau der Slide-Anordnung"></div><div id="carouselSetupGroups" role="group" aria-label="Carousel-Gruppen"></div><button type="button" id="setupSplitPageGroup">Letzte Seite in neue Gruppe verschieben</button></div></section></section>
       <section class="new-project-detail" aria-labelledby="setupDetailTitle"><div class="new-project-section-heading"><h3 id="setupDetailTitle">Schutzzonen</h3><span id="setupDetailDimensions"></span></div><p id="setupDetailScope"></p><div class="setup-safe-diagram"><div class="safe-preview" id="carouselSafePreview"><div class="safe-preview-inner"><span>Schutzzone</span></div></div></div><div id="setupSafeFields">${[
         ["top", "Oben"],
         ["bottom", "Unten"],
@@ -101,7 +101,7 @@ const MKWProjectSetup = (() => {
     for (const row of $("#formatChoices").children) {
       const f = draft.formats.find((f) => f.id === Number(row.dataset.format));
       const errors = formatErrors(f),
-        inputs = [...row.querySelectorAll("input[type=number]")];
+        inputs = [...row.querySelectorAll("input[data-format-key]")];
       feedback(inputs, errors, row.querySelector(".format-feedback"));
       row.classList.toggle(
         "invalid",
@@ -445,7 +445,7 @@ const MKWProjectSetup = (() => {
       else refresh();
     };
     row.classList.toggle("is-enabled", f.enabled);
-    for (const input of row.querySelectorAll("input[type=number]")) {
+    for (const input of row.querySelectorAll("input[data-format-key]")) {
       input.value = f[input.dataset.formatKey];
       input.oninput = () => {
         f[input.dataset.formatKey] = number(input);
@@ -675,7 +675,7 @@ const MKWProjectSetup = (() => {
     draft.formats.push(f);
     appendFormat(f);
     detail(f.id);
-    $(`[data-format="${f.id}"] input[type=number]`).focus();
+    $(`[data-format="${f.id}"] input[data-format-key]`).focus();
     notice();
   };
   $("#cancelSetup").onclick = () => {

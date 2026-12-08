@@ -276,10 +276,57 @@ const { launch, artifact } = require("./browser.cjs");
             { folder: ids.folder, neighbour },
           ),
         );
-        await trigger.click();
-        await page.locator('[data-folder-menu="remove"]').click();
-        assert(await page.locator("#carouselDeleteFolderDialog").isVisible());
-        await page.locator('[data-folder-delete="cancel"]').click();
+        const folderState = () =>
+          page.evaluate(() => ({
+            folders: p.carousel.folders,
+            objects: p.carousel.objects,
+            history: history.length,
+          }));
+        const originalFolders = await folderState();
+        const openFolderDelete = async () => {
+          await trigger.press("Enter");
+          await page.locator('[data-folder-menu="remove"]').press("Enter");
+        };
+        await openFolderDelete();
+        const deleteDialog = page.getByRole("dialog", { name: "Ordner entfernen?" });
+        assert(await deleteDialog.isVisible());
+        assert.equal(
+          await deleteDialog.getAttribute("aria-describedby"),
+          "carouselDeleteFolderMessage",
+        );
+        assert.match(await deleteDialog.locator("#carouselDeleteFolderMessage").textContent(), /2 Ebenen.*Fotos und Titel/);
+        assert.equal(
+          await page.evaluate(() => document.activeElement.dataset.folderDelete),
+          "cancel",
+          "Opening a destructive dialog focuses the least destructive choice",
+        );
+        await page.keyboard.press("Escape");
+        await deleteDialog.waitFor({ state: "detached" });
+        assert.deepEqual(await folderState(), originalFolders);
+        assert(
+          await trigger.evaluate((button) => document.activeElement === button),
+          "Escape restores the folder menu trigger",
+        );
+        await openFolderDelete();
+        const browserSize = page.viewportSize();
+        await page.setViewportSize({ width: 880, height: 300 });
+        assert(
+          await deleteDialog.evaluate((dialog) => {
+            const r = dialog.getBoundingClientRect();
+            const css = getComputedStyle(dialog);
+            return (
+              r.top >= 0 &&
+              r.bottom <= innerHeight &&
+              dialog.scrollWidth <= dialog.clientWidth &&
+              css.borderRadius === "28px" &&
+              css.overflowY === "auto"
+            );
+          }),
+          "Compact Material dialog stays reachable in a very short window",
+        );
+        await page.keyboard.press("Escape");
+        await deleteDialog.waitFor({ state: "detached" });
+        await page.setViewportSize(browserSize);
         await page.locator("#settings").click();
       }
       await page.locator("#settings-tab-workflow").click();await page.locator('[data-ui-density="compact"]').click();

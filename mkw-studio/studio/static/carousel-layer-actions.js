@@ -252,9 +252,19 @@ function carouselRequestDeleteFolder(folder) {
     members = p.carousel.objects.filter((o) => o.folderId === folder.id),
     dialog = document.createElement("dialog");
   dialog.id = "carouselDeleteFolderDialog";
-  dialog.className = "carousel-folder-delete";
+  const lockedMember = members.some((o) => o.locked);
+  dialog.className = "studio-page-dialog carousel-folder-delete";
   dialog.setAttribute("aria-labelledby", "carouselDeleteFolderTitle");
-  dialog.innerHTML = `<h3 id="carouselDeleteFolderTitle">Ordner entfernen?</h3><p>Was soll mit den ${members.length} Ebenen in «${esc(folder.name)}» geschehen?</p><button data-folder-delete="keep">${studioIcon("layers")}<span>Inhalt behalten<small>Nur den Ordner entfernen. Alle Ebenen bleiben an ihrer Position.</small></span></button><button data-folder-delete="content" ${members.some((o) => o.locked) ? "disabled" : ""}>${studioIcon("trash")}<span>Mit Inhalt löschen<small>${members.some((o) => o.locked) ? "Gesperrte Ebenen zuerst entsperren." : "Ordner und seine Ebenen entfernen."}</small></span></button><button data-folder-delete="cancel" autofocus>Abbrechen</button>`;
+  dialog.setAttribute("aria-describedby", "carouselDeleteFolderMessage");
+  dialog.innerHTML = `<h2 id="carouselDeleteFolderTitle">Ordner entfernen?</h2>
+    <p id="carouselDeleteFolderMessage">Was soll mit den ${members.length} Ebenen in «${esc(folder.name)}» geschehen?</p>
+    <div class="carousel-folder-delete-options">
+      <button type="button" data-folder-delete="keep">${studioIcon("layers")}<span>Inhalt behalten<small>Nur den Ordner entfernen. Alle Ebenen bleiben an ihrer Position.</small></span></button>
+      <button type="button" data-folder-delete="content" ${lockedMember ? "disabled" : ""}>${studioIcon("trash")}<span>Mit Inhalt löschen<small>${lockedMember ? "Gesperrte Ebenen zuerst entsperren." : "Ordner und seine Ebenen entfernen."}</small></span></button>
+    </div>
+    <div class="studio-feedback-actions">
+      <button type="button" data-folder-delete="cancel" autofocus>Abbrechen</button>
+    </div>`;
   dialog.querySelectorAll("[data-folder-delete]").forEach((button) => {
     button.onclick = () => {
       const action = button.dataset.folderDelete;

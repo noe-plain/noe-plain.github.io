@@ -848,6 +848,12 @@ html[data-theme="dark"] .template-instagram-header img {
 .template-text-controls select {
   text-overflow: ellipsis;
 }
+#templateGallery
+  .template-text-field
+  .studio-floating-field:has(.studio-floating-control[aria-invalid="true"])
+  > .studio-floating-caption {
+  color: var(--md-sys-color-error);
+}
 .template-text-hint,
 .template-text-actions {
   font-size: 12px;
@@ -867,10 +873,6 @@ html[data-theme="dark"] .template-instagram-header img {
   width: 44px;
   height: 44px;
   flex: 0 0 44px;
-}
-.template-text-error {
-  color: var(--md-sys-color-error);
-  font-size: 13px;
 }
 @media (max-width: 600px) {
   .template-text-controls {

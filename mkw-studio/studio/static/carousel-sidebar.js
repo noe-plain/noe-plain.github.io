@@ -197,7 +197,7 @@ function carouselPanel() {
     return;
   }
   const number = (key, label, min = 0, max = 100000) =>
-    `<label>${label}<input data-prop="${key}" ${["x", "y", "w", "h"].includes(key) ? MKWFields.arithmeticAttributes : 'type="number"'} value="${Math.round((carouselIsVector(o) && ["x", "y", "w", "h"].includes(key) ? (["w", "h"].includes(key) ? carouselLocalBounds(o)[key] : carouselObjectBounds(o)[key]) : (o[key] ?? 0)) * 100) / 100}" min="${min}" max="${max}" step="any"></label>`;
+    `<label>${label}<input data-prop="${key}" ${["x", "y", "w", "h"].includes(key) ? MKWFields.arithmeticAttributes + " data-arithmetic-live" : 'type="number"'} value="${Math.round((carouselIsVector(o) && ["x", "y", "w", "h"].includes(key) ? (["w", "h"].includes(key) ? carouselLocalBounds(o)[key] : carouselObjectBounds(o)[key]) : (o[key] ?? 0)) * 100) / 100}" min="${min}" max="${max}" step="any"></label>`;
   const select = (key, label, values) =>
     `<label>${label}<select data-prop="${key}">${options(values, o[key])}</select></label>`;
   const section = (title, body, kind = "content", order = 10) =>
@@ -309,7 +309,7 @@ function carouselPanel() {
       };
       input.oninput = () => {
         const geometryNumber = input.hasAttribute("data-arithmetic");
-        if (geometryNumber && MKWFields.calculating(input)) return;
+        if (geometryNumber && MKWFields.arithmeticDraft(input)) return;
         let value = geometryNumber
           ? MKWFields.number(input)
           : ["number", "range"].includes(input.type) ||
@@ -337,7 +337,7 @@ function carouselPanel() {
           input.closest("label").querySelector("output").value = value + " %";
           value = input.dataset.transparency ? 1 - value / 100 : value / 100;
         }
-        if (!carouselUI.propertyUndo) {
+        if (geometryNumber || !carouselUI.propertyUndo) {
           checkpoint();
           carouselUI.propertyUndo = true;
         }

@@ -15,6 +15,7 @@ window.addEventListener(
       document.querySelector("dialog[open],[popover]:popover-open")
     )
       return;
+    if (MKWUIControls.dismissToolHint(ev)) return;
     const target = ev.target;
     const typing =
       target.isContentEditable || target.closest("input,textarea,select");

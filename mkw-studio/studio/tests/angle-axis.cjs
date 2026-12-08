@@ -87,6 +87,7 @@ const assert = require("node:assert/strict"),
         assert.equal(after.panY, -20);
         await page.locator("[data-prop=x]").fill("317");
         await page.locator("[data-prop=y]").fill("229");
+        await page.locator("[data-prop=y]").press("Enter");
         after = await state();
         assert.equal(after.x, 317);
         assert.equal(after.y, 229);

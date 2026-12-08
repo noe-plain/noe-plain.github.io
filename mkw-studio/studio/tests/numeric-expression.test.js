@@ -5,6 +5,8 @@ const { parse } = require("../static/numeric-expression.js");
 test("size and position formulas respect precedence and left associativity", () => {
   for (const [formula, result] of [
     ["1200 / 3", 400],
+    ["1200 ÷ 3", 400],
+    ["−(30 − 2 × 7)", -16],
     ["1080+2*12", 1104],
     ["(1080 + 2) * 12", 12984],
     ["60 / 3 / 2", 10],

@@ -10,7 +10,12 @@ const { launch, artifact } = require("./browser.cjs");
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
       await page.goto(process.env.STUDIO_URL);
-      await require("./browser.cjs").startTestProject(page, mode, "Material Bewegung", { slides: 1 });
+      await require("./browser.cjs").startTestProject(
+        page,
+        mode,
+        "Material Bewegung",
+        { slides: 1 },
+      );
       await page.waitForFunction(() => !busy);
       await page.evaluate(async (mode) => {
         const canvas = makeCanvas(800, 1000),
@@ -66,7 +71,8 @@ const { launch, artifact } = require("./browser.cjs");
                 !document.querySelector(a).hidden &&
                 document.querySelector(".footer-view-controls")
                   .firstElementChild === document.querySelector(a) &&
-                x.width === (matchMedia("(max-width: 760px)").matches ? 36 : 44) &&
+                x.width ===
+                  (matchMedia("(max-width: 760px)").matches ? 36 : 44) &&
                 x.height >= 32 &&
                 y.width > 0 &&
                 y.height > 0
@@ -238,6 +244,34 @@ const { launch, artifact } = require("./browser.cjs");
         }));
       assert.equal(importState.value, 1);
       assert.equal(importState.max, 6);
+      assert.equal(
+        await page
+          .locator(".import-animation")
+          .evaluate((el) => getComputedStyle(el, "::before").animationName),
+        "none",
+        "A measured import uses the progress bar, not competing animation",
+      );
+      await page.evaluate(() =>
+        showImportStage(0, 2, "Designer.png", 1, "designer"),
+      );
+      assert.equal(
+        await page.locator("#importProgress").getAttribute("max"),
+        "4",
+      );
+      assert.equal(
+        await page.locator("#importDialog [aria-current=step]").textContent(),
+        "Bild platzieren",
+      );
+      assert.equal(
+        await page.locator('#importDialog [data-import-stage="2"]').isVisible(),
+        false,
+      );
+      await page.evaluate(() => markImportFileProcessed(0, 2, "designer"));
+      assert.equal(
+        await page.locator("#importProgress").getAttribute("value"),
+        "2",
+      );
+      await page.evaluate(() => showImportStage(0, 2, "Konzert.png", 1));
       assert(Math.abs(importState.width - 1 / 6) < 0.01);
       const wave = page.locator("#importDialog .studio-progress-active");
       assert.equal(

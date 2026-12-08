@@ -16,10 +16,13 @@ const { launch, artifact, waitForProjectReady } = require("./browser.cjs");
     await page.locator("#cn").fill("1");
     await page.locator("#createProject").click();
     await waitForProjectReady(page);
+    const trigger = page.locator(".pages-board-menu").first();
     const open = async () => {
-      await page.locator(".pages-board-menu").first().press("Enter");
-      await page.locator("[data-active-row-action=rename]").click();
+      await trigger.press("Enter");
+      await page.locator("[data-active-row-action=rename]").press("Enter");
     };
+    const triggerRestored = () =>
+      trigger.evaluate((button) => document.activeElement === button);
     await open();
     const initialHistory = await page.evaluate(() => history.length);
     await page.locator("#artboardNameInput").fill("  Sommerreihe  ");
@@ -30,6 +33,7 @@ const { launch, artifact, waitForProjectReady } = require("./browser.cjs");
       "Enter must accept a valid artboard name",
     );
     await page.locator("#artboardRenameDialog").waitFor({ state: "detached" });
+    assert(await triggerRestored(), "Rename restores the re-rendered row menu");
     assert.equal(
       await page.evaluate(() => p.carousel.pageStructure.artboardInfo[0].name),
       "Sommerreihe",
@@ -69,6 +73,7 @@ const { launch, artifact, waitForProjectReady } = require("./browser.cjs");
     await page.keyboard.press("Escape");
     await page.locator("#artboardRenameDialog").waitFor({ state: "detached" });
     assert.deepEqual(await state(), renamed);
+    assert(await triggerRestored(), "Escape restores the invoking row menu");
     await open();
     await page.locator("#artboardNameInput").press("Enter");
     await page.locator("#artboardRenameDialog").waitFor({ state: "detached" });

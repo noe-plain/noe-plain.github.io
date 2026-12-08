@@ -3,7 +3,7 @@ const MKWTemplateTextFields = (() => {
   function markup(object, draft, formats) {
     const id = `template-text-${object.id}`,
       current = MKWTemplateTextModel.value(object, draft);
-    return `<div class="template-text-field"><label for="${esc(id)}">Text</label><textarea id="${esc(id)}" data-template-text="${esc(object.id)}" aria-label="Text: ${esc(object.name)}" aria-describedby="${esc(id)}-hint" aria-errormessage="${esc(id)}-error" maxlength="100000" rows="4">${esc(current.text)}</textarea><p id="${esc(id)}-hint" class="template-text-hint">Enter: neuer Absatz · Shift+Enter: neue Zeile im Absatz.</p><div class="template-text-controls"><label>Absatzformat<select data-template-format aria-label="Absatzformat: ${esc(object.name)}" aria-describedby="${esc(id)}-format-hint"><option value="">Format anwenden …</option></select></label><label>Text im Rahmen<select data-template-anchor aria-label="Vertikale Textposition: ${esc(object.name)}">${[
+    return `<div class="template-text-field"><label for="${esc(id)}">Text</label><textarea id="${esc(id)}" data-template-text="${esc(object.id)}" aria-label="Text: ${esc(object.name)}" aria-describedby="${esc(id)}-hint" maxlength="100000" rows="4">${esc(current.text)}</textarea><p id="${esc(id)}-error" class="studio-field-feedback" data-template-text-error role="alert" hidden></p><p id="${esc(id)}-hint" class="template-text-hint">Enter: neuer Absatz · Shift+Enter: neue Zeile im Absatz.</p><div class="template-text-controls"><label>Absatzformat<select data-template-format aria-label="Absatzformat: ${esc(object.name)}" aria-describedby="${esc(id)}-format-hint"><option value="">Format anwenden …</option></select></label><label>Text im Rahmen<select data-template-anchor aria-label="Vertikale Textposition: ${esc(object.name)}">${[
       ["top", "Oben"],
       ["center", "Mitte"],
       ["bottom", "Unten"],
@@ -14,7 +14,7 @@ const MKWTemplateTextFields = (() => {
       )
       .join(
         "",
-      )}</select></label></div><p id="${esc(id)}-format-hint" class="template-text-hint">Das Format gilt für ganze Absätze und ersetzt dort lokale Zeichenformate. Andere Absätze bleiben erhalten.</p><div class="template-text-actions"><span data-template-text-scope role="status" aria-live="polite"></span><button type="button" class="icon-button" data-template-text-undo aria-label="Textänderung rückgängig: ${esc(object.name)}" title="Rückgängig (Cmd/Ctrl+Z)">${studioIcon("undo")}</button><button type="button" class="icon-button" data-template-text-redo aria-label="Textänderung wiederholen: ${esc(object.name)}" title="Wiederholen (Cmd/Ctrl+Shift+Z)">${studioIcon("redo")}</button></div><p id="${esc(id)}-error" class="template-text-error" data-template-text-error role="alert" hidden></p></div>`;
+      )}</select></label></div><p id="${esc(id)}-format-hint" class="template-text-hint">Das Format gilt für ganze Absätze und ersetzt dort lokale Zeichenformate. Andere Absätze bleiben erhalten.</p><div class="template-text-actions"><span data-template-text-scope role="status" aria-live="polite"></span><button type="button" class="icon-button" data-template-text-undo aria-label="Textänderung rückgängig: ${esc(object.name)}" title="Rückgängig (Cmd/Ctrl+Z)">${studioIcon("undo")}</button><button type="button" class="icon-button" data-template-text-redo aria-label="Textänderung wiederholen: ${esc(object.name)}" title="Wiederholen (Cmd/Ctrl+Shift+Z)">${studioIcon("redo")}</button></div></div>`;
   }
   function attach(host, object, formats, get, set) {
     const input = host.querySelector("[data-template-text]"),
@@ -53,15 +53,55 @@ const MKWTemplateTextFields = (() => {
       undo.disabled = index === 0;
       redo.disabled = index === history.length - 1;
     }
+    const description = new Map(
+      [input, select].map((field) => [
+        field,
+        field.getAttribute("aria-describedby"),
+      ]),
+    );
+    let invalidField;
+    function clearFieldError() {
+      if (!invalidField) return;
+      invalidField.removeAttribute("aria-invalid");
+      invalidField.setAttribute(
+        "aria-describedby",
+        description.get(invalidField),
+      );
+      invalidField = null;
+    }
     function valid() {
+      clearFieldError();
       error.hidden = true;
       error.textContent = "";
-      input.removeAttribute("aria-invalid");
     }
-    function showError(e) {
+    function showError(e, field = input) {
+      clearFieldError();
+      invalidField = field;
+      const message =
+        field === select
+          ? `${e.message} Das bisherige Absatzformat bleibt erhalten.`
+          : `${e.message} Der vorherige Text bleibt erhalten.`;
+      (field === select
+        ? select.closest(".template-text-controls")
+        : input.closest(".studio-floating-field") || input
+      ).after(error);
+      field.setAttribute(
+        "aria-describedby",
+        `${error.id} ${description.get(field)}`,
+      );
+      field.setAttribute("aria-invalid", "true");
       error.hidden = false;
-      error.textContent = `${e.message} Der vorherige Text bleibt erhalten.`;
-      input.setAttribute("aria-invalid", "true");
+      error.textContent = message;
+      // The sticky footer may be taller than the nominal scroll padding
+      // when its text wraps. Reveal the error without moving keyboard focus.
+      requestAnimationFrame(() => {
+        const dialog = host.closest("#templateGallery"),
+          footer = dialog?.querySelector(".template-footer");
+        if (!footer || error.hidden || !error.isConnected) return;
+        const clearance = footer.getBoundingClientRect().top - 8,
+          overlap = error.getBoundingClientRect().bottom - clearance;
+        if (overlap > 0) dialog.scrollTop += Math.ceil(overlap);
+      });
     }
     function remember(next, typing = false) {
       const now = performance.now(),
@@ -210,7 +250,7 @@ const MKWTemplateTextFields = (() => {
         input.scrollTop = scroll;
         scope.textContent += " · Format angewendet";
       } catch (e) {
-        showError(e);
+        showError(e, select);
       }
       select.value = "";
     });

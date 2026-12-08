@@ -10,7 +10,8 @@
   <link rel="preload" href="fonts/diashow/Zodiak-Bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/diashow/PlusJakartaSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/diashow.css?v=20261207-square">
-  <script type="module" src="portfolio/diashow/app.js?v=20261207-m3"></script>
+  <script src="mkw-studio/studio/static/numeric-expression.js?v=20261208" defer></script>
+  <script type="module" src="portfolio/diashow/app.js?v=20261208-arithmetic"></script>
 </head>
 <body>
   <main id="setup" class="setup">
@@ -90,7 +91,7 @@
             <label class="setting-label" for="duration">Bilddauer</label>
             <div class="setting-content">
               <div class="number-field setting-control">
-                <input id="duration" type="number" inputmode="numeric" min="1" max="3600" step="1" value="60" aria-describedby="duration-note" required>
+                <input id="duration" type="text" title="Rechnen: +, −, ×, ÷ (z. B. 2 × 60)" value="60" aria-describedby="duration-note" required>
                 <span>Sekunden</span>
               </div>
               <p id="duration-note" class="sr-only">1 Minute pro Bild</p>

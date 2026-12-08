@@ -601,7 +601,7 @@ const { launch, artifact } = require("./browser.cjs");
         .evaluateAll((nodes) => nodes.map((n) => n.value)),
       ["auto", "gray", "multiply", "screen", "original"],
     );
-    await page.locator("#sponsorLogoSize").fill("140");
+    await page.locator("#sponsorLogoSize").fill("70 × 2");
     await page.locator("#sponsorLogoSize").press("Tab");
     assert.equal(
       await page.evaluate(() => board().sponsors.groups[0].logos[0].scale),
