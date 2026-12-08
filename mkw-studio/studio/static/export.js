@@ -213,7 +213,7 @@ async function encodeBoardFile(b, settings) {
   exportCacheBytes += cacheBytes;
   return entry;
 }
-async function openExport() {
+async function openExport(preset) {
   MKWQuickExport.reset();
   if (!p.boards.length) {
     status("Zuerst Bilder importieren.");
@@ -294,6 +294,7 @@ async function openExport() {
   $("#exportProgress").classList.remove("is-running");
   MKWExportPanel.review(false);
   $("#exportDialog").showModal();
+  if (MKWQuickExport.changePreset(preset)) return;
   syncExportSettings();
   updateExportNames();
   scheduleExportPreviews();

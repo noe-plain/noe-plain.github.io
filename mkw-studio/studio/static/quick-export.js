@@ -19,13 +19,84 @@ const MKWQuickExport = (() => {
     scheduleExportPreviews();
     if ($("#reviewDialog").open) showReview();
   }
+  const presets = [
+    ["quick-instagram", "Instagram · JPG"],
+    ["quick-linkedin", "LinkedIn · PDF"],
+  ];
+  function mountShortcut(primary, open) {
+    const split = document.createElement("div"),
+      trigger = document.createElement("button");
+    split.className = "studio-export-split";
+    split.setAttribute("role", "group");
+    split.setAttribute("aria-label", "Export");
+    primary.setAttribute("aria-haspopup", "dialog");
+    trigger.type = "button";
+    trigger.className = "studio-action studio-export-preset-trigger";
+    trigger.setAttribute("aria-label", "Schnellexport-Presets");
+    trigger.dataset.toolHint = "Instagram-JPG oder LinkedIn-PDF vorauswählen.";
+    trigger.setAttribute("aria-description", trigger.dataset.toolHint);
+    trigger.setAttribute("aria-haspopup", "menu");
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.innerHTML = studioIcon("down");
+    primary.replaceWith(split);
+    split.append(primary, trigger);
+    let menu,
+      sequence = 0;
+    trigger.onclick = (event) => {
+      event.preventDefault();
+      if (trigger.disabled) return;
+      if (menu?.matches(":popover-open")) {
+        menu.hidePopover();
+        return;
+      }
+      const popup = document.createElement("div");
+      menu = popup;
+      popup.id = primary.id + "PresetMenu-" + ++sequence;
+      popup.className = "carousel-effect-menu studio-export-preset-menu";
+      popup.setAttribute("popover", "auto");
+      popup.setAttribute("role", "menu");
+      popup.setAttribute("aria-label", "Schnellexport-Presets");
+      const project = p;
+      for (const [key, name] of presets) {
+        const choice = document.createElement("button");
+        choice.type = "button";
+        choice.setAttribute("role", "menuitem");
+        choice.dataset.exportShortcut = key;
+        choice.textContent = name;
+        choice.onclick = () => {
+          popup.hidePopover();
+          if (p !== project || !trigger.getClientRects().length) return;
+          trigger.focus({ preventScroll: true });
+          open(key);
+        };
+        popup.append(choice);
+      }
+      popup.addEventListener("toggle", (event) => {
+        if (event.newState !== "closed") return;
+        if (menu === popup) {
+          trigger.setAttribute("aria-expanded", "false");
+          trigger.removeAttribute("popovertarget");
+          menu = null;
+        }
+        popup.remove();
+      });
+      document.body.append(popup);
+      trigger.setAttribute("aria-expanded", "true");
+      trigger.setAttribute("popovertarget", popup.id);
+      MKWUIMenu.open(popup, trigger);
+    };
+    MKWUIMenu.trigger(trigger);
+  }
+  function setShortcutEnabled(primary, enabled) {
+    const trigger = primary?.parentElement.querySelector(
+      ".studio-export-preset-trigger",
+    );
+    if (trigger) trigger.disabled = !enabled;
+  }
   function mount(preset, manual) {
     const group = document.createElement("optgroup");
     group.label = "Schnellexport";
-    group.append(
-      new Option("Instagram · JPG", "quick-instagram"),
-      new Option("LinkedIn · PDF", "quick-linkedin"),
-    );
+    group.append(...presets.map(([key, name]) => new Option(name, key)));
     preset.querySelector("select").children[0].after(group);
     for (const node of manual) node.dataset.quickManual = "";
     fields = document.createElement("div");
@@ -296,6 +367,8 @@ const MKWQuickExport = (() => {
   });
   return {
     mount,
+    mountShortcut,
+    setShortcutEnabled,
     changePreset,
     reset,
     sync,

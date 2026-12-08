@@ -23,3 +23,91 @@
 .quick-preset-rows[hidden] {
   display: none !important;
 }
+
+.studio-export-split {
+  display: inline-flex;
+  align-items: stretch;
+  flex: none;
+  gap: 2px;
+}
+.studio-commandbar
+  .studio-export-split
+  .studio-action:is(#export, #carouselExport) {
+  border-start-end-radius: var(--studio-shape-small);
+  border-end-end-radius: var(--studio-shape-small);
+}
+.studio-commandbar .studio-export-split .studio-export-preset-trigger {
+  display: inline-flex;
+  box-sizing: border-box;
+  width: 44px;
+  min-width: 44px;
+  height: var(--studio-bar-height);
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--studio-shape-small) var(--studio-shape-large)
+    var(--studio-shape-large) var(--studio-shape-small);
+  color: var(--md-sys-color-on-primary);
+  background: var(--md-sys-color-primary);
+}
+.studio-commandbar
+  .studio-export-preset-trigger:hover:not(:disabled):not(
+    [aria-expanded="true"]
+  ) {
+  color: var(--md-sys-color-on-primary);
+  background: var(--md-sys-color-primary-hover);
+}
+.studio-commandbar .studio-export-preset-trigger[aria-expanded="true"] {
+  border-radius: var(--studio-shape-full);
+  color: var(--md-sys-color-on-primary-container);
+  background: var(--md-sys-color-primary-container);
+}
+.studio-export-preset-trigger svg {
+  transition: transform 160ms ease-out;
+}
+.studio-export-preset-trigger[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.carousel-effect-menu.studio-export-preset-menu {
+  width: min(210px, calc(100vw - 16px));
+}
+.studio-export-preset-menu button {
+  min-height: 44px;
+}
+.advanced-mode.carousel-mode
+  .carousel-contextbar.studio-commandbar:has(.studio-export-split) {
+  --studio-floating-actions-height: calc(
+    var(--studio-bar-height) + 46px + 12px
+  );
+}
+.advanced-mode .carousel-contextbar .studio-export-split {
+  flex-direction: column;
+  align-items: center;
+}
+.advanced-mode
+  .carousel-contextbar
+  .studio-export-split
+  .studio-action#carouselExport {
+  border-radius: var(--studio-shape-large) var(--studio-shape-large)
+    var(--studio-shape-small) var(--studio-shape-small);
+}
+.advanced-mode
+  .carousel-contextbar
+  .studio-export-split
+  .studio-export-preset-trigger {
+  width: 58px;
+  height: 44px;
+  border-radius: var(--studio-shape-small) var(--studio-shape-small)
+    var(--studio-shape-large) var(--studio-shape-large);
+}
+.advanced-mode
+  .carousel-contextbar
+  .studio-export-split
+  .studio-export-preset-trigger[aria-expanded="true"] {
+  border-radius: var(--studio-shape-full);
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio-export-preset-trigger svg {
+    transition: none;
+  }
+}
