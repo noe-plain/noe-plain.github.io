@@ -67,6 +67,36 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
       })),
     );
     assert.deepEqual(violations, []);
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto(new URL("hilfe/", process.env.STUDIO_URL).href);
+    const topics = page.locator("#helpChaptersToggle");
+    const nav = page.locator("#helpChapters");
+    assert.equal(await topics.getAttribute("aria-expanded"), "false");
+    assert.equal(await nav.isVisible(), false);
+    assert(
+      await page.locator("main .intro h1").evaluate((el) => {
+        const bounds = el.getBoundingClientRect();
+        return bounds.top >= 0 && bounds.bottom <= innerHeight;
+      }),
+      "Compact handbook puts its heading before the fold",
+    );
+    await topics.focus();
+    await page.keyboard.press("Space");
+    assert.equal(await topics.getAttribute("aria-expanded"), "true");
+    await page.keyboard.press("Tab");
+    assert.equal(
+      await page.evaluate(() => document.activeElement.hash),
+      "#schnellstart",
+    );
+    await nav.locator('a[href="#texte"]').press("Enter");
+    await page.waitForURL("**/#texte");
+    await page.locator("#helpSearch").fill("Textgrösse");
+    assert.equal(await topics.isVisible(), false);
+    await page.locator("#helpSearchClear").click();
+    assert.equal(await topics.getAttribute("aria-expanded"), "true");
+    await page.setViewportSize({ width: 1500, height: 1100 });
+    await topics.waitFor({ state: "hidden" });
+    assert(await nav.isVisible());
     for (const width of [390, 700, 1500]) {
       await page.setViewportSize({ width, height: 1000 });
       assert(

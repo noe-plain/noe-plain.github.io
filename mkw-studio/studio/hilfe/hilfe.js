@@ -224,20 +224,41 @@ function markSection(hash = location.hash || "#schnellstart") {
   activateChapter(section);
   scheduleReadingChapter();
 }
-const helpNav = document.querySelector("nav"),
+const helpNav = document.getElementById("helpChapters"),
+  helpChaptersToggle = document.getElementById("helpChaptersToggle"),
+  compactHelp = matchMedia("(max-width: 800px)"),
   helpAside = document.querySelector("aside"),
   readingIndicator = document.createElement("span"),
   reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let readingFrame = 0,
-  activeChapter = null;
+  activeChapter = null,
+  compactChaptersOpen = false;
+function syncChapterDisclosure() {
+  const compact = compactHelp.matches;
+  const active = document.activeElement;
+  if (compact && helpNav.contains(active)) compactChaptersOpen = true;
+  helpChaptersToggle.hidden = !compact;
+  helpNav.hidden = compact && !compactChaptersOpen;
+  helpChaptersToggle.setAttribute("aria-expanded", String(!helpNav.hidden));
+  if (!compact && active === helpChaptersToggle)
+    (chapterLinks.get(activeChapter) || links[0]).focus({
+      preventScroll: true,
+    });
+  placeReadingIndicator();
+}
+helpChaptersToggle.addEventListener("click", () => {
+  compactChaptersOpen = !compactChaptersOpen;
+  syncChapterDisclosure();
+});
+compactHelp.addEventListener("change", syncChapterDisclosure);
 readingIndicator.className = "wiki-nav-indicator";
 readingIndicator.setAttribute("aria-hidden", "true");
 helpNav.classList.add("has-reading-indicator");
 helpNav.prepend(readingIndicator);
 function placeReadingIndicator() {
   const link = chapterLinks.get(activeChapter);
-  readingIndicator.hidden = !link || link.hidden;
-  if (!link || link.hidden) return;
+  readingIndicator.hidden = !link || link.hidden || helpNav.hidden;
+  if (readingIndicator.hidden) return;
   readingIndicator.style.transform = `translate(${link.offsetLeft}px, ${link.offsetTop}px)`;
   readingIndicator.style.width = link.offsetWidth + "px";
   readingIndicator.style.height = link.offsetHeight + "px";
@@ -312,6 +333,7 @@ document.addEventListener("click", (event) => {
     markSection(link.hash);
 });
 window.addEventListener("hashchange", () => markSection());
+syncChapterDisclosure();
 markSection();
 
 const bezierResources = [

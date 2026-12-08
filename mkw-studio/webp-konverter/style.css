@@ -190,6 +190,7 @@ body{height:100dvh;overflow:hidden}
 .stage-feedback:empty { display: none; }
 .workspace-heading { align-items: center; }
 .workspace-heading-actions { justify-content: flex-start; }
+.jump-to-tools { display: none; }
 .workspace-hint { margin-block: 8px 20px; }
 .export-summary { overflow-wrap: anywhere; }
 #exportDialog .dialog-heading { gap: 12px; }
@@ -208,6 +209,20 @@ body{height:100dvh;overflow:hidden}
   .statusbar { position: static; font-size: 10px; }
   .empty-state { margin-top: 12px; }
   .workspace-heading { align-items: flex-start; }
+  .workspace-heading-actions { flex-wrap: wrap; }
+  .jump-to-tools {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 14px;
+    color: var(--text);
+    border: 1px solid var(--accent);
+    text-decoration: none;
+  }
+  .jump-to-tools:hover { background: var(--field); }
+  .jump-to-tools:focus-visible,
+  #conversionTools:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  #conversionTools { scroll-margin-block-start: 72px; }
   .artboard { max-width: 100%; }
   .artboard .board-frame { max-width: 100%; }
 }

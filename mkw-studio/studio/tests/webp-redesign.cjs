@@ -62,6 +62,8 @@ const basePath = path.resolve(__dirname, "..", "..");
       .getByRole("heading", { name: "Bilder in WebP umwandeln" })
       .waitFor();
     assert.equal(await page.getByRole("complementary").isVisible(), false);
+    const toolsJump = page.getByRole("link", { name: "Grösse & Ausschnitt" });
+    assert.equal(await toolsJump.isVisible(), false);
     const source = await page.evaluate(() => {
       const canvas = document.createElement("canvas");
       canvas.width = 64;
@@ -78,6 +80,13 @@ const basePath = path.resolve(__dirname, "..", "..");
     });
     const exportButton = page.getByRole("button", { name: "Zum Export" });
     await exportButton.waitFor();
+    await toolsJump.focus();
+    await toolsJump.press("Enter");
+    await page.waitForFunction(() => {
+      const el = document.getElementById("conversionTools");
+      const top = el.getBoundingClientRect().top;
+      return el === document.activeElement && top >= 60 && top < innerHeight;
+    });
     assert.equal(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -146,6 +155,7 @@ const basePath = path.resolve(__dirname, "..", "..");
       .waitFor();
     assert(await exportButton.isEnabled());
     await page.setViewportSize({ width: 1440, height: 950 });
+    assert.equal(await toolsJump.isVisible(), false);
     await page.getByRole("button", { name: "Grösse ändern" }).click();
     await page.locator("#targetWidth").fill("300");
     await page.locator("#targetHeight").fill("600");

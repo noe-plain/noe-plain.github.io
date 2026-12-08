@@ -185,6 +185,35 @@ nav {
   display: grid;
   gap: 4px;
 }
+#helpChaptersToggle {
+  width: 100%;
+  min-height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: var(--studio-shape-full);
+  color: var(--md-sys-color-on-surface);
+  background: var(--md-sys-color-surface-container-high);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+#helpChaptersToggle:hover {
+  background: var(--md-sys-color-surface-container-highest);
+}
+#helpChaptersToggle[aria-expanded="true"] {
+  margin-block-end: 8px;
+}
+#helpChaptersToggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #helpChaptersToggle svg {
+    transition: transform var(--studio-motion-short) var(--studio-ease-effects);
+  }
+}
 nav a {
   display: flex;
   align-items: center;
@@ -399,7 +428,11 @@ html[data-theme="dark"] header img {
     padding: 16px;
     gap: 16px;
   }
-  .wiki-search-active .layout > aside nav {
+  #helpChaptersToggle:not([hidden]) {
+    display: flex;
+  }
+  .wiki-search-active .layout > aside nav,
+  .wiki-search-active .layout > aside #helpChaptersToggle {
     display: none;
   }
   header span {

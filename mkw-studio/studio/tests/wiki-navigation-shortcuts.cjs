@@ -136,6 +136,12 @@ const assert = require("node:assert/strict"),
     );
     for (const width of [390, 700, 1500]) {
       await page.setViewportSize({ width, height: 1000 });
+      if (width <= 700) {
+        const topics = help.locator("#helpChaptersToggle");
+        await topics.waitFor();
+        if ((await topics.getAttribute("aria-expanded")) === "false")
+          await topics.click();
+      }
       await read("tastatur");
       if (width === 390)
         await page.screenshot({ path: artifact("wiki-shortcuts-mobile.png") });

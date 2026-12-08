@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>WebP-Konverter · Musikkollegium Winterthur</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20261208-adaptive">
   <script src="app.js?v=20261208-encoder" defer></script>
 </head>
 <body>
@@ -27,7 +27,14 @@
       </div>
       <p id="status" class="status stage-feedback" role="status" aria-live="polite"></p>
       <div id="previewState" class="artboard-workspace" hidden>
-        <div class="workspace-heading"><div><h1 id="workspaceTitle">Deine Bilder</h1></div><div class="workspace-heading-actions"><span id="artboardCount" class="preview-badge">0 Dateien</span><button id="workflowExport" class="button primary" type="button" disabled>Zum Export</button></div></div>
+        <div class="workspace-heading">
+          <div><h1 id="workspaceTitle">Deine Bilder</h1></div>
+          <div class="workspace-heading-actions">
+            <span id="artboardCount" class="preview-badge">0 Dateien</span>
+            <a class="button jump-to-tools" href="#conversionTools">Grösse &amp; Ausschnitt</a>
+            <button id="workflowExport" class="button primary" type="button" disabled>Zum Export</button>
+          </div>
+        </div>
         <p class="workspace-hint" id="canvasHint">Originalgrösse ist voreingestellt. Weitere Grössen und den Ausschnitt stellst du pro Bild ein.</p>
         <div id="artboardGrid" class="artboard-grid" aria-label="Alle Bilder und Zielgrössen"></div>
         <button id="addImages" type="button" class="add-image-card"><span class="add-image-symbol" aria-hidden="true">＋</span><span><strong>Bilder hinzufügen</strong><small>JPG, PNG oder WebP · Bestehende Zeichenflächen bleiben erhalten</small></span></button>
@@ -36,7 +43,7 @@
 
     </main>
 
-    <aside class="tools" aria-label="Konvertierungswerkzeuge">
+    <aside id="conversionTools" class="tools" aria-label="Konvertierungswerkzeuge" tabindex="-1">
       <div class="tools-head"><h2 id="toolsTitle">Grösse und Ausschnitt</h2></div>
       <div class="tools-body">
         <section class="tool-section" id="sizeSection">
