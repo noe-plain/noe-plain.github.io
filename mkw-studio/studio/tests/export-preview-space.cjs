@@ -1,3 +1,4 @@
+const checkAdditionalEdges = require("./export-motion-edges.cjs");
 const assert = require("node:assert/strict"),
   { launch, waitForProjectReady, artifact } = require("./browser.cjs");
 (async () => {
@@ -104,7 +105,12 @@ const assert = require("node:assert/strict"),
       return { fromTo, durations };
     });
     assert.equal(await motion.count(), 0);
-    assert.deepEqual(transition.durations, [350, 350]);
+    assert.deepEqual(transition.durations, [350, 350, 350]);
+    assert.equal(transition.fromTo[2][0], 0);
+    assert(
+      transition.fromTo[2][1] > 0,
+      "two-item next peek grows from its outer edge",
+    );
     const [[leavingStart, leavingEnd], [incomingStart, incomingEnd]] =
       transition.fromTo;
     assert(leavingStart > leavingEnd && incomingStart < incomingEnd);
@@ -219,6 +225,7 @@ const assert = require("node:assert/strict"),
     await page.locator("#closeReview").click();
     assert(await scope.isVisible());
     assert.equal(await scope.inputValue(), "row");
+    await checkAdditionalEdges(browser);
     console.log(
       "PASS identical row/single fitted preview, row scope accessible in Selection, fixed navigation and bounded export at narrow/short sizes",
     );

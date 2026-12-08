@@ -1387,3 +1387,29 @@ html.studio-theme-changing #exportDialog .export-card {
 #exportDialog .review-hero.is-moving .review-track {
   opacity: 0;
 }
+
+#exportDialog .review-motion-placeholder {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  background: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #exportDialog .review-peek img:not([hidden]) {
+    animation: review-peek-appear 140ms var(--studio-ease-effects) both;
+  }
+  @keyframes review-peek-appear {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
