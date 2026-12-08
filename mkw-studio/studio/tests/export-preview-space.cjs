@@ -29,6 +29,84 @@ const assert = require("node:assert/strict"),
     console.log("Portrait preview height:", geometry.height);
     if (!process.env.MKW_MEASURE_BASELINE)
       assert(geometry.height >= 500, JSON.stringify(geometry));
+    const hero = page.getByRole("group", { name: "Exportvorschau der Sujets" });
+    assert(await hero.isVisible());
+    assert.equal(await hero.locator(".review-peek:visible").count(), 1);
+    await hero
+      .locator('.review-peek[data-position="nachher"] img:visible')
+      .waitFor();
+    const position = page.locator("#reviewPosition");
+    assert.match(await position.innerText(), /^1 \/ 2/);
+    const indicators = page.getByRole("group", {
+      name: "Zu einem Sujet wechseln",
+    });
+    assert.equal(await indicators.getByRole("button").count(), 2);
+    assert.equal(
+      await indicators
+        .getByRole("button", { name: "Sujet 1 von 2" })
+        .getAttribute("aria-current"),
+      "true",
+    );
+    assert(
+      await page
+        .locator('#reviewPrevious svg[data-google-icon="chevron_left"]')
+        .count(),
+    );
+    assert(
+      await page
+        .locator('#reviewNext svg[data-google-icon="chevron_right"]')
+        .count(),
+    );
+    const shown = hero.locator(".review-stage #reviewImage");
+    await shown.evaluate((img) => img.decode());
+    const frame = await hero.locator(".review-stage").boundingBox();
+    const image = await shown.boundingBox();
+    const side = await hero
+      .locator('.review-peek[data-position="nachher"]')
+      .boundingBox();
+    assert(
+      Math.abs(frame.width - image.width) <= 1 &&
+        Math.abs(frame.height - image.height) <= 1,
+      "the stage fits the image without a surrounding frame",
+    );
+    assert(
+      Math.abs(side.height - image.height) <= 1 &&
+        Math.abs(side.x - image.x - image.width - 8) <= 1,
+      "the next card is aligned and sits 8px beside the image",
+    );
+    await hero.locator('.review-peek[data-position="nachher"]').click();
+    assert.match(await position.innerText(), /^2 \/ 2/);
+    await indicators.getByRole("button", { name: "Sujet 1 von 2" }).click();
+    assert.match(await position.innerText(), /^1 \/ 2/);
+
+    await page.locator("#reviewNext").press("ArrowRight");
+    assert.match(await position.innerText(), /^2 \/ 2/);
+    await page.locator("#reviewPrevious").press("ArrowLeft");
+    assert.match(await position.innerText(), /^1 \/ 2/);
+    const stage = hero.locator(".review-stage");
+    for (const [kind, clientX] of [
+      ["pointerdown", 250],
+      ["pointerup", 110],
+    ])
+      await stage.dispatchEvent(kind, {
+        pointerType: "touch",
+        isPrimary: true,
+        pointerId: 1,
+        clientX,
+        clientY: 100,
+      });
+    assert.match(await position.innerText(), /^2 \/ 2/);
+    await page.locator("#reviewPixels").click();
+    await stage.focus();
+    await page.keyboard.press("ArrowLeft");
+    assert.match(
+      await position.innerText(),
+      /^2 \/ 2/,
+      "Arrow keys pan the full-resolution image rather than switching slides",
+    );
+    await page.locator("#reviewFit").click();
+    await page.locator("#reviewPrevious").click();
+    await page.locator("#reviewImage").waitFor({ state: "visible" });
     const previous = await page.locator("#reviewNext").boundingBox();
     await page.locator("#reviewNext").click();
     await page.locator("#reviewImage").waitFor({ state: "visible" });

@@ -402,10 +402,12 @@ async function refreshExportPreviews(generation) {
         const img = new Image();
         img.src = entry.url;
         img.alt = asset(b).name;
+        img.dataset.generation = generation;
         cell.querySelector(".export-preview").replaceChildren(img);
         cell
           .querySelector(".export-preview")
           .classList.toggle("checkerboard", entry.hasTransparency);
+        MKWExportPanel.thumbnail(b.id, img);
         const size = cell.querySelector(".export-size");
         size.textContent = "ca. " + exportBytes(entry.blob.size);
         size.dataset.bytes = entry.blob.size;
@@ -715,6 +717,7 @@ async function showReview() {
   window.MKWReviewCommentsUI?.show(
     boards[(reviewIndex + boards.length) % boards.length],
   );
+  MKWExportPanel.neighbours(boards, reviewIndex, exportGeneration);
   if (!boards.length) {
     $("#reviewImage").hidden = true;
     $("#reviewPosition").textContent = "Keine Auswahl";
@@ -727,7 +730,10 @@ async function showReview() {
     index = reviewIndex;
   current.dataset.boardId = b.id;
   current.checked = b.checked;
-  document.querySelector(".review-stage").classList.remove("checkerboard");
+  const stage = document.querySelector(".review-stage"),
+    image = $("#reviewImage");
+  stage.style.setProperty("--review-ratio", String(b.w / b.h));
+  stage.classList.remove("checkerboard");
   const label =
     p.carousel && !p.campaign
       ? MKWCarouselPolicy.slideInfo(p.carousel, b.carouselSlide).label
@@ -747,14 +753,18 @@ async function showReview() {
       !$("#reviewDialog").open
     )
       return;
-    document
-      .querySelector(".review-stage")
-      .classList.toggle("checkerboard", hasTransparency);
     URL.revokeObjectURL(reviewURL);
     reviewURL = URL.createObjectURL(blob);
-    $("#reviewImage").src = reviewURL;
-    $("#reviewImage").alt = asset(b).name;
-    $("#reviewImage").hidden = false;
+    image.src = reviewURL;
+    await image.decode();
+    if (generation !== reviewGeneration || !$("#reviewDialog").open) return;
+    stage.style.setProperty(
+      "--review-ratio",
+      String(image.naturalWidth / image.naturalHeight),
+    );
+    stage.classList.toggle("checkerboard", hasTransparency);
+    image.alt = asset(b).name;
+    image.hidden = false;
     $("#reviewMessage").textContent = "";
   } catch (e) {
     if (generation === reviewGeneration)
@@ -784,7 +794,7 @@ function openReview(boardId) {
       );
   }
   MKWExportPanel.review(true);
-  $("#reviewDialog").show();
+  if (!$("#reviewDialog").open) $("#reviewDialog").show();
   showReview();
 }
 $("#reviewExport").onclick = () => openReview();
@@ -803,11 +813,16 @@ $("#closeReview").onclick = () => {
 };
 $("#reviewDialog").addEventListener("keydown", (ev) => {
   if (
-    ev.target.closest("input,textarea,select,[contenteditable=true]") ||
+    ev.target.closest(
+      "input,textarea,select,[contenteditable=true],.review-original-pixels",
+    ) ||
     window.MKWReviewCommentsUI?.editing()
   )
     return;
-  if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") {
+  if (
+    reviewBoards().length > 1 &&
+    (ev.key === "ArrowLeft" || ev.key === "ArrowRight")
+  ) {
     ev.preventDefault();
     reviewIndex += ev.key === "ArrowRight" ? 1 : -1;
     showReview();

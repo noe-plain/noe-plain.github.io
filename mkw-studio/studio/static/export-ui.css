@@ -1170,3 +1170,193 @@ html.studio-theme-changing #exportDialog .export-card {
     display: none;
   }
 }
+
+/* M3 centred hero: mask the cards, not the export. Size the track to the
+   artwork so no grey rectangular frame separates it from its neighbours. */
+#exportDialog .review-hero {
+  --review-peek-size: clamp(28px, 6vw, 88px);
+  --review-image-inset: 0px;
+  --review-card-radius: 24px;
+  --review-min-height: 140px;
+  grid-area: image;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-width: 0;
+  min-height: var(--review-min-height);
+  container-type: size;
+}
+#exportDialog .review-hero.has-neighbours {
+  --review-image-inset: calc(2 * var(--review-peek-size) + 16px);
+}
+#exportDialog .review-track {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+#exportDialog
+  .export-images.is-preview
+  .review-track
+  .review-stage:not(.review-original-pixels) {
+  --review-ratio: 1;
+  flex: none;
+  width: min(
+    calc(100cqw - var(--review-image-inset)),
+    calc(max(var(--review-min-height), 100cqh) * var(--review-ratio))
+  );
+  aspect-ratio: var(--review-ratio);
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border-radius: var(--review-card-radius);
+  background-color: transparent;
+  touch-action: pan-y pinch-zoom;
+}
+#exportDialog
+  .review-track
+  .review-stage:not(.review-original-pixels)
+  #reviewImage:not([hidden]) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--review-card-radius);
+}
+#exportDialog .review-track #reviewMessage:empty {
+  display: none;
+}
+#exportDialog .review-track .review-peek {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 var(--review-peek-size);
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--review-card-radius);
+  background-color: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+#exportDialog .review-peek img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#exportDialog .review-peek img:not([hidden]) + span,
+#exportDialog .review-peek [hidden],
+#exportDialog .review-peek[hidden] {
+  display: none;
+}
+#exportDialog
+  .review-hero.has-neighbours:not(:has(.review-original-pixels))
+  .review-track:has(.review-peek:first-child[hidden])::before {
+  content: "";
+  flex: 0 0 var(--review-peek-size);
+}
+#exportDialog .review-hero:has(.review-original-pixels) .review-track {
+  width: 100%;
+  height: 100%;
+}
+#exportDialog .review-hero:has(.review-original-pixels) .review-peek {
+  display: none;
+}
+#exportDialog .review-track .review-original-pixels {
+  min-height: 0;
+  border-radius: 12px;
+  touch-action: auto;
+}
+#exportDialog
+  .review-track
+  :is(.review-peek, .review-original-pixels):focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+#exportDialog .review-track .review-original-pixels:focus-visible {
+  outline-offset: -3px;
+}
+#exportDialog .review-controls button {
+  border: 0;
+  border-radius: 999px;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  min-width: 48px;
+  min-height: 48px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+#exportDialog .review-controls button:disabled {
+  opacity: 0.45;
+}
+#exportDialog .review-controls button:hover:not(:disabled) {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+#exportDialog .review-controls button:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+#exportDialog .review-controls svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+#exportDialog .review-carousel-meta {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+}
+#exportDialog .review-controls #reviewPosition {
+  font-size: 12px;
+  color: var(--md-sys-color-on-surface-variant);
+}
+#exportDialog .review-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#exportDialog .review-pagination[hidden] {
+  display: none;
+}
+#exportDialog .review-controls .review-pagination button {
+  min-width: 32px;
+  min-height: 32px;
+  background: transparent;
+}
+#exportDialog .review-pagination button::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--md-sys-color-outline);
+}
+#exportDialog .review-pagination button[aria-current="true"]::before {
+  width: 20px;
+  background: var(--md-sys-color-primary);
+}
+@media (pointer: coarse) and (min-width: 600px) {
+  #exportDialog .review-controls .review-pagination button {
+    min-width: 44px;
+    min-height: 40px;
+  }
+}
+@media (max-width: 760px) {
+  #exportDialog .review-hero {
+    --review-peek-size: clamp(16px, 6vw, 32px);
+    --review-card-radius: 16px;
+    --review-min-height: 200px;
+  }
+}
+@media (max-width: 380px) {
+  #exportDialog .review-pagination {
+    display: none;
+  }
+}

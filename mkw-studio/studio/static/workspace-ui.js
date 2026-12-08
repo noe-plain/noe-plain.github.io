@@ -37,6 +37,8 @@ const studioIconNames = {
   content: "drag_pan",
   gradient: "gradient",
   angle: "chevron_left",
+  chevron_left: "chevron_left",
+  chevron_right: "chevron_right",
   hand: "drag_pan",
   zoom: "zoom_in",
   visible: "visibility",
