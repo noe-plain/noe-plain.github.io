@@ -1,6 +1,8 @@
 (function (root) {
   "use strict";
   const lessonIconSprite = "../static/icons/material-symbols.svg?v=24ae3f1d4b14";
+  const geometryField =
+    'type="text" data-geometry aria-describedby="bezierGeometryHint"';
   function mount(host) {
     const M = root.MKWBezierLessonModel,
       Path = root.MKWPath;
@@ -40,6 +42,7 @@
 </svg>
 <details class="wiki-reference bezier-numbers">
   <summary>Punkte und Griffe ohne Ziehen bearbeiten</summary>
+  <p id="bezierGeometryHint">Ganze Pixelwerte oder Rechnungen eingeben, z. B. 100 + 25. Enter übernimmt den Wert.</p>
   <label
     >Ausgewählter Punkt<select data-point>
       <option value="">Noch kein Punkt</option>
@@ -47,9 +50,9 @@
   >
   <div class="bezier-point-fields">
     <label
-      >X<input type="number" data-value="x" min="0" max="600" step="1" /></label
+      >X<input ${geometryField} data-value="x" min="0" max="600" step="1" /></label
     ><label
-      >Y<input type="number" data-value="y" min="0" max="360" step="1" /></label
+      >Y<input ${geometryField} data-value="y" min="0" max="360" step="1" /></label
     ><label
       >Punktart<select data-kind>
         <option value="corner">Ecke</option>
@@ -60,28 +63,28 @@
   <div class="bezier-point-fields" data-handle-fields>
     <label
       >Eingang X<input
-        type="number"
+        ${geometryField}
         data-value="in.x"
         min="-1200"
         max="1800"
         step="1" /></label
     ><label
       >Eingang Y<input
-        type="number"
+        ${geometryField}
         data-value="in.y"
         min="-1200"
         max="1800"
         step="1" /></label
     ><label
       >Ausgang X<input
-        type="number"
+        ${geometryField}
         data-value="out.x"
         min="-1200"
         max="1800"
         step="1" /></label
     ><label
       >Ausgang Y<input
-        type="number"
+        ${geometryField}
         data-value="out.y"
         min="-1200"
         max="1800"
@@ -97,11 +100,11 @@
       </select></label
     ><label><input type="checkbox" data-snap />45° einrasten</label>
   </div>
-  <form data-add class="bezier-controls">
+  <form data-add class="bezier-controls" novalidate>
     <label
       >Neuer Punkt X<input
         name="x"
-        type="number"
+        ${geometryField}
         value="100"
         min="0"
         max="600"
@@ -109,7 +112,7 @@
     ><label
       >Neuer Punkt Y<input
         name="y"
-        type="number"
+        ${geometryField}
         value="90"
         min="0"
         max="360"
@@ -315,9 +318,12 @@
         const [key, axis] = input.dataset.value.split("."),
           value = axis ? n?.[key]?.[axis] : n?.[key];
         input.disabled = value === undefined;
-        if (forceValues || document.activeElement !== input)
+        if (forceValues || document.activeElement !== input) {
           input.value =
             value === undefined ? "" : Math.round(value * 100) / 100;
+          input.setCustomValidity("");
+          input.removeAttribute("aria-invalid");
+        }
       }
       $("[data-kind]").disabled = !n;
       $("[data-kind]").value = n && (n.in || n.out) ? "curve" : "corner";
@@ -397,15 +403,50 @@
           n.out = { x: n.x + 65, y: n.y };
         }
       }, "Punktart geändert.");
-    for (const input of host.querySelectorAll("[data-value]"))
-      input.onchange = () => {
-        if (!input.checkValidity() || input.value === "") {
-          input.reportValidity();
-          return;
+    function validateCoordinate(input) {
+      const value = root.MKWNumericExpression.parse(input.value);
+      const minimum = Number(input.getAttribute("min")),
+        maximum = Number(input.getAttribute("max"));
+      const valid =
+        Number.isInteger(value) && value >= minimum && value <= maximum;
+      input.setCustomValidity(
+        valid
+          ? ""
+          : `Bitte eine ganze Zahl von ${minimum} bis ${maximum} eingeben.`,
+      );
+      if (valid) input.removeAttribute("aria-invalid");
+      else input.setAttribute("aria-invalid", "true");
+      return valid ? value : null;
+    }
+    for (const input of host.querySelectorAll("[data-geometry]")) {
+      let original = input.value;
+      input.addEventListener("focus", () => {
+        if (!input.hasAttribute("aria-invalid")) original = input.value;
+      });
+      input.addEventListener("input", () => input.setCustomValidity(""));
+      input.addEventListener("keydown", (e) => {
+        if (e.isComposing) return;
+        if (
+          e.key === "Escape" &&
+          (input.value !== original || input.hasAttribute("aria-invalid"))
+        ) {
+          input.value = original;
+          input.setCustomValidity("");
+          input.removeAttribute("aria-invalid");
+          e.preventDefault();
+          e.stopPropagation();
+        } else if (e.key === "Enter" && input.hasAttribute("data-value")) {
+          e.preventDefault();
+          e.stopPropagation();
+          commitPoint();
         }
-        const [key, axis] = input.dataset.value.split("."),
-          value = +input.value;
-        change(() => {
+      });
+      function commitPoint() {
+        if (input.value === original) return;
+        const value = validateCoordinate(input);
+        if (value === null) return input.reportValidity();
+        const [key, axis] = input.dataset.value.split(".");
+        const accepted = change(() => {
           const n = node();
           if (!n) return;
           if (!axis)
@@ -415,15 +456,32 @@
             Path.linkedHandle(n, key, position, modifiers(), M.copy(n), false);
           }
         }, "Punkt oder Griff geändert.");
-      };
+        if (accepted) input.value = value;
+        original = input.value;
+      }
+      if (input.hasAttribute("data-value")) input.onchange = commitPoint;
+      else
+        input.addEventListener("change", () => {
+          const value = validateCoordinate(input);
+          if (value !== null) {
+            input.value = value;
+            original = input.value;
+          } else input.reportValidity();
+        });
+    }
     $("[data-add]").onsubmit = (e) => {
       e.preventDefault();
       const form = e.currentTarget;
-      if (!form.reportValidity()) return;
+      const x = validateCoordinate(form.elements.x),
+        y = validateCoordinate(form.elements.y);
+      if (x === null || y === null) {
+        (x === null ? form.elements.x : form.elements.y).reportValidity();
+        return;
+      }
       let ok;
       const accepted = change(() => {
         state.tool = "draw";
-        ok = M.add(state, +form.elements.x.value, +form.elements.y.value);
+        ok = M.add(state, x, y);
       }, null);
       if (!accepted) return;
       announce(

@@ -337,10 +337,11 @@ syncChapterDisclosure();
 markSection();
 
 const bezierResources = [
-  "../static/path-model.js?v=946f76c9ebd2",
-  "bezier-corridor.js?v=946f76c9ebd2",
-  "bezier-model.js?v=946f76c9ebd2",
-  "bezier-game.js?v=946f76c9ebd2",
+  "../static/path-model.js?v=2df485edb90d",
+  "../static/numeric-expression.js?v=2df485edb90d",
+  "bezier-corridor.js?v=2df485edb90d",
+  "bezier-model.js?v=2df485edb90d",
+  "bezier-game.js?v=2df485edb90d",
 ];
 const startBezier = document.getElementById("startBezier"),
   closeBezier = document.getElementById("closeBezier"),

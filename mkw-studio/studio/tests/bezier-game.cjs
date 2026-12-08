@@ -305,8 +305,15 @@ const assert = require("node:assert/strict"),
       "Rejected input restores the exact pre-edit handle, including subpixels",
     );
     await game.locator("[data-link]").selectOption("direction");
-    await game.locator('[data-value="out.x"]').fill("450");
-    await game.locator('[data-value="out.x"]').press("Tab");
+    const outgoing = game.locator('[data-value="out.x"]');
+    await outgoing.fill("");
+    await outgoing.pressSequentially("450/0");
+    await outgoing.press("Escape");
+    assert.equal(await outgoing.inputValue(), handleBeforeInvalid);
+    assert.equal(await game.locator('[data-value="in.x"]').inputValue(), "235");
+    await outgoing.fill("900 ÷ 2");
+    await outgoing.press("Enter");
+    assert.equal(await outgoing.inputValue(), "450");
     assert.equal(await game.locator('[data-value="in.x"]').inputValue(), "235");
     await key("Control+z");
     await check();
@@ -344,8 +351,8 @@ const assert = require("node:assert/strict"),
       [300, 305],
       [90, 180],
     ]) {
-      await game.locator("[data-add] input[name=x]").fill(String(x));
-      await game.locator("[data-add] input[name=y]").fill(String(y));
+      await game.locator("[data-add] input[name=x]").fill(`${x * 2} ÷ 2`);
+      await game.locator("[data-add] input[name=y]").fill(`${y + 5} − 5`);
       await game.locator("[data-add] input[name=y]").press("Enter");
     }
     await check(false);

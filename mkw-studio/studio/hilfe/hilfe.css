@@ -836,7 +836,7 @@ html[data-theme="dark"] header img {
   min-height: 44px;
 }
 .bezier-game select,
-.bezier-game input[type="number"] {
+.bezier-game input[data-geometry] {
   min-height: 44px;
   padding: 10px 12px;
   width: 100%;

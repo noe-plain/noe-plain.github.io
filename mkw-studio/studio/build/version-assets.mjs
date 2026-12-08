@@ -129,6 +129,7 @@ if (lessonGame !== nextLessonGame)
 // The optional practice shares pure path rules, not the editor or project state.
 const bezierFiles = [
     "static/path-model.js",
+    "static/numeric-expression.js",
     "hilfe/bezier-corridor.js",
     "hilfe/bezier-model.js",
     "hilfe/bezier-game.js",
@@ -141,7 +142,7 @@ const bezierVersion = bezierHash.digest("hex").slice(0, 12),
   handbookScript = await readFile(handbookScriptFile, "utf8"),
   nextHandbookScript = handbookScript.replace(
     /const bezierResources = \[[\s\S]*?\];/,
-    `const bezierResources = [\n  "../static/path-model.js?v=${bezierVersion}",\n  "bezier-corridor.js?v=${bezierVersion}",\n  "bezier-model.js?v=${bezierVersion}",\n  "bezier-game.js?v=${bezierVersion}",\n];`,
+    `const bezierResources = [\n  "../static/path-model.js?v=${bezierVersion}",\n  "../static/numeric-expression.js?v=${bezierVersion}",\n  "bezier-corridor.js?v=${bezierVersion}",\n  "bezier-model.js?v=${bezierVersion}",\n  "bezier-game.js?v=${bezierVersion}",\n];`,
   );
 if (handbookScript !== nextHandbookScript)
   await writeFile(handbookScriptFile, nextHandbookScript);
