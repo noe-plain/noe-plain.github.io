@@ -12,11 +12,28 @@ const { launch, artifact } = require("./browser.cjs");
     await page.waitForFunction(
       () => !document.querySelector("#startCampaignPreview").disabled,
     );
+    assert.match(
+      await page.locator("#startDesigner").textContent(),
+      /Karussell mit 20 Slides/,
+    );
+    assert.match(
+      await page.locator("#startCampaignPreview").textContent(),
+      /Future Demand.*im selben Design und in verschiedenen Formaten/,
+    );
+    const routes = [
+      { title: "Bilder für Future Demand", mode: "preview" },
+      { title: "Social-Media-Posts gestalten", mode: "carousel" },
+    ];
     for (const viewport of [
       { width: 820, height: 560 },
       { width: 761, height: 520 },
     ]) {
       await page.setViewportSize(viewport);
+      if (viewport.width === 761)
+        await page.screenshot({
+          path: artifact("Startscreen-Future-Demand-und-Designer.png"),
+          animations: "disabled",
+        });
       const access = await page.locator("#startDialog").evaluate((dialog) => {
         const bounds = dialog.getBoundingClientRect();
         return [
@@ -43,6 +60,19 @@ const { launch, artifact } = require("./browser.cjs");
         access.every(([, visible]) => visible),
         JSON.stringify({ viewport, access }),
       );
+      for (const route of routes) {
+        const card = page.getByRole("button", { name: new RegExp(route.title) });
+        assert(await card.isVisible(), route.title);
+        assert.equal(await card.locator("strong").textContent(), route.title);
+        await card.press("Enter");
+        assert.equal(
+          await page
+            .locator(`[data-project-mode="${route.mode}"]`)
+            .getAttribute("aria-pressed"),
+          "true",
+        );
+        await page.locator("#cancelSetup").click();
+      }
     }
     await page.screenshot({ path: artifact("mkw-start-short-window.png") });
     await page.setViewportSize({ width: 1450, height: 1000 });

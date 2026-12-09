@@ -82,8 +82,8 @@ const MKWUIControls = (function () {
     angle: ["Einen angewinkelten Bildrahmen aufziehen.", "W"],
     gradient: ["Eine Fläche mit einem Farbverlauf aufziehen.", "G"],
     path: ["Punkte setzen und zu einem Pfad verbinden.", "P"],
-    curve: ["Punkte und Griffe eines Pfads bearbeiten.", "Shift+C"],
-    shape: ["Ein Rechteck oder eine Ellipse aufziehen.", "M L"],
+    curve: ["Punkte und Griffe eines Pfads bearbeiten.", "C"],
+    shape: ["Form aufziehen. M für Rechteck, L für Ellipse.", "M L"],
     builder: ["Überlappende Formen verbinden oder Teile entfernen.", "B"],
     hand: ["Die Ansicht verschieben, ohne Elemente zu bewegen.", "H"],
   };
@@ -116,7 +116,9 @@ const MKWUIControls = (function () {
           ? ["Sponsorenlogos auf der ausgewählten Slide einstellen.", "S"]
           : button.id === "carouselExport"
             ? [campaignHints.export]
-            : [campaignHints[button.dataset.step]]);
+            : button.id === "campaignAdd"
+              ? [campaignHints.import]
+              : [campaignHints[button.dataset.step]]);
       if (!description) return;
       button.dataset.toolHint = description;
       if (keys) button.setAttribute("aria-keyshortcuts", keys);
@@ -217,12 +219,25 @@ const MKWUIControls = (function () {
           button.closest("header,nav,main,aside,footer,[role=region]") ||
           document.body;
         if (tooltip.parentElement !== host) host.append(tooltip);
-        const keys = hint && button.getAttribute("aria-keyshortcuts");
-        const shortcut =
-          keys === "M L"
-            ? "M: Rechteck · L: Ellipse"
-            : keys?.replace("Shift+", "Umschalt+");
-        tooltip.textContent = shortcut ? `${label} · ${shortcut}` : label;
+        if (hint) {
+          const name =
+              button.getAttribute("aria-label") || button.textContent.trim(),
+            keys = button.getAttribute("aria-keyshortcuts"),
+            shortcut = keys
+              ?.replace(/Shift\+/g, "Umschalt+")
+              .replace(/\s+/g, " / "),
+            heading = document.createElement("span"),
+            description = document.createElement("span");
+          heading.textContent =
+            name && shortcut ? `${name} – ${shortcut}` : name;
+          // The button already exposes its name and shortcut. Do not repeat
+          // either as part of its description in the accessibility tree.
+          heading.className = "studio-tool-hint-heading";
+          heading.setAttribute("aria-hidden", "true");
+          description.className = "studio-tool-hint-description";
+          description.textContent = label;
+          tooltip.replaceChildren(heading, description);
+        } else tooltip.textContent = label;
         tooltip.toggleAttribute("data-tool-hint", !!hint);
         tooltip.style.left = "0px";
         tooltip.style.top = "0px";

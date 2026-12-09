@@ -270,9 +270,10 @@ async function pdfSizes(bytes) {
       ],
       "Fixture: two distinct slide formats in the same row",
     );
+    await page.setViewportSize({ width: 820, height: 560 });
     await ordinary.click();
     await select([0, 1]);
-    const beforeMixed = await snapshot();
+    const compactBeforeMixed = await snapshot();
     const downloadCount = downloadEvents;
     await preset.selectOption("quick-linkedin");
     await choice.waitFor();
@@ -281,6 +282,71 @@ async function pdfSizes(bytes) {
       "Mixed formats require an explicit size choice",
     );
     assert.equal(await choice.locator('option[value="1200x800"]').count(), 1);
+    assert.equal(
+      await choice
+        .locator('option[data-recommended][value="1080x1350"]')
+        .count(),
+      1,
+      "A tie recommends the first selected slide’s original size",
+    );
+    const suggestion = dialog.getByRole("button", {
+      name: /Formatvorschlag .* übernehmen: 1080 × 1350 px/,
+    });
+    assert(
+      await suggestion.evaluate((button) => {
+        const r = button.getBoundingClientRect();
+        const pane = button
+          .closest(".export-settings-scroll")
+          .getBoundingClientRect();
+        return r.top >= pane.top && r.bottom <= pane.bottom;
+      }),
+      "The suggestion is fully visible without scrolling in 820 × 560",
+    );
+    await page.mouse.move(410, 47);
+    await page.screenshot({
+      path: artifact("quick-export-suggestion-compact.png"),
+    });
+    await suggestion.click();
+    const compactImage = dialog.locator("#reviewImage:visible");
+    await compactImage.waitFor();
+    assert.equal(await choice.inputValue(), "1080x1350");
+    assert.equal(await download.isEnabled(), true);
+    assert.deepEqual(
+      await compactImage.evaluate((img) => [
+        img.naturalWidth,
+        img.naturalHeight,
+      ]),
+      [1080, 1350],
+    );
+    assert.match(
+      await dialog.locator("#reviewPosition").textContent(),
+      /2 \/ 3/,
+      "The existing carousel previews a slide that will be fitted",
+    );
+    const compact = await dialog.evaluate((element) => {
+      const rect = (selector) =>
+        element.querySelector(selector).getBoundingClientRect();
+      const layout = rect(".export-layout");
+      const image = rect("#reviewImage");
+      const settings = rect(".export-settings-scroll");
+      return {
+        horizOverflow: element.scrollWidth > element.clientWidth + 1,
+        imageFits:
+          image.width >= 100 &&
+          image.height >= 175 &&
+          image.left >= layout.left &&
+          image.right <= settings.left + 1,
+        settingsFits: settings.width >= 250 && settings.right <= innerWidth,
+      };
+    });
+    assert.deepEqual(compact, {
+      horizOverflow: false,
+      imageFits: true,
+      settingsFits: true,
+    });
+    await page.screenshot({
+      path: artifact("quick-export-compare-compact.png"),
+    });
     await choice.selectOption("1200x800");
     assert.equal(
       downloadEvents,
@@ -295,9 +361,11 @@ async function pdfSizes(bytes) {
       downloadCount,
       "Closing the export without confirming must not download",
     );
-    assert.equal(await snapshot(), beforeMixed);
+    assert.equal(await snapshot(), compactBeforeMixed);
 
+    await page.setViewportSize({ width: 1500, height: 1000 });
     await ordinary.click();
+    const beforeMixed = await snapshot();
     await preset.selectOption("quick-linkedin");
     await choice.selectOption("1200x800");
     const image = dialog.locator("#reviewImage:visible");

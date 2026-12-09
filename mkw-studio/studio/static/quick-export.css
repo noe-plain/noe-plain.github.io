@@ -9,10 +9,57 @@
   margin: 0;
   color: var(--md-sys-color-on-surface-variant);
 }
-.quick-preset-rows > label {
+.quick-preset-row,
+.quick-preset-row > label {
   display: grid;
   gap: var(--studio-space-1);
   overflow-wrap: anywhere;
+}
+#exportDialog .quick-use-format {
+  justify-self: start;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-color: transparent;
+  color: var(--md-sys-color-on-secondary-container);
+  background: var(--md-sys-color-secondary-container);
+  font-size: 13px;
+  text-align: start;
+}
+.quick-preset-rows > .quick-preset-hint {
+  font-size: 12px;
+  line-height: 1.4;
+}
+@media (761px <= width <= 940px) and (max-height: 700px) {
+  #exportDialog[data-quick-mode] .export-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(264px, 35%);
+  }
+  #exportDialog[data-quick-mode] .export-settings-scroll {
+    padding-inline-end: 12px;
+  }
+  #exportDialog[data-quick-mode] .export-settings-card {
+    padding: 12px;
+  }
+  #exportDialog[data-quick-mode] .quick-preset-panel {
+    margin-block: 4px;
+  }
+  #exportDialog[data-quick-mode] .quick-preset-rows {
+    margin-block: 0;
+  }
+  #exportDialog[data-quick-mode] .export-images.is-preview {
+    padding-block: 12px;
+    gap: 8px;
+  }
+  #exportDialog[data-quick-mode] .export-viewbar {
+    gap: 6px;
+  }
+  #exportDialog[data-quick-mode] .export-view-switch button {
+    padding-inline: 12px;
+  }
+  #exportDialog[data-quick-mode] .review-current-actions label {
+    padding-inline: 8px;
+    gap: 6px;
+    font-size: 13px;
+  }
 }
 .quick-preset-rows select {
   width: 100%;

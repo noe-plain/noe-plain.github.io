@@ -421,8 +421,8 @@ const MKWProjectSetup = (() => {
       window.MKWPageManagementTest && value === "carousel"
         ? "Testumgebung: Erstelle freie Zeichenflächen, teile sie in Seitengruppen und prüfe das Docking. Änderungen gelten nur für das aktuelle Testprojekt."
         : value !== "carousel"
-          ? "Mehrere Fotos mit einheitlichem Layout in verschiedenen Formaten."
-          : "Einzelne Designs oder zusammenhängende Slides frei gestalten.";
+          ? "Kampagnenbilder für Future Demand im selben Design und in verschiedenen Formaten erstellen."
+          : "Social-Media-Posts frei gestalten: von einer einzelnen Slide bis zum Karussell mit 20 Slides.";
     for (const button of dialog.querySelectorAll("[data-project-mode]"))
       button.setAttribute(
         "aria-pressed",

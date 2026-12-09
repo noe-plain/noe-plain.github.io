@@ -299,7 +299,19 @@ const { launch, artifact, openLegacyFD } = require("./browser.cjs");
     await gradient.hover();
     assert.equal(await tipNode.isVisible(), false);
     await tipNode.waitFor({ state: "visible" });
-    assert.match(await tipNode.textContent(), /Fläche mit einem Farbverlauf.* · G/);
+    assert.equal(await tipNode.locator(".studio-tool-hint-heading").textContent(), "Verlauf – G");
+    assert(
+      await tipNode.evaluate((tip) =>
+        getComputedStyle(tip.querySelector(".studio-tool-hint-heading")).color === getComputedStyle(tip).color,
+      ),
+      "The title keeps the tooltip's contrasting foreground in the light theme",
+    );
+    assert.match(await tipNode.locator(".studio-tool-hint-description").textContent(), /Fläche mit einem Farbverlauf/);
+    assert.equal(await hintPage.locator(".studio-tool-guide").count(), 0);
+    await hintPage.screenshot({
+      path: artifact("Werkzeughinweis-Verlauf.png"),
+      animations: "disabled",
+    });
     const anchorBox = await gradient.boundingBox(),
       hintBox = await tipNode.boundingBox();
     assert(
@@ -327,7 +339,8 @@ const { launch, artifact, openLegacyFD } = require("./browser.cjs");
 
     await sponsor.hover();
     await tipNode.waitFor({ state: "visible" });
-    assert.match(await tipNode.textContent(), /Sponsorenlogos.* · S/);
+    assert.equal(await tipNode.locator(".studio-tool-hint-heading").textContent(), "Sponsorenleiste – S");
+    assert.match(await tipNode.locator(".studio-tool-hint-description").textContent(), /Sponsorenlogos/);
     await hintPage.setViewportSize({ width: 1366, height: 768 });
     await tipNode.waitFor({ state: "hidden" });
     await hintPage.keyboard.press("s");
@@ -343,7 +356,8 @@ const { launch, artifact, openLegacyFD } = require("./browser.cjs");
     await fdSponsor.hover();
     await fdHint.waitFor({ state: "visible" });
     assert.equal(await fdSponsor.getAttribute("title"), null);
-    assert.match(await fdHint.textContent(), /Sponsorenleiste für die Slides/);
+    assert.equal(await fdHint.locator(".studio-tool-hint-heading").textContent(), "Sponsoren");
+    assert.match(await fdHint.locator(".studio-tool-hint-description").textContent(), /Sponsorenleiste für die Slides/);
     await fdSponsor.click();
     await fdHint.waitFor({ state: "hidden" });
     assert.equal(await fdSponsor.getAttribute("aria-current"), "true");

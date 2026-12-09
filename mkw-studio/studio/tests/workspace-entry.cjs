@@ -109,7 +109,9 @@ const {
     );
     await audit(page, "#startDialog");
     await page.screenshot({ path: artifact("entry-start-light.png") });
-    await page.locator("#startDesigner").click();
+    await page
+      .getByRole("button", { name: /Social-Media-Posts gestalten/ })
+      .click();
     assert.equal(
       await page
         .locator('[data-project-mode="carousel"]')
@@ -117,7 +119,9 @@ const {
       "true",
     );
     await page.locator("#cancelSetup").click();
-    await page.locator("#startCampaignPreview").click();
+    await page
+      .getByRole("button", { name: /Bilder für Future Demand/ })
+      .click();
     assert.equal(
       await page
         .locator('[data-project-mode="preview"]')
@@ -233,7 +237,9 @@ const {
     });
     design.on("pageerror", (e) => errors.push(e.message));
     await design.goto(process.env.STUDIO_URL);
-    await design.locator("#startDesigner").click();
+    await design
+      .getByRole("button", { name: /Social-Media-Posts gestalten/ })
+      .click();
     await design.locator("#setupName").fill("Persona Designer");
     await design.locator("#createProject").click();
     await waitForProjectReady(design);

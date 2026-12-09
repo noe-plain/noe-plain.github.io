@@ -338,6 +338,13 @@ mkw-state-ripple > mkw-state-wave {
 }
 #studioTooltip[data-tool-hint] {
   pointer-events: auto;
+  text-align: start;
+}
+#studioTooltip[data-tool-hint] > .studio-tool-hint-heading {
+  display: block;
+  color: inherit;
+  font-weight: 700;
+  margin-block-end: 2px;
 }
 /* Tooltip text must have full contrast as soon as focus reveals it. */
 .studio-paint-picker:popover-open,

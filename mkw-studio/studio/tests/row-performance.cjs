@@ -121,7 +121,9 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
         const native = carouselPaint;
         let calls = 0;
         carouselPaint = async (...args) => {
-          calls++;
+          // The same painter also builds deferred thumbnails. Count only
+          // artwork renders for the live viewport under test.
+          if (args[0].canvas === carouselPaintBuffer) calls++;
           return native(...args);
         };
         const invisible = c.objects.findLast(
@@ -189,7 +191,10 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
     console.log(JSON.stringify(results));
     for (const r of results) {
       assert(r.canvasPixels <= 4200000, "Preview raster remains bounded");
-      assert(r.burstPaints <= 2, "Pointer bursts coalesce");
+      assert(
+        r.burstPaints >= 1 && r.burstPaints <= 2,
+        "Pointer bursts publish an updated viewport without redundant paints",
+      );
       if (r.offscreenObject)
         assert.equal(
           r.offscreenPaints,

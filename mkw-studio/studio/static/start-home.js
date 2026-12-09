@@ -32,16 +32,16 @@
   intro.textContent = "Wähle den Arbeitsbereich, der zu deiner Aufgabe passt.";
   modes.className = "start-mode-grid";
   modes.setAttribute("aria-label", "Neues Projekt starten");
-  function mode(button, icon, name, description, example) {
+  function mode(button, icon, workspace, task, description) {
     button.className = "start-mode-card";
-    button.innerHTML = `${studioIcon(icon)}<strong>${name}</strong><span>${description}</span><small>${example}</small><span class="start-mode-action">Neues Projekt ${studioIcon("plus")}</span>`;
+    button.innerHTML = `${studioIcon(icon)}<span class="start-mode-copy"><small>${workspace}</small><strong>${task}</strong></span><span class="start-mode-description">${description}</span><span class="start-mode-action">Neues Projekt ${studioIcon("plus")}</span>`;
   }
   mode(
     post,
     "image",
     "FD-Kampagnen",
-    "Viele Fotos. Ein einheitliches Layout.",
-    "Gleiche Formate übernehmen dein Design.",
+    "Bilder für Future Demand",
+    "Erstelle schnell Kampagnenbilder im selben Design und in verschiedenen Formaten.",
   );
   designer.id = "startDesigner";
   designer.type = "button";
@@ -50,8 +50,8 @@
     designer,
     "builder",
     "Designer",
-    "Dein Design. Eine oder mehrere Seiten.",
-    "Bilder, Texte und Formen frei zusammensetzen.",
+    "Social-Media-Posts gestalten",
+    "Gestalte frei, von einer einzelnen Slide bis zum Karussell mit 20 Slides.",
   );
   modes.append(post, designer);
   returning.className = "start-returning";

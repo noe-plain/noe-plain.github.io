@@ -138,7 +138,7 @@ const MKWQuickExport = (() => {
       mode === "instagram"
         ? "JPG in Originalgrösse · Qualität 90 % · sRGB. Die ZIP enthält die ausgewählten JPGs und das vollständige MKW-Projekt."
         : mode === "linkedin"
-          ? "Ein PDF pro ausgewählter Reihe plus das vollständige MKW-Projekt als ZIP. Gleich grosse Seiten behalten ihr Format; gemischte Seiten werden ohne Beschnitt in das gewählte Format eingepasst."
+          ? "Ein PDF pro ausgewählter Reihe. Das ZIP enthält auch das vollständige MKW-Projekt."
           : "";
     choices.hidden = mode !== "linkedin" || !choices.childElementCount;
     if (mode) {
@@ -183,44 +183,102 @@ const MKWQuickExport = (() => {
         return { ...row, formats, picked };
       });
   }
+  function recommendedSize(row) {
+    // Choose the original size of the most selected pages. A tie follows the
+    // first selected page in row order; neither rule commits an export setting.
+    const counts = new Map();
+    for (const board of row.boards) {
+      const key = sizeKey(board);
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    let recommended = "",
+      most = 0;
+    for (const [key, count] of counts)
+      if (count > most) {
+        recommended = key;
+        most = count;
+      }
+    return recommended;
+  }
   function rowFilename(meta, row) {
     const base = Array.from(MKW.projectName(meta)).slice(0, 43).join("");
     const label = Array.from(MKW.clean(row.label)).slice(0, 12).join("");
     return `${base}_R${String(row.index + 1).padStart(2, "0")}_${label}.pdf`;
   }
   function showChoices() {
-    const mixed = rows.filter((row) => row.formats.size > 1);
+    const mixed = rows
+      .filter((row) => row.formats.size > 1)
+      .map((row) => ({ ...row, recommendation: recommendedSize(row) }));
     const signature = JSON.stringify(
-      mixed.map(({ index, label, formats }) => [
+      mixed.map(({ index, label, formats, recommendation }) => [
         index,
         label,
         [...formats.keys()],
+        recommendation,
       ]),
     );
     choices.hidden = !mixed.length;
     if (choices.signature === signature) return;
     choices.signature = signature;
     choices.replaceChildren();
+    if (!mixed.length) return;
+    const explanation = document.createElement("p");
+    explanation.id = "quickMixedFormatHint";
+    explanation.className = "quick-preset-hint";
+    explanation.textContent =
+      "Ein Format pro PDF. Seiten werden unbeschnitten eingepasst, bei Bedarf mit Rand.";
+    choices.append(explanation);
     for (const [i, row] of mixed.entries()) {
-      const label = document.createElement("label"),
-        select = document.createElement("select");
+      const group = document.createElement("div"),
+        label = document.createElement("label"),
+        select = document.createElement("select"),
+        use = document.createElement("button");
+      group.className = "quick-preset-row";
       label.textContent = `${row.label} · PDF-Seitenformat`;
       select.id = i ? `quickExportSize-${row.index}` : "quickExportSize";
       select.dataset.quickSize = String(row.index);
-      select.append(new Option("Format für diese Reihe wählen", ""));
-      for (const [key, size] of row.formats)
-        select.append(new Option(displaySize(size), key));
+      select.setAttribute("aria-describedby", explanation.id);
+      select.append(new Option("Format wählen", ""));
+      for (const [key, size] of row.formats) {
+        const option = new Option(displaySize(size), key);
+        if (key === row.recommendation) option.dataset.recommended = "";
+        select.append(option);
+      }
       select.value = row.picked ? sizeKey(row.picked) : "";
-      select.addEventListener("change", () => {
+      const apply = () => {
         sizes.set(row.index, select.value);
         updateExportNames();
         scheduleExportPreviews();
-        // Show the output-sized preview in the existing export carousel.
-        if (select.value) openReview(row.boards[0].id);
-      });
+        // Show the effect where the new size differs from the original.
+        const boards = rows.find(
+          (current) => current.index === row.index,
+        )?.boards;
+        const changed = boards?.find(
+          (board) => sizeKey(board) !== select.value,
+        );
+        if (select.value && changed) openReview(changed.id);
+      };
+      select.addEventListener("change", apply);
+      use.type = "button";
+      use.className = "quick-use-format";
+      use.textContent = `Vorschlag: ${displaySize(row.formats.get(row.recommendation))}`;
+      use.setAttribute(
+        "aria-label",
+        `Formatvorschlag für ${row.label} übernehmen: ${displaySize(row.formats.get(row.recommendation))}`,
+      );
+      use.onclick = () => {
+        select.value = row.recommendation;
+        apply();
+      };
       label.append(select);
-      choices.append(label);
+      group.append(label, use);
+      choices.append(group);
     }
+    const rule = document.createElement("p");
+    rule.className = "quick-preset-hint";
+    rule.textContent =
+      "Vorschlag: das häufigste ausgewählte Format. Bei Gleichstand zählt die erste ausgewählte Seite der Reihe.";
+    choices.append(rule);
   }
   function plan(boards) {
     if (!mode) return null;
