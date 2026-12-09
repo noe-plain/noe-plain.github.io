@@ -14,7 +14,7 @@ const ids = [
   "mkw-konzertauftakt",
   "mkw-bilder-slider",
 ];
-test("four built-ins load lazily with independent cache entries, safe copies and retry after failure", async () => {
+test("four Designer designs load lazily with independent cache entries, safe copies and retry after failure", async () => {
   const requests = [],
     fail = new Set(["mkw-bilder-slider"]);
   const context = vm.createContext({
@@ -37,7 +37,7 @@ test("four built-ins load lazily with independent cache entries, safe copies and
   );
   const catalog = vm.runInContext("MKWTemplates", context);
   assert.equal(requests.length, 0);
-  assert.equal((await catalog.list()).length, 4);
+  assert.equal((await catalog.list()).length, 5);
   const loaded = await Promise.all(
     ids.slice(0, 3).map((id) => catalog.get(id)),
   );

@@ -915,3 +915,324 @@ html[data-theme="dark"] .template-instagram-header img {
     padding: 2px 6px;
   }
 }
+
+/* The FD starter only asks for shared fields, so it does not need the
+   wide Designer template layout or its second preview column. */
+#templateGallery.fd-template-dialog[open] {
+  --studio-dialog-width: min(680px, calc(100vw - 24px));
+  --studio-dialog-height: auto;
+  max-height: calc(100dvh - 24px);
+}
+#templateGallery.fd-template-dialog .dialog-heading {
+  margin-bottom: 16px;
+}
+
+.fd-template-form:not([hidden]) {
+  display: grid;
+  gap: 14px;
+  padding-block: 4px 16px;
+}
+.fd-template-form > button {
+  justify-self: start;
+}
+.fd-template-form > .primary {
+  justify-self: end;
+}
+.fd-template-form #templateCampaignBack {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.fd-template-form #templateCampaignBack svg {
+  transform: rotate(90deg);
+}
+/* File picker and pointer drop are one visible target. */
+.fd-drop-area button {
+  display: flex;
+  width: 100%;
+  min-height: 76px;
+  gap: 12px;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 12px 16px;
+  border: 1px dashed var(--md-sys-color-outline);
+  border-radius: 16px;
+  color: var(--md-sys-color-on-surface);
+  background: var(--md-sys-color-surface-container-low);
+  text-align: start;
+}
+.fd-drop-area button span {
+  display: grid;
+  gap: 2px;
+}
+.fd-drop-area.is-dragover button {
+  border-style: solid;
+  border-color: var(--md-sys-color-primary);
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+#templateCampaignFiles,
+#templateCampaignFileError {
+  margin: 0;
+  font-size: 12px;
+}
+#templateCampaignFileError {
+  color: var(--md-sys-color-error);
+}
+
+.fd-crop-gallery:not([hidden]) {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 20px;
+}
+#templateGallery .fd-crop-gallery h3,
+.fd-crop-gallery p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+/* Center-aligned hero: crop stays still while adjacent outputs peek in.
+   Navigation is below the artwork, not layered over the editing surface. */
+.fd-crop-gallery {
+  container-type: inline-size;
+}
+.fd-crop-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  justify-items: center;
+  --fd-stage-size: clamp(174px, 47cqw, 280px);
+  min-height: var(--fd-stage-size);
+}
+.fd-crop-window {
+  grid-column: 2;
+  grid-row: 1;
+  position: relative;
+  container-type: inline-size;
+  width: var(--fd-stage-size);
+  aspect-ratio: 1;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  background: var(--md-sys-color-surface-container-high);
+  border-radius: 16px;
+}
+.fd-crop-window[data-format="16:9"] {
+  width: clamp(166px, 44vw, 330px);
+  aspect-ratio: 16 / 9;
+}
+.fd-crop-window[data-format="9:16"] {
+  width: calc(var(--fd-stage-size) * 9 / 16);
+  aspect-ratio: 9 / 16;
+}
+.fd-crop-window:active {
+  cursor: grabbing;
+}
+.fd-crop-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.fd-crop-peek {
+  grid-row: 1;
+  width: min(100%, 64px);
+  height: var(--fd-stage-size);
+  object-fit: cover;
+  border-radius: 16px;
+  opacity: 0.84;
+}
+.fd-crop-peek:first-child {
+  grid-column: 1;
+  justify-self: end;
+}
+.fd-crop-peek:last-child {
+  grid-column: 3;
+  justify-self: start;
+}
+.fd-crop-hint {
+  font-size: 12px;
+}
+.fd-crop-pagination {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+}
+.fd-crop-pagination > button {
+  min-inline-size: 48px;
+  min-block-size: 48px;
+  border-color: transparent;
+  font-size: 26px;
+}
+.fd-crop-strip {
+  display: flex;
+  gap: 8px;
+  justify-content: safe center;
+  overflow: auto;
+  padding: 4px;
+  scroll-snap-type: inline proximity;
+}
+.fd-crop-strip button {
+  flex: 0 0 56px;
+  display: grid;
+  gap: 2px;
+  justify-items: stretch;
+  height: 66px;
+  padding: 2px;
+  border-radius: 8px;
+  overflow: hidden;
+  scroll-snap-align: center;
+  font-size: 11px;
+}
+.fd-crop-strip img {
+  display: block;
+  width: 100%;
+  height: 42px;
+  border-radius: 5px;
+  object-fit: cover;
+}
+.fd-crop-strip button[aria-pressed="true"] {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  border-color: var(--md-sys-color-on-secondary-container);
+}
+.fd-crop-all ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.fd-crop-all button {
+  text-align: left;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.fd-crop-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 12px;
+  align-items: start;
+}
+@container (max-width: 420px) {
+  .fd-crop-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fd-crop-window[data-format="16:9"] {
+    width: clamp(146px, 56cqw, 224px);
+  }
+}
+.fd-crop-controls label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px;
+  min-width: 0;
+}
+.fd-crop-controls input[type="range"] {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0;
+  accent-color: var(--md-sys-color-primary);
+  min-height: 48px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.fd-crop-controls button {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+/* Placement guides are kept separate from the movable photo and export.
+   Their positions are computed from the same format and safe zones. */
+.fd-crop-design {
+  position: absolute;
+  inset: 0;
+  color: white;
+  pointer-events: none;
+}
+.fd-crop-safe {
+  position: absolute;
+  inset: var(--fd-top) var(--fd-right) var(--fd-bottom) var(--fd-left);
+  border: 1px dashed rgb(255 255 255 / 76%);
+  border-radius: 2px;
+}
+.fd-crop-logo {
+  position: absolute;
+  top: var(--fd-top);
+  right: var(--fd-right);
+  width: var(--fd-logo-width);
+  height: auto;
+}
+.fd-crop-design-texts {
+  position: absolute;
+  right: var(--fd-right);
+  bottom: var(--fd-bottom);
+  left: var(--fd-left);
+  font:
+    normal 1rem / 0.95 "Replica LL",
+    sans-serif;
+  font-synthesis: none;
+}
+.fd-crop-design-texts span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.fd-crop-design-texts[data-placeholder="true"] {
+  opacity: 0.75;
+}
+.fd-crop-design-credit {
+  position: absolute;
+  right: 3.24%;
+  bottom: 3.24%;
+  font:
+    normal 1.55cqw / 1 "Harriet Regular",
+    Georgia,
+    serif;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+.fd-crop-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    transparent var(--fd-shade-start),
+    rgb(0 0 0 / var(--fd-shade-opacity)) var(--fd-shade-end)
+  );
+}
+
+.fd-crop-pagination button:focus-visible,
+.fd-crop-strip button:focus-visible,
+.fd-crop-controls input:focus-visible,
+.fd-crop-all summary:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+.fd-crop-current {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  justify-content: space-between;
+}
+.fd-crop-current p {
+  flex: 1 1 190px;
+}
+.fd-crop-current button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+}
+.fd-crop-current .ui-icon {
+  width: 18px;
+  height: 18px;
+}

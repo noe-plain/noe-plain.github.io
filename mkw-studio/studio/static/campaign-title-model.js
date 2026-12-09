@@ -56,6 +56,13 @@
     if (!fields.some((f) => f.key === key)) throw Error("Unbekannte Textart.");
     const ranges = parts(object, board),
       fragments = [];
+    // The FD template uses the Bold base face and a single face throughout.
+    // Keep that cut when an optional title part is subsequently added.
+    const uniformFont =
+      object.font === "Replica LL" &&
+      (object.characterStyles || []).every((run) => run.font === object.font)
+        ? object.font
+        : null;
     for (const field of fields) {
       const range = ranges.get(field.key),
         previous = range ? edit.slice(object, range.start, range.end) : null;
@@ -84,7 +91,12 @@
           role: key,
           textStyles: [{ size: field.size, lineHeight: 0.95 }],
           characterStyles: [
-            { start: 0, end: value.length, font: field.font, size: field.size },
+            {
+              start: 0,
+              end: value.length,
+              font: uniformFont || field.font,
+              size: field.size,
+            },
           ],
         });
     }

@@ -351,37 +351,7 @@ const MKWCampaignUI = (() => {
           });
         };
       card.querySelector("[data-campaign-copyright]").onchange = (e) =>
-        change(() => {
-          for (const page of row.pages) {
-            const a = c.artboards.find((a) => a.id === page),
-              b = p.boards.find((b) => b.campaignPage === page);
-            b.elements.copyright.text = MKWLayout.copyrightText(e.target.value);
-            b.elements.copyright.visible = true;
-            let o = c.objects.find(
-              (o) => o.pageId === page && o.campaignRole === "copyright",
-            );
-            if (!o) {
-              const standard = textBlock(b).copyright;
-              o = base("text", a, {
-                name: "Copyright",
-                campaignRole: "copyright",
-                campaignLocal: true,
-                x: a.x + standard.x,
-                y: a.y + standard.y,
-                w: Math.max(1, standard.w + 1),
-                h: standard.h,
-                angle: standard.angle,
-                size: standard.size,
-                font: standard.role,
-                textAlign: "left",
-                color: standard.color,
-              });
-              c.objects.push(o);
-            }
-            o.text = b.elements.copyright.text;
-            o.w = Math.max(1, measureTextWidth(o.text, o.size, o.font) + 1);
-          }
-        });
+        change(() => MKWCampaignDocument.setCredit(p, row, e.target.value));
       card.querySelectorAll("[data-campaign-action]").forEach(
         (button) =>
           (button.onclick = (e) => {
@@ -441,12 +411,12 @@ const MKWCampaignUI = (() => {
       const button = document.createElement("button");
       button.className = "carousel-slide-tab";
       button.textContent =
-        MKW.ratio(a.w, a.h).replace("x", ":") + ` · ${a.w} × ${a.h} px`;
+        MKW.ratio(a.w, a.h).replace("x", ":") + ` – ${a.w} × ${a.h} px`;
       button.classList.add("campaign-artboard-label");
       button.style.width = a.w * carouselZoom + "px";
       const peers = peersById.get(a.id);
-      if (peers) button.textContent += ` · ${peers.join("/")}`;
-      button.title = a.name + " · " + button.textContent;
+      if (peers) button.textContent += ` – ${peers.join("/")}`;
+      button.title = a.name + " – " + button.textContent;
       button.setAttribute("aria-label", button.title);
       button.style.left = a.x * carouselZoom + "px";
       button.style.top = a.y * carouselZoom - 48 + "px";
@@ -473,7 +443,7 @@ const MKWCampaignUI = (() => {
     const c = p.carousel;
     if (!items.length) {
       const a = c.artboards[carouselUI.slide ?? 0] || c.artboards[0];
-      host.innerHTML = `<h3 data-inspector-section="content">FD-Kampagnen</h3><p>Gestalte das oberste Sujet je Auflösung. Sujets mit gleicher Breite und Höhe übernehmen sein Design. Bei den weiteren Bildern kannst du einzelne Eigenschaften anpassen.</p><button id="campaignImport">Bilder hinzufügen</button>${a ? `<p>${esc(a.name)} · ${a.w} × ${a.h} px</p>` : ""}`;
+      host.innerHTML = `<h3 data-inspector-section="content">FD-Kampagnen</h3><p>Gestalte das oberste Sujet je Auflösung. Sujets mit gleicher Breite und Höhe übernehmen sein Design. Bei den weiteren Bildern kannst du einzelne Eigenschaften anpassen.</p><button id="campaignImport">Bilder hinzufügen</button>${a ? `<p>${esc(a.name)} – ${a.w} × ${a.h} px</p>` : ""}`;
       host.querySelector("#campaignImport").onclick = () => $("#files").click();
       const row = a && rowFor(a.id);
       if (row) {
@@ -559,7 +529,7 @@ const MKWCampaignUI = (() => {
     if (!frame) return "Nicht auf einer Ausgabe";
     const row = rowFor(frame.id);
     const name = row?.name || frame.name || "Ausgabe";
-    return `${name} · ${frame.w} × ${frame.h} px`;
+    return `${name} – ${frame.w} × ${frame.h} px`;
   }
   function scopePanel(host, items) {
     if (!active() || !items.length) return;
@@ -623,7 +593,7 @@ const MKWCampaignUI = (() => {
     const section = document.createElement("section");
     section.className = "carousel-property-section campaign-link-info";
     section.dataset.inspectorSection = "content";
-    section.innerHTML = `<h4>Geltungsbereich · ${statusSet.length > 1 ? "Gemischt" : titles[statusSet[0]]}</h4><p data-campaign-output-name><strong>${esc(shortOutput)}</strong></p><p data-campaign-scope-summary>${esc(copy)}</p>${applicable.length ? `<details><summary>Lokale Änderungen</summary><p>Übernimmt wieder die Werte aus der Formatvorlage. Andere Ausgaben bleiben unverändert.</p><button type="button" id="campaignRelink">${applicable.length === 1 ? "Lokale Änderungen zurücksetzen" : `${applicable.length} Ebenen zurücksetzen`}</button></details>` : ""}`;
+    section.innerHTML = `<h4>Geltungsbereich – ${statusSet.length > 1 ? "Gemischt" : titles[statusSet[0]]}</h4><p data-campaign-output-name><strong>${esc(shortOutput)}</strong></p><p data-campaign-scope-summary>${esc(copy)}</p>${applicable.length ? `<details><summary>Lokale Änderungen</summary><p>Übernimmt wieder die Werte aus der Formatvorlage. Andere Ausgaben bleiben unverändert.</p><button type="button" id="campaignRelink">${applicable.length === 1 ? "Lokale Änderungen zurücksetzen" : `${applicable.length} Ebenen zurücksetzen`}</button></details>` : ""}`;
     host.prepend(section);
     if (applicable.length)
       section.querySelector("#campaignRelink").onclick = () =>
@@ -966,7 +936,7 @@ const MKWCampaignUI = (() => {
     dialog.setAttribute("aria-labelledby", "campaignAddFormatTitle");
     dialog.innerHTML = `<form novalidate><h2 id="campaignAddFormatTitle">Format hinzufügen</h2>
       <p data-description></p>
-      <label>Format<select data-preset autofocus>${[...presets].map(([key, { w, h }]) => `<option value="${key}" ${used.has(key) ? "disabled" : ""}>${MKW.ratio(w, h).replace("x", ":")} · ${w} × ${h} px${used.has(key) ? " (vorhanden)" : ""}</option>`).join("")}<option value="">Eigenes Format</option></select></label>
+      <label>Format<select data-preset autofocus>${[...presets].map(([key, { w, h }]) => `<option value="${key}" ${used.has(key) ? "disabled" : ""}>${MKW.ratio(w, h).replace("x", ":")} – ${w} × ${h} px${used.has(key) ? " (vorhanden)" : ""}</option>`).join("")}<option value="">Eigenes Format</option></select></label>
       <div class="carousel-fields">${dimensions.map(([key, label]) => `<label>${label} (px)<input ${MKWFields.arithmeticAttributes} data-${key} min="240" max="4000" step="1" required></label>`).join("")}</div>
       <p id="campaignAddFormatError" class="format-feedback" role="status"></p>
       <div class="campaign-format-actions"><button type="button" data-cancel>Abbrechen</button><button type="submit" class="primary" data-add>Hinzufügen</button></div></form>`;

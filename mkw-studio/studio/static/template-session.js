@@ -46,6 +46,23 @@ const MKWTemplates = (() => {
       builtIn: true,
     },
   ];
+  const campaignFormats = [
+    { w: 1080, h: 1920, top: 200, bottom: 500, left: 100, right: 100 },
+    { w: 1080, h: 1080, top: 100, bottom: 100, left: 100, right: 100 },
+  ];
+  const campaignImageLimit = Math.floor(
+    Math.min(200 / campaignFormats.length, 500 / (4 * campaignFormats.length)),
+  );
+  const campaign = {
+    id: "mkw-fd-kampagne",
+    name: "MKW – FD-Kampagne",
+    description:
+      "Ein Konzertmotiv mit MKW-Logo und gemeinsamen Texten für Future Demand.",
+    builtIn: true,
+    campaign: true,
+    mixed: true,
+    n: campaignFormats.length,
+  };
   const requests = new Map();
   function validateDesign(item, fonts = p.fonts) {
     const t = MKWTemplateModel.validate(item),
@@ -64,9 +81,10 @@ const MKWTemplates = (() => {
     return t;
   }
   async function list() {
-    return [...builtIns, ...(await MKWTemplateStore.list())];
+    return [...builtIns, campaign, ...(await MKWTemplateStore.list())];
   }
   async function get(id) {
+    if (id === campaign.id) return { ...campaign };
     const builtIn = builtIns.find((t) => t.id === id);
     if (builtIn) {
       if (!requests.has(id))
@@ -166,6 +184,194 @@ const MKWTemplates = (() => {
     status("Vorlage befüllt · im Designer weiterbearbeiten.");
     return q;
   }
+  function campaignCrop(w, h, iw, ih, crop) {
+    const clamp = (n, min, max, fallback) =>
+      Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+    const scale = Math.max(w / iw, h / ih) * clamp(crop?.zoom, 1, 3, 1);
+    const drawnW = iw * scale,
+      drawnH = ih * scale;
+    return {
+      scale,
+      x: drawnW / 2 - Math.max(0, drawnW - w) * clamp(crop?.x, 0, 1, 0.5),
+      y: drawnH / 2 - Math.max(0, drawnH - h) * clamp(crop?.y, 0, 1, 0.5),
+    };
+  }
+  const campaignContrastOpacity = 0.37;
+  function campaignText(frame, values) {
+    const x = frame.x || 0,
+      y = frame.y || 0;
+    const o = MKWCampaignDocument.base(
+      "text",
+      { ...frame, x, y },
+      {
+        name: "Konzerttexte",
+        campaignRole: "titles",
+        x: x + frame.left,
+        y: y + frame.top,
+        w: frame.w - frame.left - frame.right,
+        h: frame.h - frame.top - frame.bottom,
+        textAnchor: "bottom",
+        font: "Replica LL",
+        opticalAlign: true,
+      },
+    );
+    for (const { key } of MKWCampaignTitles.fields)
+      if (values[key]?.trim())
+        Object.assign(o, MKWCampaignTitles.update(o, key, values[key].trim()));
+    return o;
+  }
+  let campaignContrastContext;
+  function campaignContrastStops(frame, object) {
+    const layout = carouselTextLayout(object),
+      line =
+        layout.lines.find(
+          (line) => object.textStyles?.[line.paragraph]?.fdRole === "title",
+        ) || layout.lines[0];
+    if (!object.text || !line) return null;
+    // Match the established FD contrast rule, using the template's actual
+    // wrapped lines rather than assuming a fixed-height text block.
+    const ctx = (campaignContrastContext ??= makeCanvas(1, 1).getContext("2d")),
+      origin = object.y - (frame.y || 0) + carouselTextOffset(object, layout);
+    ctx.textBaseline = "top";
+    const tops = layout.lines.flatMap((item) =>
+      item.runs.map((run) => {
+        ctx.font = `${run.size}px ${fontFamily(run.font || object.font)}`;
+        return (
+          origin +
+          item.y +
+          run.dy -
+          ctx.measureText(run.text || "Mg").actualBoundingBoxAscent
+        );
+      }),
+    );
+    const firstRun = line.runs[0];
+    const start = Math.max(
+        0,
+        Math.min(frame.h - 1, Math.min(origin, ...tops) - 50),
+      ),
+      baseline =
+        origin +
+        line.y +
+        (firstRun?.dy || 0) +
+        carouselTypeBaseline(
+          ctx,
+          firstRun?.font || object.font,
+          firstRun?.size || line.size,
+        );
+    return {
+      start: start / frame.h,
+      end: Math.max(start + 1, Math.min(frame.h, baseline)) / frame.h,
+      opacity: campaignContrastOpacity,
+    };
+  }
+  async function createCampaign({ name, code, photos, texts, onProgress }) {
+    const formats = campaignFormats.map((format) => ({ ...format }));
+    const layers =
+      photos.reduce((n, photo) => n + (photo.credit?.trim() ? 5 : 4), 0) *
+      formats.length;
+    const files = photos.map((photo) => photo.file);
+    if (layers > 500 || !files.length || files.length > campaignImageLimit)
+      throw Error(
+        `Die Vorlage erlaubt bis zu ${campaignImageLimit} Bilder, je nach Anzahl Bildnachweise.`,
+      );
+    const tooLarge = files.find((file) => file.size > 100 * 1024 * 1024);
+    if (tooLarge) throw Error(tooLarge.name + ": maximal 100 MB pro Bild.");
+    const q = fresh();
+    q.meta.title = name;
+    q.meta.code = code;
+    q.fonts = [...p.fonts];
+    q.campaign = MKWCampaignDocument.newState();
+    q.formats = formats;
+    // All rows belong to a new candidate. No partial campaign is committed
+    // if a file cannot be decoded or a generated board fails validation.
+    for (const [i, file] of files.entries()) {
+      onProgress?.(i + 1, files.length);
+      try {
+        const normalized = await (await api("/api/import", file)).json();
+        const im = {
+          ...normalized,
+          id: uid(),
+          name: file.name,
+          original: normalized.data,
+        };
+        await image(im.data);
+        q.images.push(im);
+        const boards = formats.map((f, formatIndex) => {
+          const b = basicBoard(im, f.w, f.h, q.meta);
+          b.safe = MKWFormats.safe(f);
+          Object.assign(
+            b.image,
+            campaignCrop(
+              f.w,
+              f.h,
+              im.width,
+              im.height,
+              photos[i].crops[formatIndex],
+            ),
+          );
+          return b;
+        });
+        await MKWCampaignDocument.append(q, im, boards);
+        if (photos[i].credit.trim())
+          MKWCampaignDocument.setCredit(
+            q,
+            q.campaign.rows.at(-1),
+            photos[i].credit,
+          );
+      } catch (error) {
+        throw Error(file.name + ": " + error.message);
+      }
+    }
+    const contrasts = new Map(),
+      titles = [];
+    for (const frame of q.carousel.artboards) {
+      const o = campaignText(frame, texts),
+        stops = campaignContrastStops(frame, o);
+      if (!stops) continue;
+      titles.push(o);
+      contrasts.set(
+        frame.id,
+        MKWCampaignDocument.base("gradient", frame, {
+          name: "Textkontrast",
+          campaignRole: "template-contrast",
+          color: "#000000",
+          endColor: "#000000",
+          startAlpha: 0,
+          endAlpha: 1,
+          opacity: stops.opacity,
+          blend: "multiply",
+          rotation: 90,
+          gradientStart: { x: 0.5, y: stops.start },
+          gradientEnd: { x: 0.5, y: stops.end },
+        }),
+      );
+    }
+    q.carousel.objects = q.carousel.objects
+      .flatMap((o) => {
+        const contrast =
+          o.campaignRole === "background" && contrasts.get(o.pageId);
+        return contrast ? [o, contrast] : [o];
+      })
+      .concat(titles);
+    MKWCampaignModel.reconcile(
+      q,
+      uid,
+      new Set(q.campaign.rows.flatMap((row) => row.pages)),
+    );
+    validate(q);
+    validateCarousel(q);
+    carouselEndText();
+    carouselSelection = null;
+    carouselUI.ids.clear();
+    carouselUI.slide = null;
+    carouselUI.tool = "select";
+    carouselUI.content = false;
+    await MKWProjects.startDocument(q);
+    for (const id of ["startDialog", "templateGallery"]) $("#" + id)?.close();
+    MKWCampaignUI.fit();
+    status("Vorlage befüllt – in FD-Kampagnen weiterbearbeiten.");
+    return q;
+  }
   async function save(project, options, updateNames = false) {
     const template = validateDesign(
       MKWTemplateModel.capture(project, options),
@@ -209,7 +415,7 @@ const MKWTemplates = (() => {
     return q;
   }
   async function remove(id) {
-    if (builtIns.some((t) => t.id === id))
+    if (id === campaign.id || builtIns.some((t) => t.id === id))
       throw Error("Die mitgelieferte Vorlage bleibt verfügbar.");
     await MKWTemplateStore.remove(id);
     document.dispatchEvent(new Event("mkw-templates-changed"));
@@ -218,6 +424,12 @@ const MKWTemplates = (() => {
     list,
     get,
     create,
+    createCampaign,
+    campaignImageLimit,
+    campaignCrop,
+    campaignText,
+    campaignContrastStops,
+    campaignFormats: () => campaignFormats.map((format) => ({ ...format })),
     save,
     remove,
     importProject,

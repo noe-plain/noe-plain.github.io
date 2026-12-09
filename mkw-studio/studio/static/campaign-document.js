@@ -179,7 +179,7 @@ const MKWCampaignDocument = (() => {
       frame.campaignIndependent = true;
       const name =
         q.images.find((im) => im.id === row.imageId)?.name || "Ausgabe";
-      frame.name = `${name} · ${MKW.ratio(format.w, format.h)}`
+      frame.name = `${name} – ${MKW.ratio(format.w, format.h)}`
         .slice(0, 80)
         .replace(/[\uD800-\uDBFF]$/, "");
     }
@@ -205,7 +205,7 @@ const MKWCampaignDocument = (() => {
       ...clone(source),
       id: uid(),
       name:
-        source.name.slice(0, 72).replace(/[\uD800-\uDBFF]$/, "") + " · Kopie",
+        source.name.slice(0, 72).replace(/[\uD800-\uDBFF]$/, "") + " – Kopie",
       campaignIndependent: true,
     };
     const copies = originals.map((o) => ({
@@ -316,7 +316,7 @@ const MKWCampaignDocument = (() => {
       const a = {
         ...formats[i],
         id: uid(),
-        name: `${im.name} · ${MKW.ratio(b.w, b.h)}`
+        name: `${im.name} – ${MKW.ratio(b.w, b.h)}`
           .slice(0, 80)
           .replace(/[\uD800-\uDBFF]$/, ""),
         x: 0,
@@ -391,6 +391,39 @@ const MKWCampaignDocument = (() => {
     }
     place(q);
   }
+  function setCredit(q, row, value) {
+    const text = MKWLayout.copyrightText(value);
+    for (const page of row.pages) {
+      const a = q.carousel.artboards.find((frame) => frame.id === page),
+        b = q.boards.find((board) => board.campaignPage === page);
+      b.elements.copyright.text = text;
+      b.elements.copyright.visible = true;
+      let o = q.carousel.objects.find(
+        (object) =>
+          object.pageId === page && object.campaignRole === "copyright",
+      );
+      if (!o) {
+        if (!text) continue;
+        const standard = textBlock(b).copyright;
+        o = base("text", a, {
+          name: "Copyright",
+          campaignRole: "copyright",
+          campaignLocal: true,
+          x: a.x + standard.x,
+          y: a.y + standard.y,
+          h: standard.h,
+          angle: standard.angle,
+          size: standard.size,
+          font: standard.role,
+          textAlign: "left",
+          color: standard.color,
+        });
+        q.carousel.objects.push(o);
+      }
+      o.text = text;
+      o.w = Math.max(1, measureTextWidth(o.text, o.size, o.font) + 1);
+    }
+  }
   async function importPhotos(files) {
     if (busy || !files.length) return;
     busy = true;
@@ -463,7 +496,7 @@ const MKWCampaignDocument = (() => {
         MKWCampaignUI.fit();
       }
       status(
-        `${added} Bilder importiert${failures.length ? " · " + failures.join(" · ") : ""}`,
+        `${added} Bilder importiert${failures.length ? " – " + failures.join(" – ") : ""}`,
       );
     } finally {
       $("#importDialog").close();
@@ -489,6 +522,7 @@ const MKWCampaignDocument = (() => {
     resizeOutput,
     duplicateOutput,
     append,
+    setCredit,
     checkBoards,
     importPhotos,
   };

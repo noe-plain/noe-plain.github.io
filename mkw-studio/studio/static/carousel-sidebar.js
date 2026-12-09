@@ -29,7 +29,9 @@ function carouselPresentInspector() {
         ? slide !== null
           ? `${MKWCarouselPolicy.frame(p.carousel, slide).w} × ${MKWCarouselPolicy.frame(p.carousel, slide).h} px · ${p.carousel.pageStructure ? "gemeinsames Slideformat" : "einzeln anpassbar"}`
           : p.carousel.pageStructure
-            ? `${p.carousel.pageStructure.groups.length} Reihen · ${p.carousel.n} Slides`
+            ? p.campaign
+              ? `${p.campaign.rows.length} ${p.campaign.rows.length === 1 ? "Bild" : "Bilder"} – ${p.carousel.n} ${p.carousel.n === 1 ? "Ausgabe" : "Ausgaben"}`
+              : `${p.carousel.pageStructure.groups.length} Reihen · ${p.carousel.n} Slides`
             : `${p.carousel.n} freie Zeichenflächen`
         : `${p.carousel.n} Slides · ${p.carousel.w} × ${p.carousel.h} px`;
   MKWInspectorUI.present({

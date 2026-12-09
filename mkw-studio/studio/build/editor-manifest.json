@@ -134,6 +134,7 @@
     "static/template-preview.js",
     "static/template-fill-preview.js",
     "static/template-text-fields.js",
+    "static/template-campaign-gallery.js",
     "static/template-gallery.js",
     "static/template-save.js",
     "static/template-ui.js",
