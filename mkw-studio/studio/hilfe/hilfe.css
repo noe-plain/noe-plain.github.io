@@ -1543,7 +1543,10 @@ li.shortcut-entry {
 .wiki-jump-links p {
   margin: 0 0 4px;
   color: var(--md-sys-color-on-surface-variant);
-  font: 600 13px/1.4 Replica, Arial, sans-serif;
+  font:
+    600 13px/1.4 Replica,
+    Arial,
+    sans-serif;
 }
 .wiki-jump-links ul {
   display: flex;
@@ -1562,6 +1565,7 @@ li.shortcut-entry {
   min-height: 36px;
   font-size: 14px;
 }
+main .wiki-anchor,
 main h3[id],
 .wiki-jump-target {
   scroll-margin-top: 24px;
@@ -1578,4 +1582,10 @@ main h3[id],
 .wiki-design-sources {
   font-size: 14px;
   color: var(--md-sys-color-on-surface-variant);
+}
+
+/* Hidden text is not needed: bookmarks from the previous wiki point here. */
+.wiki-anchor {
+  display: block;
+  height: 0;
 }

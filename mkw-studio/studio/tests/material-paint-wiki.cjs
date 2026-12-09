@@ -184,7 +184,7 @@ const { launch, artifact } = require("./browser.cjs");
     await page.locator("#help").click();
     const help = page.frameLocator("#studioHelpFrame");
     await help.locator("#helpSearch").waitFor();
-    assert.equal(await help.locator("main section").count(), 10);
+    assert.equal(await help.locator("main section").count(), 12);
     for (const theme of ["light", "dark"]) {
       await page.evaluate((theme) => studioSetTheme(theme), theme);
       const colours = await help.locator("html").evaluate((el) => ({
@@ -270,10 +270,10 @@ const { launch, artifact } = require("./browser.cjs");
       );
       assert.equal(
         await help.locator("main section:not([hidden])").count(),
-        8,
-        "Clearing search shows all eight lookup chapters, not learning lessons",
+        9,
+        "Clearing search shows Tool chapters without design lessons",
       );
-      assert(await help.locator("#schnellstart").isHidden());
+      assert(await help.locator("#schnellstart").isVisible());
       assert(await help.locator("#grundlagen").isHidden());
       await help.locator("#helpSearch").fill("keinpassendeskapitel123");
       assert.match(
