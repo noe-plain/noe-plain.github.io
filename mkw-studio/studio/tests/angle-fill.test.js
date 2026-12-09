@@ -5,7 +5,7 @@ const policy = require("../static/angle-policy.js"),
   templates = require("../static/template-model.js");
 test("central angle defaults apply only when values were not explicitly supplied", () => {
   assert.deepEqual(policy.defaults, {
-    thickness: 250,
+    thickness: 220,
     glow: 50,
     glowColor: "#ffffff",
     glowAlpha: 0.8,
@@ -15,7 +15,8 @@ test("central angle defaults apply only when values were not explicitly supplied
     h: 1350,
     image: { scale: 1, x: 540, y: 675, angle: 0, flipX: 1, flipY: 1 },
   };
-  assert.equal(post.defaults(board).thickness, 250);
+  assert.equal(post.defaults(board).thickness, 220);
+  assert.equal(post.defaults(board, { thickness: 250 }).thickness, 250);
   assert.equal(post.defaults(board).glowAlpha, 0.8);
   const saved = {
     thickness: 150,

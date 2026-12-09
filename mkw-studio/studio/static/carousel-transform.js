@@ -96,12 +96,17 @@ function carouselCalculateGeometryBounds(o) {
     h: Math.max(...ys) - Math.min(...ys),
   };
 }
+function carouselSelectionLocalBounds(o) {
+  // The angle's model rectangle also stores its photo transform and crop.
+  // Only the selection UI follows the true, uncut polygon.
+  return o.type === "angle" ? MKWAnglePolicy.bounds(o) : carouselLocalBounds(o);
+}
 function carouselSelectionFrame(frame, items, bounds, content = false) {
   const o = items.length === 1 ? items[0] : null,
     b = o
       ? content
         ? { ...bounds, x: bounds.x - o.x, y: bounds.y - o.y }
-        : carouselLocalBounds(o)
+        : carouselSelectionLocalBounds(o)
       : bounds,
     origin = o ? carouselToWorld(o, b) : b;
   Object.assign(frame.style, {

@@ -8,7 +8,7 @@
   const choices = (current) =>
     current === "right" ? [...directions, "right"] : [...directions];
   const defaults = Object.freeze({
-    thickness: 250,
+    thickness: 220,
     glow: 50,
     glowColor: "#ffffff",
     glowAlpha: 0.8,
@@ -59,6 +59,19 @@
       { x: mid - run + t, y: y(run) },
     ];
   }
+  function bounds(o) {
+    const vertices = points(o),
+      xs = vertices.map(({ x }) => x),
+      ys = vertices.map(({ y }) => y),
+      x = Math.min(...xs),
+      y = Math.min(...ys);
+    return {
+      x,
+      y,
+      w: Math.max(0.001, Math.max(...xs) - x),
+      h: Math.max(0.001, Math.max(...ys) - y),
+    };
+  }
   function leftFrame({ w, h, thickness, tip = 0.28, bleed = 1 }) {
     const rise = h / 2 + bleed;
     // Shift toward the left if needed to reach both edges. Don't thin the
@@ -105,6 +118,7 @@
     defaults,
     drawingDirection,
     points,
+    bounds,
     leftFrame,
     solid,
     fill,

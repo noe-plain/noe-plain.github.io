@@ -20,8 +20,8 @@ const MKWQuickExport = (() => {
     if ($("#reviewDialog").open) showReview();
   }
   const presets = [
-    ["quick-instagram", "Instagram · JPG"],
-    ["quick-linkedin", "LinkedIn · PDF"],
+    ["quick-instagram", "Instagram – JPG"],
+    ["quick-linkedin", "LinkedIn – PDF"],
   ];
   function mountShortcut(primary, open) {
     const split = document.createElement("div"),
@@ -30,6 +30,9 @@ const MKWQuickExport = (() => {
     split.setAttribute("role", "group");
     split.setAttribute("aria-label", "Export");
     primary.setAttribute("aria-haspopup", "dialog");
+    primary.setAttribute("aria-label", "Export");
+    primary.dataset.toolHint = "Exportdialog öffnen.";
+    primary.innerHTML = studioIcon("export");
     trigger.type = "button";
     trigger.className = "studio-action studio-export-preset-trigger";
     trigger.setAttribute("aria-label", "Schnellexport-Presets");

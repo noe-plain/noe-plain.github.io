@@ -33,6 +33,8 @@
 .studio-commandbar
   .studio-export-split
   .studio-action:is(#export, #carouselExport) {
+  /* Let the icon and existing commandbar padding set the width. */
+  width: auto;
   border-start-end-radius: var(--studio-shape-small);
   border-end-end-radius: var(--studio-shape-small);
 }

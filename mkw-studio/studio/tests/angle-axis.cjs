@@ -168,6 +168,7 @@ const assert = require("node:assert/strict"),
         x: 0,
         y: 0,
         w: 600,
+        thickness: 250,
         h: 1200,
         imageId: im.id,
         scale: 1,
@@ -182,7 +183,7 @@ const assert = require("node:assert/strict"),
       const at = (x, y) => Array.from(ctx.getImageData(x, y, 1, 1).data);
       const carousel = [at(106, 600), at(500, 416)];
       const b = basicBoard(im, 1080, 1350);
-      b.angle = MKWPostAngle.defaults(b, { direction: "left" });
+      b.angle = MKWPostAngle.defaults(b, { direction: "left", thickness: 250 });
       Object.assign(b.angle, { glow: 0 });
       Object.assign(b.angle.image, {
         x: 540,
@@ -233,9 +234,79 @@ const assert = require("node:assert/strict"),
     assert.deepEqual(stable.saved, stable.afterExport);
     assert.deepEqual(stable.saved, stable.afterRestore);
     await page.screenshot({ path: artifact("carousel-free-angle.png") });
+    const selectProfile = ({ direction, w, h, angle = 0, thickness }) =>
+      page.evaluate(
+        ({ direction, w, h, angle, thickness }) => {
+          p.carousel.objects = [];
+          carouselUI.snap = false;
+          carouselUI.tool = "select";
+          carouselObject("angle", {
+            x: 245, y: 220, w, h, direction, angle,
+            ...(thickness === undefined ? {} : { thickness }),
+            angleFillMode: "solid", angleColour: "#315bcc", glow: 0,
+          });
+          carouselRefresh();
+          carouselPanel();
+        },
+        { direction, w, h, angle, thickness },
+      );
+    const frameGeometry = () => page.evaluate(() => {
+      const o = carouselSelected()[0],
+        { style } = document.querySelector("#carouselSelectionOverlay .carousel-frame"),
+        points = MKWAnglePolicy.points(o),
+        xs = points.map(pt => pt.x),
+        ys = points.map(pt => pt.y),
+        x = Math.min(...xs),
+        y = Math.min(...ys),
+        anchor = carouselToWorld(o, { x, y }),
+        bottom = carouselToWorld(o, { x: Math.max(...xs), y: Math.max(...ys) });
+      return {
+        actual: [style.left, style.top, style.width, style.height].map(parseFloat),
+        expected: [anchor.x, anchor.y, Math.max(...xs) - x, Math.max(...ys) - y].map(v => v * carouselZoom),
+        rotation: style.transform,
+        model: { w: o.w, h: o.h, thickness: o.thickness },
+        anchor, bottom,
+      };
+    });
+    const matchingFrame = async () => {
+      const frame = await frameGeometry();
+      frame.actual.forEach((v, i) => assert(
+        Math.abs(v - frame.expected[i]) < 0.02,
+        "Selection encloses the actual angle path, not the stored photo frame",
+      ));
+      return frame;
+    };
+    await selectProfile({ direction: "left", w: 850, h: 570 });
+    const loose = await matchingFrame();
+    assert.equal(loose.model.thickness, 220);
+    assert(loose.actual[2] < loose.model.w * (await state()).zoom - 20);
+    await page.locator("#carouselSelectionOverlay .carousel-frame").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: artifact("bildwinkel-rahmen-220.png") });
+    for (const direction of ["up", "down", "right"]) {
+      await selectProfile({ direction, w: 820, h: 350, angle: 18, thickness: 250 });
+      const frame = await matchingFrame();
+      assert.equal(frame.rotation, "rotate(18deg)");
+      assert.equal(frame.model.thickness, 250);
+    }
+    await selectProfile({ direction: "left", w: 790, h: 540, thickness: 250 });
+    const preResize = await matchingFrame();
+    const corner = page.locator('#carouselSelectionOverlay [data-corner="nw"]');
+    const box = await corner.boundingBox();
+    const pos = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(...pos);
+    await page.mouse.down();
+    await page.mouse.move(pos[0] - 30, pos[1] - 30, { steps: 5 });
+    await page.mouse.up();
+    const resized = await matchingFrame();
+    assert(resized.model.w > preResize.model.w);
+    assert(Math.hypot(
+      resized.bottom.x - preResize.bottom.x,
+      resized.bottom.y - preResize.bottom.y,
+    ) < 0.02, "The opposite corner stays anchored to the angle, not the photo frame");
+    assert.equal(resized.model.thickness, 250);
     assert.deepEqual(errors, []);
     console.log(
-      "PASS free carousel angle drag/numeric/keyboard/rotation, Shift constraint, optional rotated-tip snapping, unchanged image crop and position through render/export/restore.",
+      "PASS free carousel angle drag/numeric/keyboard/rotation, Shift constraint, rotated-tip snapping, tight selection and anchored resize, unchanged image crop and position through render/export/restore.",
     );
   } finally {
     await browser.close();

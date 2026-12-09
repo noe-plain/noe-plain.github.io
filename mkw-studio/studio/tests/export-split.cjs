@@ -28,7 +28,30 @@ const assert = require("node:assert/strict"),
       dialog = page.locator("#exportDialog"),
       menu = page.getByRole("menu", { name: "Schnellexport-Presets" }),
       preset = dialog.locator("#exportPreset");
-    await lead.click();
+    const [primaryBounds, arrowBounds, primaryStyle] = await Promise.all([
+      lead.boundingBox(),
+      other.boundingBox(),
+      lead.evaluate((button) => {
+        const style = getComputedStyle(button);
+        return [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft];
+      }),
+    ]);
+    assert(primaryBounds && arrowBounds);
+    assert(primaryBounds.width >= 58 && primaryBounds.width <= 60);
+    assert(primaryBounds.height >= 44 && arrowBounds.height >= 44);
+    assert.equal(arrowBounds.width, 44);
+    assert(primaryBounds.x + primaryBounds.width <= arrowBounds.x);
+    assert.deepEqual(primaryStyle, ["12px", "20px", "12px", "20px"]);
+    assert.equal((await lead.textContent()).trim(), "");
+    assert.equal(await lead.locator("svg").count(), 1);
+    assert.equal(await lead.getAttribute("aria-label"), "Export");
+    assert.equal(await lead.getAttribute("aria-haspopup"), "dialog");
+    await page.locator("#carouselEditor .studio-export-split").screenshot({
+      path: artifact("export-split-nur-icon.png"),
+      animations: "disabled",
+    });
+    await lead.focus();
+    await page.keyboard.press("Enter");
     assert(await dialog.isVisible());
     assert(!/^quick-/.test(await preset.inputValue()));
     await dialog.locator("#closeExport").click();
@@ -37,8 +60,8 @@ const assert = require("node:assert/strict"),
     assert(!(await dialog.isVisible()));
     assert.equal(await other.getAttribute("aria-expanded"), "true");
     assert.deepEqual(await menu.getByRole("menuitem").allTextContents(), [
-      "Instagram · JPG",
-      "LinkedIn · PDF",
+      "Instagram – JPG",
+      "LinkedIn – PDF",
     ]);
     await page.screenshot({
       path: artifact("mkw-split-menu.png"),
@@ -55,7 +78,7 @@ const assert = require("node:assert/strict"),
     await menu.waitFor();
     assert(
       await menu
-        .getByRole("menuitem", { name: "LinkedIn · PDF" })
+        .getByRole("menuitem", { name: "LinkedIn – PDF" })
         .evaluate((el) => el === document.activeElement),
     );
     await page.keyboard.press("Enter");
@@ -68,7 +91,7 @@ const assert = require("node:assert/strict"),
     });
     await dialog.locator("#closeExport").click();
     await other.click();
-    await menu.getByRole("menuitem", { name: "Instagram · JPG" }).click();
+    await menu.getByRole("menuitem", { name: "Instagram – JPG" }).click();
     await dialog.waitFor();
     assert.equal(await preset.inputValue(), "quick-instagram");
     assert.equal(downloads, 0);
@@ -120,7 +143,7 @@ const assert = require("node:assert/strict"),
       render();
     });
     await legacyButton.click();
-    await menu.getByRole("menuitem", { name: "LinkedIn · PDF" }).click();
+    await menu.getByRole("menuitem", { name: "LinkedIn – PDF" }).click();
     await dialog.waitFor();
     assert.equal(await preset.inputValue(), "quick-linkedin");
     assert.equal(downloads, 0);

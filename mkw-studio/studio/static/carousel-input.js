@@ -766,7 +766,15 @@ function carouselResize(ev, corner) {
       }
       return copy;
     }),
-    b = carouselBounds(base);
+    singleAngle = base.length === 1 && base[0].type === "angle",
+    angleBounds = singleAngle ? carouselSelectionLocalBounds(base[0]) : null,
+    b = angleBounds
+      ? {
+          ...angleBounds,
+          x: base[0].x + angleBounds.x,
+          y: base[0].y + angleBounds.y,
+        }
+      : carouselBounds(base);
   let begun = false;
   carouselListen(
     ev,
@@ -835,6 +843,15 @@ function carouselResize(ev, corner) {
         o.y = y + ((old.y - b.y) * h) / b.h;
         o.w = (old.w * w) / b.w;
         o.h = (old.h * h) / b.h;
+        if (singleAngle) {
+          // Thickness stays in artwork pixels; re-anchor to the actual resized
+          // shape rather than assuming the old visual bounds scaled linearly.
+          const tight = carouselSelectionLocalBounds(o);
+          const anchorX = e.altKey ? 0.5 : corner.includes("w") ? 1 : 0;
+          const anchorY = e.altKey ? 0.5 : corner.includes("n") ? 1 : 0;
+          o.x = x + anchorX * (w - tight.w) - tight.x;
+          o.y = y + anchorY * (h - tight.h) - tight.y;
+        }
         if (rotation) {
           const q = carouselRotatePoint(o, rotation);
           o.x = q.x;
