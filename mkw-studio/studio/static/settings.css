@@ -618,20 +618,74 @@
   background: transparent;
 }
 
-.settings-brand-fonts dl {
+.settings-brand-fonts {
   display: grid;
-  gap: 12px;
-  margin: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  align-items: start;
+  gap: 24px;
 }
-.settings-brand-fonts dl > div {
-  display: grid;
-  grid-template-columns: 72px minmax(0, 1fr);
-  gap: 12px;
+/* Specimen-only faces; do not change the editor's typography defaults. */
+@font-face {
+  font-family: "MKW Settings Replica";
+  src: url("fonts/ReplicaLL-Light.otf") format("opentype");
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
 }
-.settings-brand-fonts dt {
+@font-face {
+  font-family: "MKW Settings Harriet";
+  src: url("fonts/HarrietText-Bold.otf") format("opentype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "MKW Settings Harriet";
+  src: url("fonts/HarrietText-BoldItalic.otf") format("opentype");
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+}
+.settings-brand-cut {
+  white-space: nowrap;
+  color: var(--md-sys-color-on-surface);
+  font-family: "MKW UI", sans-serif;
+  font-weight: 400;
+  font-synthesis: none;
+}
+.settings-brand-cut[data-font-cut="bold"] {
   font-weight: 700;
 }
-.settings-brand-fonts dd {
+.settings-brand-cut[data-font-cut="light"] {
+  font-family: "MKW Settings Replica", sans-serif;
+  font-weight: 300;
+}
+.settings-harriet-specimen .settings-brand-cut[data-font-cut="regular"] {
+  font-family: "MKW Editorial", Georgia, serif;
+}
+.settings-harriet-specimen
+  .settings-brand-cut:is(
+    [data-font-cut="bold"],
+    [data-font-cut="bold-italic"]
+  ) {
+  font-family: "MKW Settings Harriet", Georgia, serif;
+  font-weight: 700;
+}
+.settings-harriet-specimen .settings-brand-cut[data-font-cut="bold-italic"] {
+  font-style: italic;
+}
+.settings-brand-cuts {
+  display: grid;
+  gap: 12px;
   margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.settings-brand-cuts li {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 12px;
+}
+.settings-brand-usage {
   color: var(--md-sys-color-on-surface-variant);
 }

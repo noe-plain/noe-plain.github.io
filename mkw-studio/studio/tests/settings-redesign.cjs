@@ -89,12 +89,79 @@ const { launch, artifact } = require("./browser.cjs");
         });
       }
     }
+    await page.locator("#settings-tab-fonts").click();
+    const marken = page.locator(".settings-brand-fonts");
+    assert.deepEqual(await marken.getByRole("heading").allTextContents(), [
+      "Replica LL",
+      "Harriet Text",
+    ]);
+    const replica = marken.getByRole("heading", { name: "Replica LL" });
+    const harriet = marken.locator(".settings-harriet-specimen");
+    assert.deepEqual(
+      await marken.locator(".settings-brand-cuts li").allTextContents(),
+      [
+        "RegularStandard · Übertitel & Untertitel",
+        "BoldHervorhebungen · Titel",
+        "Light",
+        "RegularV2 · Fliesstext",
+        "Bold",
+        "Bold Italic",
+      ],
+    );
+    assert.deepEqual(
+      await harriet
+        .locator(":scope > *")
+        .evaluateAll((nodes) => nodes.map((node) => node.tagName)),
+      ["H3", "UL"],
+      "no extra sample sentence",
+    );
+    assert.deepEqual(
+      await marken.locator(".settings-brand-cut").evaluateAll((labels) =>
+        Promise.all(
+          labels.map(async (label) => {
+            const css = getComputedStyle(label);
+            const family = css.fontFamily.split(",")[0].replaceAll('"', "");
+            const faces = await document.fonts.load(
+              `${css.fontStyle} ${css.fontWeight} ${css.fontSize} "${family}"`,
+              label.textContent,
+            );
+            return [
+              family,
+              css.fontWeight,
+              css.fontStyle,
+              faces.some(
+                (face) =>
+                  face.status === "loaded" &&
+                  face.weight === css.fontWeight &&
+                  face.style === css.fontStyle,
+              ),
+            ];
+          }),
+        ),
+      ),
+      [
+        ["MKW UI", "400", "normal", true],
+        ["MKW UI", "700", "normal", true],
+        ["MKW Settings Replica", "300", "normal", true],
+        ["MKW Editorial", "400", "normal", true],
+        ["MKW Settings Harriet", "700", "normal", true],
+        ["MKW Settings Harriet", "700", "italic", true],
+      ],
+    );
+    await page.screenshot({ path: artifact("settings-harriet-desktop.png") });
+    const [left, right] = await Promise.all([
+      replica.boundingBox(),
+      harriet.boundingBox(),
+    ]);
+    assert(right.x > left.x + left.width);
+    assert(Math.abs(left.y - right.y) < 2);
     const search = page.locator("#settingsSearch");
     for (const [query, category, target] of [
       ["Farbe", "general", ".settings-colours"],
       ["Bedienelemente", "workflow", ".settings-controls"],
       ["Stege", "guides", ".settings-designer-grid"],
       ["Schriftgrössen", "fonts", ".settings-text-sizes"],
+      ["Harriet", "fonts", ".settings-harriet-specimen"],
       ["Schrift grösser", "fonts", ".settings-text-sizes"],
       ["Standard PDF", "export", ".settings-pdf"],
       ["Sponsorgruppen", "sponsors", "#settings-panel-sponsors"],
@@ -256,6 +323,18 @@ const { launch, artifact } = require("./browser.cjs");
         assert(await page.locator(`#settings-tab-${id} span`).isVisible());
         if (viewport.width === 390) await audit();
       }
+      if (viewport.width === 390) {
+        await page.locator("#settings-tab-fonts").click();
+        const [left, right] = await Promise.all([
+          replica.boundingBox(),
+          harriet.boundingBox(),
+        ]);
+        assert(right.y > left.y + left.height);
+        assert(Math.abs(left.x - right.x) < 2);
+        await marken.screenshot({
+          path: artifact("settings-harriet-compact.png"),
+        });
+      }
       await page.locator("#settings-tab-general").click();
       await page.waitForTimeout(230);
       await page.screenshot({
@@ -285,35 +364,47 @@ const { launch, artifact } = require("./browser.cjs");
     await wikiDialog.waitFor();
     await wikiFrame.locator("#speichern").waitFor();
     assert.equal(
-      await wikiFrame.locator('[data-help-mode="lookup"]').getAttribute("aria-current"),
+      await wikiFrame
+        .locator('[data-help-mode="lookup"]')
+        .getAttribute("aria-current"),
       "page",
     );
     await page.waitForFunction(() => {
       const frame = document.querySelector("#studioHelpFrame");
       const target = frame.contentDocument.getElementById("speichern");
-      return frame.contentWindow.location.hash === "#speichern" &&
-        target.getBoundingClientRect().top < frame.clientHeight;
+      return (
+        frame.contentWindow.location.hash === "#speichern" &&
+        target.getBoundingClientRect().top < frame.clientHeight
+      );
     });
     await wikiFrame.locator('[data-help-mode="learn"]').click();
     await wikiFrame.locator("#grundlagen").waitFor();
     assert.equal(await wikiFrame.locator("#speichern").isVisible(), false);
     await page.locator("#closeStudioHelp").click();
     await wikiDialog.waitFor({ state: "hidden" });
-    await page.waitForFunction(() =>
-      document.activeElement?.dataset.studioHelpAnchor === "speichern",
+    await page.waitForFunction(
+      () => document.activeElement?.dataset.studioHelpAnchor === "speichern",
     );
     assert(await page.locator("#settingsDialog").isVisible());
-    assert.equal(await page.locator("#settings-tab-export").getAttribute("aria-selected"), "true");
+    assert.equal(
+      await page.locator("#settings-tab-export").getAttribute("aria-selected"),
+      "true",
+    );
     const setupHelp = page.getByRole("link", { name: "Hilfe zum MKW-Setup" });
     await setupHelp.focus();
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => {
       const frame = document.querySelector("#studioHelpFrame");
-      return frame.contentWindow.location.hash === "#mkw-setup" &&
-        !frame.contentDocument.getElementById("mkw-setup").closest("section").hidden;
+      return (
+        frame.contentWindow.location.hash === "#mkw-setup" &&
+        !frame.contentDocument.getElementById("mkw-setup").closest("section")
+          .hidden
+      );
     });
     assert.equal(
-      await wikiFrame.locator('[data-help-mode="lookup"]').getAttribute("aria-current"),
+      await wikiFrame
+        .locator('[data-help-mode="lookup"]')
+        .getAttribute("aria-current"),
       "page",
     );
     await page.locator("#closeStudioHelp").click();

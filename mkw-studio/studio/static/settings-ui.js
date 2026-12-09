@@ -130,13 +130,29 @@ function studioSettingsUI() {
     .join("")}</div>`;
   const brandFonts = document.createElement("section");
   brandFonts.className = "settings-brand-fonts";
-  brandFonts.innerHTML = `<h3>Replica LL</h3><dl>${[
-    ["Regular", "Standard · Übertitel & Untertitel"],
-    ["Bold", "Hervorhebungen · Titel"],
-    ["Light", "Manuell auswählbar"],
-  ]
-    .map(([name, usage]) => `<div><dt>${name}</dt><dd>${usage}</dd></div>`)
-    .join("")}</dl>`;
+  const brandCuts = (cuts) =>
+    `<ul class="settings-brand-cuts">${cuts
+      .map(
+        ([cut, name, usage]) =>
+          `<li><span class="settings-brand-cut" data-font-cut="${cut}">${name}</span>${usage ? `<span class="settings-brand-usage">${usage}</span>` : ""}</li>`,
+      )
+      .join("")}</ul>`;
+  brandFonts.innerHTML = `<div>
+      <h3>Replica LL</h3>
+      ${brandCuts([
+        ["regular", "Regular", "Standard · Übertitel &amp; Untertitel"],
+        ["bold", "Bold", "Hervorhebungen · Titel"],
+        ["light", "Light"],
+      ])}
+    </div>
+    <div class="settings-harriet-specimen">
+      <h3>Harriet Text</h3>
+      ${brandCuts([
+        ["regular", "Regular", "V2 · Fliesstext"],
+        ["bold", "Bold"],
+        ["bold-italic", "Bold Italic"],
+      ])}
+    </div>`;
   panels.fonts.prepend(brandFonts, textSizes, leading);
   for (const input of textSizes.querySelectorAll("input"))
     input.oninput = () => {
@@ -417,6 +433,14 @@ function studioSettingsUI() {
     "Zeilenabstand",
     "Standard-Zeilenhöhe für neue Designer-Texte.",
     "line height prozent",
+  );
+  register(
+    "harriet",
+    "fonts",
+    ".settings-harriet-specimen",
+    "Harriet Text",
+    "Regular (V2), Bold und Bold Italic",
+    "harriet v2 regular fliesstext bold italic markenschrift",
   );
   register(
     "fonts",
