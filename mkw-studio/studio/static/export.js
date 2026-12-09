@@ -440,7 +440,7 @@ function updateExportTotal() {
       else total += +bytes;
     }
   $("#exportTotal").textContent =
-    `Auswahl: ca. ${exportBytes(total)}${missing ? " · weitere Dateigrössen offen" : ""}${failed ? ` · ${failed} Vorschau${failed === 1 ? "" : "en"} nicht verfügbar` : ""}`;
+    `Auswahl: ca. ${exportBytes(total)}${missing ? " · weitere Dateigrössen offen" : ""}${failed ? ` · ${failed} Vorschau${failed === 1 ? "" : "en"} nicht verfügbar` : ""}${MKWQuickExport.active ? " · zzgl. MKW-Projekt" : ""}`;
 }
 function updateExportNames() {
   $("#exportSelectionCount").textContent =
@@ -511,7 +511,7 @@ function updateExportNames() {
   MKWExportPanel.filename(names[0] || "—");
   $("#zip").disabled = $("#folder").disabled = !!error;
   $("#reviewExport").disabled = !bs.length;
-  MKWQuickExport.button(bs.length);
+  MKWQuickExport.button();
 }
 function setExportProgress(done, total, text) {
   const percent = total ? Math.round((done / total) * 100) : 0;

@@ -60,6 +60,45 @@ function zipEntries(bytes) {
   });
 }
 
+function projectAndOutputs(archive, extension, count) {
+  assert.match(archive.name, /\.zip$/i);
+  const entries = zipEntries(archive.bytes);
+  const projects = entries.filter(({ name }) => /\.mkw$/i.test(name));
+  assert.equal(projects.length, 1, "Include one portable project in every ZIP");
+  assert.match(projects[0].name, /^Projekt\/[^/]+\.mkw$/i);
+  assert.deepEqual([...projects[0].bytes.subarray(0, 4)], [0x50, 0x4b, 3, 4]);
+  const outputs = entries.filter(({ name }) => name.endsWith(extension));
+  assert.equal(outputs.length, count);
+  assert.equal(
+    entries.length,
+    count + 1,
+    "Only selected outputs and one project",
+  );
+  return { outputs, project: projects[0] };
+}
+
+async function verifyProject(page, entry, expected) {
+  const reopened = await page.evaluate(async (data) => {
+    const file = new File(
+      [Uint8Array.from(atob(data), (c) => c.charCodeAt(0))],
+      "Export.mkw",
+    );
+    const document = await MKWProjectFile.decode(file);
+    return {
+      title: document.meta.title,
+      artboards: document.boards.length,
+      rows: document.carousel?.pageStructure?.groups.map((row) => row.length),
+      campaignRows: document.campaign?.rows.map((row) => row.pages.length),
+      images: document.images.length,
+    };
+  }, entry.bytes.toString("base64"));
+  assert.deepEqual(
+    reopened,
+    expected,
+    "MKW decodes as the complete original document",
+  );
+}
+
 async function pdfSizes(bytes) {
   assert.match(bytes.subarray(0, 8).toString(), /^%PDF-/);
   const pdf = await PDFDocument.load(bytes);
@@ -166,23 +205,31 @@ async function pdfSizes(bytes) {
 
     await select([0]);
     await preset.selectOption("quick-instagram");
+    assert.match(await download.textContent(), /ZIP mit Projekt/);
+    await page.waitForFunction(() =>
+      /zzgl. MKW-Projekt/.test(
+        document.querySelector("#exportTotal").textContent,
+      ),
+    );
+    await page.screenshot({ path: artifact("quick-export-project-zip.png") });
     const beforeOne = await snapshot();
     const file = await takeDownload(page, () => download.press("Enter"));
-    assert.match(file.name, /\.jpe?g$/i);
-    assert.deepEqual(await jpegSize(page, file.bytes), [1080, 1350]);
+    const one = projectAndOutputs(file, ".jpg", 1);
+    assert.deepEqual(await jpegSize(page, one.outputs[0].bytes), [1080, 1350]);
+    await verifyProject(page, one.project, {
+      title: "Schnellexport Prüfung",
+      artboards: 3,
+      rows: [2, 1],
+      campaignRows: undefined,
+      images: 1,
+    });
     await waitIdle();
     assert.equal(await snapshot(), beforeOne);
 
     await select([0, 1]);
     const beforeUniform = await snapshot();
     const zip = await takeDownload(page, () => download.click());
-    assert.match(zip.name, /\.zip$/i);
-    const entries = zipEntries(zip.bytes);
-    assert.equal(
-      entries.length,
-      2,
-      "Two slides yield two JPGs and no project file",
-    );
+    const { outputs: entries } = projectAndOutputs(zip, ".jpg", 2);
     assert.equal(new Set(entries.map((x) => x.name)).size, 2);
     for (const output of entries) {
       assert.match(output.name, /\.jpe?g$/i);
@@ -195,8 +242,8 @@ async function pdfSizes(bytes) {
     const choice = dialog.locator("#quickExportSize");
     assert(await choice.isHidden(), "Identical formats need no extra choice");
     const uniform = await takeDownload(page, () => download.press("Enter"));
-    assert.match(uniform.name, /\.pdf$/i);
-    assert.deepEqual(await pdfSizes(uniform.bytes), [
+    const uniformPDF = projectAndOutputs(uniform, ".pdf", 1).outputs[0];
+    assert.deepEqual(await pdfSizes(uniformPDF.bytes), [
       [810, 1012.5],
       [810, 1012.5],
     ]);
@@ -262,8 +309,8 @@ async function pdfSizes(bytes) {
     await page.screenshot({ path: artifact("quick-export-format-choice.png") });
     await dialog.locator("#closeReview").click();
     const shared = await takeDownload(page, () => download.click());
-    assert.match(shared.name, /\.pdf$/i);
-    assert.deepEqual(await pdfSizes(shared.bytes), [
+    const sharedPDF = projectAndOutputs(shared, ".pdf", 1).outputs[0];
+    assert.deepEqual(await pdfSizes(sharedPDF.bytes), [
       [900, 600],
       [900, 600],
     ]);
@@ -305,13 +352,7 @@ async function pdfSizes(bytes) {
       "Different dimensions across homogeneous rows need no choice",
     );
     const rows = await takeDownload(page, () => download.click());
-    assert.match(rows.name, /\.zip$/i);
-    const rowPDFs = zipEntries(rows.bytes);
-    assert.equal(
-      rowPDFs.length,
-      2,
-      "One PDF per selected row; no project in the ZIP",
-    );
+    const { outputs: rowPDFs } = projectAndOutputs(rows, ".pdf", 2);
     assert.equal(new Set(rowPDFs.map((row) => row.name)).size, 2);
     for (const row of rowPDFs) assert.match(row.name, /\.pdf$/i);
     assert.deepEqual(
@@ -374,20 +415,22 @@ async function pdfSizes(bytes) {
       [1, 1],
     );
     await ordinary.click();
-    await select([0, 1], 2);
+    await select([0], 2);
     await preset.selectOption("quick-linkedin");
     assert(
       await choice.isHidden(),
       "FD image rows keep their individually uniform formats",
     );
     const fdArchive = await takeDownload(page, () => download.click());
-    assert.match(fdArchive.name, /\.zip$/i);
-    const fdPDFs = zipEntries(fdArchive.bytes);
-    assert.equal(fdPDFs.length, 2);
-    assert.deepEqual(
-      await Promise.all(fdPDFs.map((row) => pdfSizes(row.bytes))),
-      [[[360, 450]], [[480, 360]]],
-    );
+    const fd = projectAndOutputs(fdArchive, ".pdf", 1);
+    assert.deepEqual(await pdfSizes(fd.outputs[0].bytes), [[360, 450]]);
+    await verifyProject(page, fd.project, {
+      title: "FD Bildreihen Prüfung",
+      artboards: 2,
+      rows: [1, 1],
+      campaignRows: [1, 1],
+      images: 2,
+    });
     await waitIdle();
 
     assert.deepEqual(

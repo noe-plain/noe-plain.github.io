@@ -136,9 +136,9 @@ const MKWQuickExport = (() => {
     const hint = $("#quickPresetHint");
     hint.textContent =
       mode === "instagram"
-        ? "JPG in Originalgrösse · Qualität 90 % · sRGB. Bei mehreren Slides erhältst du eine ZIP mit den JPGs."
+        ? "JPG in Originalgrösse · Qualität 90 % · sRGB. Die ZIP enthält die ausgewählten JPGs und das vollständige MKW-Projekt."
         : mode === "linkedin"
-          ? "Ein PDF pro ausgewählter Reihe. Gleich grosse Seiten behalten ihr Format; gemischte Seiten werden ohne Beschnitt in das gewählte Format eingepasst."
+          ? "Ein PDF pro ausgewählter Reihe plus das vollständige MKW-Projekt als ZIP. Gleich grosse Seiten behalten ihr Format; gemischte Seiten werden ohne Beschnitt in das gewählte Format eingepasst."
           : "";
     choices.hidden = mode !== "linkedin" || !choices.childElementCount;
     if (mode) {
@@ -253,17 +253,8 @@ const MKWQuickExport = (() => {
       }),
     };
   }
-  function button(count) {
-    if (!mode) return;
-    const countFiles = mode === "linkedin" ? rows.length : count;
-    $("#zip").textContent =
-      countFiles > 1
-        ? mode === "linkedin"
-          ? "PDFs als ZIP herunterladen"
-          : "JPGs als ZIP herunterladen"
-        : mode === "linkedin"
-          ? "PDF herunterladen"
-          : "JPG herunterladen";
+  function button() {
+    if (mode) $("#zip").textContent = "ZIP mit Projekt herunterladen";
   }
   function preview(board, fallback) {
     if (!mode) return fallback;
@@ -278,11 +269,7 @@ const MKWQuickExport = (() => {
       project = p,
       selected = exportPlan.map(({ board }) => board),
       grouped = current === "linkedin" ? groupBoards(selected) : [],
-      total =
-        current === "linkedin"
-          ? grouped.reduce((n, row) => n + row.boards.length + 1, 0) +
-            Number(grouped.length > 1)
-          : selected.length + Number(selected.length > 1);
+      total = selected.length + grouped.length + 2; // MKW file and final ZIP.
     if (grouped.some((row) => !row.picked)) return;
     busy = true;
     controller = new AbortController();
@@ -298,58 +285,75 @@ const MKWQuickExport = (() => {
     }
     const progress = (done) =>
       setExportProgress(done, total, "Dateien werden vorbereitet …");
-    progress(0);
     try {
-      let result;
+      const projectSnapshot = snapshot(),
+        base = MKW.projectName(projectSnapshot.meta),
+        name = base + (current === "linkedin" ? "_LinkedIn.zip" : "_JPG.zip"),
+        encoder = new TextEncoder(),
+        entries = [];
+      if (encoder.encode(name).length > 255)
+        throw Error("Der ZIP-Dateiname ist zu lang. Kürze Titel oder Kürzel.");
+      if ((current === "linkedin" ? grouped.length : selected.length) >= 0xffff)
+        throw Error("Zu viele Dateien für eine ZIP. Wähle weniger Slides.");
+      let archiveBytes = 22; // End of central directory in classic ZIP.
+      function reserveFile(path, blob) {
+        const nameBytes = encoder.encode(path.split("/").at(-1)).length;
+        if (nameBytes > 255)
+          throw Error("Ein Dateiname ist zu lang. Kürze Titel oder Kürzel.");
+        // STORE writes both headers and both copies of the UTF-8 path.
+        archiveBytes += blob.size + 76 + 2 * encoder.encode(path).length;
+        if (archiveBytes > maxZip)
+          throw Error(
+            "Die ZIP mit der Projektdatei wäre zu gross (maximal 128 MiB). Nutze bei Bedarf den normalen Export ohne Projektdatei.",
+          );
+      }
+      async function addFile(path, blob, alreadyReserved = false) {
+        signal.throwIfAborted();
+        if (!alreadyReserved) reserveFile(path, blob);
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        signal.throwIfAborted();
+        entries.push({ name: path, bytes });
+      }
+      setExportProgress(0, total, "Projektdatei wird vorbereitet …");
+      const projectFile = await MKWProjectFile.encodeZip(projectSnapshot);
+      const projectPath = "Projekt/" + base + ".mkw";
+      signal.throwIfAborted();
+      reserveFile(projectPath, projectFile);
+      progress(1);
+      // The project Blob is already a valid .mkw; only wrap it, never filter it.
       if (current === "instagram")
-        result = await quickExportJPG(selected, {
-          meta: project.meta,
-          carousel: project.carousel,
-          campaign: project.campaign,
+        await quickExportJPG(selected, {
+          meta: projectSnapshot.meta,
+          carousel: projectSnapshot.carousel,
+          campaign: projectSnapshot.campaign,
           signal,
-          onProgress: progress,
+          addFile,
+          onProgress: (done) => progress(done + 1),
         });
       else {
-        const entries = [];
-        let completed = 0,
-          bytes = 0;
+        let done = 1;
         for (const row of grouped) {
           signal.throwIfAborted();
-          const name = rowFilename(project.meta, row);
-          const blob = await quickExportPDF(row.boards, row.picked, {
-            title: `${project.meta.title || "MKW Studio"} · ${row.label}`,
+          const pdf = await quickExportPDF(row.boards, row.picked, {
+            title: `${projectSnapshot.meta.title || "MKW Studio"} · ${row.label}`,
             signal,
-            onProgress: (done) => progress(completed + done),
+            onProgress: (count) => progress(done + count),
           });
-          completed += row.boards.length + 1;
-          if (grouped.length === 1) {
-            result = { blob, name };
-            break;
-          }
-          bytes += blob.size;
-          if (bytes > maxZip)
-            throw Error(
-              "Die PDFs sind zusammen zu gross für eine ZIP. Wähle weniger Reihen aus.",
-            );
-          entries.push({
-            name,
-            bytes: new Uint8Array(await blob.arrayBuffer()),
-          });
+          await addFile(rowFilename(projectSnapshot.meta, row), pdf);
+          done += row.boards.length + 1;
         }
-        if (!result)
-          result = {
-            blob: MKWBrowser.zip(entries),
-            name: MKW.projectName(project.meta) + "_LinkedIn.zip",
-          };
       }
+      await addFile(projectPath, projectFile, true);
+      setExportProgress(total - 1, total, "ZIP wird zusammengestellt …");
+      await new Promise((resolve) => setTimeout(resolve, 0));
       signal.throwIfAborted();
       if (p !== project || !dialog.open)
         throw new DOMException("Export abgebrochen.", "AbortError");
-      download(result.blob, result.name);
+      download(MKWBrowser.zip(entries), name);
       setExportProgress(total, total, "Download gestartet");
       MKWFields.notice(
         $("#exportStatus"),
-        result.name + " wurde dem Browser zum Download übergeben.",
+        name + " mit vollständigem MKW-Projekt wurde zum Download übergeben.",
       );
     } catch (error) {
       hideInterruptedExportProgress();
