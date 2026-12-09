@@ -346,6 +346,23 @@ mkw-state-ripple > mkw-state-wave {
   font-weight: 700;
   margin-block-end: 2px;
 }
+.studio-context-help {
+  display: inline-flex;
+  align-items: center;
+  align-self: start;
+  justify-self: start;
+  min-height: 32px;
+  width: fit-content;
+  max-width: 100%;
+  color: var(--md-sys-color-primary);
+  line-height: 1.3;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+#exportDialog:not([data-quick-mode]) [data-export-help-variant="quick"],
+#exportDialog[data-quick-mode] [data-export-help-variant="regular"] {
+  display: none;
+}
 /* Tooltip text must have full contrast as soon as focus reveals it. */
 .studio-paint-picker:popover-open,
 .carousel-effect-menu:popover-open {

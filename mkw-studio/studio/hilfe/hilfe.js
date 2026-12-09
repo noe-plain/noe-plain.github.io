@@ -1,7 +1,10 @@
 "use strict";
 const search = document.getElementById("helpSearch"),
   sections = [...document.querySelectorAll("main section")],
-  links = [...document.querySelectorAll("nav a")],
+  links = [...document.querySelectorAll("#helpChapters a")],
+  modeLinks = [...document.querySelectorAll("[data-help-mode]")],
+  entryViews = [...document.querySelectorAll(".help-entry[data-help-view]")],
+  searchTools = document.getElementById("helpSearchTools"),
   results = document.getElementById("helpResults"),
   clear = document.getElementById("helpSearchClear"),
   intro = document.querySelector("main > .intro"),
@@ -24,6 +27,7 @@ const references = [...document.querySelectorAll("main details")],
 const quick = document.getElementById("helpQuickResults"),
   quickList = quick.querySelector("ol"),
   aliases = [
+    ["ruckgangig", "undo"],
     ["zuschneiden", "ausschnitt", "beschnitt"],
     ["textgrosse", "schriftgrosse", "schriftgrad"],
     ["speichern", "sichern"],
@@ -164,18 +168,38 @@ search.addEventListener("keydown", (event) => {
 });
 search.hidden = false;
 document.getElementById("searchHint").hidden = false;
-search.addEventListener("input", () => {
+const findTopic = document.getElementById("helpFindTopic");
+findTopic.hidden = false;
+findTopic.querySelector("a").addEventListener("click", (event) => {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  search.focus();
+});
+// Keep one search index and one copy of every article. Modes only hide
+// content; plain fragment links and the full handbook still work without JS.
+const defaultMode = window.self === window.top ? "learn" : "lookup",
+  modeFor = (element) => element.dataset.helpView || "lookup";
+let mode = defaultMode;
+function renderView() {
   const words = queryWords(search.value),
     groups = wordGroups(words),
-    searching = words.length > 0,
-    enteringSearch = searching && !intro.hidden;
+    searching = words.length > 0;
   intro.hidden = searching;
   searchTitle.hidden = !searching;
   document.body.classList.toggle("wiki-search-active", searching);
   clear.hidden = !search.value;
+  searchTools.hidden = mode !== "lookup";
+  for (const link of modeLinks) {
+    if (link.dataset.helpMode === mode)
+      link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  for (const entry of entryViews) entry.hidden = modeFor(entry) !== mode;
   let count = 0;
   for (const section of sections) {
-    section.hidden = !matchesGroups(text.get(section.id), groups);
+    section.hidden = searching
+      ? !matchesGroups(text.get(section.id), groups)
+      : modeFor(section) !== mode;
     if (!section.hidden) count++;
     chapterLinks.get(section.id).hidden = section.hidden;
   }
@@ -195,6 +219,12 @@ search.addEventListener("input", () => {
   results.textContent = count
     ? `${count} ${count === 1 ? "passendes Kapitel" : "passende Kapitel"}`
     : "Keine Treffer. Versuche zum Beispiel «Bild zuschneiden», «Textgrösse» oder «Speichern».";
+  scheduleReadingChapter();
+}
+search.addEventListener("input", () => {
+  const enteringSearch = queryWords(search.value).length > 0 && !intro.hidden;
+  if (enteringSearch) mode = "lookup";
+  renderView();
   if (enteringSearch) window.scrollTo({ top: 0, behavior: "instant" });
 });
 clear.addEventListener("click", () => {
@@ -202,14 +232,17 @@ clear.addEventListener("click", () => {
   search.dispatchEvent(new Event("input"));
   search.focus({ preventScroll: true });
 });
-function markSection(hash = location.hash || "#schnellstart") {
+function markSection(hash = location.hash) {
   const target = document.getElementById(hash.slice(1)),
-    section = target?.closest("main section");
-  const wasHidden = section?.hidden;
-  if (wasHidden) {
-    search.value = "";
-    search.dispatchEvent(new Event("input"));
-  }
+    section = target?.closest("main section"),
+    entry = target?.closest(".help-entry"),
+    next =
+      section || entry ? modeFor(section || entry) : hash ? mode : defaultMode,
+    wasHidden = section?.hidden;
+  const changedMode = next !== mode;
+  mode = next;
+  if (changedMode || wasHidden || entry) search.value = "";
+  renderView();
   let reference = target?.closest("details"),
     expanded = false;
   while (reference) {
@@ -219,7 +252,8 @@ function markSection(hash = location.hash || "#schnellstart") {
   }
   // When a search result reveals a chapter, the scroll-spy must start
   // at the revealed anchor rather than change the current chapter mid-jump.
-  if (target && (wasHidden || expanded))
+  if (entry) window.scrollTo({ top: 0, behavior: "instant" });
+  else if (target && (wasHidden || expanded || changedMode))
     target.scrollIntoView({ behavior: "instant" });
   activateChapter(section);
   scheduleReadingChapter();
@@ -323,14 +357,19 @@ search.addEventListener("input", scheduleReadingChapter);
 document.addEventListener("click", (event) => {
   const link = event.target.closest?.('a[href^="#"]');
   if (
-    link &&
-    !event.defaultPrevented &&
-    !event.metaKey &&
-    !event.ctrlKey &&
-    !event.shiftKey &&
-    !event.altKey
+    !link ||
+    event.defaultPrevented ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey
   )
-    markSection(link.hash);
+    return;
+  if (link.dataset.helpMode) {
+    event.preventDefault();
+    if (location.hash !== link.hash) history.pushState(null, "", link.hash);
+  }
+  markSection(link.hash);
 });
 window.addEventListener("hashchange", () => markSection());
 syncChapterDisclosure();

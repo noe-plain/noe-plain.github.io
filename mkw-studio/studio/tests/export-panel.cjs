@@ -80,6 +80,34 @@ const { launch, artifact } = require("./browser.cjs");
       await page
         .locator(mode === "post" ? "#export" : "#carouselExport")
         .click();
+      if (mode === "post") {
+        const guide = page.getByRole("link", { name: "Hilfe zum Export", exact: true });
+        const help = page.locator("#studioHelpDialog");
+        const selectedBefore = await page.locator("[data-export-id]:checked").count();
+        await guide.click();
+        await help.waitFor();
+        await page.waitForFunction(() =>
+          document.querySelector("#studioHelpFrame").contentWindow.location.hash === "#export",
+        );
+        await page.locator("#closeStudioHelp").click();
+        await help.waitFor({ state: "hidden" });
+        assert(await page.locator("#exportDialog").isVisible());
+        await page.waitForFunction(() =>
+          document.activeElement?.dataset.studioHelpAnchor === "export",
+        );
+        assert.equal(await page.locator("[data-export-id]:checked").count(), selectedBefore);
+        const preset = page.locator("#exportPreset");
+        await preset.selectOption("quick-instagram");
+        assert.equal(await guide.isVisible(), false);
+        await page.getByRole("link", { name: "Hilfe zum Schnellexport" }).click();
+        await page.waitForFunction(() =>
+          document.querySelector("#studioHelpFrame").contentWindow.location.hash === "#schnellexport",
+        );
+        await page.locator("#closeStudioHelp").click();
+        await help.waitFor({ state: "hidden" });
+        assert.equal(await preset.inputValue(), "quick-instagram");
+        await preset.selectOption("custom");
+      }
       assert.equal(
         await page.locator(".export-selection h3").innerText(),
         mode === "post" ? "Bilder auswählen" : "Slides auswählen",

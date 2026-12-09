@@ -95,14 +95,19 @@ const { launch, artifact } = require("./browser.cjs");
       ["Bedienelemente", "workflow", ".settings-controls"],
       ["Stege", "guides", ".settings-designer-grid"],
       ["Schriftgrössen", "fonts", ".settings-text-sizes"],
+      ["Schrift grösser", "fonts", ".settings-text-sizes"],
+      ["Standard PDF", "export", ".settings-pdf"],
       ["Sponsorgruppen", "sponsors", "#settings-panel-sponsors"],
       ["Vorlagen", "templates", "#settings-panel-templates"],
       ["Verknüpfen", "export", ".settings-setup"],
       ["Hintergrund", "general", ".settings-start-background"],
     ]) {
       await search.fill(query);
-      const result = page.locator(".settings-result").first();
+      const results = page.locator(".settings-result");
+      const result = results.first();
       assert(await result.isVisible(), query);
+      if (query === "Schrift grösser" || query === "Standard PDF")
+        assert.equal(await results.count(), 1, query);
       await result.click();
       assert.equal(await search.inputValue(), "");
       assert.equal(
@@ -117,6 +122,37 @@ const { launch, artifact } = require("./browser.cjs");
         -1,
       );
     }
+    async function verifyScopes() {
+      await page.locator("#settings-tab-fonts").click();
+      await page.locator("#settings-panel-fonts").waitFor({ state: "visible" });
+      assert.match(
+        await page.locator("#settingsTextSizesHint").innerText(),
+        /neu angelegte FD-Texte.*Bestehende Texte bleiben unverändert/,
+      );
+      assert.match(
+        await page.locator("#settingsLeadingHint").innerText(),
+        /neue Textfelder im Designer.*Bestehende Texte bleiben unverändert/,
+      );
+      await page.locator("#settings-tab-export").click();
+      assert.match(
+        await page.locator("#settingsSavingHint").innerText(),
+        /Browsersicherung läuft unabhängig.*verknüpfte .mkw-Datei.*Firefox/,
+      );
+      assert.match(
+        await page.locator("#settingsImageExportHint").innerText(),
+        /Startformat.*einzelne Projekt/,
+      );
+      assert.match(
+        await page.locator("#settingsPDFExportHint").innerText(),
+        /Startvorgabe.*anderes Preset/,
+      );
+      assert.match(
+        await page.locator(".settings-setup > p").first().innerText(),
+        /[.]mkwsetup-Datei.*kein Projekt.*separat als [.]mkw/,
+      );
+      await contained();
+    }
+    await verifyScopes();
     await search.fill("NICHT-VORHANDEN-123");
     assert.match(
       await page.locator("#settingsSearchStatus").textContent(),
@@ -190,6 +226,11 @@ const { launch, artifact } = require("./browser.cjs");
       await page.locator("#settingsPreferenceStatus").getAttribute("role"),
       "status",
     );
+    await page.setViewportSize({ width: 820, height: 560 });
+    await verifyScopes();
+    await page.locator("#settings-tab-export").click();
+    await page.waitForTimeout(230);
+    await page.screenshot({ path: artifact("settings-scopes-compact.png") });
     // Responsive labels, usable content and unchanged project data across every category.
     for (const viewport of [
       { width: 1024, height: 768 },
@@ -234,6 +275,49 @@ const { launch, artifact } = require("./browser.cjs");
       before,
       "settings UI never mutates project",
     );
+    await page.setViewportSize({ width: 820, height: 560 });
+    assert.equal(await page.locator("#studioHelpFrame").count(), 0);
+    await page.locator("#settings-tab-export").click();
+    const savingHelp = page.getByRole("link", { name: "Hilfe zum Speichern" }),
+      wikiDialog = page.locator("#studioHelpDialog"),
+      wikiFrame = page.locator("#studioHelpFrame").contentFrame();
+    await savingHelp.click();
+    await wikiDialog.waitFor();
+    await wikiFrame.locator("#speichern").waitFor();
+    assert.equal(
+      await wikiFrame.locator('[data-help-mode="lookup"]').getAttribute("aria-current"),
+      "page",
+    );
+    await page.waitForFunction(() => {
+      const frame = document.querySelector("#studioHelpFrame");
+      const target = frame.contentDocument.getElementById("speichern");
+      return frame.contentWindow.location.hash === "#speichern" &&
+        target.getBoundingClientRect().top < frame.clientHeight;
+    });
+    await wikiFrame.locator('[data-help-mode="learn"]').click();
+    await wikiFrame.locator("#grundlagen").waitFor();
+    assert.equal(await wikiFrame.locator("#speichern").isVisible(), false);
+    await page.locator("#closeStudioHelp").click();
+    await wikiDialog.waitFor({ state: "hidden" });
+    await page.waitForFunction(() =>
+      document.activeElement?.dataset.studioHelpAnchor === "speichern",
+    );
+    assert(await page.locator("#settingsDialog").isVisible());
+    assert.equal(await page.locator("#settings-tab-export").getAttribute("aria-selected"), "true");
+    const setupHelp = page.getByRole("link", { name: "Hilfe zum MKW-Setup" });
+    await setupHelp.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => {
+      const frame = document.querySelector("#studioHelpFrame");
+      return frame.contentWindow.location.hash === "#mkw-setup" &&
+        !frame.contentDocument.getElementById("mkw-setup").closest("section").hidden;
+    });
+    assert.equal(
+      await wikiFrame.locator('[data-help-mode="lookup"]').getAttribute("aria-current"),
+      "page",
+    );
+    await page.locator("#closeStudioHelp").click();
+    await wikiDialog.waitFor({ state: "hidden" });
     await page.locator("#settingsDone").click();
     assert(!(await page.locator("#settingsDialog").isVisible()));
     assert(await page.locator("#startDialog").isVisible());

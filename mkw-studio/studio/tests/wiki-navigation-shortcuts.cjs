@@ -17,16 +17,15 @@ const assert = require("node:assert/strict"),
     await page.locator("#help").click();
     const help = page.frameLocator("#studioHelpFrame");
     await help.locator("#helpSearch").waitFor();
-    const launchers = help.locator(".help-start-actions a");
-    assert.deepEqual(
-      await launchers.evaluateAll((links) => links.map((link) => link.hash)),
-      ["#erster-konzertpost", "#grundlagen", "#tastatur"],
-    );
-    assert.match(
-      (await launchers.first().ariaSnapshot()).trim(),
-      /Ersten Post erstellen/,
-    );
-    await launchers.first().click();
+    const entries = help.locator(".help-entry");
+    await help.locator('[data-help-mode="learn"]').click();
+    assert.deepEqual(await entries.locator("h2").allTextContents(), [
+      "Erste Schritte",
+      "Nachschlagen",
+    ]);
+    const lesson = entries.first().getByRole("link", { name: /Future Demand/ });
+    assert.equal(await lesson.getAttribute("href"), "#erster-konzertpost");
+    await lesson.click();
     assert(
       await help
         .locator("#erster-konzertpost + p + .wiki-lesson kbd")
@@ -34,6 +33,7 @@ const assert = require("node:assert/strict"),
         .then((keys) => keys.includes("Z") && keys.includes("S")),
       "Save and undo shortcuts are visible directly in the first-post exercise",
     );
+    await help.locator('[data-help-mode="lookup"]').click();
     async function read(id) {
       await help
         .locator("#" + id)
@@ -172,7 +172,15 @@ const assert = require("node:assert/strict"),
         .locator(target)
         .evaluate((el) => document.activeElement === el),
     );
-    await help.locator("#helpSearchClear").click();
+    if (
+      await help
+        .locator('[data-help-mode="learn"]')
+        .getAttribute("aria-current")
+    ) {
+      assert.equal(await help.locator("#helpSearch").inputValue(), "");
+      assert(await help.locator("#helpSearch").isHidden());
+      await help.locator('[data-help-mode="lookup"]').click();
+    } else await help.locator("#helpSearchClear").click();
     assert(await help.locator("#helpQuickResults").isHidden());
     await help.locator("#helpSearch").fill("Rahmenpunkte");
     await help.locator('#carousels a[href="#advanced-typografie"]').click();

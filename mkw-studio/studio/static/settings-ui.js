@@ -45,7 +45,7 @@ function studioSettingsUI() {
         "export",
         "Speichern & Export",
         "save",
-        "Dateien sichern, Exportvorgaben wählen und Einstellungen weitergeben.",
+        "Projekte sichern, Exportvorgaben festlegen oder das Studio-Setup weitergeben.",
       ],
     ];
   tabs.className = "settings-tabs";
@@ -95,6 +95,12 @@ function studioSettingsUI() {
     imageExport = document.createElement("section");
   imageExport.className = "settings-image-export";
   exportHeading.textContent = "Bildexport";
+  exportHint.id = "settingsImageExportHint";
+  exportHint.textContent =
+    "Startformat für Bildexporte in diesem Studio. Im Exportfenster kannst du es für das einzelne Projekt ändern.";
+  exportLabel
+    .querySelector("select")
+    .setAttribute("aria-describedby", exportHint.id);
   imageExport.append(exportHeading, exportLabel, exportHint);
   panels.export.append(imageExport);
   const snapHint = preferences.querySelector("small");
@@ -108,10 +114,10 @@ function studioSettingsUI() {
   panels.fonts.append(dialog.querySelector(".settings-fonts"));
   const leading = document.createElement("section");
   leading.className = "settings-leading";
-  leading.innerHTML = `<h3>Zeilenabstand im Designer</h3><p id="settingsLeadingHint">95 % entspricht dem üblichen Zeilenabstand. Gilt für neue Textfelder.</p><label>Standard-Zeilenhöhe<span class="settings-leading-value"><input id="defaultLineHeight" ${MKWFields.arithmeticAttributes} data-arithmetic-live min="20" max="300" step="any" aria-label="Standard-Zeilenhöhe in Prozent" aria-describedby="settingsLeadingHint"><span>%</span></span></label>`;
+  leading.innerHTML = `<h3>Zeilenabstand im Designer</h3><p id="settingsLeadingHint">Gilt für neue Textfelder im Designer. Bestehende Texte bleiben unverändert.</p><label>Standard-Zeilenhöhe<span class="settings-leading-value"><input id="defaultLineHeight" ${MKWFields.arithmeticAttributes} data-arithmetic-live min="20" max="300" step="any" aria-label="Standard-Zeilenhöhe in Prozent" aria-describedby="settingsLeadingHint"><span>%</span></span></label>`;
   const textSizes = document.createElement("section");
   textSizes.className = "settings-text-sizes";
-  textSizes.innerHTML = `<h3>Standard-Textgrössen &amp; Copyright</h3><p>Bestehende Gestaltungen bleiben unverändert.</p><div class="settings-size-grid">${[
+  textSizes.innerHTML = `<h3>Standard-Textgrössen &amp; Copyright</h3><p id="settingsTextSizesHint">Gilt für neu angelegte FD-Texte. Bestehende Texte bleiben unverändert.</p><div class="settings-size-grid">${[
     ["date", "Übertitel"],
     ["title", "Konzerttitel"],
     ["subtitle", "Untertitel"],
@@ -119,7 +125,7 @@ function studioSettingsUI() {
   ]
     .map(
       ([key, label]) =>
-        `<label>${label}<span class="settings-size-value"><input ${MKWFields.arithmeticAttributes} data-arithmetic-live data-default-text-size="${key}" aria-label="Standard-Schriftgrösse ${label}" min="1" max="5000" step="any" value="${studioPreferences.textSizes[key]}"><span>px</span></span></label>`,
+        `<label>${label}<span class="settings-size-value"><input ${MKWFields.arithmeticAttributes} data-arithmetic-live data-default-text-size="${key}" aria-label="Standard-Schriftgrösse ${label}" aria-describedby="settingsTextSizesHint" min="1" max="5000" step="any" value="${studioPreferences.textSizes[key]}"><span>px</span></span></label>`,
     )
     .join("")}</div>`;
   const brandFonts = document.createElement("section");
@@ -144,18 +150,18 @@ function studioSettingsUI() {
     };
   const pdf = document.createElement("section");
   pdf.className = "settings-pdf";
-  pdf.innerHTML = `<h3>PDF aus dem Designer</h3><label class="settings-export-format">Standard-Preset<select id="defaultPDFPreset">${Object.entries(
+  pdf.innerHTML = `<h3>PDF aus dem Designer</h3><label class="settings-export-format">Standard-Preset<select id="defaultPDFPreset" aria-describedby="settingsPDFExportHint">${Object.entries(
     carouselPDFPresets,
   )
     .map(([key, v]) => `<option value="${key}">${v.name}</option>`)
     .join(
       "",
-    )}</select></label><p>Diese Vorgabe kannst du vor jedem Export ändern.</p>`;
+    )}</select></label><p id="settingsPDFExportHint">Startvorgabe für den normalen PDF-Export im Designer. Im Exportfenster kannst du ein anderes Preset wählen.</p>`;
   panels.export.append(pdf);
   const saving = document.createElement("section");
   saving.className = "settings-saving";
   saving.innerHTML =
-    '<h3>Automatisch sichern</h3><label class="check"><span>Verknüpfte MKW-Datei aktualisieren</span><input id="autoSaveFile" type="checkbox" role="switch" aria-describedby="settingsSavingHint"></label><p id="settingsSavingHint">Der Browser sichert deine Arbeit automatisch. Mit direktem Dateizugriff wird auch die verknüpfte MKW-Datei aktualisiert. Firefox benötigt einen manuellen Download.</p>';
+    '<h3>Automatisch sichern</h3><label class="check"><span>Verknüpfte MKW-Datei aktualisieren</span><input id="autoSaveFile" type="checkbox" role="switch" aria-describedby="settingsSavingHint"></label><p id="settingsSavingHint">Die Browsersicherung läuft unabhängig von diesem Schalter. Er aktualisiert nur eine verknüpfte .mkw-Datei, wenn der Browser direkt darauf zugreifen kann. In Firefox lädst du die Datei separat herunter.</p>';
   panels.export.prepend(saving);
   saving.querySelector("input").checked = studioPreferences.autoSaveFile;
   saving.querySelector("input").onchange = (event) => {
@@ -401,8 +407,8 @@ function studioSettingsUI() {
     "fonts",
     ".settings-text-sizes",
     "Schriftgrössen",
-    "Startwerte für Übertitel, Konzerttitel, Untertitel und Copyright.",
-    "text typografie grosse groesse pixel",
+    "Startwerte für neue FD-Texte: Übertitel, Konzerttitel, Untertitel und Copyright.",
+    "text typografie grosse groesse grosser groesser vergrossern vergroessern kleiner verkleinern pixel",
   );
   register(
     "leading",
@@ -457,7 +463,7 @@ function studioSettingsUI() {
     "export",
     ".settings-pdf",
     "PDF-Preset",
-    "Die PDF-Vorgabe für den Designer festlegen.",
+    "Das Standard-Preset für den normalen PDF-Export im Designer festlegen.",
     "linkedin export",
   );
   select("general", { animate: false });

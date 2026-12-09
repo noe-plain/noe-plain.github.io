@@ -37,6 +37,10 @@ const assert = require("node:assert/strict"),
         "grafik-pfad-schliessen",
       ]) {
         const fig = help.locator("#" + id);
+        await fig.evaluate((el) => {
+          history.replaceState(null, "", "#" + el.id);
+          window.dispatchEvent(new Event("hashchange"));
+        });
         await fig.scrollIntoViewIfNeeded();
         assert(await fig.locator("figcaption").isVisible());
         const semantics = await fig.evaluate((el) =>

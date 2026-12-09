@@ -14,8 +14,8 @@
       href="../static/ui-theme-tokens.css?v=b86a421a3a48"
     />
     <link rel="stylesheet" href="../static/ui-theme.css?v=b86a421a3a48" />
-    <link rel="stylesheet" href="hilfe.css?v=8a67cec996c9" />
-    <script src="hilfe.js?v=d6ee484e2331" defer></script>
+    <link rel="stylesheet" href="hilfe.css?v=6c1acdf92a01" />
+    <script src="hilfe.js?v=99947cd12dde" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#helpContent">Zum Inhalt springen</a>
@@ -31,36 +31,42 @@
     </header>
     <div class="layout">
       <aside aria-label="Handbuch-Navigation">
-        <label for="helpSearch">Was möchtest du machen?</label>
-        <div class="help-search-field">
-          <input
-            id="helpSearch"
-            type="search"
-            placeholder="Thema suchen"
-            aria-controls="helpContent"
-            aria-describedby="searchHint"
-            autocomplete="off"
-            hidden
-          /><button
-            id="helpSearchClear"
-            type="button"
-            aria-label="Suche zurücksetzen"
-            hidden
-          >
-            <svg
-              width="24"
-              height="24"
-              viewBox="0 -960 960 960"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <use href="../static/icons/material-symbols.svg#close"></use>
-            </svg>
-          </button>
+        <div id="helpModes" tabindex="-1" class="help-modes" role="navigation" aria-label="Wiki-Modus">
+          <a href="#wiki-erste-schritte" data-help-mode="learn">Erste Schritte</a>
+          <a href="#wiki-nachschlagen" data-help-mode="lookup">Nachschlagen</a>
         </div>
-        <p class="search-ready" hidden id="searchHint">
-          Enter öffnet die passendste Anleitung
-        </p>
+        <div id="helpSearchTools" hidden>
+          <label for="helpSearch">Was möchtest du machen?</label>
+          <div class="help-search-field">
+            <input
+              id="helpSearch"
+              type="search"
+              placeholder="Thema suchen"
+              aria-controls="helpContent"
+              aria-describedby="searchHint"
+              autocomplete="off"
+              hidden
+            /><button
+              id="helpSearchClear"
+              type="button"
+              aria-label="Suche zurücksetzen"
+              hidden
+            >
+              <svg
+                width="24"
+                height="24"
+                viewBox="0 -960 960 960"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <use href="../static/icons/material-symbols.svg#close"></use>
+              </svg>
+            </button>
+          </div>
+          <p class="search-ready" hidden id="searchHint">
+            Enter öffnet die passendste Anleitung
+          </p>
+        </div>
         <button
           id="helpChaptersToggle"
           type="button"
@@ -89,34 +95,28 @@
       <main id="helpContent" tabindex="-1">
         <div class="intro">
           <p class="eyebrow">MKW STUDIO · HANDBUCH</p>
-          <h1>Dein erstes Design im MKW Studio</h1>
-          <p>
-            Starte mit einem Foto und einem Titel. Du brauchst kein Vorwissen.
-          </p>
-          <ul class="help-start-actions">
-            <li>
-              <a href="#erster-konzertpost"
-                ><strong>Ersten Post erstellen</strong
-                ><span
-                  >Foto einsetzen, Text ergänzen, JPG herunterladen.</span
-                ></a
-              >
-            </li>
-            <li>
-              <a href="#grundlagen"
-                ><strong>Lesbar gestalten</strong
-                ><span
-                  >Mit Bildern erklärt: Ausschnitt, Kontrast und Abstand.</span
-                ></a
-              >
-            </li>
-            <li>
-              <a href="#tastatur"
-                ><strong>Tastenkürzel finden</strong
-                ><span>Nach Taste, Werkzeug oder Aufgabe suchen.</span></a
-              >
-            </li>
-          </ul>
+          <h1>Hilfe für das MKW Studio</h1>
+          <div class="help-entry-grid">
+            <div id="wiki-erste-schritte" class="help-entry" data-help-view="learn" role="group" aria-labelledby="helpLearnTitle">
+              <h2 id="helpLearnTitle">Erste Schritte</h2>
+              <p>Gestalte ein erstes Beispiel. Du brauchst kein Vorwissen.</p>
+              <ul class="help-start-actions">
+                <li><a href="#erster-social-post">Einen Social-Media-Post gestalten</a></li>
+                <li><a href="#erster-konzertpost">Kampagnenbilder für Future Demand erstellen</a></li>
+                <li><a href="#grundlagen">Lesbar gestalten lernen</a></li>
+              </ul>
+            </div>
+            <div id="wiki-nachschlagen" class="help-entry" data-help-view="lookup" role="group" aria-labelledby="helpLookupTitle">
+              <h2 id="helpLookupTitle">Nachschlagen</h2>
+              <p>Finde einen konkreten Schritt, ohne einen Kurs durchzugehen.</p>
+              <ul class="help-start-actions">
+                <li id="helpFindTopic" hidden><a href="#helpSearch">Anleitung suchen</a></li>
+                <li><a href="#fragen-hilfe-mein-projekt-fehlt-wo-finde-ich-es">Wo ist mein Projekt?</a></li>
+                <li><a href="#schnellexport">Für Instagram oder LinkedIn exportieren</a></li>
+                <li><a href="#tastatur">Tastenkürzel finden</a></li>
+              </ul>
+            </div>
+          </div>
           <p class="help-start-hint">
             Hilfe im Studio geöffnet? <kbd>Esc</kbd> schliesst sie. In einem
             Suchfeld leert <kbd>Esc</kbd> zuerst die Suche.
@@ -135,8 +135,8 @@
           <h2>Passende Anleitungen</h2>
           <ol></ol>
         </div>
-        <section id="schnellstart">
-          <h2>Deinen ersten Post erstellen</h2>
+        <section id="schnellstart" data-help-view="learn">
+          <h2>Dein erstes Design erstellen</h2>
           <figure class="wiki-figure" id="grafik-ablauf">
             <ol class="wiki-visual-steps">
               <li>
@@ -213,30 +213,46 @@
 
           <h3>Welcher Modus passt?</h3>
           <ul>
-            <li>
-              <strong>FD-Kampagnen:</strong> Dasselbe Foto für mehrere Formate
-              vorbereiten, etwa Story und Quadrat.
-            </li>
-            <li>
-              <strong>Designer:</strong> Eine Seite frei gestalten oder mehrere
-              Seiten zu einem Beitrag verbinden. Diese Seiten heissen
-              <strong>Slides</strong>.
-            </li>
+            <li><a href="#erster-social-post"><strong>Designer:</strong> Einen Social-Media-Post frei gestalten.</a></li>
+            <li><a href="#erster-konzertpost"><strong>FD-Kampagnen:</strong> Bilder für Future Demand vorbereiten.</a></li>
           </ul>
-          <h3 id="erster-konzertpost">Ein Konzertfoto als Post gestalten</h3>
+          <h3 id="erster-social-post">Erster Social-Media-Post im Designer</h3>
+          <p>Für diese Übung brauchst du ein Foto und einen kurzen Titel.</p>
+          <ol class="wiki-lesson">
+            <li>
+              <strong>Einzelnen Post anlegen.</strong> Wähle <strong>Designer</strong>,
+              gib einen Projektnamen ein und starte mit einer Slide, zum Beispiel im
+              Format <strong>4:5</strong>. Eine Slide-Reihe kann bis zu 20 Slides enthalten.
+            </li>
+            <li>
+              <strong>Foto und Titel frei platzieren.</strong> Ziehe einen
+              <a href="#carousels-hilfe-ein-bild-platzieren-und-zuschneiden">Bildrahmen</a>
+              auf und setze dein Foto ein. Ziehe mit <a href="#carousels-hilfe-text-hinzufugen">Text</a>
+              einen Textrahmen auf und schreibe den Titel.
+            </li>
+            <li>
+              <strong>Speichern und herunterladen.</strong>
+              <a href="#speichern">Sichere dein Projekt als MKW</a>. Nutze danach
+              den <a href="#schnellexport">Schnellexport für Instagram</a> für das fertige JPG.
+            </li>
+          </ol>
+          <p class="wiki-check"><strong>Geschafft, wenn:</strong> Du hast einen fertigen Social-Media-Post und kannst sein Layout in der MKW-Datei weiterbearbeiten.</p>
+          <h3 id="erster-konzertpost">Erste Kampagnenbilder für Future Demand</h3>
           <p>
             Für diese Übung brauchst du ein Foto und einen kurzen Konzerttitel.
+            Du erstellst Bilder im selben Kampagnendesign, passend zu den Formaten,
+            die du in Future Demand benötigst.
           </p>
           <ol class="wiki-lesson">
             <li>
-              <strong>Quadrat anlegen.</strong> Wähle
-              <strong>FD-Kampagnen</strong>, gib einen Projektnamen ein und lass
-              nur <strong>Quadrat (1:1)</strong> ausgewählt. Klicke auf
-              <strong>Projekt erstellen</strong>.
+              <strong>Formate wählen.</strong> Wähle <strong>FD-Kampagnen</strong>,
+              gib einen Projektnamen ein und wähle die benötigten Formate,
+              zum Beispiel <strong>Quadrat (1:1)</strong> und
+              <strong>Story (9:16)</strong>. Klicke auf <strong>Projekt erstellen</strong>.
             </li>
             <li>
               <strong>Foto einsetzen.</strong> Ziehe ein Foto ins Studio oder
-              öffne es über die Bildauswahl. Ist das Motiv abgeschnitten? Wähle
+              klicke auf <strong>Bilder hinzufügen</strong>. Ist das Motiv abgeschnitten? Wähle
               das Foto auf der Fläche, klicke auf
               <strong>Bildinhalt bearbeiten</strong> und verschiebe das Foto im
               Rahmen.
@@ -261,18 +277,17 @@
               sie das Speicherfenster. <a href="#speichern">Speicherwege</a>
             </li>
             <li>
-              <strong>JPG herunterladen.</strong> Wähle
-              <strong>Export → JPG</strong> und prüfe dein Motiv in der
-              <strong>Vorschau</strong>. Aktiviere
-              <strong>Dieses Bild exportieren</strong> und starte den Download.
-              Eine ZIP-Datei entpackst du, um dein JPG zu verwenden.
+              <strong>JPGs herunterladen.</strong> Öffne <strong>Export → JPG</strong>,
+              prüfe die beiden Formate in der <strong>Vorschau</strong>
+              und wähle sie zum Download aus. Entpacke die ZIP und nutze die
+              fertigen JPGs für deine Future-Demand-Kampagne.
             </li>
           </ol>
           <p class="wiki-check">
             <strong>Geschafft, wenn:</strong> Du hast eine MKW-Datei zum
-            Weiterarbeiten und ein JPG zum Veröffentlichen. Öffne beide noch
-            einmal: Stimmen Foto, Titel und Logo? Falls nicht, ändere die
-            MKW-Datei und exportiere erneut.
+            Weiterarbeiten und JPGs in den gewählten Formaten für Future Demand.
+            Öffne die JPGs: Stimmen Foto, Titel und Logo in beiden Formaten?
+            Falls nicht, ändere das MKW-Projekt und exportiere erneut.
           </p>
           <p class="wiki-tip">
             <strong>Gestaltungstipp:</strong> Beginne mit einem Foto und einem
@@ -405,7 +420,7 @@
             Textwerkzeuge sind direkt verfügbar.
           </p>
         </section>
-        <section id="grundlagen">
+        <section id="grundlagen" data-help-view="learn">
           <h2>Gestalten ohne Vorwissen</h2>
           <p>
             Ein gutes Konzertmotiv beantwortet zuerst:
@@ -1377,7 +1392,7 @@
             Smartphone hängt von dessen Display und der jeweiligen App ab. Die
             Exportauflösung bleibt unverändert.
           </p>
-          <h3>Ein Bild platzieren und zuschneiden</h3>
+          <h3 id="carousels-hilfe-ein-bild-platzieren-und-zuschneiden">Ein Bild platzieren und zuschneiden</h3>
           <p>
             SVG-Dateien mit statischen Formen lassen sich wie Bilder platzieren
             oder ersetzen. Transparenz bleibt erhalten. Das Studio speichert die
@@ -1519,7 +1534,7 @@
             Textwarnungen richten sich danach. Raster und Schutzzonen werden
             nicht exportiert.
           </p>
-          <h3>Text hinzufügen</h3>
+          <h3 id="carousels-hilfe-text-hinzufugen">Text hinzufügen</h3>
           <ol>
             <li>Wähle <strong>Text</strong> und ziehe ein Textfeld auf.</li>
             <li>
@@ -2801,7 +2816,32 @@
             Schutzzonen und Bearbeitungsgriffe erscheinen nicht in den
             heruntergeladenen Dateien.
           </p>
-          <h3>Ein LinkedIn-PDF erstellen</h3>
+          <h3 id="schnellexport">Schnellexport für Instagram oder LinkedIn</h3>
+          <ol>
+            <li>
+              Klicke in der Werkzeugleiste auf den Pfeil neben dem
+              <strong>Export-Symbol</strong>. Das Symbol selbst öffnet den normalen Exportdialog.
+            </li>
+            <li>
+              Wähle <strong>Instagram – JPG</strong> für einzelne JPG-Dateien in
+              Originalgrösse oder <strong>LinkedIn – PDF</strong> für ein PDF
+              pro ausgewählter Reihe.
+            </li>
+            <li>
+              Prüfe die gewählten Slides. Haben die Slides einer PDF-Reihe
+              unterschiedliche Formate, wähle ein gemeinsames Seitenformat oder
+              übernimm den Vorschlag. Die Vorschau zeigt die Anpassung ohne
+              Beschnitt. Klicke auf
+              <strong>ZIP mit Projekt herunterladen</strong>.
+            </li>
+          </ol>
+          <p>
+            Auch bei nur einer ausgewählten Slide enthält die ZIP die Ausgabe und
+            einmal das vollständige bearbeitbare <code>.mkw</code>-Projekt im
+            Ordner <strong>Projekt</strong>. Lade auf Instagram oder LinkedIn
+            nur die entpackten JPGs oder PDFs hoch, nicht die Projektdatei.
+          </p>
+          <h3 id="export-hilfe-ein-linkedin-pdf-erstellen">Ein LinkedIn-PDF manuell erstellen</h3>
           <ol>
             <li>
               Öffne im Designer den Export und wähle <strong>PDF</strong>.
@@ -2831,9 +2871,9 @@
             festen Reihennummern.
           </p>
           <p>
-            <strong>MKW-Projekt im ZIP</strong> fügt wie bisher das vollständige
-            bearbeitbare Projekt bei – auch mit nicht ausgewählten Bildern.
-            Schalte die Option aus, wenn du nur fertige Bilder weitergeben
+            Beim normalen Bildexport fügt <strong>MKW-Projekt im ZIP</strong>
+            das vollständige bearbeitbare Projekt bei, auch mit nicht
+            ausgewählten Bildern. Schalte die Option aus, wenn du nur fertige Bilder weitergeben
             möchtest: Das spart Zeit und Platz. Bei direktem Ordnerexport wird
             keine Projektdatei beigefügt. <strong>Abbrechen</strong> stoppt den
             Bildexport; bereits in einen Ordner geschriebene Dateien bleiben
@@ -2994,7 +3034,7 @@
             neuer Speicherfehler wird erneut angezeigt. Die Schaltflächen zum
             Speichern findest du weiterhin oben.
           </p>
-          <h3>Die wichtigsten Einstellungen</h3>
+          <h3 id="einstellungen-hilfe-die-wichtigsten-einstellungen">Die wichtigsten Einstellungen</h3>
           <ul>
             <li>
               <strong>Darstellung:</strong> Hell oder Dunkel. Neue Nutzer:innen
@@ -3049,7 +3089,7 @@
               beim Öffnen des Exports vorausgewählt sein soll. Im Export kannst
               du es jederzeit ändern.
             </li>
-            <li>
+            <li id="textvorgaben">
               <strong>Schriften:</strong> Die Standardgrössen betreffen die
               festen FD-Textarten und den Bildnachweis. Die drei Kartenfelder im
               aktuellen FD-Modus haben eigene Startwerte: 70, 120 und 55 px. Du
@@ -3105,7 +3145,7 @@
             gespeicherte Gestaltungen behalten ihre bisherige Schrift. Die
             frühere Auswahl «Replica LL» entspricht weiterhin Bold.
           </p>
-          <h3>Eine eigene Schrift hinzufügen oder entfernen</h3>
+          <h3 id="einstellungen-hilfe-eine-eigene-schrift-hinzufugen-oder-entfernen">Eine eigene Schrift hinzufügen oder entfernen</h3>
           <ol>
             <li>
               Öffne <strong>Einstellungen → Schriften</strong> und klicke auf
@@ -3125,8 +3165,8 @@
           <h3 id="mkw-setup">Einstellungen mit dem Team teilen · MKW-Setup</h3>
           <p>
             Eine <strong>.mkwsetup-Datei</strong> enthält deine
-            Studio-Einstellungen, eigenen Schriften, Sponsorgruppen mit Logos
-            und eigenen Designvorlagen sowie deinem optionalen Startbild. Die
+            Studio-Einstellungen, eigene Schriften, Sponsorgruppen mit Logos,
+            eigene Designvorlagen und optional dein Startbild. Die
             Vorlagen enthalten keine Projektfotos. Zum Weiterarbeiten an einem
             befüllten Projekt verwendest du weiterhin eine
             <strong>.mkw-Datei</strong>.
@@ -4491,7 +4531,7 @@
             Systemeinstellungen Bewegungen reduzierst, bleibt die Anzeige ruhig
             und der Text informiert dich weiterhin über den Vorgang.
           </p>
-          <h3>Mein Projekt fehlt. Wo finde ich es?</h3>
+          <h3 id="fragen-hilfe-mein-projekt-fehlt-wo-finde-ich-es">Mein Projekt fehlt. Wo finde ich es?</h3>
           <p>
             Verwendest du denselben Browser und dasselbe Profil wie beim letzten
             Bearbeiten? Unter <strong>Projekt öffnen</strong> stehen höchstens
@@ -4588,7 +4628,8 @@
           </p>
         </section>
         <footer>
-          Handbuch für die aktuelle Studio-Version. <a href="../">Zum Studio</a>
+          <a href="#helpModes">Wiki-Modus wechseln</a> ·
+          <a href="../">Zum Studio</a>
         </footer>
       </main>
     </div>

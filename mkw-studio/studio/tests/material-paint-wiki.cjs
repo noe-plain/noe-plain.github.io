@@ -258,7 +258,7 @@ const { launch, artifact } = require("./browser.cjs");
         await help.locator("nav a[aria-current=location]").getAttribute("href"),
         "#carousels",
       );
-      assert((await help.locator("nav a").first().boundingBox()).height >= 48);
+      assert((await help.locator("#helpChapters a:visible").first().boundingBox()).height >= 48);
       await help.locator("#helpSearch").fill("Rahmenpunkte");
       assert(await help.locator("#carousels").isVisible());
       await help.locator("#helpSearchClear").click();
@@ -270,8 +270,11 @@ const { launch, artifact } = require("./browser.cjs");
       );
       assert.equal(
         await help.locator("main section:not([hidden])").count(),
-        10,
+        8,
+        "Clearing search shows all eight lookup chapters, not learning lessons",
       );
+      assert(await help.locator("#schnellstart").isHidden());
+      assert(await help.locator("#grundlagen").isHidden());
       await help.locator("#helpSearch").fill("keinpassendeskapitel123");
       assert.match(
         await help.locator("#helpResults").textContent(),

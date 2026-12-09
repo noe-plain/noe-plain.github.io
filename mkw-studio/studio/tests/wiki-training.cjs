@@ -30,6 +30,85 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
         .getAttribute("content"),
       /script-src 'self'/,
     );
+    const entries = page.locator(".help-entry");
+    assert.deepEqual(await entries.locator("h2").allTextContents(), [
+      "Erste Schritte",
+      "Nachschlagen",
+    ]);
+    assert.equal(
+      await entries
+        .first()
+        .getByRole("link", { name: /Social-Media/ })
+        .getAttribute("href"),
+      "#erster-social-post",
+    );
+    const mode = (name) => page.locator(`#helpModes [data-help-mode=${name}]`);
+    assert.equal(await mode("learn").getAttribute("aria-current"), "page");
+    assert(await entries.first().isVisible());
+    assert(await entries.last().isHidden());
+    assert(await page.locator("#schnellstart").isVisible());
+    assert(await page.locator("#grundlagen").isVisible());
+    assert(await page.locator("#export").isHidden());
+    assert(await page.locator("#helpSearch").isHidden());
+    await page.screenshot({
+      path: artifact("wiki-erste-schritte.png"),
+      animations: "disabled",
+    });
+    await mode("lookup").press("Enter");
+    assert.equal(await mode("lookup").getAttribute("aria-current"), "page");
+    assert(await entries.last().isVisible());
+    assert(await page.locator("#export").isVisible());
+    assert(await page.locator("#grundlagen").isHidden());
+    assert(await page.locator("#helpSearch").isVisible());
+    await page.screenshot({
+      path: artifact("wiki-nachschlagen.png"),
+      animations: "disabled",
+    });
+    const search = page.locator("#helpSearch");
+    await entries
+      .last()
+      .getByRole("link", { name: "Anleitung suchen" })
+      .press("Enter");
+    assert(await search.evaluate((el) => el === document.activeElement));
+    for (const [query, hash] of [
+      ["Future Demand", "#erster-konzertpost"],
+      ["Schnellexport", "#schnellexport"],
+      ["LinkedIn Schnellexport", "#schnellexport"],
+      ["Undo", "#tastatur"],
+    ]) {
+      await search.fill(query);
+      const hits = await page
+        .locator("#helpQuickResults a")
+        .evaluateAll((links) => links.map((link) => link.hash));
+      if (hash === "#tastatur")
+        assert(
+          hits.some((hit) => hit.startsWith(hash)),
+          query,
+        );
+      else assert.equal(hits[0], hash, query);
+    }
+    await search.fill("Future Demand");
+    await search.press("Enter");
+    assert.equal(await mode("learn").getAttribute("aria-current"), "page");
+    assert.equal(
+      await page.evaluate(() => document.activeElement.id),
+      "erster-konzertpost",
+    );
+    assert.equal(await search.inputValue(), "");
+    assert(await search.isHidden());
+    await mode("lookup").press("Enter");
+    await search.fill("Schnellexport");
+    await search.press("Enter");
+    assert.equal(await mode("lookup").getAttribute("aria-current"), "page");
+    assert.equal(
+      await page.evaluate(() => document.activeElement.id),
+      "schnellexport",
+    );
+    assert.match(
+      await page.locator("#schnellexport + ol + p").textContent(),
+      /vollständige bearbeitbare\s+\.mkw/,
+    );
+    await page.locator("#helpSearchClear").click();
     const legacy = page.locator("#fd-umwandlung-hilfe");
     assert.equal(await legacy.evaluate((el) => el.open), false);
     assert.equal(await page.locator("main section").count(), 10);
@@ -54,7 +133,30 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
       () => document.querySelector("#fd-umwandlung-hilfe").open,
     );
     assert(await page.locator("#mkw-umwandlungsfehler").isVisible());
-    await page.goto(new URL("hilfe/#grundlagen", process.env.STUDIO_URL).href);
+    for (const [id, name] of [
+      ["grundlagen", "learn"],
+      ["schnellexport", "lookup"],
+      ["erster-social-post", "learn"],
+      ["mkw-setup", "lookup"],
+      ["grundlagen", "learn"],
+      ["textvorgaben", "lookup"],
+      ["grundlagen", "learn"],
+    ]) {
+      await page.evaluate((id) => {
+        history.replaceState(null, "", "#" + id);
+        window.dispatchEvent(new Event("hashchange"));
+      }, id);
+      assert.equal(await mode(name).getAttribute("aria-current"), "page");
+      assert(await page.locator("#" + id).isVisible());
+    }
+    const noScript = await browser.newPage({ javaScriptEnabled: false });
+    await noScript.goto(
+      new URL("hilfe/#wiki-nachschlagen", process.env.STUDIO_URL).href,
+    );
+    assert(await noScript.locator("#wiki-nachschlagen").isVisible());
+    assert(await noScript.locator("#grundlagen").isVisible());
+    assert(await noScript.locator("#schnellexport").isVisible());
+    await noScript.close();
     await page.evaluate(require("axe-core").source);
     const violations = await page.evaluate(async () =>
       (
@@ -88,6 +190,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
       await page.evaluate(() => document.activeElement.hash),
       "#schnellstart",
     );
+    await mode("lookup").press("Enter");
     await nav.locator('a[href="#texte"]').press("Enter");
     await page.waitForURL("**/#texte");
     await page.locator("#helpSearch").fill("Textgrösse");
@@ -124,13 +227,13 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
     await page.locator("#setupName").fill("Mein erster Konzertpost");
     const formats = page.locator("[data-format-enabled]");
     for (let i = 0; i < (await formats.count()); i++) {
-      const square = await formats.nth(i).evaluate((el) => {
+      const useFormat = await formats.nth(i).evaluate((el) => {
         const row = el.closest("fieldset"),
-          w = row.querySelector('[data-format-key="w"]').value,
-          h = row.querySelector('[data-format-key="h"]').value;
-        return w === h;
+          w = +row.querySelector('[data-format-key="w"]').value,
+          h = +row.querySelector('[data-format-key="h"]').value;
+        return w === h || w * 16 === h * 9;
       });
-      await formats.nth(i).setChecked(square);
+      await formats.nth(i).setChecked(useFormat);
     }
     await page.locator("#createProject").click();
     await waitForProjectReady(page);
@@ -161,7 +264,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
     );
     if (await page.locator(".campaign-card-popover:visible").count())
       await page.locator("[data-card-close]").click();
-    assert.equal(await page.evaluate(() => p.boards.length), 1);
+    assert.equal(await page.evaluate(() => p.boards.length), 2);
     await page.locator("#save").click();
     // Exercise the download branch available in Firefox and Chromium; an automated
     // browser cannot pick a real user folder through the OS save dialog.
