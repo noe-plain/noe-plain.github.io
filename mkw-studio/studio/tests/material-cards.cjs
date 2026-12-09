@@ -8,6 +8,7 @@ const { launch, artifact } = require("./browser.cjs");
       }),
       errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
+    await require("./browser.cjs").seedStudioPreferences(page, { density: "comfortable" });
     await page.goto(process.env.STUDIO_URL);
     await require("./browser.cjs").openLegacyFD(page, "Material Bildkarten");
     await page.waitForFunction(() => !busy);

@@ -11,6 +11,9 @@ const assert = require("node:assert/strict"),
       errors.push(e.message);
       console.error(e.message);
     });
+    await require("./browser.cjs").seedStudioPreferences(page, {
+      designerGrid: { columns: 6, rows: 6, gap: 0 },
+    });
     await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:8912/");
     await page.locator("#startDesigner").click();
     await page.locator("[data-project-mode=carousel]").click();

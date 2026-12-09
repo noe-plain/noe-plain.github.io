@@ -9,6 +9,7 @@ const { launch, artifact } = require("./browser.cjs");
         }),
         errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
+      await require("./browser.cjs").seedStudioPreferences(page, { density: "comfortable" });
       await page.goto(process.env.STUDIO_URL);
       await require("./browser.cjs").startTestProject(page, mode, "Seitenleisten prüfen");
       await page.waitForFunction(() => !busy);

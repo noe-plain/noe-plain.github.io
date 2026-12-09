@@ -104,7 +104,7 @@ const { launch, artifact } = require("./browser.cjs");
         .locator("#templateLivePreview")
         .boundingBox(),
       fieldsBounds = await page
-        .locator(".template-content-fields")
+        .locator("#templateFill .template-content-fields")
         .boundingBox();
     assert(
       previewBounds.x >= fieldsBounds.x + fieldsBounds.width,
@@ -300,7 +300,7 @@ const { launch, artifact } = require("./browser.cjs");
     await page.locator("#settings").click();
     await page.locator("#settings-tab-templates").click();
     await page.waitForFunction(
-      () => document.querySelectorAll(".template-library-row").length === 5,
+      () => document.querySelectorAll(".template-library-row").length === 6,
     );
     await page.screenshot({
       path: artifact("templates-settings.png"),

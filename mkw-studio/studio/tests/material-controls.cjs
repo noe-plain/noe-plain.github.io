@@ -10,6 +10,7 @@ const { launch, artifact, openLegacyFD } = require("./browser.cjs");
       requests = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("request", (r) => requests.push(r.url()));
+    await require("./browser.cjs").seedStudioPreferences(page, { density: "comfortable" });
     await page.goto(process.env.STUDIO_URL);
     await page.locator("#startDesigner").click();
     await page.locator("[data-project-mode=carousel]").click();

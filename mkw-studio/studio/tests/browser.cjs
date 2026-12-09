@@ -50,6 +50,23 @@ async function launch({ observeCompatibility = false } = {}) {
   }
   return browser;
 }
+// Isolate tests for an explicitly chosen setting from changes to the initial
+// profile. Tests of the bundled defaults deliberately do not use this helper.
+async function seedStudioPreferences(page, preferences) {
+  await page.addInitScript(
+    ({ origin, preferences }) => {
+      if (origin ? location.origin !== origin : location.hostname !== "127.0.0.1")
+        return;
+      const key = "mkw-studio-preferences";
+      if (localStorage.getItem(key) === null)
+        localStorage.setItem(key, JSON.stringify(preferences));
+    },
+    {
+      origin: process.env.STUDIO_URL ? new URL(process.env.STUDIO_URL).origin : null,
+      preferences,
+    },
+  );
+}
 const path = require("node:path"),
   os = require("node:os");
 function artifact(name) {
@@ -360,6 +377,7 @@ async function selectPaintPanel(page, name) {
 }
 
 module.exports = {
+  seedStudioPreferences,
   selectPaintPanel,
   verifyPhotoPresets,
   ensureCanvasTextEditing,

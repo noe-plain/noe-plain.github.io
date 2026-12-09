@@ -230,10 +230,11 @@ const { launch, artifact } = require("./browser.cjs");
     await page.waitForFunction(
       () => document.querySelectorAll("[data-remove-template]").length === 1,
     );
+    assert.equal(await page.locator(".template-library-row").count(), 6);
     await page.locator("[data-remove-template]").click();
     await page.locator("[data-feedback-confirm]").click();
     await page.waitForFunction(
-      () => document.querySelectorAll(".template-library-row").length === 4,
+      () => document.querySelectorAll(".template-library-row").length === 5,
     );
     assert.equal(
       await page.evaluate(async () => (await MKWTemplateStore.all()).length),

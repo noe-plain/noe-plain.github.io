@@ -8,6 +8,7 @@ const { launch, artifact } = require("./browser.cjs");
       }),
       errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    await require("./browser.cjs").seedStudioPreferences(page, { density: "comfortable" });
     await page.goto(process.env.STUDIO_URL);
     await page.locator("#startDesigner").click();
     await page.locator("[data-project-mode=carousel]").click();

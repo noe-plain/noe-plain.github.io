@@ -2,6 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {launch,artifact}=require('./browser.cjs');
 (async()=>{const browser=await launch();try{
  const page=await browser.newPage({viewport:{width:1700,height:1100}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await require("./browser.cjs").seedStudioPreferences(page, { curvature: false });
  await page.goto(process.env.STUDIO_URL||'http://127.0.0.1:8912/');await page.locator('#startDesigner').click();await page.locator('[data-project-mode=carousel]').click();await page.locator('#setupName').fill('Neue Carousel-Werkzeuge');await page.locator('#createProject').click();await require("./browser.cjs").waitForProjectReady(page);
  assert.equal(await page.evaluate(()=>p.carousel.objects.find(o=>o.type==='logo').w),600);
  await page.locator('#settings').click();await page.locator("#settings-tab-workflow").click();await page.locator('#closeSettings').click();assert(await page.locator('#footerCurvature').isVisible());await page.locator('#footerCurvature').click();assert.equal(await page.locator('#footerCurvature').getAttribute('aria-pressed'),'true');assert.equal(await page.locator('#carouselCurvatureOverlay').count(),0);await page.locator('#footerCurvature').click();
