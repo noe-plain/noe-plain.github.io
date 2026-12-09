@@ -50,6 +50,73 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
     assert(await page.locator("#grundlagen").isVisible());
     assert(await page.locator("#export").isHidden());
     assert(await page.locator("#helpSearch").isHidden());
+    const marks = page.getByRole("navigation", {
+      name: "Kapitelmarken: Gestaltungsgrundlagen",
+    });
+    assert.equal(await marks.getByRole("link").count(), 6);
+    const design = page.locator("#grundlagen");
+    assert(
+      await design
+        .getByRole("heading", { name: "So gestalten wir beim MKW" })
+        .isVisible(),
+    );
+    assert.match(
+      await design.locator("p").first().textContent(),
+      /MKW – Konzertauftakt/,
+    );
+    assert(
+      await design.getByText("GROSSE MUSIK.", { exact: false }).isVisible(),
+    );
+    await marks.getByRole("link", { name: "Gut zu wissen" }).press("Enter");
+    await page.waitForURL("**/#grundlagen-gut-zu-wissen");
+    assert(
+      await design.getByRole("heading", { name: "Gut zu wissen" }).isVisible(),
+    );
+    assert(
+      await design.evaluate(
+        (node) =>
+          !!(
+            node
+              .querySelector("#grafik-hierarchie")
+              .compareDocumentPosition(
+                node.querySelector("#grundlagen-gut-zu-wissen"),
+              ) & Node.DOCUMENT_POSITION_FOLLOWING
+          ),
+      ),
+    );
+    const contrastMark = marks.getByRole("link", {
+      name: "Kontrast & Lesbarkeit",
+    });
+    await contrastMark.press("Enter");
+    await page.waitForURL(
+      "**/#grundlagen-hilfe-2-der-text-braucht-einen-ruhigen-hintergrund",
+    );
+    assert(
+      await page
+        .getByRole("heading", { name: "Kontrast & Lesbarkeit" })
+        .isVisible(),
+    );
+    for (const id of [
+      "grafik-hierarchie",
+      "grafik-kontrast",
+      "grafik-abstaende",
+    ]) {
+      const example = page.locator("#" + id);
+      assert(await example.isVisible(), id + " is visible without expanding");
+      assert.equal(
+        await example.evaluate((el) => !!el.closest("details")),
+        false,
+      );
+    }
+    assert.equal(
+      await page.locator("#grundlagen .wiki-design-sources a").count(),
+      4,
+    );
+    await page.locator("#grundlagen").screenshot({
+      path: artifact("Wiki-Gestaltungsgrundlagen-und-Kapitelmarken.png"),
+      animations: "disabled",
+    });
+    await mode("learn").press("Enter");
     await page.screenshot({
       path: artifact("wiki-erste-schritte.png"),
       animations: "disabled",
@@ -60,6 +127,13 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
     assert(await page.locator("#export").isVisible());
     assert(await page.locator("#grundlagen").isHidden());
     assert(await page.locator("#helpSearch").isVisible());
+    const fdMarks = page.getByRole("navigation", {
+      name: "Kapitelmarken: FD-Kampagnen",
+    });
+    await fdMarks.getByRole("link", { name: "Bildkommentare" }).press("Enter");
+    await page.waitForURL("**/#bildkommentare");
+    assert(await page.locator("#bildkommentare").isVisible());
+    await mode("lookup").press("Enter");
     await page.screenshot({
       path: artifact("wiki-nachschlagen.png"),
       animations: "disabled",

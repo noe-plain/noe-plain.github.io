@@ -1533,3 +1533,49 @@ li.shortcut-entry {
     margin-block-end: 0;
   }
 }
+
+/* Compact in-page chapter marks complement the main chapter navigation. */
+.wiki-jump-links {
+  padding: 10px 12px 12px;
+  margin-block: 0 20px;
+  border-inline-start: 2px solid var(--md-sys-color-outline-variant);
+}
+.wiki-jump-links p {
+  margin: 0 0 4px;
+  color: var(--md-sys-color-on-surface-variant);
+  font: 600 13px/1.4 Replica, Arial, sans-serif;
+}
+.wiki-jump-links ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.wiki-jump-links li {
+  padding: 0;
+}
+.wiki-jump-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  font-size: 14px;
+}
+main h3[id],
+.wiki-jump-target {
+  scroll-margin-top: 24px;
+}
+.wiki-design-example {
+  margin-block-end: 16px;
+}
+.wiki-design-example summary {
+  cursor: pointer;
+  width: fit-content;
+  padding: 6px 0;
+}
+
+.wiki-design-sources {
+  font-size: 14px;
+  color: var(--md-sys-color-on-surface-variant);
+}
