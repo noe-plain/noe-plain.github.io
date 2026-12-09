@@ -1,5 +1,22 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {launch,artifact}=require('./browser.cjs');
+// Send two target moves so native dragover fires across browsers.
+// See https://playwright.dev/docs/input#dragging-manually.
+async function dragFolderBefore(page, source, target) {
+  const start = { x: 26, y: 3 };
+  await source.hover({ position: start });
+  const sourceBox = await source.boundingBox();
+  await page.mouse.down();
+  try {
+    await page.mouse.move(sourceBox.x + start.x + 12, sourceBox.y + start.y, { steps: 3 });
+    await target.hover({ position: { x: 30, y: 4 } });
+    await target.hover({ position: { x: 32, y: 4 } });
+    await target.and(page.locator(".folder-drop-before")).waitFor({ timeout: 5000 });
+  } finally {
+    await page.mouse.up();
+  }
+  await page.locator(".is-folder-dragging").waitFor({ state: "hidden", timeout: 5000 });
+}
 (async()=>{const browser=await launch();try{
  const page=await browser.newPage({viewport:{width:1700,height:1100}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await require("./browser.cjs").seedStudioPreferences(page, { curvature: false });
@@ -25,7 +42,7 @@ const {launch,artifact}=require('./browser.cjs');
  // Folder colours are assigned automatically, retained in MKW, and distinct where possible.
  const automaticColour=await page.evaluate(()=>p.carousel.folders[0].colour);assert(/^#[a-f0-9]{6}$/.test(automaticColour));assert(await page.locator('.carousel-layer-box.in-folder').evaluateAll((nodes,colour)=>nodes.every(el=>el.style.getPropertyValue('--folder-colour')===colour),automaticColour));await page.evaluate(()=>carouselSelect([]));await page.locator('#carouselNewFolder').click();assert.notEqual(await page.evaluate(()=>p.carousel.folders[1].colour),automaticColour);await page.locator('#undo').click();await page.waitForFunction(()=>p.carousel.folders.length===1);assert.equal(await page.evaluate(()=>p.carousel.folders[0].colour),automaticColour);const colourValidation=await page.evaluate(()=>{const q=clone(snapshot());delete q.carousel.folders[0].colour;validateCarousel(q);q.carousel.folders[0].colour='url(invalid)';try{validateCarousel(q);return false}catch{return true}});assert(colourValidation);
  // Real folder drag-and-drop moves all members as one block, including empty folders.
- const memberGeometry=await page.evaluate(id=>p.carousel.objects.filter(o=>o.folderId===id).map(o=>({id:o.id,x:o.x,y:o.y,w:o.w,h:o.h})),folder);await page.locator(`[data-folder="${folder}"] [data-folder-action=collapse]`).click();await page.locator(`[data-folder="${folder}"]`).dragTo(page.locator(`[data-layer="${gradient.id}"]`),{targetPosition:{x:30,y:4}});assert(await page.evaluate(({folder,gradient})=>{const a=p.carousel.objects;return a.findIndex(o=>o.folderId===folder)>a.findIndex(o=>o.id===gradient)}, {folder,gradient:gradient.id}));assert.deepEqual(await page.evaluate(id=>p.carousel.objects.filter(o=>o.folderId===id).map(o=>({id:o.id,x:o.x,y:o.y,w:o.w,h:o.h})),folder),memberGeometry);await page.evaluate(()=>carouselSelect([]));await page.locator('#carouselNewFolder').click();const empty=await page.evaluate(()=>p.carousel.folders.at(-1).id);await page.locator(`[data-folder="${empty}"]`).dragTo(page.locator(`[data-folder="${folder}"]`),{targetPosition:{x:30,y:4}});assert(await page.evaluate(({empty,folder})=>{const a=carouselLayerBlocks(p.carousel);return a.findIndex(b=>b.folder?.id===empty)<a.findIndex(b=>b.folder?.id===folder)}, {empty,folder}));await page.locator(`[data-folder="${empty}"] .carousel-folder-actions`).click();await page.locator('[data-folder-menu=remove]').click();await page.locator('[data-folder-delete=keep]').click();await page.locator(`[data-folder="${folder}"] [data-folder-action=collapse]`).click();
+ const memberGeometry=await page.evaluate(id=>p.carousel.objects.filter(o=>o.folderId===id).map(o=>({id:o.id,x:o.x,y:o.y,w:o.w,h:o.h})),folder);await page.locator(`[data-folder="${folder}"] [data-folder-action=collapse]`).click();await dragFolderBefore(page,page.locator(`[data-folder="${folder}"]`),page.locator(`[data-layer="${gradient.id}"]`));assert(await page.evaluate(({folder,gradient})=>{const a=p.carousel.objects;return a.findIndex(o=>o.folderId===folder)>a.findIndex(o=>o.id===gradient)}, {folder,gradient:gradient.id}));assert.deepEqual(await page.evaluate(id=>p.carousel.objects.filter(o=>o.folderId===id).map(o=>({id:o.id,x:o.x,y:o.y,w:o.w,h:o.h})),folder),memberGeometry);await page.evaluate(()=>carouselSelect([]));await page.locator('#carouselNewFolder').click();const empty=await page.evaluate(()=>p.carousel.folders.at(-1).id);await dragFolderBefore(page,page.locator(`[data-folder="${empty}"]`),page.locator(`[data-folder="${folder}"]`));assert(await page.evaluate(({empty,folder})=>{const a=carouselLayerBlocks(p.carousel);return a.findIndex(b=>b.folder?.id===empty)<a.findIndex(b=>b.folder?.id===folder)}, {empty,folder}));await page.locator(`[data-folder="${empty}"] .carousel-folder-actions`).click();await page.locator('[data-folder-menu=remove]').click();await page.locator('[data-folder-delete=keep]').click();await page.locator(`[data-folder="${folder}"] [data-folder-action=collapse]`).click();
  await page.locator(`[data-folder="${folder}"] [data-folder-action=visible]`).click();assert(await page.evaluate(()=>p.carousel.objects.filter(o=>o.folderId).every(o=>!carouselObjectVisible(o))));await page.locator(`[data-folder="${folder}"] [data-folder-action=visible]`).click();
  await page.locator(`[data-folder="${folder}"] [data-folder-action=locked]`).click();assert(await page.evaluate(()=>p.carousel.objects.filter(o=>o.folderId).every(carouselObjectLocked)));assert.equal(await page.locator(`[data-folder="${folder}"]`).getAttribute('draggable'),'false');assert.equal(await page.locator('.carousel-rotate-handle').count(),0);assert(await page.evaluate(()=>{const o=p.carousel.objects.find(o=>o.folderId&&o.type==='path'),n=o.points.length;carouselStartPointEditing(o);carouselSplitPath(o);return !carouselUI.vectorPoints&&o.points.length===n&&carouselConstructorSources().length===0}));await page.locator(`[data-folder="${folder}"] [data-folder-action=locked]`).click();
  await page.evaluate(id=>{carouselSelect([id]);const o=carouselSelected()[0];carouselSetRotation(o,0);o.x=400;o.y=450;carouselPanel()},o.id);
