@@ -13,7 +13,9 @@ MKWWorkspaceCompatibility.start(async () => {
   try {
     await MKWBrowser.init();
     await MKWSetupSession.recover();
-    await loadFonts();
+    // A temporary failure to fetch the optional setup must not prevent Studio use.
+    const seeded = await MKWSetupSession.useStandard().catch(() => false);
+    if (!seeded) await loadFonts();
     render();
     MKWFields.notice($("#startStatus"), "");
   } catch (error) {

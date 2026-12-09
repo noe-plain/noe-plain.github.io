@@ -42,7 +42,9 @@ const {
       await carouselWaitForPaint();
       await autosave();
     });
-    const separator = page.locator(".inspector-splitter:not(.inspector-width-splitter)"),
+    const separator = page.locator(
+        ".inspector-splitter:not(.inspector-width-splitter)",
+      ),
       properties = page.locator("#carouselProperties"),
       layers = page.locator(".carousel-layers-panel");
     const geometry = () =>
@@ -70,10 +72,10 @@ const {
       () =>
         document
           .querySelector(".inspector-splitter:not(.inspector-width-splitter)")
-          .getAttribute("aria-valuenow") === "70",
+          .getAttribute("aria-valuenow") === "68",
     );
     const initial = await geometry();
-    assert(Math.abs(initial.ratio - 0.7) < 0.01);
+    assert(Math.abs(initial.ratio - 0.68) < 0.01);
     assert(initial.ordered);
     assert(!initial.overflow);
     const before = await page.evaluate(async () => {
@@ -133,10 +135,10 @@ const {
       await separator.getAttribute("aria-valuemax"),
     );
     await separator.press("0");
-    assert.equal(await separator.getAttribute("aria-valuenow"), "70");
+    assert.equal(await separator.getAttribute("aria-valuenow"), "68");
     await separator.press("ArrowUp");
     await separator.dblclick();
-    assert.equal(await separator.getAttribute("aria-valuenow"), "70");
+    assert.equal(await separator.getAttribute("aria-valuenow"), "68");
     assert.deepEqual(
       await page.evaluate(() => ({
         document: JSON.stringify(snapshot()),
@@ -158,14 +160,14 @@ const {
       (count) => p.carousel.objects.length === count - 1,
       countBeforeUndo,
     );
-    assert.equal(await separator.getAttribute("aria-valuenow"), "70");
+    assert.equal(await separator.getAttribute("aria-valuenow"), "68");
     await separator.focus();
     await separator.press(command + "+Shift+z");
     await page.waitForFunction(
       (count) => p.carousel.objects.length === count,
       countBeforeUndo,
     );
-    assert.equal(await separator.getAttribute("aria-valuenow"), "70");
+    assert.equal(await separator.getAttribute("aria-valuenow"), "68");
     await page.evaluate(() =>
       carouselSelect([p.carousel.objects.find((o) => o.type === "text").id]),
     );
@@ -238,7 +240,9 @@ const {
       assert(g.upper >= 80 && g.lower >= 64, JSON.stringify({ size, g }));
       const accessible = await page.locator("#carouselSidebar").evaluate((el) =>
         [
-          el.querySelector(".inspector-splitter:not(.inspector-width-splitter)"),
+          el.querySelector(
+            ".inspector-splitter:not(.inspector-width-splitter)",
+          ),
           el.querySelector("#carouselNewFolder"),
         ].every((target) => {
           const r = target.getBoundingClientRect(),
@@ -270,7 +274,7 @@ const {
     assert(await separator.isVisible());
     assert.deepEqual(errors, []);
     console.log(
-      "PASS 70:30 split, independent scrolling, drag/keyboard/reset/cancel, no artwork mutation or repaint, preference/setup/reload, responsive short panes, axe, themes, reduced motion and hide/show",
+      "PASS 68:32 split, independent scrolling, drag/keyboard/reset/cancel, no artwork mutation or repaint, preference/setup/reload, responsive short panes, axe, themes, reduced motion and hide/show",
     );
   } finally {
     await browser.close();

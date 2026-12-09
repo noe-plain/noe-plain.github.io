@@ -2,7 +2,7 @@
   "use strict";
   const min = 300,
     max = 450,
-    initial = 300;
+    initial = MKWSetupModel.defaults.inspectorWidth;
   let preferred = initial,
     handle = null,
     drag = null,
@@ -70,8 +70,7 @@
       "aria-describedby": "inspectorWidthHelp",
     }))
       handle.setAttribute(key, value);
-    handle.title =
-      "Breite anpassen · Ziehen oder ←/→ · Doppelklick oder 0: 300 px";
+    handle.title = `Breite anpassen – Ziehen oder ←/→ – Doppelklick oder 0: ${initial} px`;
     handle.innerHTML = '<span aria-hidden="true"></span>';
     const help = document.createElement("p");
     help.id = "inspectorWidthHelp";

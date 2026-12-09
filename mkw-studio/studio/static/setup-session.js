@@ -2,6 +2,8 @@
 // Explicit setup operations; never read a linked file or export anything in the background.
 const MKWSetupSession = (() => {
   const maxBytes = 256 * 1024 * 1024;
+  const standardName = "MKW-Studio.mkwsetup";
+  const standardURL = standardName + "?v=369a70756485";
   async function capture() {
     const [fonts, groups, templates, backgrounds] = await Promise.all([
       studioStoredFonts(),
@@ -163,6 +165,44 @@ const MKWSetupSession = (() => {
     }
     await syncUI(setup);
   }
+  async function useStandard() {
+    // Seed the fallback once per browser. A local link (including one to a
+    // copied standard file) is always authoritative. Personal assets and any
+    // pre-existing local preferences remain untouched during this first seed.
+    if (await MKWSetupStore.link()) return false;
+    const response = await fetch(standardURL, {
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) throw Error("Das Standard-Setup ist nicht verfügbar.");
+    const blob = await response.blob();
+    const fallback = MKWSetupModel.validate(
+      await MKWProjectFile.decode(blob, { maxBytes }),
+    );
+    const current = await capture();
+    if (await MKWSetupStore.link()) return false;
+    const hasPreferences = !!localStorage.getItem("mkw-studio-preferences");
+    const merged = {
+      ...fallback,
+      theme: localStorage.getItem("mkw-studio-theme")
+        ? current.theme
+        : fallback.theme,
+      preferences: hasPreferences ? current.preferences : fallback.preferences,
+      fonts: current.fonts,
+      templates: current.templates,
+      groups: current.groups.length ? current.groups : fallback.groups,
+      logos: current.groups.length ? current.logos : fallback.logos,
+      backgrounds: current.backgrounds?.length
+        ? current.backgrounds
+        : fallback.backgrounds,
+    };
+    await apply(merged, {
+      name: standardName,
+      size: blob.size,
+      updatedAt: Date.now(),
+      standard: true,
+    });
+    return true;
+  }
   async function importFile(file, handle = null) {
     const setup = MKWSetupModel.validate(
       await MKWProjectFile.decode(file, { maxBytes }),
@@ -189,5 +229,13 @@ const MKWSetupSession = (() => {
     );
     return setup;
   }
-  return { capture, importFile, exportFile, recover };
+  return {
+    capture,
+    importFile,
+    exportFile,
+    recover,
+    useStandard,
+    standardName,
+    standardURL,
+  };
 })();

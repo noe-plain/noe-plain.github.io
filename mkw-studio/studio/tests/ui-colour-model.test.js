@@ -60,13 +60,13 @@ test("main colour is a validated portable tool preference with compatible old-se
 });
 
 test("UI density is portable and invalid settings cannot inject presentation rules", () => {
-  assert.equal(setup.preferences({}).density, "comfortable");
+  assert.equal(setup.preferences({}).density, "compact");
   assert.equal(
     setup.preferences({ density: "compact" }, true).density,
     "compact",
   );
   for (const density of [null, {}, "dense", "url(x)", 0]) {
-    assert.equal(setup.preferences({ density }).density, "comfortable");
+    assert.equal(setup.preferences({ density }).density, "compact");
     assert.throws(() => setup.preferences({ density }, true));
   }
 });

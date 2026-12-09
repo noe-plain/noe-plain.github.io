@@ -10,6 +10,10 @@ const { launch, artifact } = require("./browser.cjs");
       }),
       errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
+    // This suite builds its own empty-library/start-image fixture.
+    await page.route("**/MKW-Studio.mkwsetup?*", (route) =>
+      route.fulfill({ status: 404 }),
+    );
     await page.goto(process.env.STUDIO_URL);
     await require("./browser.cjs").openLegacyFD(page, "Setup prüfen");
     await require("./browser.cjs").waitForProjectReady(page);

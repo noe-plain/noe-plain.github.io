@@ -8,6 +8,10 @@ const { launch, artifact } = require("./browser.cjs");
       }),
       errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    // This suite builds its own empty-library/start-image fixture.
+    await page.route("**/MKW-Studio.mkwsetup?*", (route) =>
+      route.fulfill({ status: 404 }),
+    );
     await page.goto(process.env.STUDIO_URL);
     await page.waitForFunction(
       () => !document.querySelector("#startCampaignPreview").disabled,
@@ -61,7 +65,9 @@ const { launch, artifact } = require("./browser.cjs");
         JSON.stringify({ viewport, access }),
       );
       for (const route of routes) {
-        const card = page.getByRole("button", { name: new RegExp(route.title) });
+        const card = page.getByRole("button", {
+          name: new RegExp(route.title),
+        });
         assert(await card.isVisible(), route.title);
         assert.equal(await card.locator("strong").textContent(), route.title);
         await card.press("Enter");
@@ -76,15 +82,24 @@ const { launch, artifact } = require("./browser.cjs");
     }
     await page.screenshot({ path: artifact("mkw-start-short-window.png") });
     await page.setViewportSize({ width: 1450, height: 1000 });
-    const brand = page.getByRole("link", { name: "MKW Studio – zur Tool-Übersicht" });
+    const brand = page.getByRole("link", {
+      name: "MKW Studio – zur Tool-Übersicht",
+    });
     assert.equal(await brand.getAttribute("href"), "../");
     assert(await page.getByText("Dein kreativer Arbeitsplatz").isVisible());
-    assert(await page.locator("#startDialog").evaluate((dialog) => {
-      const rect = dialog.getBoundingClientRect();
-      return rect.x === 0 && rect.y === 0 &&
-        rect.width === innerWidth && rect.height === innerHeight &&
-        getComputedStyle(dialog).backgroundImage.startsWith("linear-gradient");
-    }), "The image-free home fills the window like the tools hub");
+    assert(
+      await page.locator("#startDialog").evaluate((dialog) => {
+        const rect = dialog.getBoundingClientRect();
+        return (
+          rect.x === 0 &&
+          rect.y === 0 &&
+          rect.width === innerWidth &&
+          rect.height === innerHeight &&
+          getComputedStyle(dialog).backgroundImage.startsWith("linear-gradient")
+        );
+      }),
+      "The image-free home fills the window like the tools hub",
+    );
     const startBackground = () =>
       page
         .locator("#startDialog")
@@ -118,11 +133,11 @@ const { launch, artifact } = require("./browser.cjs");
     assert.equal(await shortcut.textContent(), "Startbild wählen");
     await shortcut.focus();
     await page.keyboard.press("Enter");
-    assert(await page.locator('#settings-panel-general').isVisible());
+    assert(await page.locator("#settings-panel-general").isVisible());
     assert(
-      await page.locator("#chooseStartBackground").evaluate(
-        (el) => el === document.activeElement,
-      ),
+      await page
+        .locator("#chooseStartBackground")
+        .evaluate((el) => el === document.activeElement),
       "startbild shortcut focuses the actual chooser without a pointer",
     );
     assert(await page.locator("#startBackgroundDefault").isVisible());
@@ -170,14 +185,21 @@ const { launch, artifact } = require("./browser.cjs");
       /Ausschnitt auf der Startseite.*2560 × 1280 px/,
     );
     const checkPreviewSize = async () => {
-      await page.waitForFunction(
-        () => {
-          const preview = document.querySelector(".settings-start-background-preview").getBoundingClientRect();
-          const image = document.querySelector(".start-home-image").getBoundingClientRect();
-          return preview.width > 0 && image.width > 0 &&
-            Math.abs(preview.width / preview.height - image.width / image.height) < .03;
-        },
-      );
+      await page.waitForFunction(() => {
+        const preview = document
+          .querySelector(".settings-start-background-preview")
+          .getBoundingClientRect();
+        const image = document
+          .querySelector(".start-home-image")
+          .getBoundingClientRect();
+        return (
+          preview.width > 0 &&
+          image.width > 0 &&
+          Math.abs(
+            preview.width / preview.height - image.width / image.height,
+          ) < 0.03
+        );
+      });
     };
     await checkPreviewSize();
     await full.focus();
@@ -187,7 +209,10 @@ const { launch, artifact } = require("./browser.cjs");
       await preview.evaluate((el) => getComputedStyle(el).objectFit),
       "contain",
     );
-    assert.match(await page.locator("#startBackgroundCaption").textContent(), /Gespeichertes Bild/);
+    assert.match(
+      await page.locator("#startBackgroundCaption").textContent(),
+      /Gespeichertes Bild/,
+    );
     await page.keyboard.press("Space");
     await page.setViewportSize({ width: 360, height: 760 });
     await checkPreviewSize();
@@ -197,7 +222,9 @@ const { launch, artifact } = require("./browser.cjs");
       ),
       "portrait preview stays within the narrow window",
     );
-    await frame.screenshot({ path: artifact("start-image-preview-portrait.png") });
+    await frame.screenshot({
+      path: artifact("start-image-preview-portrait.png"),
+    });
     await page.setViewportSize({ width: 1450, height: 1000 });
     await checkPreviewSize();
     const focus = page.locator("#startFocus");
@@ -205,23 +232,42 @@ const { launch, artifact } = require("./browser.cjs");
     const map = page.locator("#startFocusImage");
     await map.scrollIntoViewIfNeeded();
     const mapBounds = await map.boundingBox();
-    await page.mouse.move(mapBounds.x + mapBounds.width * .48, mapBounds.y + mapBounds.height * .32);
+    await page.mouse.move(
+      mapBounds.x + mapBounds.width * 0.48,
+      mapBounds.y + mapBounds.height * 0.32,
+    );
     await page.mouse.down();
-    await page.mouse.move(mapBounds.x + mapBounds.width * .88, mapBounds.y + mapBounds.height * .22);
+    await page.mouse.move(
+      mapBounds.x + mapBounds.width * 0.88,
+      mapBounds.y + mapBounds.height * 0.22,
+    );
     await page.mouse.up();
     assert.equal(await page.locator("#startFocusX").inputValue(), "88");
     assert.equal(await page.locator("#startFocusY").inputValue(), "22");
     await page.locator("#startFocusY").focus();
     await page.keyboard.press("ArrowRight");
     await page.evaluate(() => MKWStartScreen.settled());
-    assert.deepEqual(await page.evaluate(() => MKWSetupStore.backgroundFocus()), { x: 88, y: 23 });
-    const focusPosition = async (node) => (await node.evaluate((el) => getComputedStyle(el).objectPosition)).split(" ").map(parseFloat);
+    assert.deepEqual(
+      await page.evaluate(() => MKWSetupStore.backgroundFocus()),
+      { x: 88, y: 23 },
+    );
+    const focusPosition = async (node) =>
+      (await node.evaluate((el) => getComputedStyle(el).objectPosition))
+        .split(" ")
+        .map(parseFloat);
     const widePosition = await focusPosition(page.locator("#startFocusWide"));
-    const narrowPosition = await focusPosition(page.locator("#startFocusNarrow"));
+    const narrowPosition = await focusPosition(
+      page.locator("#startFocusNarrow"),
+    );
     assert(widePosition[0] > 80 && widePosition[1] === 50);
     assert(narrowPosition[0] === 50 && narrowPosition[1] < 25);
     await page.addScriptTag({ content: require("axe-core").source });
-    assert.deepEqual(await page.evaluate(async () => (await axe.run("#startFocus")).violations.map((v) => v.id)), []);
+    assert.deepEqual(
+      await page.evaluate(async () =>
+        (await axe.run("#startFocus")).violations.map((v) => v.id),
+      ),
+      [],
+    );
     const portable = await page.evaluate(async () => {
       const s = await MKWSetupSession.capture();
       const blob = await MKWProjectFile.encodeDocument(s, {
@@ -234,7 +280,10 @@ const { launch, artifact } = require("./browser.cjs");
     assert.deepEqual(portable.backgrounds[0].focus, { x: 88, y: 23 });
     await page.locator("#startFocusReset").click();
     await page.evaluate(() => MKWStartScreen.settled());
-    assert.deepEqual(await page.evaluate(() => MKWSetupStore.backgroundFocus()), { x: 50, y: 50 });
+    assert.deepEqual(
+      await page.evaluate(() => MKWSetupStore.backgroundFocus()),
+      { x: 50, y: 50 },
+    );
     await page.evaluate(async ({ backgrounds }) => {
       await MKWStartScreen.replace(backgrounds);
       await MKWStartScreen.refresh(true);
@@ -242,8 +291,19 @@ const { launch, artifact } = require("./browser.cjs");
     assert.equal(await page.locator("#startFocusX").inputValue(), "88");
     await page.keyboard.press("Escape");
     await page.reload();
-    await page.waitForFunction(() => document.querySelector("#startDialog").classList.contains("has-start-image"));
-    assert.equal(await page.locator(".start-home-image").evaluate((el) => getComputedStyle(el).backgroundPosition.split(",")[0]), "100% 50%");
+    await page.waitForFunction(() =>
+      document
+        .querySelector("#startDialog")
+        .classList.contains("has-start-image"),
+    );
+    assert.equal(
+      await page
+        .locator(".start-home-image")
+        .evaluate(
+          (el) => getComputedStyle(el).backgroundPosition.split(",")[0],
+        ),
+      "100% 50%",
+    );
     await page.locator("#startSettings").click();
     await page.locator("#startFocus summary").click();
     await page.locator("#startFocusReset").click();
@@ -289,10 +349,15 @@ const { launch, artifact } = require("./browser.cjs");
           panel = dialog.getBoundingClientRect(),
           css = getComputedStyle(image);
         return {
-          visual: visual.toJSON(), primary: primary.toJSON(), header: header.toJSON(),
-          fit: css.backgroundSize, position: css.backgroundPosition,
-          photo: css.backgroundImage, backdrop: getComputedStyle(dialog, "::backdrop").backgroundImage,
-          panel: panel.toJSON(), scrollFits: dialog.scrollWidth <= dialog.clientWidth + 1,
+          visual: visual.toJSON(),
+          primary: primary.toJSON(),
+          header: header.toJSON(),
+          fit: css.backgroundSize,
+          position: css.backgroundPosition,
+          photo: css.backgroundImage,
+          backdrop: getComputedStyle(dialog, "::backdrop").backgroundImage,
+          panel: panel.toJSON(),
+          scrollFits: dialog.scrollWidth <= dialog.clientWidth + 1,
         };
       });
       const { visual, header, primary, panel } = layout;
@@ -310,14 +375,19 @@ const { launch, artifact } = require("./browser.cjs");
       if (stacked) {
         assert.equal(visual.left, 0);
         assert(visual.top >= header.bottom && visual.bottom <= primary.top);
-        assert(primary.top + 44 < panel.bottom, "first action remains usable on compact screens");
+        assert(
+          primary.top + 44 < panel.bottom,
+          "first action remains usable on compact screens",
+        );
       } else {
         assert.equal(visual.top, 0);
         assert.equal(visual.bottom, height);
         assert(visual.width >= 330 && primary.right < visual.left);
         assert(visual.top < primary.top && visual.bottom > primary.bottom);
       }
-      await page.screenshot({ path: artifact(`start-image-layout-${width}.png`) });
+      await page.screenshot({
+        path: artifact(`start-image-layout-${width}.png`),
+      });
     };
     await testLayout(1450, 1000, false);
     assert(await brand.isVisible());
@@ -368,7 +438,11 @@ const { launch, artifact } = require("./browser.cjs");
         .style.getPropertyValue("--studio-start-image")
         .includes("blob:"),
     );
-    assert.equal(await preview.getAttribute("src"), null, "settings image remains unmounted on home");
+    assert.equal(
+      await preview.getAttribute("src"),
+      null,
+      "settings image remains unmounted on home",
+    );
     await page.locator("#startSettings").click();
     assert.match(await preview.getAttribute("src"), /^blob:/);
     await page.locator("#removeStartBackground").click();

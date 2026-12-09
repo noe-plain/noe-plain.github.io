@@ -2,7 +2,7 @@
 (() => {
   const section = document.createElement("section");
   section.className = "settings-setup";
-  section.innerHTML = `<h3>MKW-Setup</h3><p>Eine .mkwsetup-Datei bündelt Einstellungen, Schriften, Sponsorlogos, bildfreie Vorlagen und dein Startbild. Sie enthält kein Projekt. Das speicherst du separat als .mkw.</p><div class="setup-file-card">${studioIcon("folder")}<div><strong id="setupFileName">Keine Setup-Datei verknüpft</strong><small id="setupFileDetail">Verknüpfen übernimmt die Einstellungen aus der gewählten Datei.</small></div></div><div class="settings-setup-actions"><button type="button" id="setupLink">${studioIcon("folder")}<span>Verknüpfen</span></button><button type="button" id="setupRefresh" disabled>${studioIcon("refresh")}<span>Aktualisieren</span></button><button type="button" id="setupExport">${studioIcon("export")}<span>Exportieren</span></button></div><p id="setupBrowserHint" class="setup-browser-hint"></p><p id="setupStatus" role="status" aria-live="polite" hidden></p><input type="file" id="setupFile" accept=".mkwsetup" hidden>`;
+  section.innerHTML = `<h3>MKW-Setup</h3><p>Eine .mkwsetup-Datei bündelt Einstellungen, Schriften, Sponsorlogos, bildfreie Vorlagen und dein Startbild. Sie enthält kein Projekt. Das speicherst du separat als .mkw.</p><div class="setup-file-card">${studioIcon("folder")}<div><strong id="setupFileName">MKW-Studio.mkwsetup</strong><small id="setupFileDetail">Studio-Standard, solange kein eigenes Setup verknüpft ist.</small><a id="setupStandardDownload" href="${MKWSetupSession.standardURL}" download="${MKWSetupSession.standardName}">Standard-Setup herunterladen</a></div></div><div class="settings-setup-actions"><button type="button" id="setupLink">${studioIcon("folder")}<span>Verknüpfen</span></button><button type="button" id="setupRefresh" disabled>${studioIcon("refresh")}<span>Aktualisieren</span></button><button type="button" id="setupExport">${studioIcon("export")}<span>Exportieren</span></button></div><p id="setupBrowserHint" class="setup-browser-hint"></p><p id="setupStatus" role="status" aria-live="polite" hidden></p><input type="file" id="setupFile" accept=".mkwsetup" hidden>`;
   $("#settings-panel-export").append(section);
   MKWSettings.register(
     "setup",
@@ -26,19 +26,21 @@
   }
   async function refresh() {
     link = (await MKWSetupStore.link()) || null;
+    const standard = !link || link.standard;
     $("#setupFileName").textContent =
-      link?.name || "Keine Setup-Datei verknüpft";
-    $("#setupFileDetail").textContent = link
-      ? "Zuletzt übernommen: " +
+      link?.name || MKWSetupSession.standardName;
+    $("#setupFileDetail").textContent = standard
+      ? "Studio-Standard, solange kein eigenes Setup verknüpft ist."
+      : "Zuletzt übernommen: " +
         new Date(link.updatedAt).toLocaleString("de-CH", {
           dateStyle: "short",
           timeStyle: "short",
-        })
-      : "Verknüpfen übernimmt die Einstellungen aus der gewählten Datei.";
-    $("#setupRefresh").disabled = running || !link;
+        });
+    $("#setupStandardDownload").hidden = !standard;
+    $("#setupRefresh").disabled = running || standard;
     $("#setupBrowserHint").textContent = !supported()
-      ? "Firefox und Browser ohne direkten Dateizugriff merken sich den Dateinamen. Zum Aktualisieren wählst du die Datei erneut aus."
-      : link && !link.handle
+      ? "Firefox und Browser ohne direkten Dateizugriff merken sich den Namen eines eigenen Setups. Zum Aktualisieren wählst du die Datei erneut aus."
+      : link && !standard && !link.handle
         ? "Diese Verknüpfung enthält noch keinen Dateizugriff. Beim Aktualisieren bitte die Datei erneut auswählen."
         : "";
     $("#setupBrowserHint").hidden = !$("#setupBrowserHint").textContent;
@@ -66,7 +68,7 @@
       running = false;
       for (const [el, disabled] of controls)
         if (el.isConnected) el.disabled = disabled;
-      $("#setupRefresh").disabled = !link;
+      $("#setupRefresh").disabled = !link || !!link.standard;
       dialog.removeAttribute("aria-busy");
     }
   }
@@ -105,7 +107,7 @@
   };
   $("#setupLink").onclick = () => fileChoice();
   $("#setupRefresh").onclick = () => {
-    if (!link) return;
+    if (!link || link.standard) return;
     if (!link.handle || !supported()) {
       fileChoice();
       return;

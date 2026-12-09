@@ -74,10 +74,10 @@ test("preference migration isolates nested defaults and validates four text size
       snapDistance: 0,
     });
   assert.equal(migrated.textSizes.title, 145);
-  assert.equal(migrated.textSizes.date, 52);
+  assert.equal(migrated.textSizes.date, 50);
   assert.equal(migrated.snapDistance, 6);
   migrated.textSizes.date = 100;
-  assert.equal(model.defaults.textSizes.date, 52);
+  assert.equal(model.defaults.textSizes.date, 50);
   assert.deepEqual(model.preferences(), before);
   for (const value of [0, NaN, Infinity, 5001, "72"])
     assert.throws(() =>
@@ -122,10 +122,10 @@ test("Designer grid preferences migrate, validate and remain isolated from defau
       { designerGrid: { columns: 4, rows: 3, gap: 20 } },
       true,
     );
-  assert.deepEqual(old.designerGrid, { columns: 6, rows: 6, gap: 0 });
+  assert.deepEqual(old.designerGrid, { columns: 6, rows: 6, gap: 25 });
   assert.deepEqual(custom.designerGrid, { columns: 4, rows: 3, gap: 20 });
   custom.designerGrid.gap = 10;
-  assert.equal(model.defaults.designerGrid.gap, 0);
+  assert.equal(model.defaults.designerGrid.gap, 25);
   for (const field of ["columns", "rows"])
     for (const value of [0, 25, 1.5, "6"])
       assert.throws(() =>
@@ -183,10 +183,24 @@ test("start image focus is optional, bounded and survives the portable codec", a
     focus: { x: 0, y: 100 },
   };
   const setup = model.validate({ ...fixture(), backgrounds: [image] });
-  const blob = await codec.encodeDocument(setup, { assetCollections: ["fonts", "logos", "backgrounds"] });
-  assert.deepEqual(model.validate(await codec.decode(blob)).backgrounds, [image]);
-  for (const focus of [null, { x: -1, y: 42 }, { x: 10, y: 101 }, { x: "10", y: 50 }, { x: 12 }]) {
-    assert.throws(() => model.validate({ ...fixture(), backgrounds: [{ ...image, focus }] }), /Fokuspunkt/);
+  const blob = await codec.encodeDocument(setup, {
+    assetCollections: ["fonts", "logos", "backgrounds"],
+  });
+  assert.deepEqual(model.validate(await codec.decode(blob)).backgrounds, [
+    image,
+  ]);
+  for (const focus of [
+    null,
+    { x: -1, y: 42 },
+    { x: 10, y: 101 },
+    { x: "10", y: 50 },
+    { x: 12 },
+  ]) {
+    assert.throws(
+      () =>
+        model.validate({ ...fixture(), backgrounds: [{ ...image, focus }] }),
+      /Fokuspunkt/,
+    );
   }
 });
 
@@ -206,7 +220,7 @@ test("new UI colour combinations survive a portable setup roundtrip", async () =
 });
 
 test("inspector height is a portable tool preference with a safe legacy default", () => {
-  assert.equal(model.preferences({}).inspectorSplit, 70);
+  assert.equal(model.preferences({}).inspectorSplit, 68);
   for (const value of [20, 55, 70, 85])
     assert.equal(
       model.preferences({ inspectorSplit: value }, true).inspectorSplit,
@@ -216,7 +230,7 @@ test("inspector height is a portable tool preference with a safe legacy default"
     assert.throws(() => model.preferences({ inspectorSplit: value }, true));
     assert.equal(
       model.preferences({ inspectorSplit: value }).inspectorSplit,
-      70,
+      68,
     );
   }
   const setup = fixture();
@@ -224,12 +238,58 @@ test("inspector height is a portable tool preference with a safe legacy default"
   assert.equal(model.validate(setup).preferences.inspectorSplit, 55);
 });
 
+test("sidebar width is a portable tool preference, never an unbounded size", () => {
+  assert.equal(model.preferences({}).inspectorWidth, 379);
+  for (const width of [300, 375, 450])
+    assert.equal(
+      model.preferences({ inspectorWidth: width }, true).inspectorWidth,
+      width,
+    );
+  for (const width of [239, 561, 300.5, NaN, Infinity, "350", null]) {
+    assert.throws(() => model.preferences({ inspectorWidth: width }, true));
+    assert.equal(
+      model.preferences({ inspectorWidth: width }).inspectorWidth,
+      379,
+    );
+  }
+  for (const width of [240, 288, 299])
+    assert.equal(
+      model.preferences({ inspectorWidth: width }, true).inspectorWidth,
+      300,
+    );
+  for (const width of [451, 560])
+    assert.equal(
+      model.preferences({ inspectorWidth: width }, true).inspectorWidth,
+      450,
+    );
+  const setup = fixture();
+  setup.preferences.inspectorWidth = 380;
+  assert.equal(model.validate(setup).preferences.inspectorWidth, 380);
+});
 
-test("sidebar width is a portable tool preference, never an unbounded size",()=>{
- assert.equal(model.preferences({}).inspectorWidth,300);
- for(const width of [300,375,450])assert.equal(model.preferences({inspectorWidth:width},true).inspectorWidth,width);
- for(const width of [239,561,300.5,NaN,Infinity,'350',null]){assert.throws(()=>model.preferences({inspectorWidth:width},true));assert.equal(model.preferences({inspectorWidth:width}).inspectorWidth,300);}
- for(const width of [240,288,299])assert.equal(model.preferences({inspectorWidth:width},true).inspectorWidth,300);
- for(const width of [451,560])assert.equal(model.preferences({inspectorWidth:width},true).inspectorWidth,450);
- const setup=fixture();setup.preferences.inspectorWidth=380;assert.equal(model.validate(setup).preferences.inspectorWidth,380);
+test("MKW release defaults change workflow and typography without changing Studio colours or explicit values", () => {
+  const p = model.preferences({});
+  assert.equal(p.primaryColour, "#315bcc");
+  assert.equal(p.colourMode, "normal");
+  assert.equal(p.density, "compact");
+  assert.equal(p.curvature, true);
+  assert.deepEqual(p.textSizes, {
+    date: 50,
+    title: 120,
+    subtitle: 50,
+    copyright: 30,
+  });
+  const existing = model.preferences(
+    {
+      density: "comfortable",
+      inspectorWidth: 333,
+      curvature: false,
+      primaryColour: "#31ccb9",
+    },
+    true,
+  );
+  assert.equal(existing.density, "comfortable");
+  assert.equal(existing.inspectorWidth, 333);
+  assert.equal(existing.curvature, false);
+  assert.equal(existing.primaryColour, "#31ccb9");
 });

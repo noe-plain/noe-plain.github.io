@@ -1,6 +1,6 @@
 (function (root) {
   "use strict";
-  const defaultRatio = 70;
+  const defaultRatio = MKWSetupModel.defaults.inspectorSplit;
   let current = null,
     preferred = defaultRatio,
     save = () => {};
@@ -31,13 +31,11 @@
     separator.setAttribute("aria-label", "Kontext-Einstellungen: Bereichshöhe");
     separator.setAttribute("aria-controls", context.id);
     separator.setAttribute("aria-describedby", "designerSplitHelp");
-    separator.title =
-      "Bereiche aufteilen · Ziehen oder ↑/↓ · Doppelklick oder 0: 70:30";
+    separator.title = `Bereiche aufteilen – Ziehen oder ↑/↓ – Doppelklick oder 0: ${defaultRatio}:${100 - defaultRatio}`;
     separator.innerHTML = '<span aria-hidden="true"></span>';
     help.id = "designerSplitHelp";
     help.className = "visually-hidden";
-    help.textContent =
-      "Nach oben oder unten ziehen, um die Höhe der Kontext-Einstellungen und Ebenen aufzuteilen. Mit Pfeil hoch und runter anpassen; Umschalt verändert in grösseren Schritten. Pos1 und Ende wählen die Grenzen. Doppelklick oder Taste 0 stellt 70 zu 30 wieder her. Escape bricht das Ziehen ab.";
+    help.textContent = `Nach oben oder unten ziehen, um die Höhe der Kontext-Einstellungen und Ebenen aufzuteilen. Mit Pfeil hoch und runter anpassen; Umschalt verändert in grösseren Schritten. Pos1 und Ende wählen die Grenzen. Doppelklick oder Taste 0 stellt ${defaultRatio} zu ${100 - defaultRatio} wieder her. Escape bricht das Ziehen ab.`;
     host.prepend(context);
     const heading = host.querySelector(":scope > h3.visually-hidden");
     context.append(header);

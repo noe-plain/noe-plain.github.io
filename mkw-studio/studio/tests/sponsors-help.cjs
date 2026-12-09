@@ -13,6 +13,10 @@ const { launch, artifact } = require("./browser.cjs");
       requests = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("request", (r) => requests.push(r.url()));
+    // This suite builds its own empty-library/start-image fixture.
+    await page.route("**/MKW-Studio.mkwsetup?*", (route) =>
+      route.fulfill({ status: 404 }),
+    );
     await page.goto(process.env.STUDIO_URL);
     await page.waitForFunction(() => !$("#startCampaignPreview").disabled);
     const wikiRequests = () =>

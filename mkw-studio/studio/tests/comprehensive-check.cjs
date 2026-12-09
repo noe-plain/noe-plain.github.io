@@ -6,7 +6,9 @@ const { launch, artifact } = require('./browser.cjs');
   const page = await browser.newPage({ viewport: { width: 1500, height: 1000 } });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  await page.goto(process.env.STUDIO_URL);
+  // This suite builds its own empty-library/start-image fixture.
+    await page.route("**/MKW-Studio.mkwsetup?*", (route) => route.fulfill({ status: 404 }));
+    await page.goto(process.env.STUDIO_URL);
   await require("./browser.cjs").openLegacyFD(page, 'Gesamtprüfung');
   await page.waitForFunction(() => !busy);
   await page.evaluate(async () => {

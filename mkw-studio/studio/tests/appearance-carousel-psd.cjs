@@ -203,7 +203,9 @@ const assert = require("node:assert/strict");
     await page.locator("#settings-tab-guides").click();
     await page.locator("#guideColour").fill("#1c8e5b");
     await page.locator("#snapColour").fill("#ea4156");
-    const previousSnap = await page.evaluate(() => studioPreferences.snapDistance);
+    const previousSnap = await page.evaluate(
+      () => studioPreferences.snapDistance,
+    );
     await page.locator("#snapDistance").fill("4 ÷ 2");
     assert.equal(
       await page.evaluate(() => studioPreferences.snapDistance),
@@ -374,21 +376,21 @@ const assert = require("node:assert/strict");
     assert.equal(await page.evaluate(() => p.meta.code), "NEU");
     assert.deepEqual(await page.evaluate(() => ({ ...studioPreferences })), {
       primaryColour: "#315bcc",
-      inspectorSplit: 70,
-      inspectorWidth: 300,
+      inspectorSplit: 68,
+      inspectorWidth: 379,
       colourMode: "normal",
-      density: "comfortable",
+      density: "compact",
       guideColour: "#1c8e5b",
       sponsorColour: "#ffffff",
       snapColour: "#ea4156",
       snapDistance: 12,
       exportFormat: "png",
       autoSaveFile: true,
-      curvature: false,
+      curvature: true,
       pdfPreset: "linkedin",
       lineHeight: 95,
-      designerGrid: { columns: 6, rows: 6, gap: 0 },
-      textSizes: { date: 52, title: 104, subtitle: 52, copyright: 32 },
+      designerGrid: { columns: 6, rows: 6, gap: 25 },
+      textSizes: { date: 50, title: 120, subtitle: 50, copyright: 30 },
     });
     await page.setViewportSize({ width: 640, height: 900 });
     await page.screenshot({
