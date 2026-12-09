@@ -38,7 +38,7 @@ const { launch, artifact } = require("./browser.cjs");
       1,
       "Wiki opens inside the current Studio window",
     );
-    assert.equal(await help.locator("main section").count(), 10);
+    assert.equal(await help.locator("main section").count(), 12);
     assert(await help.locator("body>header").isHidden());
     await help.locator("#helpSearch").fill("Firefox");
     assert(await help.locator("#speichern").isVisible());
@@ -967,7 +967,9 @@ const { launch, artifact } = require("./browser.cjs");
       exportContext(expected).drawImage(baseline, 0, 0);
       const a = exportContext(actual).getImageData(0, 0, b.w, b.h).data,
         e = exportContext(expected).getImageData(0, 0, b.w, b.h).data,
-        psd = (await loadPSDLibrary()).readPsd(await (await buildPSD()).arrayBuffer()),
+        psd = (await loadPSDLibrary()).readPsd(
+          await (await buildPSD()).arrayBuffer(),
+        ),
         strip = psd.children
           .flatMap((l) => l.children || [])
           .find((l) => l.name === "Sponsorenleiste");

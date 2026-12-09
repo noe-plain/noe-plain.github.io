@@ -32,13 +32,13 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
     );
     const entries = page.locator(".help-entry");
     assert.deepEqual(await entries.locator("h2").allTextContents(), [
-      "Erste Schritte",
-      "Nachschlagen",
+      "Gestaltung",
+      "Tool",
     ]);
     assert.equal(
       await entries
-        .first()
-        .getByRole("link", { name: /Social-Media/ })
+        .last()
+        .getByRole("link", { name: "Im Designer starten", includeHidden: true })
         .getAttribute("href"),
       "#erster-social-post",
     );
@@ -46,7 +46,9 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
     assert.equal(await mode("learn").getAttribute("aria-current"), "page");
     assert(await entries.first().isVisible());
     assert(await entries.last().isHidden());
-    assert(await page.locator("#schnellstart").isVisible());
+    assert(await page.locator("#schnellstart").isHidden());
+    assert(await page.locator("#design-beispiele").isVisible());
+    assert(await page.locator("#design-uebung").isVisible());
     assert(await page.locator("#grundlagen").isVisible());
     assert(await page.locator("#export").isHidden());
     assert(await page.locator("#helpSearch").isHidden());
@@ -163,13 +165,13 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
     }
     await search.fill("Future Demand");
     await search.press("Enter");
-    assert.equal(await mode("learn").getAttribute("aria-current"), "page");
+    assert.equal(await mode("lookup").getAttribute("aria-current"), "page");
     assert.equal(
       await page.evaluate(() => document.activeElement.id),
       "erster-konzertpost",
     );
     assert.equal(await search.inputValue(), "");
-    assert(await search.isHidden());
+    assert(await search.isVisible());
     await mode("lookup").press("Enter");
     await search.fill("Schnellexport");
     await search.press("Enter");
@@ -182,11 +184,12 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
       await page.locator("#schnellexport + ol + p").textContent(),
       /vollständige bearbeitbare\s+\.mkw/,
     );
-    await page.locator("#helpSearchClear").click();
+    assert.equal(await search.inputValue(), "");
+    assert(await page.locator("#helpSearchClear").isHidden());
     const legacy = page.locator("#fd-umwandlung-hilfe");
     assert.equal(await legacy.evaluate((el) => el.open), false);
-    assert.equal(await page.locator("main section").count(), 10);
-    assert.equal(await page.locator("nav a").count(), 10);
+    assert.equal(await page.locator("main section").count(), 12);
+    assert.equal(await page.locator("#helpChapters a").count(), 12);
     assert(await page.locator("#texte #text-direkt-bearbeiten").count());
     // A search must reveal a result even when its instructions are folded away.
     await page.locator("#helpSearch").fill("Prompt kopieren");
@@ -210,7 +213,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
     for (const [id, name] of [
       ["grundlagen", "learn"],
       ["schnellexport", "lookup"],
-      ["erster-social-post", "learn"],
+      ["erster-social-post", "lookup"],
       ["mkw-setup", "lookup"],
       ["grundlagen", "learn"],
       ["textvorgaben", "lookup"],
@@ -262,7 +265,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
     await page.keyboard.press("Tab");
     assert.equal(
       await page.evaluate(() => document.activeElement.hash),
-      "#schnellstart",
+      "#grundlagen",
     );
     await mode("lookup").press("Enter");
     await nav.locator('a[href="#texte"]').press("Enter");

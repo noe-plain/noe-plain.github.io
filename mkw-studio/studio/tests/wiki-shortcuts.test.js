@@ -11,3 +11,12 @@ test("Wiki lists every implemented tool key exactly once, so a future tool canno
   assert.equal(new Set(keys).size, keys.length);
   assert.deepEqual(keys.sort(), Object.keys(map).sort());
 });
+
+test("Wiki lists 39 actions, not general keyboard navigation", () => {
+  const entries = [...html.matchAll(/class="shortcut-entry"/g)];
+  assert.equal(entries.length, 39);
+  assert(!html.includes("Nächstes / vorheriges Bedienelement"));
+  assert(!html.includes("Vorherigen / nächsten Eintrag wählen"));
+  assert.match(html, /Projekt speichern/);
+  assert.match(html, /Bildkommentar speichern/);
+});

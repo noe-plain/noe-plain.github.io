@@ -68,42 +68,44 @@ const quick = document.getElementById("helpQuickResults"),
     ),
   matchesGroups = (body, groups) =>
     groups.every((group) => group.some((word) => body.includes(word))),
-  helpTopics = sections.flatMap((section) => {
-    const headings = [...section.querySelectorAll("h2,h3,h4")];
-    return headings.map((heading, index) => {
-      if (!heading.id) {
-        const base =
-          section.id +
-          "-hilfe-" +
-          normalize(heading.textContent)
-            .replace(/[^a-z0-9]+/g, "-")
-            .replace(/^-|-$/g, "");
-        let id = base,
-          suffix = 1;
-        while (document.getElementById(id)) id = base + "-" + suffix++;
-        heading.id = id;
-      }
-      const level = +heading.tagName[1],
-        end = headings
-          .slice(index + 1)
-          .find((next) => +next.tagName[1] <= level),
-        range = document.createRange();
-      range.setStartAfter(heading);
-      if (end) range.setEndBefore(end);
-      else range.setEnd(section, section.childNodes.length);
-      const body = range.toString().replace(/\s+/g, " ").trim(),
-        title = heading.textContent.trim();
-      return {
-        id: heading.id,
-        title,
-        heading,
-        body,
-        normalized: normalize(title + " " + body),
-        titleWords: normalize(title),
-        chapter: section.querySelector("h2").textContent.trim(),
-      };
+  helpTopics = sections
+    .filter((section) => section.dataset.helpView !== "learn")
+    .flatMap((section) => {
+      const headings = [...section.querySelectorAll("h2,h3,h4")];
+      return headings.map((heading, index) => {
+        if (!heading.id) {
+          const base =
+            section.id +
+            "-hilfe-" +
+            normalize(heading.textContent)
+              .replace(/[^a-z0-9]+/g, "-")
+              .replace(/^-|-$/g, "");
+          let id = base,
+            suffix = 1;
+          while (document.getElementById(id)) id = base + "-" + suffix++;
+          heading.id = id;
+        }
+        const level = +heading.tagName[1],
+          end = headings
+            .slice(index + 1)
+            .find((next) => +next.tagName[1] <= level),
+          range = document.createRange();
+        range.setStartAfter(heading);
+        if (end) range.setEndBefore(end);
+        else range.setEnd(section, section.childNodes.length);
+        const body = range.toString().replace(/\s+/g, " ").trim(),
+          title = heading.textContent.trim();
+        return {
+          id: heading.id,
+          title,
+          heading,
+          body,
+          normalized: normalize(title + " " + body),
+          titleWords: normalize(title),
+          chapter: section.querySelector("h2").textContent.trim(),
+        };
+      });
     });
-  });
 function renderQuickResults(words, groups) {
   quickList.replaceChildren();
   quick.hidden = !words.length;
@@ -197,9 +199,9 @@ function renderView() {
   for (const entry of entryViews) entry.hidden = modeFor(entry) !== mode;
   let count = 0;
   for (const section of sections) {
-    section.hidden = searching
-      ? !matchesGroups(text.get(section.id), groups)
-      : modeFor(section) !== mode;
+    section.hidden =
+      modeFor(section) !== mode ||
+      (searching && !matchesGroups(text.get(section.id), groups));
     if (!section.hidden) count++;
     chapterLinks.get(section.id).hidden = section.hidden;
   }
@@ -369,6 +371,7 @@ document.addEventListener("click", (event) => {
     event.preventDefault();
     if (location.hash !== link.hash) history.pushState(null, "", link.hash);
   }
+  if (quick.contains(link)) search.value = "";
   markSection(link.hash);
 });
 window.addEventListener("hashchange", () => markSection());

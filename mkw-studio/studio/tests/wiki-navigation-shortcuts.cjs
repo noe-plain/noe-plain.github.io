@@ -20,10 +20,17 @@ const assert = require("node:assert/strict"),
     const entries = help.locator(".help-entry");
     await help.locator('[data-help-mode="learn"]').click();
     assert.deepEqual(await entries.locator("h2").allTextContents(), [
-      "Erste Schritte",
-      "Nachschlagen",
+      "Gestaltung",
+      "Tool",
     ]);
-    const lesson = entries.first().getByRole("link", { name: /Future Demand/ });
+    assert(
+      await entries
+        .first()
+        .getByRole("link", { name: "MKW-Beispiele ansehen" })
+        .isVisible(),
+    );
+    await help.locator('[data-help-mode="lookup"]').click();
+    const lesson = entries.last().getByRole("link", { name: /Future-Demand/ });
     assert.equal(await lesson.getAttribute("href"), "#erster-konzertpost");
     await lesson.click();
     assert(
@@ -78,7 +85,7 @@ const assert = require("node:assert/strict"),
     await help.locator("#shortcutScope").selectOption("shortcuts-werkzeuge");
     assert.equal(
       await help.locator(".shortcut-entry:not([hidden])").count(),
-      16,
+      15,
     );
     await help.locator("#shortcutSearch").fill("W");
     assert.equal(
@@ -111,7 +118,7 @@ const assert = require("node:assert/strict"),
     assert.equal(await help.locator("#shortcutSearch").inputValue(), "");
     assert.equal(
       await help.locator(".shortcut-entry:not([hidden])").count(),
-      123,
+      39,
     );
     const f = page.frames().find((f) => f.name() === "mkwHelp");
     await f.evaluate(require("axe-core").source);
@@ -172,15 +179,8 @@ const assert = require("node:assert/strict"),
         .locator(target)
         .evaluate((el) => document.activeElement === el),
     );
-    if (
-      await help
-        .locator('[data-help-mode="learn"]')
-        .getAttribute("aria-current")
-    ) {
-      assert.equal(await help.locator("#helpSearch").inputValue(), "");
-      assert(await help.locator("#helpSearch").isHidden());
-      await help.locator('[data-help-mode="lookup"]').click();
-    } else await help.locator("#helpSearchClear").click();
+    assert.equal(await help.locator("#helpSearch").inputValue(), "");
+    assert(await help.locator("#helpSearchClear").isHidden());
     assert(await help.locator("#helpQuickResults").isHidden());
     await help.locator("#helpSearch").fill("Rahmenpunkte");
     await help.locator('#carousels a[href="#advanced-typografie"]').click();
@@ -218,7 +218,7 @@ const assert = require("node:assert/strict"),
     );
     assert.deepEqual(errors, []);
     console.log(
-      "PASS scroll-synced animated Wiki indicator, reduced motion, 123 contextual shortcuts, all tool keys/filter/reset/keyboard/axe, mobile layout and real shifted-bracket ordering",
+      "PASS scroll-synced animated Wiki indicator, reduced motion, 39 action shortcuts, all tool keys/filter/reset/keyboard/axe, mobile layout and real shifted-bracket ordering",
     );
   } finally {
     await browser.close();
