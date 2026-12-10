@@ -57,3 +57,10 @@ export async function photoKey(blob) {
   const digest=await globalThis.crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
   return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
 }
+
+export function localDay(offset=0, now=Date.now()) {
+  const date=new Date(now);
+  date.setDate(date.getDate()+offset);
+  const pad=n=>String(n).padStart(2,'0');
+  return `${String(date.getFullYear()).padStart(4,'0')}-${pad(date.getMonth()+1)}-${pad(date.getDate())}`;
+}

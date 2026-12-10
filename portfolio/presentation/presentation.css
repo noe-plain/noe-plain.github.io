@@ -98,7 +98,7 @@ input:not([type=color],[type=file]),textarea,select{border:1px solid var(--line)
 .project-dialog h2{font:700 27px/1.2 Zodiak,Georgia,serif;letter-spacing:-.02em}
 .project-dialog p{font-size:14px;color:var(--muted);margin-block:12px}
 .dialog-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px}
-select,input[type=datetime-local]{border-color:var(--line);accent-color:var(--ink)}
+select,input[type=date],input[type=time]{border-color:var(--line);accent-color:var(--ink)}
 noscript{display:block;margin:24px;color:var(--muted)}
 
 @media(orientation:portrait){
@@ -111,3 +111,13 @@ noscript{display:block;margin:24px;color:var(--muted)}
   .head-actions{gap:10px}
   .dialog-actions button{flex:1}
 }
+
+.cue-grid,.quick-dates{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+#cue-fields .cue-grid label{width:auto;min-width:0}
+.quick-dates button{font-size:.83rem}
+.quick-dates button[aria-pressed=true]{color:var(--ink);background:#f3f3f3;border-color:#aaa}
+.slide-rule{
+  font-size:var(--heading,calc(var(--unit) * 5.7));block-size:.06em;inline-size:1.75em;
+  background:currentColor;margin-block:.35em 0
+}
+.words h2[hidden]+.slide-rule{font-size:var(--copy,calc(var(--unit) * 2.55))}

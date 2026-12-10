@@ -1,4 +1,4 @@
-import { TYPES, MAX_SLIDES, MAX_PER_SHOW, MAX_PHOTOS, MAX_FILE_BYTES, uid, colourValue, contrastText, secondsValue, newSlide, normalizeProject, movement, wrapPhoto, validCue, cuesForRun, photoKey } from './model.mjs?v=20261210-pre';
+import { TYPES, MAX_SLIDES, MAX_PER_SHOW, MAX_PHOTOS, MAX_FILE_BYTES, uid, colourValue, contrastText, secondsValue, newSlide, normalizeProject, movement, wrapPhoto, validCue, cuesForRun, photoKey, localDay } from './model.mjs?v=20261210-schedule';
 import { openStorage, read, save } from './storage.mjs';
 
 const $ = id => document.getElementById(id);
@@ -76,7 +76,9 @@ function renderFace(host,slide,photoIndex,isPreview) {
   const face = make('div','','face'); face.dataset.type=slide.type; face.dataset.side=slide.side; face.style.setProperty('--fit',slide.fit);
   if (slide.type==='text'||slide.type==='split') {
     const words = make('div','','words'), heading = make('h2',slide.title || (isPreview && !slide.body ? 'Dein Titel' : '')), body=make('p',slide.body);
-    heading.hidden=!heading.textContent; body.hidden=!body.textContent; words.append(heading,body); words._slide=slide;
+    heading.hidden=!heading.textContent; body.hidden=!body.textContent;
+    const rule=make('div','','slide-rule');rule.setAttribute('aria-hidden','true');rule.hidden=heading.hidden&&body.hidden;
+    words.append(heading,rule,body); words._slide=slide;
     face.append(words); textResize.observe(words);
   }
   if (slide.type!=='text') {
@@ -123,7 +125,11 @@ function renderEditor() {
   $('editor-type').textContent=TYPES[slide.type]+' bearbeiten';
   $('text-fields').hidden=slide.type!=='text'&&!split; $('photo-fields').hidden=slide.type==='text';
   $('seconds-field').hidden=!show; $('side-field').hidden=!split;
-  $('title').value=slide.title; $('body').value=slide.body; $('cue').value=slide.cue;$('cue-enabled').checked=!!slide.cue;$('cue-fields').hidden=!slide.cue;
+  $('title').value=slide.title; $('body').value=slide.body;
+  const [date='',time='']=slide.cue.split('T');
+  $('cue-date').value=date;$('cue-time').value=time;
+  $('cue-enabled').checked=!!slide.cue;$('cue-fields').hidden=!slide.cue;
+  renderCueNote();
   $('side').value=slide.side; $('fit').value=slide.fit; $('seconds').value=slide.seconds;
   $('files').multiple=show; $('pick-files').textContent=show?'Bilder hinzufügen':slide.photos.length?'Bild ersetzen':'Bild auswählen';
   $('pick-files').disabled=busy; $('undo-box').hidden=!removed; $('undo').disabled=busy;
@@ -318,12 +324,28 @@ for (const id of ['title','body']) $(id).addEventListener('input',()=>{current()
 $('fit').addEventListener('change',()=>{current().fit=$('fit').value;renderPreview();changed(true);});
 $('side').addEventListener('change',()=>{current().side=$('side').value;renderPreview();changed(true);});
 $('seconds').addEventListener('change',()=>{$('seconds').value=current().seconds=secondsValue($('seconds').value);changed(true);});
+function renderCueNote() {
+  const slide=current(),date=$('cue-date').value,time=$('cue-time').value;
+  const past=slide.cue&&new Date(slide.cue).getTime()<Date.now();
+  $('cue-note').textContent=past?'Der Zeitpunkt ist vorbei. Die Folie bleibt manuell erreichbar.':
+    date&&time&&!slide.cue?'Diese Zeit gibt es an diesem Datum nicht. Bitte wähle eine andere Uhrzeit.':
+    slide.cue?'Die Folie startet zu dieser Zeit. Du kannst vorher mit → weitergehen.':'Wähle Datum und Uhrzeit für den automatischen Start.';
+  for (const [id,offset] of [['cue-today',0],['cue-tomorrow',1]]) $(id).setAttribute('aria-pressed',String(date===localDay(offset)));
+}
+function updateCue() {
+  const date=$('cue-date').value,time=$('cue-time').value;
+  current().cue=validCue(date+'T'+time);
+  renderCueNote();renderFilmstrip();changed(true);
+}
 $('cue-enabled').addEventListener('change',()=>{
   const enabled=$('cue-enabled').checked;$('cue-fields').hidden=!enabled;
-  if (enabled) $('cue').focus();
-  else { $('cue').value=current().cue='';renderFilmstrip();changed(true); }
+  if (enabled) {
+    if (!$('cue-date').value) $('cue-date').value=localDay();
+    renderCueNote();$('cue-time').focus();
+  } else { $('cue-date').value='';$('cue-time').value='';updateCue(); }
 });
-$('cue').addEventListener('change',()=>{current().cue=validCue($('cue').value);renderFilmstrip();changed(true);});
+for (const id of ['cue-date','cue-time']) $(id).addEventListener('change',updateCue);
+for (const [id,offset] of [['cue-today',0],['cue-tomorrow',1]]) $(id).addEventListener('click',()=>{$('cue-date').value=localDay(offset);updateCue();});
 $('pick-files').addEventListener('click',()=>$('files').click());
 $('files').addEventListener('change',()=>{const selectedFiles=[...$('files').files];$('files').value='';void importPhotos(selectedFiles);});
 async function initialize() {
@@ -344,7 +366,7 @@ async function initialize() {
 function setBusy(value) {
   busy=value;
   for(const id of ['project-name','theme','present','open-file','save-file','pick-files','cue-enabled']) $(id).disabled=value||!ready;
-  $('editor').inert=value||!ready;
+  $('editor').inert=$('timing').inert=value||!ready;
   renderFilmstrip();
 }
 function prepareDownload(blob,name) {

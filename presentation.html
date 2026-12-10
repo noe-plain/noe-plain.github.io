@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex">
 <meta name="description" content="Präsentationen mit Text, Bildern und Diashows erstellen.">
 <title>Presentation – Medien von Noé</title>
-<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261210-pre">
-<script type="module" src="portfolio/presentation/app.mjs?v=20261210-pre"></script>
+<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261210-schedule">
+<script type="module" src="portfolio/presentation/app.mjs?v=20261210-schedule"></script>
 </head>
 <body>
 <main class="workspace">
@@ -68,11 +68,17 @@
           <div id="photo-list" class="photo-list" aria-label="Bilder dieser Folie"></div>
         </div>
       </div>
-      <div id="timing">
+      <div id="timing" inert>
         <label class="timing-toggle"><input id="cue-enabled" type="checkbox" aria-controls="cue-fields"> Diese Folie zu einer festen Zeit starten</label>
         <div id="cue-fields" hidden>
-          <label>Datum und Uhrzeit<input id="cue" type="datetime-local"></label>
-          <p>Mit der rechten Pfeiltaste kannst du auch vorher weitergehen.</p>
+          <div class="cue-grid">
+            <label>Datum<input id="cue-date" type="date"></label>
+            <label>Uhrzeit<input id="cue-time" type="time" step="60"></label>
+            <div class="quick-dates" aria-label="Datum schnell wählen">
+              <button id="cue-today" type="button">Heute</button><button id="cue-tomorrow" type="button">Morgen</button>
+            </div>
+          </div>
+          <p id="cue-note" role="status"></p>
         </div>
       </div>
       <p id="notice" role="status"></p>

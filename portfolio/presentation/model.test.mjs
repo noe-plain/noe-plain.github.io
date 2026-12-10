@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { newSlide, normalizeProject, contrastText, validCue, cuesForRun, secondsValue, movement, wrapPhoto } from './model.mjs';
+import { newSlide, normalizeProject, contrastText, validCue, cuesForRun, secondsValue, movement, wrapPhoto, localDay } from './model.mjs';
 test('the four types retain one common theme and keep their place in the deck',()=>{
   const slides=['text','split','image','show'].map(newSlide);
   slides[0].photos=['not-for-text'];slides[1].photos=['long-id-1','long-id-2'];
@@ -20,4 +20,9 @@ test('local-time cues are valid, ordered and never fire retroactively',()=>{
   const slides=[{cue:'2026-12-10T16:17'},{cue:'2026-12-10T16:05'},{cue:'2026-12-10T16:14'},{cue:''}];
   const due=cuesForRun(slides,new Date('2026-12-10T16:10').getTime());
   assert.deepEqual(due.map(x=>x.index),[2,0]);
+});
+
+test('today and tomorrow stay in local calendar order across a month change',()=>{
+  assert.equal(localDay(0,new Date(2026,11,31,23,30)), '2026-12-31');
+  assert.equal(localDay(1,new Date(2026,11,31,23,30)), '2027-01-01');
 });

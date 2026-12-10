@@ -40,6 +40,7 @@ test('build four types, persist the deck, navigate photos and bypass or follow a
   await id(page,'project-name').fill('Konzertabend');
   await id(page,'theme').fill('#1833cc');
   await id(page,'title').fill('Willkommen');
+  assert(await id(page,'preview').locator('.slide-rule').isVisible());
   await id(page,'body').fill('Schön, dass ihr da seid.');
   const add = async type => {
     await page.locator(`[data-add="${type}"]`).click();
@@ -55,7 +56,10 @@ test('build four types, persist the deck, navigate photos and bypass or follow a
   await add('image');await addFiles('Wartebild.png');
   await add('show');await addFiles('Erstes-Foto.png','Zweites-Foto.png');
   await id(page,'cue-enabled').check();
-  await id(page,'cue').fill('2026-12-10T17:00');
+  assert.equal(await id(page,'cue-date').inputValue(),'2026-12-10');
+  await id(page,'cue-tomorrow').click();
+  assert.equal(await id(page,'cue-date').inputValue(),'2026-12-11');
+  await id(page,'cue-date').fill('2026-12-10');await id(page,'cue-time').fill('17:00');
   await page.waitForFunction(()=>document.querySelector('#save-status').textContent==='Auf diesem Gerät gespeichert');
   await page.reload();await page.waitForFunction(()=>!document.querySelector('#present').disabled);
   assert.equal(await id(page,'project-name').inputValue(),'Konzertabend');
@@ -99,7 +103,8 @@ test('build four types, persist the deck, navigate photos and bypass or follow a
   await id(fresh,'open-confirm').click();await fresh.waitForFunction(()=>!document.querySelector('#open-dialog').open);
   assert.equal(await id(fresh,'theme').inputValue(),'#1833cc');
   await id(fresh,'slides').locator('button').last().click();
-  assert.equal(await id(fresh,'cue').inputValue(),'2026-12-10T17:00');
+  assert.equal(await id(fresh,'cue-date').inputValue(),'2026-12-10');
+  assert.equal(await id(fresh,'cue-time').inputValue(),'17:00');
   assert.equal(await id(fresh,'photo-list').locator('img').count(),2);
   if(process.env.PRESENTATION_SCREENSHOT){await page.setViewportSize({width:1024,height:860});await id(page,'slides').getByRole('button',{name:/Zum Programm/}).click();await page.screenshot({path:process.env.PRESENTATION_SCREENSHOT});}
 });
@@ -111,7 +116,7 @@ test('a scheduled first slide can still be started early', {timeout:15_000},asyn
   page.on('pageerror',e=>console.error(e.message));page.setDefaultTimeout(5500);
   {const response=await page.goto(url); assert(response?.ok(), String(response?.status())+" "+(await page.content()).slice(0,400));}
   await id(page,'title').fill('Start');await id(page,'present').waitFor();
-  await id(page,'cue-enabled').check();await id(page,'cue').fill('2026-12-10T17:00');
+  await id(page,'cue-enabled').check();await id(page,'cue-date').fill('2026-12-10');await id(page,'cue-time').fill('17:00');
   await id(page,'present').click();
   assert.match(await id(page,'show-position').textContent(),/Start um/);
   await page.keyboard.press('ArrowRight');
