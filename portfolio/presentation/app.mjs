@@ -8,8 +8,12 @@ const make = (tag,text = '',className = '') => {
   const e = document.createElement(tag); if (text) e.textContent = text; if (className) e.className = className; return e;
 };
 const action = (text,fn,label) => { const b = make('button',text); b.type='button'; if (label) b.setAttribute('aria-label',label); b.addEventListener('click',fn); return b; };
-const assets = new Map(), pending = new Map(), deletions = new Set();
-const photoIds = () => new Set(project.slides.flatMap(slide => slide.photos));
+const assets = new Map();
+const photoIds = (deck = project) => new Set(deck.slides.flatMap(slide => slide.photos));
+let persistedIds = new Set();
+const past = [], future = [];
+const HISTORY_LIMIT = 24, HISTORY_IMAGE_BUDGET = 96 * 1024 * 1024;
+let editGroup = null;
 let project = normalizeProject(), selected = 0, previewPhoto = 0, db, ready = false, busy = false;
 let removed = null, removedPhoto = null, saving = null, saveAgain = false, saveTimer;
 let player = null, photoTimer, cueTimer, controlTimer, openedProject = null;
@@ -21,26 +25,82 @@ const viewer = $('viewer'), fullBody=viewer.querySelector('.view-body'), openDia
 fullBody.tabIndex=-1;
 function addAsset(id,record) {
   assets.set(id,{name:typeof record.name==='string'?record.name:'Bild', blob:record.blob,
-    src:URL.createObjectURL(record.blob), thumb:record.thumb instanceof Blob?URL.createObjectURL(record.thumb):null});
+    thumbBlob:record.thumb, src:URL.createObjectURL(record.blob), thumb:record.thumb instanceof Blob?URL.createObjectURL(record.thumb):null});
 }
 function releaseAsset(asset){URL.revokeObjectURL(asset.src);if(asset.thumb)URL.revokeObjectURL(asset.thumb);}
 
-function queueDrop(ids) {
-  const retained = photoIds();
-  for (const id of ids) if (!retained.has(id)) {
-    const entry = assets.get(id);
-    if (entry) releaseAsset(entry);
-    assets.delete(id); pending.delete(id); deletions.add(id);
+// History contains slide data and IDs, never copies of the images.
+function capture() { return structuredClone({project,selected,previewPhoto,removed,removedPhoto}); }
+function remember(group = null) {
+  if (group && editGroup === group) return false;
+  editGroup = group;
+  past.push(capture());
+  if (past.length > HISTORY_LIMIT) past.shift();
+  future.length = 0;
+  return true;
+}
+function includeRemoved(ids, slide, photo) {
+  for (const id of slide?.slide.photos ?? []) ids.add(id);
+  if (photo) ids.add(photo.id);
+}
+function pruneAssets() {
+  const live = photoIds();
+  includeRemoved(live,removed,removedPhoto);
+  function retained() {
+    const ids = new Set(live);
+    for (const entry of [...past,...future]) {
+      for (const id of photoIds(entry.project)) ids.add(id);
+      includeRemoved(ids,entry.removed,entry.removedPhoto);
+    }
+    return ids;
+  }
+  let ids = retained();
+  const extraBytes = () => {
+    let bytes = 0;
+    for (const id of ids) if (!live.has(id)) {
+      const asset = assets.get(id);
+      bytes += (asset?.blob.size ?? 0) + (asset?.thumbBlob?.size ?? 0);
+    }
+    return bytes;
+  };
+  while ((past.length || future.length) && extraBytes() > HISTORY_IMAGE_BUDGET) {
+    if (past.length) past.shift(); else future.shift();
+    ids = retained();
+  }
+  for (const [id,asset] of assets) if (!ids.has(id)) {
+    releaseAsset(asset); assets.delete(id);
   }
 }
+function restoreHistory(redo) {
+  const source = redo ? future : past, target = redo ? past : future;
+  const currentState = capture(), key = JSON.stringify(currentState.project);
+  let entry;
+  // Native text Undo may already have removed the edit before focus left the field.
+  while (source.length) {
+    const candidate = source.pop();
+    if (JSON.stringify(candidate.project) !== key) { entry = candidate; break; }
+  }
+  if (!entry) return;
+  target.push(currentState);
+  ({project,selected,previewPhoto,removed,removedPhoto} = entry);
+  editGroup = null;
+  $('project-name').value=project.name; $('theme').value=project.colour;
+  theme(); renderFilmstrip(); renderEditor();
+  if (document.activeElement === document.body) $('slides').querySelector('[aria-current=true]')?.focus({preventScroll:true});
+  changed(true); notice(redo ? 'Änderung wiederholt.' : 'Änderung rückgängig gemacht.');
+}
 function flush() {
-  clearTimeout(saveTimer);
+  clearTimeout(saveTimer); saveTimer = null;
   if (!db) { status('Lokales Speichern nicht verfügbar.'); return Promise.resolve(); }
   if (saving) { saveAgain = true; return saving; }
-  const add = [...pending], remove = [...deletions], snapshot = structuredClone(project);
+  const ids = photoIds(), snapshot = structuredClone(project);
+  const add = [...ids].filter(id => !persistedIds.has(id)).map(id => {
+    const {name,blob,thumbBlob} = assets.get(id);
+    return [id,{name,blob,thumb:thumbBlob}];
+  });
+  const remove = [...persistedIds].filter(id => !ids.has(id));
   saving = save(db,snapshot,{add,remove}).then(() => {
-    for (const [id,record] of add) if (pending.get(id) === record) pending.delete(id);
-    for (const id of remove) deletions.delete(id);
+    persistedIds = ids;
     status('Auf diesem Gerät gespeichert');
   }).catch(() => status('Nicht gespeichert. Browser-Speicher prüfen.')).finally(() => {
     saving = null;
@@ -48,8 +108,9 @@ function flush() {
   });
   return saving;
 }
-function changed(immediate = false) {
-  clearTimeout(saveTimer);
+function changed(immediate = false, collect = true) {
+  if (collect) pruneAssets();
+  clearTimeout(saveTimer); saveTimer = null;
   if (!db) { status('Änderungen bleiben nur in diesem Fenster.'); return; }
   status('Speichert …');
   if (immediate) void flush(); else saveTimer = setTimeout(flush,160);
@@ -125,7 +186,7 @@ function focusPhoto(index){
 function removePhoto(){
   const slide=current(),id=slide.photos[previewPhoto];
   if(!id||busy)return;
-  if(removedPhoto)queueDrop([removedPhoto.id]);
+  remember();
   removedPhoto={slideId:slide.id,id,index:previewPhoto,focus:slide.focus?.[id]};slide.photos.splice(previewPhoto,1);
   if(slide.focus)delete slide.focus[id];
   previewPhoto=Math.min(previewPhoto,Math.max(0,slide.photos.length-1));
@@ -163,11 +224,12 @@ function renderEditor() {
 }
 function select(index,focus=false) {
   if (busy) return;
-  selected=index; previewPhoto=0; notice(''); renderFilmstrip(); renderEditor();
+  editGroup=null; selected=index; previewPhoto=0; notice(''); renderFilmstrip(); renderEditor();
   if (focus) $('slides').querySelector(`[data-index="${index}"]`)?.focus();
 }
 function moveSlide(from,to){
   if(busy||!project.slides[from]||!project.slides[to]||from===to)return;
+  remember();
   const selectedId=current().id;
   project.slides=movement(project.slides,from,to);
   selected=project.slides.findIndex(slide=>slide.id===selectedId);
@@ -177,13 +239,14 @@ function moveSlide(from,to){
 function movePhoto(from,to) {
   const slide=current();
   if(busy||slide.type!=='show'||!slide.photos[from]||!slide.photos[to]||from===to)return;
+  remember();
   const selectedId=slide.photos[from];
   slide.photos=movement(slide.photos,from,to);previewPhoto=slide.photos.indexOf(selectedId);
   renderPhotos();renderPreview();changed(true);focusPhoto(previewPhoto);
 }
 function deleteSlide(index=selected) {
   if (project.slides.length<2 || busy || !project.slides[index]) return;
-  if (removed) queueDrop(removed.slide.photos);
+  remember();
   const selectedId=current().id;
   removed={index,slide:project.slides.splice(index,1)[0]};
   const next=project.slides.findIndex(slide=>slide.id===selectedId);
@@ -245,15 +308,15 @@ async function importPhotos(files) {
       const record=await decodePhoto(file), id=await photoKey(record.blob);
       if(added.includes(id)||show&&slide.photos.includes(id)){skipped++;continue;}
       if(!common.has(id)&&common.size>=MAX_PHOTOS){atLimit=true;continue;}
-      common.add(id);if(!assets.has(id)){pending.set(id,record);addAsset(id,record);}
+      common.add(id);if(!assets.has(id))addAsset(id,record);
       added.push(id);
     } catch {errors.push(file.name);}
   }
   if (added.length) {
+    remember();
     const old=show?[]:slide.photos;
     slide.photos=show?[...slide.photos,...added]:added;
     if(slide.focus)for(const id of old){if(!slide.photos.includes(id))delete slide.focus[id];}
-    queueDrop(old);
     previewPhoto=show?slide.photos.length-added.length:0;changed(true);
   }
   setBusy(false);renderEditor();
@@ -437,16 +500,27 @@ document.addEventListener('fullscreenchange',()=>{
   if(!audienceOpen())hideControls();
 });
 document.addEventListener('visibilitychange',()=>{
-  if (document.hidden && ready && (pending.size||deletions.size||saveTimer)) void flush();
+  if (document.hidden && ready && (saveTimer||saving)) void flush();
   if (!document.hidden && player) applyCues();
 });
-addEventListener('pagehide',()=>{ if(audienceOpen())audience.close(); if (ready && (pending.size||deletions.size||saveTimer)) void flush(); });
+addEventListener('pagehide',()=>{ if(audienceOpen())audience.close(); if (ready && (saveTimer||saving)) void flush(); });
 $('present').addEventListener('click',event=>start(event));
 $('present-second').addEventListener('click',event=>start(event,true));
 $('previous').addEventListener('click',()=>navigate(-1));$('next').addEventListener('click',()=>navigate(1));
 $('pause').addEventListener('click',togglePhotoPause);$('full').addEventListener('click',fullscreen);$('stop').addEventListener('click',end);
-$('project-name').addEventListener('input',()=>{project.name=$('project-name').value;changed();});
-$('theme').addEventListener('input',()=>{project.colour=colourValue($('theme').value);theme();changed();});
+document.addEventListener('focusout',()=>{editGroup=null;});
+document.addEventListener('keydown',event=>{
+  if (!ready || busy || event.defaultPrevented || event.repeat || event.isComposing || event.altKey ||
+      event.metaKey===event.ctrlKey || event.key.toLowerCase()!=='z' || document.querySelector('dialog[open]')) return;
+  const field=event.target;
+  if (field instanceof HTMLElement &&
+      (field.isContentEditable || field.matches('textarea,input:not([type]),input[type=text],input[type=number],input[type=time]'))) return;
+  event.preventDefault();
+  restoreHistory(event.shiftKey);
+});
+$('project-name').addEventListener('input',()=>{if(project.name!==$('project-name').value){const first=remember('name');project.name=$('project-name').value;changed(false,first);}});
+$('theme').addEventListener('input',()=>{const colour=colourValue($('theme').value);if(project.colour!==colour){const first=remember('colour');project.colour=colour;theme();changed(false,first);}});
+$('theme').addEventListener('change',()=>{editGroup=null;});
 $('earlier').addEventListener('click',()=>moveSlide(selected,selected-1));
 $('later').addEventListener('click',()=>moveSlide(selected,selected+1));
 bindReorder($('slides'),moveSlide);bindReorder($('photo-list'),movePhoto);
@@ -460,13 +534,13 @@ $('photo-undo').addEventListener('click',()=>{
   if(slide.photos.length>=(slide.type==='show'?MAX_PER_SHOW:1)||(!photoIds().has(id)&&photoIds().size>=MAX_PHOTOS)){
     notice('Entferne zuerst ein anderes Bild, bevor du dieses wiederherstellst.');return;
   }
-  removedPhoto=null;previewPhoto=Math.min(index,slide.photos.length);
+  remember();removedPhoto=null;previewPhoto=Math.min(index,slide.photos.length);
   slide.photos.splice(previewPhoto,0,id);if(focus)(slide.focus??={})[id]=focus;renderEditor();changed(true);focusPhoto(previewPhoto);
 });
 $('undo').addEventListener('click',()=>{
   if (!removed || busy || project.slides.length>=MAX_SLIDES) return;
   if (photoIds().size+removed.slide.photos.length>MAX_PHOTOS) {notice('Zum Wiederherstellen zuerst andere Bilder entfernen.');return;}
-  const {index,slide}=removed;removed=null;project.slides.splice(index,0,slide);select(index,true);changed(true);
+  remember();const {index,slide}=removed;removed=null;project.slides.splice(index,0,slide);select(index,true);changed(true);
 });
 const focusDialog=$('focus-dialog');
 let focusDraft=null;
@@ -500,19 +574,26 @@ $('focus-cancel').addEventListener('click',()=>focusDialog.close());
 $('focus-apply').addEventListener('click',()=>{
   if(!focusDraft)return;
   const {slide,id,point}=focusDraft;
-  slide.focus??={};if(point)slide.focus[id]=point;else delete slide.focus[id];
-  renderPreview();changed(true);focusDialog.close();
+  const previous=slide.focus?.[id];
+  if ((previous?.x ?? null)!==(point?.x ?? null) || (previous?.y ?? null)!==(point?.y ?? null)) {
+    remember();slide.focus??={};if(point)slide.focus[id]=point;else delete slide.focus[id];
+    renderPreview();changed(true);
+  }
+  focusDialog.close();
 });
 focusDialog.addEventListener('close',()=>{focusDraft=null;$('focus-image').removeAttribute('src');$('photo-focus').focus();});
 for (const button of $('add-menu').querySelectorAll('[data-add]')) button.addEventListener('click',()=>{
   if (busy||!ready||project.slides.length>=MAX_SLIDES) return;
-  project.slides.splice(selected+1,0,newSlide(button.dataset.add));select(selected+1);changed(true);
+  remember();project.slides.splice(selected+1,0,newSlide(button.dataset.add));select(selected+1);changed(true);
   $(button.dataset.add==='text'||button.dataset.add==='split'?'title':'pick-files').focus();
 });
-for (const id of ['title','body']) $(id).addEventListener('input',()=>{current()[id]=$(id).value;renderFilmstrip();renderPreview();changed();});
-$('fit').addEventListener('change',()=>{current().fit=$('fit').value;renderPreview();renderPhotos();changed(true);});
-$('side').addEventListener('change',()=>{current().side=$('side').value;renderPreview();changed(true);});
-$('seconds').addEventListener('change',()=>{$('seconds').value=current().seconds=secondsValue($('seconds').value);changed(true);});
+for (const id of ['title','body']) $(id).addEventListener('input',()=>{
+  if(current()[id]===$(id).value)return;
+  const first=remember(id);current()[id]=$(id).value;renderFilmstrip();renderPreview();changed(false,first);
+});
+$('fit').addEventListener('change',()=>{if(current().fit===$('fit').value)return;remember();current().fit=$('fit').value;renderPreview();renderPhotos();changed(true);});
+$('side').addEventListener('change',()=>{if(current().side===$('side').value)return;remember();current().side=$('side').value;renderPreview();changed(true);});
+$('seconds').addEventListener('change',()=>{const seconds=secondsValue($('seconds').value);$('seconds').value=seconds;if(current().seconds===seconds)return;remember();current().seconds=seconds;changed(true);});
 function renderCueNote() {
   const slide=current(),date=$('cue-date').value,time=$('cue-time').value;
   const past=slide.cue&&new Date(slide.cue).getTime()<Date.now();
@@ -524,8 +605,9 @@ function renderCueNote() {
 }
 function updateCue() {
   const date=$('cue-date').value,time=$('cue-time').value;
-  current().cue=validCue(date+'T'+time);
-  renderCueNote();renderFilmstrip();changed(true);
+  const cue=validCue(date+'T'+time);
+  if(current().cue!==cue){remember();current().cue=cue;changed(true);}
+  renderCueNote();renderFilmstrip();
 }
 $('cue-enabled').addEventListener('change',()=>{
   const enabled=$('cue-enabled').checked;$('cue-fields').hidden=!enabled;
@@ -551,6 +633,7 @@ async function initialize() {
       if (record?.blob instanceof Blob) addAsset(id,record);
     }
     for (const slide of project.slides) slide.photos=slide.photos.filter(id=>assets.has(id));
+    persistedIds=photoIds();
     status('Speichert auf diesem Gerät');
   } catch { db=null;status('Lokales Speichern nicht verfügbar.'); }
   ready=true; $('project-name').value=project.name;$('theme').value=project.colour;
@@ -596,11 +679,12 @@ async function replaceProject() {
   const {project:next,photos}=openedProject;
   setBusy(true);$('open-confirm').disabled=$('open-cancel').disabled=true;
   try {
-    clearTimeout(saveTimer);saveAgain=false;
+    clearTimeout(saveTimer);saveTimer=null;saveAgain=false;
     while(saving) await saving;
-    if(db)await save(db,next,{add:[...photos],remove:[...new Set([...assets.keys(),...deletions])].filter(id=>!photos.has(id))});
+    if(db)await save(db,next,{add:[...photos],remove:[...persistedIds].filter(id=>!photos.has(id))});
     for(const item of assets.values()) releaseAsset(item);
-    assets.clear(); pending.clear();deletions.clear();removed=removedPhoto=null;
+    assets.clear();past.length=future.length=0;editGroup=null;removed=removedPhoto=null;
+    persistedIds=new Set(photos.keys());
     for(const [id,record] of photos) addAsset(id,record);
     project=next;selected=previewPhoto=0;openedProject=null;
     $('project-name').value=project.name;$('theme').value=project.colour;theme();renderEditor();
