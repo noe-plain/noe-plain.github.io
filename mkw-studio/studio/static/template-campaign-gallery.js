@@ -1,7 +1,7 @@
 "use strict";
 const MKWTemplateCampaignGallery = (() => {
   const centered = () => ({ x: 0.5, y: 0.5, zoom: 1 });
-  function attach(host) {
+  function attach(host, changedDraft) {
     const find = (selector) => host.querySelector(selector),
       picture = find(".fd-crop-image"),
       windowBox = find(".fd-crop-window"),
@@ -134,6 +134,7 @@ const MKWTemplateCampaignGallery = (() => {
       active = index;
       drag = null;
       show();
+      if (changed) changedDraft();
       if (changed && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
         picture.getAnimations().forEach((animation) => animation.cancel());
         picture.animate([{ opacity: 0.74 }, { opacity: 1 }], {
@@ -185,6 +186,7 @@ const MKWTemplateCampaignGallery = (() => {
       const start = slotCount();
       photos.push(
         ...files.map((file) => ({
+          id: crypto.randomUUID(),
           file,
           url: URL.createObjectURL(file),
           credit: "",
@@ -192,6 +194,17 @@ const MKWTemplateCampaignGallery = (() => {
         })),
       );
       renderSlots(start);
+      show();
+      if (files.length) changedDraft();
+    }
+    function restore(entries, index) {
+      clear();
+      photos = entries.map((entry) => ({
+        ...entry,
+        url: URL.createObjectURL(entry.file),
+      }));
+      active = Math.max(0, Math.min(index || 0, slotCount() - 1));
+      renderSlots();
       show();
     }
     function renderSlots(start = 0) {
@@ -240,6 +253,7 @@ const MKWTemplateCampaignGallery = (() => {
       renderSlots();
       show();
       if (photo()) strip.children[active]?.focus();
+      changedDraft();
       return true;
     }
     strip.onkeydown = (event) => {
@@ -261,18 +275,21 @@ const MKWTemplateCampaignGallery = (() => {
           if (!crop()) return;
           crop()[input.dataset.fdCrop] = +input.value / 100;
           paint();
+          changedDraft();
         }),
     );
     credit.oninput = () => {
       if (photo()) {
         photo().credit = credit.value;
         design();
+        changedDraft();
       }
     };
     find("[data-fd-crop-reset]").onclick = () => {
       if (!photo()) return;
       photo().crops[presetIndex(active)] = centered();
       paint();
+      changedDraft();
     };
     windowBox.onpointerdown = (event) => {
       if (!crop() || event.button !== 0 || !picture.naturalWidth) return;
@@ -308,11 +325,15 @@ const MKWTemplateCampaignGallery = (() => {
       paint();
     };
     windowBox.onlostpointercapture = () => {
+      if (!drag) return;
       drag = null;
+      changedDraft();
     };
     return {
       clear,
       addFiles,
+      restore,
+      active: () => active,
       count: () => photos.length,
       removeActive,
       setTexts: (values) => {
@@ -320,7 +341,8 @@ const MKWTemplateCampaignGallery = (() => {
         design();
       },
       values: () =>
-        photos.map(({ file, credit, crops }) => ({
+        photos.map(({ id, file, credit, crops }) => ({
+          id,
           file,
           credit,
           crops: crops.map((value) => ({ ...value })),

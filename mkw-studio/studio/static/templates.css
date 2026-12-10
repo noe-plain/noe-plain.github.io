@@ -1236,3 +1236,18 @@ html[data-theme="dark"] .template-instagram-header img {
   width: 18px;
   height: 18px;
 }
+
+.fd-draft-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--studio-space-2);
+}
+#templateGallery .fd-draft-tools p {
+  margin: 0;
+  color: var(--studio-muted);
+}
+.fd-draft-tools button:not([hidden]) {
+  min-height: 40px;
+}

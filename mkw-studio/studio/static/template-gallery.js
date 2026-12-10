@@ -15,7 +15,110 @@ const MKWTemplateGallery = (() => {
   const galleryDescription =
     "Wähle ein fertiges Design und ersetze seine Inhalte. Danach bearbeitest du dein Projekt im Designer oder in FD-Kampagnen.";
   const drafts = new Map();
-  let livePreview, campaignGallery;
+  let livePreview, campaignGallery, draftSession;
+  let draftQueue = Promise.resolve();
+  const draftFields = {
+    name: "#templateCampaignName",
+    code: "#templateCampaignCode",
+    date: "#templateCampaignDate",
+    title: "#templateCampaignTitle",
+    subtitle: "#templateCampaignSubtitle",
+  };
+  function draftNotice(session, text) {
+    if (draftSession === session && dialog.open && stage === "campaign")
+      $("#templateCampaignDraftStatus").textContent = text;
+  }
+  function draftSnapshot() {
+    const fields = Object.fromEntries(
+      Object.entries(draftFields).map(([key, id]) => [key, $(id).value]),
+    );
+    const photos = campaignGallery.values();
+    return photos.length || Object.values(fields).some((value) => value.trim())
+      ? { fields, photos, active: campaignGallery.active() }
+      : null;
+  }
+  function saveCampaignDraft(forceClear = false) {
+    const session = draftSession;
+    if (!session || (!session.timer && !forceClear)) return draftQueue;
+    clearTimeout(session.timer);
+    session.timer = null;
+    if (!session.writable) return draftQueue;
+    const snapshot = forceClear ? null : draftSnapshot();
+    const operation = draftQueue.then(async () => {
+      if (!session.writable || (!snapshot && !session.revision)) return;
+      try {
+        session.revision = await MKWTemplateCampaignDraft.save(
+          session.revision,
+          snapshot,
+        );
+        if (!session.timer)
+          draftNotice(
+            session,
+            session.revision
+              ? "Entwurf in diesem Browser gespeichert."
+              : "Entwurf wird nur in diesem Browser gespeichert.",
+          );
+      } catch (err) {
+        // Never overwrite another tab or a draft we couldn't read.
+        if (/anderen Tab/.test(err.message)) session.writable = false;
+        draftNotice(
+          session,
+          "Entwurf nicht gespeichert. " +
+            (session.writable
+              ? "Prüfe den Browserspeicher und lass die Vorlage geöffnet."
+              : err.message),
+        );
+      }
+    });
+    draftQueue = operation;
+    return operation;
+  }
+  function scheduleCampaignDraft() {
+    const session = draftSession;
+    if (!session || !session.writable || stage !== "campaign" || creating)
+      return;
+    clearTimeout(session.timer);
+    $("#templateCampaignDraftDiscard").hidden = !draftSnapshot();
+    draftNotice(session, "Entwurf wird gesichert …");
+    session.timer = setTimeout(saveCampaignDraft, 300);
+  }
+  async function openCampaignDraft(current) {
+    await draftQueue;
+    let saved,
+      failed = false;
+    try {
+      saved = await MKWTemplateCampaignDraft.load();
+    } catch {
+      failed = true;
+    }
+    if (current !== generation || !dialog.open) return;
+    draftSession = {
+      revision: saved?.revision ?? null,
+      timer: null,
+      writable: !failed,
+    };
+    $("#templateCampaign").reset();
+    for (const [key, id] of Object.entries(draftFields))
+      $(id).value = saved?.fields?.[key] || "";
+    campaignGallery.setTexts({
+      date: $(draftFields.date).value,
+      title: $(draftFields.title).value,
+      subtitle: $(draftFields.subtitle).value,
+    });
+    campaignGallery.restore(saved?.photos ?? [], saved?.active);
+    setCampaignCheck(null);
+    showStage("campaign");
+    $("#templateCampaignFiles").textContent = saved?.photos.length
+      ? `${saved.photos.length} ${saved.photos.length === 1 ? "Bild" : "Bilder"} ausgewählt – ${saved.photos.length * 2} Ausgaben`
+      : "Bilder lassen sich auch in mehreren Runden hinzufügen.";
+    $("#templateCampaignDraftDiscard").hidden = !saved;
+    $("#templateCampaignDraftStatus").textContent = failed
+      ? "Der lokale Entwurf konnte nicht geöffnet werden. Eingaben werden nicht gesichert."
+      : saved
+        ? "Gespeicherten Entwurf geöffnet."
+        : "Entwurf wird nur in diesem Browser gespeichert.";
+    $(draftFields.name).focus({ preventScroll: true });
+  }
   const kindNames = {
     text: "Text",
     image: "Bild",
@@ -41,7 +144,10 @@ const MKWTemplateGallery = (() => {
     if (dialog.contains($("#studioSnackbar"))) MKWFeedback.hideSnackbar();
   }
   function showStage(next, focus = false) {
-    if (stage === "campaign" && next !== stage) closeCampaignFeedback();
+    if (stage === "campaign" && next !== stage) {
+      void saveCampaignDraft();
+      closeCampaignFeedback();
+    }
     stage = next;
     dialog.classList.toggle("fd-template-dialog", next === "campaign");
     $("#templateChoose").hidden = next !== "choose";
@@ -283,8 +389,7 @@ const MKWTemplateGallery = (() => {
         if (current !== generation || !dialog.open) return;
         if (t.campaign) {
           message("");
-          showStage("campaign");
-          $("#templateCampaignName").focus();
+          await openCampaignDraft(current);
           return;
         }
         selectedTemplate = t;
@@ -438,10 +543,11 @@ const MKWTemplateGallery = (() => {
     dialog = document.createElement("dialog");
     dialog.id = "templateGallery";
     dialog.setAttribute("aria-labelledby", "templateGalleryTitle");
-    dialog.innerHTML = `<div class="dialog-heading"><div><h2 id="templateGalleryTitle">Mit einer Vorlage starten</h2><p id="templateGalleryDescription">${galleryDescription}</p></div><button class="icon-button" id="closeTemplateGallery" aria-label="Vorlagen schliessen">${studioIcon("close")}</button></div><section id="templateChoose"><div class="template-gallery-heading"><h3>1 · Design auswählen</h3><span id="templateResultCount" role="status"></span><div class="template-slider-controls"><button id="templatePrevious" aria-label="Vorherige Vorlagen">${studioIcon("back")}</button><button id="templateNext" aria-label="Weitere Vorlagen">${studioIcon("front")}</button></div></div><div class="template-search-fields"><label>Vorlagen suchen<input type="search" id="templateSearch" placeholder="Name oder Beschreibung"></label><label>Sammlung<select id="templateOrigin"><option value="all">Alle Vorlagen</option><option value="builtin">Mitgeliefert</option><option value="own">Eigene Vorlagen</option></select></label></div><div id="templateCards" class="template-slider" role="group" aria-label="Vorlagen"></div><p id="templateEmpty" role="status" hidden>Keine passende Vorlage. Ändere die Suche oder die Sammlung.</p></section><form id="templateFill" hidden novalidate><div class="template-fill-heading"><button type="button" id="templateChangeChoice">${studioIcon("back")}Andere Vorlage wählen</button><span class="template-step-label">2 · Inhalte einsetzen</span><h3 id="templateFillTitle"></h3><p id="templateFillDescription"></p></div><div class="template-content-fields"><h3>Projekt benennen</h3><div class="setup-project-fields"><label>Projektname<input id="templateProjectName" maxlength="80" required placeholder="Zum Beispiel: Saisonauftakt"></label><label>Kürzel<input id="templateProjectCode" maxlength="24" placeholder="E2"></label></div><p id="templateFillProgress" role="status"></p><label class="template-area-filter">Inhalte anzeigen<select id="templateAreaFilter"><option value="all">Alle Zeichenflächen</option></select></label><div id="templateLayers"></div></div><aside id="templateLivePreview"></aside></form><form id="templateCampaign" class="template-content-fields fd-template-form" hidden><button type="button" id="templateCampaignBack">${studioIcon("back")}Andere Vorlage wählen</button><div><h3>Pro Bild zwei Formate</h3><p>Story (9:16) und Quadrat (1:1), direkt nacheinander pro Bild. Beide lassen sich nach dem Öffnen einzeln anpassen.</p></div><div class="setup-project-fields"><label>Projektname<input id="templateCampaignName" maxlength="80" required></label><label>Kürzel<input id="templateCampaignCode" maxlength="24"></label></div><label>Übertitel (optional)<input id="templateCampaignDate" placeholder="Zum Beispiel: ABO-KONZERT" maxlength="160"></label><label>Titel<input id="templateCampaignTitle" placeholder="Konzerttitel" maxlength="160" required></label><label>Untertitel (optional)<input id="templateCampaignSubtitle" placeholder="Zum Beispiel: SA 19. DEZ – 19.00 UHR" maxlength="160"></label><div id="templateCampaignDrop" class="fd-drop-area"><button id="templateCampaignPick" type="button" aria-describedby="templateCampaignFiles">${studioIcon("image")}<span><strong>Bilder hinzufügen</strong><small>Hier ablegen oder Dateien auswählen.</small></span></button><input id="templateCampaignPhoto" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple hidden></div><p id="templateCampaignFiles" role="status">Bilder lassen sich auch in mehreren Runden hinzufügen.</p><p id="templateCampaignFileError" role="alert" hidden></p><section id="templateCampaignGallery" class="fd-crop-gallery" aria-labelledby="templateCampaignGalleryTitle" hidden><h3 id="templateCampaignGalleryTitle">Bildausschnitte &amp; Nachweise</h3><div class="fd-crop-current"><p id="templateCampaignPicture" aria-live="polite"></p><button type="button" id="templateCampaignRemove">${studioIcon("trash")}Bild entfernen</button></div><div class="fd-crop-stage" aria-hidden="true"><img class="fd-crop-peek" data-fd-peek-prev alt="" hidden><div class="fd-crop-window"><img class="fd-crop-image" alt="" draggable="false"><div class="fd-crop-design"><span class="fd-crop-shade"></span><span class="fd-crop-safe"></span><img class="fd-crop-logo" src="mkw-logo-bold-neg.svg" alt="" draggable="false"><div class="fd-crop-design-texts"></div><span class="fd-crop-design-credit"></span></div></div><img class="fd-crop-peek" data-fd-peek-next alt="" hidden></div><p class="fd-crop-hint">Ziehe das Bild im Rahmen oder nutze die Regler. Logo, Texte und Schutzzonen dienen als Orientierung.</p><div class="fd-crop-pagination" role="group" aria-label="Karussell-Navigation"><button type="button" class="icon-button" data-fd-photo-prev aria-label="Vorherige Ausgabe">‹</button><span id="templateCampaignPosition"></span><button type="button" class="icon-button" data-fd-photo-next aria-label="Nächste Ausgabe">›</button></div><div class="fd-crop-strip" role="group" aria-roledescription="Karussell" aria-label="Ausgaben"></div><details class="fd-crop-all"><summary>Alle Ausgaben anzeigen</summary><ul></ul></details><div class="fd-crop-controls"><label>Zoom <output id="templateCampaignZoomValue">100 %</output><input type="range" data-fd-crop="zoom" aria-label="Zoom" min="100" max="300" value="100"></label><label>Horizontal<input type="range" data-fd-crop="x" min="0" max="100" value="50"></label><label>Vertikal<input type="range" data-fd-crop="y" min="0" max="100" value="50"></label><button type="button" data-fd-crop-reset>Ausschnitt zurücksetzen</button></div><label>Bildnachweis (für beide Formate)<input id="templateCampaignCredit" maxlength="160" placeholder="Zum Beispiel: © Name"></label></section><button type="submit" class="primary">In FD-Kampagnen öffnen</button></form><div class="template-footer"><p id="templateStatus" role="status" aria-live="polite"></p><button id="templateCreate" class="primary" disabled>Im Designer öffnen</button></div>`;
+    dialog.innerHTML = `<div class="dialog-heading"><div><h2 id="templateGalleryTitle">Mit einer Vorlage starten</h2><p id="templateGalleryDescription">${galleryDescription}</p></div><button class="icon-button" id="closeTemplateGallery" aria-label="Vorlagen schliessen">${studioIcon("close")}</button></div><section id="templateChoose"><div class="template-gallery-heading"><h3>1 · Design auswählen</h3><span id="templateResultCount" role="status"></span><div class="template-slider-controls"><button id="templatePrevious" aria-label="Vorherige Vorlagen">${studioIcon("back")}</button><button id="templateNext" aria-label="Weitere Vorlagen">${studioIcon("front")}</button></div></div><div class="template-search-fields"><label>Vorlagen suchen<input type="search" id="templateSearch" placeholder="Name oder Beschreibung"></label><label>Sammlung<select id="templateOrigin"><option value="all">Alle Vorlagen</option><option value="builtin">Mitgeliefert</option><option value="own">Eigene Vorlagen</option></select></label></div><div id="templateCards" class="template-slider" role="group" aria-label="Vorlagen"></div><p id="templateEmpty" role="status" hidden>Keine passende Vorlage. Ändere die Suche oder die Sammlung.</p></section><form id="templateFill" hidden novalidate><div class="template-fill-heading"><button type="button" id="templateChangeChoice">${studioIcon("back")}Andere Vorlage wählen</button><span class="template-step-label">2 · Inhalte einsetzen</span><h3 id="templateFillTitle"></h3><p id="templateFillDescription"></p></div><div class="template-content-fields"><h3>Projekt benennen</h3><div class="setup-project-fields"><label>Projektname<input id="templateProjectName" maxlength="80" required placeholder="Zum Beispiel: Saisonauftakt"></label><label>Kürzel<input id="templateProjectCode" maxlength="24" placeholder="E2"></label></div><p id="templateFillProgress" role="status"></p><label class="template-area-filter">Inhalte anzeigen<select id="templateAreaFilter"><option value="all">Alle Zeichenflächen</option></select></label><div id="templateLayers"></div></div><aside id="templateLivePreview"></aside></form><form id="templateCampaign" class="template-content-fields fd-template-form" hidden><button type="button" id="templateCampaignBack">${studioIcon("back")}Andere Vorlage wählen</button><div><h3>Pro Bild zwei Formate</h3><p>Story (9:16) und Quadrat (1:1), direkt nacheinander pro Bild. Beide lassen sich nach dem Öffnen einzeln anpassen.</p></div><div class="setup-project-fields"><label>Projektname<input id="templateCampaignName" maxlength="80" required></label><label>Kürzel<input id="templateCampaignCode" maxlength="24"></label></div><label>Übertitel (optional)<input id="templateCampaignDate" placeholder="Zum Beispiel: ABO-KONZERT" maxlength="160"></label><label>Titel<input id="templateCampaignTitle" placeholder="Konzerttitel" maxlength="160" required></label><label>Untertitel (optional)<input id="templateCampaignSubtitle" placeholder="Zum Beispiel: SA 19. DEZ – 19.00 UHR" maxlength="160"></label><div id="templateCampaignDrop" class="fd-drop-area"><button id="templateCampaignPick" type="button" aria-describedby="templateCampaignFiles">${studioIcon("image")}<span><strong>Bilder hinzufügen</strong><small>Hier ablegen oder Dateien auswählen.</small></span></button><input id="templateCampaignPhoto" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple hidden></div><p id="templateCampaignFiles" role="status">Bilder lassen sich auch in mehreren Runden hinzufügen.</p><p id="templateCampaignFileError" role="alert" hidden></p><section id="templateCampaignGallery" class="fd-crop-gallery" aria-labelledby="templateCampaignGalleryTitle" hidden><h3 id="templateCampaignGalleryTitle">Bildausschnitte &amp; Nachweise</h3><div class="fd-crop-current"><p id="templateCampaignPicture" aria-live="polite"></p><button type="button" id="templateCampaignRemove">${studioIcon("trash")}Bild entfernen</button></div><div class="fd-crop-stage" aria-hidden="true"><img class="fd-crop-peek" data-fd-peek-prev alt="" hidden><div class="fd-crop-window"><img class="fd-crop-image" alt="" draggable="false"><div class="fd-crop-design"><span class="fd-crop-shade"></span><span class="fd-crop-safe"></span><img class="fd-crop-logo" src="mkw-logo-bold-neg.svg" alt="" draggable="false"><div class="fd-crop-design-texts"></div><span class="fd-crop-design-credit"></span></div></div><img class="fd-crop-peek" data-fd-peek-next alt="" hidden></div><p class="fd-crop-hint">Ziehe das Bild im Rahmen oder nutze die Regler. Logo, Texte und Schutzzonen dienen als Orientierung.</p><div class="fd-crop-pagination" role="group" aria-label="Karussell-Navigation"><button type="button" class="icon-button" data-fd-photo-prev aria-label="Vorherige Ausgabe">‹</button><span id="templateCampaignPosition"></span><button type="button" class="icon-button" data-fd-photo-next aria-label="Nächste Ausgabe">›</button></div><div class="fd-crop-strip" role="group" aria-roledescription="Karussell" aria-label="Ausgaben"></div><details class="fd-crop-all"><summary>Alle Ausgaben anzeigen</summary><ul></ul></details><div class="fd-crop-controls"><label>Zoom <output id="templateCampaignZoomValue">100 %</output><input type="range" data-fd-crop="zoom" aria-label="Zoom" min="100" max="300" value="100"></label><label>Horizontal<input type="range" data-fd-crop="x" min="0" max="100" value="50"></label><label>Vertikal<input type="range" data-fd-crop="y" min="0" max="100" value="50"></label><button type="button" data-fd-crop-reset>Ausschnitt zurücksetzen</button></div><label>Bildnachweis (für beide Formate)<input id="templateCampaignCredit" maxlength="160" placeholder="Zum Beispiel: © Name"></label></section><div class="fd-draft-tools"><p id="templateCampaignDraftStatus" role="status"></p><button type="button" id="templateCampaignDraftDiscard" hidden>Entwurf verwerfen</button></div><button type="submit" class="primary">In FD-Kampagnen öffnen</button></form><div class="template-footer"><p id="templateStatus" role="status" aria-live="polite"></p><button id="templateCreate" class="primary" disabled>Im Designer öffnen</button></div>`;
     document.body.append(dialog);
     campaignGallery = MKWTemplateCampaignGallery.attach(
       $("#templateCampaignGallery"),
+      scheduleCampaignDraft,
     );
     livePreview = MKWTemplateFillPreview.attach(
       $("#templateLivePreview"),
@@ -468,6 +574,7 @@ const MKWTemplateGallery = (() => {
       if (creating) event.preventDefault();
     });
     dialog.addEventListener("close", () => {
+      if (!creating) void saveCampaignDraft();
       closeCampaignFeedback();
       MKWProjectSetup.resumeTemplate(
         $("#templateProjectName").value,
@@ -534,6 +641,43 @@ const MKWTemplateGallery = (() => {
       "#templateCampaignSubtitle",
     ])
       $(id).addEventListener("input", updateCampaignPreviewText);
+    for (const selector of Object.values(draftFields)) {
+      $(selector).addEventListener("input", scheduleCampaignDraft);
+      $(selector).addEventListener("change", () => void saveCampaignDraft());
+    }
+    window.addEventListener("pagehide", () => void saveCampaignDraft());
+    $("#templateCampaignDraftDiscard").onclick = async (event) => {
+      if (creating || campaignCheck || !draftSession) return;
+      const session = draftSession;
+      if (
+        !(await MKWFeedback.ask({
+          title: "FD-Entwurf verwerfen?",
+          message:
+            "Texte, Bilder, Ausschnitte und Bildnachweise dieses Entwurfs werden aus diesem Browser entfernt.",
+          confirm: "Entwurf verwerfen",
+          destructive: true,
+          trigger: event.currentTarget,
+        })) ||
+        draftSession !== session ||
+        !dialog.open ||
+        stage !== "campaign"
+      )
+        return;
+      await saveCampaignDraft(true);
+      if (
+        !session.writable ||
+        session.revision ||
+        draftSession !== session ||
+        !dialog.open
+      )
+        return;
+      $("#templateCampaign").reset();
+      campaignGallery.clear();
+      updateCampaignPhotoCount();
+      campaignFileError("");
+      $("#templateCampaignDraftDiscard").hidden = true;
+      $(draftFields.name).focus();
+    };
     const fileInput = $("#templateCampaignPhoto"),
       drop = $("#templateCampaignDrop"),
       note = $("#templateCampaignFiles"),
@@ -683,6 +827,7 @@ const MKWTemplateGallery = (() => {
       dialog.setAttribute("aria-busy", "true");
       message("FD-Kampagne wird erstellt …");
       try {
+        await saveCampaignDraft();
         await MKWTemplates.createCampaign({
           name,
           photos,
@@ -695,6 +840,7 @@ const MKWTemplateGallery = (() => {
             subtitle: value("#templateCampaignSubtitle"),
           },
         });
+        await saveCampaignDraft(true);
       } catch (error) {
         message("Kampagne nicht erstellt: " + error.message, true);
       } finally {
@@ -735,6 +881,7 @@ const MKWTemplateGallery = (() => {
       $("#templateSearch").value = "";
       $("#templateOrigin").value = "all";
       MKWFields.reset(dialog);
+      draftSession = null;
       $("#templateCampaign").reset();
       campaignGallery.clear();
       $("#templateCampaignFiles").textContent =
