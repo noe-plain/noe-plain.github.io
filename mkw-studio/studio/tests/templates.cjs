@@ -60,6 +60,12 @@ const { launch, artifact } = require("./browser.cjs");
     assert(!(await page.locator("#designerTemplateStart").isVisible()));
     await page.locator("#cancelSetup").click();
     await page.locator("#startTemplates").click();
+    const cards = page.locator("#templateCards .template-card strong");
+    await cards.nth(1).waitFor();
+    assert.deepEqual((await cards.allTextContents()).slice(0, 2), [
+      "MKW – FD-Kampagne",
+      "MKW – Winkel Slidepost",
+    ]);
     await page.locator("[data-template-id=mkw-winkel-slidepost]").click();
     await page.waitForFunction(
       () => document.querySelectorAll("[data-template-layer]").length === 11,

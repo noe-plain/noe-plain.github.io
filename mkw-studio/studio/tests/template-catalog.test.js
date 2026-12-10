@@ -37,7 +37,13 @@ test("four Designer designs load lazily with independent cache entries, safe cop
   );
   const catalog = vm.runInContext("MKWTemplates", context);
   assert.equal(requests.length, 0);
-  assert.equal((await catalog.list()).length, 5);
+  const records = await catalog.list();
+  assert.deepEqual(Array.from(records, (item) => item.id), [
+    "mkw-fd-kampagne",
+    ...ids,
+  ]);
+  assert.equal(records[0].name, "MKW – FD-Kampagne");
+  assert.equal(records[1].name, "MKW – Winkel Slidepost");
   const loaded = await Promise.all(
     ids.slice(0, 3).map((id) => catalog.get(id)),
   );
@@ -45,6 +51,7 @@ test("four Designer designs load lazily with independent cache entries, safe cop
     loaded.map((t) => t.id),
     ids.slice(0, 3),
   );
+  assert.equal(loaded[0].name, records[1].name);
   loaded[0].carousel.objects.length = 0;
   assert((await catalog.get(ids[0])).carousel.objects.length > 0);
   await assert.rejects(catalog.get(ids[3]), /geladen/);

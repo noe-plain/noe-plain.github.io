@@ -3,8 +3,8 @@ const MKWTemplates = (() => {
   const builtIns = [
     {
       id: "mkw-winkel-slidepost",
-      url: "static/templates/mkw-winkel-slidepost.json?v=1e279be10487",
-      name: "MKW · Winkel-Slidepost",
+      url: "static/templates/mkw-winkel-slidepost.json?v=a573f0f4726d",
+      name: "MKW – Winkel Slidepost",
       description:
         "Vier Slides mit gemeinsamem Hintergrund, Bildrahmen und drei Winkeln.",
       w: 1080,
@@ -81,7 +81,7 @@ const MKWTemplates = (() => {
     return t;
   }
   async function list() {
-    return [...builtIns, campaign, ...(await MKWTemplateStore.list())];
+    return [campaign, ...builtIns, ...(await MKWTemplateStore.list())];
   }
   async function get(id) {
     if (id === campaign.id) return { ...campaign };
