@@ -220,7 +220,7 @@
 }
 
 /* Optional control tools; the separate audience window has its own styles. */
-.operator-setup{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}.operator-setup .secondary-button{width:auto}.operator-setup .field-note{margin:0;flex:1 1 100%}.image-focus-fields{display:grid;grid-template-columns:auto minmax(50px,1fr);align-items:center;gap:8px}.image-focus-fields input{min-width:0;width:100%}.image-focus-fields button{grid-column:1/-1;justify-self:start}.presentation-extra{display:grid;gap:6px}.presentation-privacy{display:flex;gap:8px;flex-wrap:wrap}.presentation-privacy [aria-pressed=true]{background:#1e1e1e;color:white}.presentation-mask{position:absolute;inset:0;margin:0;display:grid;place-items:center;background:white;color:#222;z-index:4;text-align:center;padding:20px}.presentation-mask.is-black{background:#000;color:transparent}.operator-mode .presentation-controls{opacity:1;visibility:visible;pointer-events:auto}.operator-mode,.operator-mode *{cursor:auto!important}.operator-mode .presentation-surface{bottom:300px}.operator-mode .presentation-controls{max-height:48dvh;overflow:auto}.operator-mode #operator-next:not([hidden]){display:grid;grid-template-columns:minmax(100px,1fr) auto minmax(90px,1fr);gap:8px;align-items:center}.operator-mode #operator-next img{width:64px;height:38px;object-fit:contain}.operator-mode #operator-status{display:block}.operator-mode #operator-next-title{overflow-wrap:anywhere}#presentation-asset-notice{margin:0;font-size:.82rem;color:#a62818}.sections-dialog{max-height:88dvh;overflow:auto}
+.operator-setup{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}.operator-setup .secondary-button{width:auto}.operator-setup .field-note{margin:0;flex:1 1 100%}.image-focus-fields{display:grid;grid-template-columns:auto minmax(50px,1fr);align-items:center;gap:8px}.image-focus-fields input{min-width:0;width:100%}.image-focus-fields button{grid-column:1/-1;justify-self:start}.presentation-extra{display:grid;gap:6px}.presentation-privacy{display:flex;gap:8px;flex-wrap:wrap}.presentation-privacy [aria-pressed=true]{background:#1e1e1e;color:white}.presentation-mask{position:absolute;inset:0;margin:0;display:grid;place-items:center;background:white;color:#222;z-index:4;text-align:center;padding:20px}.presentation-mask.is-black{background:#000;color:transparent}.operator-mode .presentation-controls{opacity:1;visibility:visible;pointer-events:auto}.operator-mode,.operator-mode *{cursor:auto!important}.operator-mode #operator-next:not([hidden]){display:grid;grid-template-columns:minmax(100px,1fr) auto minmax(90px,1fr);gap:8px;align-items:center}.operator-mode #operator-next img{width:64px;height:38px;object-fit:contain}.operator-mode #operator-status{display:block}.operator-mode #operator-next-title{overflow-wrap:anywhere}#presentation-asset-notice{margin:0;font-size:.82rem;color:#a62818}.sections-dialog{max-height:88dvh;overflow:auto}
 /* The gallery shares the layout and button treatment of the other dialogs. */
 .picker-toolbar { display: flex; gap: .75rem; flex-wrap: wrap; align-items: end; margin-block: .75rem; }
 .picker-toolbar label { display: grid; flex: 1 1 14rem; gap: .25rem; }
@@ -233,3 +233,38 @@
 #picker-status.is-error { color: var(--accent); }
 .picker-image .picker-filename { padding-top: 0; }
 .operator-options{margin-block:10px}.operator-options>summary,.image-focus-setting summary,#image-focus-setting summary{cursor:pointer;min-height:44px;padding-block:11px;font-weight:600}.operator-options .field-note:empty{display:none}.operator-mode #presentation-mask{pointer-events:none}
+
+/* Keep photo editing next to the preview it affects. */
+.preview-crop{margin-top:8px;border-bottom:1px solid var(--line)}
+.preview-crop summary{display:flex;align-items:center;gap:9px;min-height:44px;cursor:pointer;font-size:14px;font-weight:600;padding:6px 0}
+.preview-crop summary::-webkit-details-marker,.operator-options>summary::-webkit-details-marker{display:none}
+.preview-crop summary::before,.operator-options>summary::before{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);margin-inline:4px 5px;flex:none}
+.preview-crop details[open] summary::before,.operator-options[open]>summary::before{transform:translateY(-2px) rotate(45deg)}
+#focus-picture{margin-inline-start:auto;color:var(--muted);font-weight:400;font-variant-numeric:tabular-nums}
+.preview-crop .image-focus-fields{max-width:440px;padding:4px 0 10px}
+.preview-crop input[type=range]{min-height:32px;accent-color:var(--ink)}
+.preview-crop .field-note{margin:0 0 12px}
+
+.concert-section{border-top:1px solid var(--line);padding:16px 0 28px}
+.concert-section .operator-options{margin:0}
+.concert-section .operator-options>summary{display:flex;align-items:center;gap:10px;padding:8px 0;font:700 23px/1.2 Zodiak,Georgia,serif;letter-spacing:-.02em}
+.concert-section .operator-setup{margin:8px 0 0}
+
+#image-picker .picker-action{display:inline-grid;place-items:center;min-height:44px;border:1px solid var(--line);padding:0;min-width:0;color:var(--ink);background:var(--paper)}
+#image-picker .picker-toolbar .picker-action{inline-size:44px}
+#image-picker .picker-action svg{width:19px;height:19px}
+#image-picker .picker-action:hover:enabled{border-color:var(--ink)}
+#image-picker .picker-image-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px 0 0;gap:4px}
+#picker-action-hint{margin:0;color:var(--muted);font-size:12px;min-height:1.6em}
+#image-picker .picker-filename{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@media(max-width:600px){#picker-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* In two-screen mode the controls occupy their own row, above every mask. */
+.presenter.operator-mode{display:grid;grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
+.operator-mode .presentation-surface{position:relative;inset:auto;min-width:0;min-height:0;isolation:isolate}
+.operator-mode .presentation-controls{
+  position:relative;inset:auto;z-index:5;transform:none;width:min(100%,720px);
+  max-width:none;max-height:58dvh;overflow:auto;justify-self:center;
+  border:0;border-top:1px solid var(--line);box-shadow:none;
+  background:var(--paper);backdrop-filter:none;transition:none
+}

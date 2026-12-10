@@ -9,10 +9,10 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='7' fill='white'/%3E%3Ctext x='7' y='29' font-family='Georgia' font-weight='bold' font-size='30'%3Ed%3C/text%3E%3Ccircle cx='32' cy='28' r='3' fill='%23D73220'/%3E%3C/svg%3E">
   <link rel="preload" href="fonts/diashow/Zodiak-Bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/diashow/PlusJakartaSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/diashow.css?v=20261210-operator">
-  <link rel="stylesheet" href="css/diashow-sections.css?v=20261210">
+  <link rel="stylesheet" href="css/diashow.css?v=20261210-crop">
+  <link rel="stylesheet" href="css/diashow-sections.css?v=20261210-crop">
   <script src="mkw-studio/studio/static/numeric-expression.js?v=20261208" defer></script>
-  <script type="module" src="portfolio/diashow/app.js?v=20261210-operator"></script>
+  <script type="module" src="portfolio/diashow/app.js?v=20261210-crop"></script>
 </head>
 <body>
   <main id="setup" class="setup">
@@ -34,6 +34,17 @@
           <button id="preview-next" class="image-control" type="button" aria-label="Nächstes Bild in der Vorschau" title="Nächstes Bild"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
         </div>
       </div>
+      <div id="image-focus-setting" class="preview-crop" hidden>
+        <details>
+          <summary><span>Bildausschnitt</span><span id="focus-picture"></span></summary>
+          <div id="focus-fields" class="image-focus-fields">
+            <label for="focus-x">Horizontal</label><input id="focus-x" type="range" min="0" max="100" value="50">
+            <label for="focus-y">Vertikal</label><input id="focus-y" type="range" min="0" max="100" value="50">
+            <button id="reset-focus" class="text-button" type="button">Bild zentrieren</button>
+          </div>
+          <p id="focus-fit-note" class="field-note" hidden>Bei «Einpassen» bleibt das ganze Bild sichtbar. Den Ausschnitt kannst du bei «Füllen» ändern.</p>
+        </details>
+      </div>
       <div class="collection-toolbar">
         <div class="collection-heading"><strong id="collection-name">Bilder aus Irland</strong><p id="collection-note" class="sr-only">Schon bereit. Du kannst direkt loslegen.</p><button id="restore-defaults" class="text-button" type="button" hidden>Irland-Bilder verwenden</button></div>
         <div class="collection-actions"><button id="upload-button" class="secondary-button" type="button" title="Bilder lokal laden und in diesem Browser speichern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M4 15v5h16v-5"/></svg><span id="upload-label">Eigene Bilder wählen</span></button><button id="manage-images" class="secondary-button" type="button" aria-haspopup="dialog" disabled>Bilder verwalten</button></div>
@@ -44,12 +55,6 @@
         <input id="image-files" type="file" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg,.png,.webp,.avif" multiple hidden>
         <input id="project-file" type="file" accept="application/zip,.zip" hidden>
       </div>
-      <details class="operator-options"><summary>Konzertoptionen</summary><div class="operator-setup" aria-label="Konzertbetrieb">
-        <button id="open-audience" class="secondary-button" type="button">Publikumsfenster öffnen</button>
-        <button id="open-preflight" class="secondary-button" type="button">Generalprobe</button>
-        <button id="open-sections" class="secondary-button" type="button">Abschnitte</button>
-        <p id="audience-setup-status" class="field-note" role="status"></p>
-      </div></details>
       <p id="screen-awake-warning" class="status is-error" role="status" hidden>Der Bildschirm kann gerade nicht automatisch wach gehalten werden. Bitte vor dem Konzert Ruhezustand und Bildschirmschoner am Gerät prüfen.</p>
       <p id="media-storage-error" class="status is-error" role="status" hidden></p>
       <p id="import-status" class="status" role="status" aria-live="polite"></p>
@@ -61,13 +66,13 @@
         <h2 id="image-settings-title">Bild</h2>
         <div class="group-fields">
           <div class="setting">
-            <span id="start-image-label" class="setting-label">Startbild</span>
+            <span id="start-image-label" class="setting-label">Erstes Bild</span>
             <div class="setting-content">
               <button id="choose-start" class="start-image-button setting-control" type="button" aria-labelledby="start-image-label start-image-text" aria-haspopup="dialog" disabled>
                 <img id="start-thumb" alt=""><span id="start-image-text">Bild 30 auswählen</span>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg>
               </button>
-              <p id="start-image-error" class="field-note is-error" role="status" hidden>Das Startbild konnte nicht geladen werden. Bitte wähle ein anderes.</p>
+              <p id="start-image-error" class="field-note is-error" role="status" hidden>Das erste Bild konnte nicht geladen werden. Bitte wähle ein anderes.</p>
             </div>
           </div>
           <div class="setting" role="group" aria-labelledby="fit-label" aria-describedby="fit-note">
@@ -79,14 +84,6 @@
               </div>
               <p id="fit-note" class="sr-only">Füllt die Fläche. Bildränder können abgeschnitten werden.</p>
             </div>
-          </div>
-          <div id="image-focus-setting" class="setting" hidden>
-            <details class="setting-content"><summary>Bildausschnitt anpassen</summary>
-            <div class="image-focus-fields">
-              <label for="focus-x">Horizontal</label><input id="focus-x" type="range" min="0" max="100" value="50">
-              <label for="focus-y">Vertikal</label><input id="focus-y" type="range" min="0" max="100" value="50">
-              <button id="reset-focus" class="text-button" type="button">Zentrieren</button>
-            </div></details>
           </div>
           <div class="setting text-editor-entry">
             <span class="setting-label">Textfolien</span>
@@ -127,7 +124,16 @@
       </section>
     </section>
 
-    <p id="launch-note" class="sr-only">Die Diashow beginnt mit dem gewählten Startbild. Die Bedienung bleibt ausgeblendet.</p>
+    <section class="concert-section" aria-labelledby="concert-title">
+      <details class="operator-options"><summary id="concert-title">Konzertoptionen</summary><div class="operator-setup" aria-label="Konzertbetrieb">
+        <button id="open-audience" class="secondary-button" type="button">Publikumsfenster öffnen</button>
+        <button id="open-preflight" class="secondary-button" type="button">Generalprobe</button>
+        <button id="open-sections" class="secondary-button" type="button">Abschnitte</button>
+        <p id="audience-setup-status" class="field-note" role="status"></p>
+      </div></details>
+    </section>
+
+    <p id="launch-note" class="sr-only">Die Diashow beginnt mit dem gewählten ersten Bild. Die Bedienung bleibt ausgeblendet.</p>
     <noscript><p class="status is-error">Bitte JavaScript aktivieren, um die Diashow zu verwenden.</p></noscript>
   </main>
 
@@ -151,7 +157,7 @@
   </dialog>
   <dialog id="sections-dialog" class="project-dialog sections-dialog" aria-labelledby="sections-title">
     <h2 id="sections-title">Abschnitte</h2>
-    <p>Ordne Bilder und Textfolien bei Bedarf einem Abschnitt zu. Leere Abschnitte erscheinen bei der Wiedergabe nicht.</p>
+    <p>Ordne Bilder und Textfolien bei Bedarf zu. Unter «Alle» bleibt die ganze Diashow sichtbar. Eine Pause ist optional.</p>
     <div id="section-editor"></div>
     <div class="project-dialog-actions"><button id="close-sections" class="secondary-button" type="button">Fertig</button></div>
   </dialog>
@@ -210,19 +216,20 @@
 
   <dialog id="help-dialog" class="help-dialog" aria-labelledby="help-title">
     <div class="picker-heading"><h2 id="help-title">So funktioniert’s</h2><button id="close-help" class="icon-button" type="button" aria-label="Anleitung schliessen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
-    <h3>Bilder</h3><p>Die 35 Irland-Bilder sind bereits bereit. Bild 30 ist als Startbild voreingestellt. Du kannst stattdessen bis zu 500 eigene Bilder auswählen oder in die Vorschau ziehen. JPG, PNG, WebP und AVIF werden unterstützt, bis zu 50 MB pro Bild. Deine Bilder werden lokal in diesem Browser gespeichert und beim nächsten Öffnen wieder geladen. Originaldateien werden nicht verändert; für die Wiedergabe erstellt das Tool passende Kopien mit maximal 3840 Pixeln und Qualitätsstufe 90. Bis zu 2 GB können auf einmal vorbereitet werden. Ist der Browserspeicher voll, erscheint ein Hinweis.</p>
-    <h3>Eine ganze Diashow sichern</h3><p>«Diashow speichern» erstellt eine ZIP mit allen Bildern, Textfolien und Einstellungen. Cmd/Ctrl + S öffnet ebenfalls den Speicherdialog. Die bereits vorbereiteten Bilddateien werden verlustfrei gepackt und beim Wiederöffnen nicht erneut komprimiert. «Diashow öffnen» prüft die ZIP zuerst und zeigt ihren Inhalt an. Erst mit «Diashow übernehmen» ersetzt du die aktuelle Diashow. ZIP-Dateien dürfen bis zu 2 GB gross sein. Die Verarbeitung bleibt lokal auf deinem Gerät.</p><h3>Bild und Zeit</h3><p>In der Bildauswahl ziehst du Bilder am Griff in die gewünschte Reihenfolge. Der Griff lässt sich auch mit den Pfeiltasten bedienen. Dein gewähltes Startbild bleibt dabei erhalten. Vorschau und Startbild sind unabhängig: Du kannst durch die Vorschau blättern, ohne das Startbild zu ändern. Auch nach dem Beenden der Grossansicht bleibt deine Startbildwahl erhalten. «Füllen» nutzt die ganze Fläche und kann Ränder abschneiden. «Einpassen» zeigt das ganze Bild mit weissen Freiflächen. Standardmässig wechselt das Bild jede Minute.</p><p>Ohne Startuhrzeit läuft die Diashow sofort los. Mit Uhrzeit öffnest du die Grossansicht vorher: Das Startbild bleibt bis dahin stehen. Eine bereits vergangene Uhrzeit gilt für morgen. Pfeiltasten, Leertaste und Klicks heben den geplanten Start nicht auf. Ein bewusster Frühstart ist mit «Jetzt starten» oder Shift + Enter möglich.</p>
+    <h3>Bilder</h3><p>Die 35 Irland-Bilder sind bereits bereit. Bild 30 ist als erstes Bild voreingestellt. Du kannst stattdessen bis zu 500 eigene Bilder auswählen oder in die Vorschau ziehen. JPG, PNG, WebP und AVIF werden unterstützt, bis zu 50 MB pro Bild. Deine Bilder werden lokal in diesem Browser gespeichert und beim nächsten Öffnen wieder geladen. Originaldateien werden nicht verändert; für die Wiedergabe erstellt das Tool passende Kopien mit maximal 3840 Pixeln und Qualitätsstufe 90. Bis zu 2 GB können auf einmal vorbereitet werden. Ist der Browserspeicher voll, erscheint ein Hinweis.</p>
+    <h3>Eine ganze Diashow sichern</h3><p>«Diashow speichern» erstellt eine ZIP mit allen Bildern, Textfolien und Einstellungen. Cmd/Ctrl + S öffnet ebenfalls den Speicherdialog. Die bereits vorbereiteten Bilddateien werden verlustfrei gepackt und beim Wiederöffnen nicht erneut komprimiert. «Diashow öffnen» prüft die ZIP zuerst und zeigt ihren Inhalt an. Erst mit «Diashow übernehmen» ersetzt du die aktuelle Diashow. ZIP-Dateien dürfen bis zu 2 GB gross sein. Die Verarbeitung bleibt lokal auf deinem Gerät.</p><h3>Bild und Zeit</h3><p>In der Bildauswahl ziehst du Bilder am Griff in die gewünschte Reihenfolge. Der Griff lässt sich auch mit den Pfeiltasten bedienen. Dein erstes Bild bleibt dabei erhalten. Beim Blättern in der Vorschau änderst du es nicht. Unter «Bildausschnitt» kannst du jedes Foto einzeln ausrichten. «Füllen» nutzt die ganze Fläche und kann Ränder abschneiden. «Einpassen» zeigt das ganze Bild mit weissen Freiflächen. Standardmässig wechselt das Bild jede Minute.</p><p>Ohne Startuhrzeit läuft die Diashow sofort los. Mit Uhrzeit öffnest du die Grossansicht vorher: Das erste Bild bleibt bis dahin stehen. Eine bereits vergangene Uhrzeit gilt für morgen. Pfeiltasten, Leertaste und Klicks heben den geplanten Start nicht auf. Ein bewusster Frühstart ist mit «Jetzt starten» oder Shift + Enter möglich.</p>
     <h3>Bildschirm wach halten</h3><p>Während der Grossansicht fordert das Tool die Wachhaltefunktion des Browsers an. Beim Zurückkehren zum Tab wird sie erneut angefordert; beim Beenden wird sie freigegeben. Unterstützt der Browser diese Funktion nicht oder lehnt das Gerät sie ab, erscheint vor dem Start ein Hinweis. Für ein Konzert sollten Ruhezustand und Bildschirmschoner zusätzlich am Präsentationsgerät geprüft werden. Betriebssysteme können die Sperre etwa bei niedrigem Akkustand aufheben. Die Präsentation bleibt dabei frei von automatischen Warn-Einblendungen; der Status steht in der Bedienleiste.</p><h3>Für ein Konzert</h3><p>Lass während der Musik die Bild-Diashow laufen. Mit T beginnst du beim letzten Stück mit der ersten Textfolie; danach zeigen T, Pfeiltaste oder Leertaste jeweils die nächste Folie. B setzt die Bilder mit ihrer verbleibenden Laufzeit fort, Shift + T kehrt zur zuletzt gezeigten Textfolie zurück. Für den Ausklang lege als letzte Textfolie nur «Bild 35» an – oder die Nummer deines gewünschten Schlussbildes. Dieses Bild bleibt im manuellen Folienmodus stehen, bis du selbst weitersteuerst oder die Grossansicht beendest. B würde wieder die automatische Bild-Diashow fortsetzen. Probiere die gesamte Abfolge vor dem Konzert einmal mit deinem Präsentationsgerät aus.</p><h3>Grossansicht</h3><p>Normalerweise siehst du nur das Bild. Bewege die Maus mindestens 50 Pixel, um die Bedienung kurz einzublenden. Nach 2,5 Sekunden ohne Bedienung verschwinden die Leiste und der Mauszeiger – auch wenn der Zeiger über der Leiste stehen bleibt. Tastaturbefehle blenden nichts ein.</p>
     <dl class="shortcut-list"><div><dt>Leertaste / →</dt><dd>Nächstes Bild</dd></div><div><dt>←</dt><dd>Vorheriges Bild</dd></div><div><dt>B</dt><dd>Letztes Bild fortsetzen</dd></div><div><dt>T</dt><dd>Erste / nächste Textfolie</dd></div><div><dt>Shift + T</dt><dd>Letzte Textfolie erneut zeigen</dd></div><div><dt>Shift + Enter</dt><dd>Geplante Diashow jetzt starten</dd></div><div><dt>Home / End</dt><dd>Erste / letzte Folie im aktiven Modus</dd></div><div><dt>P</dt><dd>Pause / Fortsetzen</dd></div><div><dt>Esc</dt><dd>Zurück zur Startansicht</dd></div></dl><p>Ein Mausklick auf das Bild schaltet weiter. Auf Touchgeräten blendet einmaliges Tippen die Bedienung ein; Wischen wechselt das Bild.</p>
   </dialog>
 
   <dialog id="image-picker" class="image-picker" aria-labelledby="picker-title">
-    <div class="picker-heading"><div><p class="eyebrow">Hier beginnt deine Diashow</p><h2 id="picker-title">Bilder &amp; Startbild</h2></div><button id="close-picker" class="icon-button" type="button" aria-label="Bildauswahl schliessen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
-    <div class="picker-toolbar"><label for="picker-search">Bilder suchen<input id="picker-search" type="search" placeholder="Dateiname oder Bildnummer" autocomplete="off"></label><button id="picker-add" class="secondary-button" type="button">Bilder hinzufügen</button><button id="picker-undo" class="secondary-button" type="button" hidden>Entfernen rückgängig</button></div>
+    <div class="picker-heading"><div><p class="eyebrow">Hier beginnt deine Diashow</p><h2 id="picker-title" tabindex="-1">Bilder verwalten</h2></div><button id="close-picker" class="icon-button" type="button" aria-label="Bildauswahl schliessen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+    <div class="picker-toolbar"><label for="picker-search">Bilder suchen<input id="picker-search" type="search" placeholder="Dateiname oder Bildnummer" autocomplete="off"></label><button id="picker-add" class="picker-action" type="button" aria-label="Bilder hinzufügen" title="Bilder hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button id="picker-undo" class="picker-action" type="button" aria-label="Entfernen rückgängig" title="Entfernen rückgängig" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-2"/></svg></button></div>
     <input id="picker-files" type="file" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg,.png,.webp,.avif" multiple hidden>
+    <p id="picker-action-hint" aria-hidden="true"></p>
     <progress id="picker-progress" aria-label="Bilder vorbereiten" hidden></progress><p id="picker-status" class="picker-help" role="status" aria-live="polite"></p><p id="picker-count" class="picker-help" role="status"></p>
     <p id="picker-filter-hint" class="picker-help" hidden>Leere die Suche, um Bilder umzusortieren.</p><p id="picker-empty" class="picker-help" hidden></p>
-    <p id="reorder-help" class="picker-help">Am Griff ziehen, um Bilder zu ordnen. Oder den Griff mit Tab anwählen und mit den Pfeiltasten verschieben. Ein Klick aufs Bild wählt dein Startbild. Unter jedem Bild kannst du es ersetzen oder entfernen.</p><p id="reorder-status" class="sr-only" role="status" aria-live="polite"></p><div id="picker-grid" class="picker-grid"></div>
+    <p id="reorder-help" class="picker-help">Am Griff ziehen, um Bilder zu ordnen. Oder den Griff mit Tab anwählen und mit den Pfeiltasten verschieben. Ein Klick aufs Foto wählt es als erstes Bild. Die Icons darunter öffnen den Ausschnitt, ersetzen oder entfernen das Foto.</p><p id="reorder-status" class="sr-only" role="status" aria-live="polite"></p><div id="picker-grid" class="picker-grid"></div>
   </dialog>
 
   <dialog id="presentation-dialog" class="presentation-dialog" aria-label="Diashow in Grossansicht. Pfeiltasten oder Leertaste wechseln das Bild. B zeigt Bilder, T zeigt Texte. P pausiert. W zeigt das Wartebild, K das Schwarzbild. Escape beendet."><div id="presenter" class="presenter">

@@ -5,7 +5,7 @@ import { createTextEditor } from './text-editor.mjs';
 import { readRecord, writeRecord, writeRecords } from './storage.mjs';
 import { createProjectUI } from './project-ui.mjs';
 import { createScreenAwake } from './screen-awake.mjs';
-import { normalizeSections, pruneSections, sectionItems, availableSections, createSectionsEditor, createSectionSwitcher } from './sections.mjs';
+import { normalizeSections, pruneSections, sectionItems, availableSections, createSectionsEditor, createSectionSwitcher } from './sections.mjs?v=20261210-crop';
 
 const $ = id => document.getElementById(id);
 const state = { restoring: true, projectBusy: false, projectName: 'Diashow', collectionKind: 'irland', collectionId: 'irland-v1', images: [], defaults: [], custom: false, startIndex: 0, previewIndex: 0, seconds: DEFAULT_DURATION, fit: 'cover', scheduledAt: null, playback: null, presenting: false, startReady: false, previewReady: false, importing: false, importVersion: 0, controlsVisible: false, lastIndex: -1, textDeck: [], activeTextDeck: [], activeTextNumbers: [], textIndex: 0, mode: 'images', returnToEditor: false };
@@ -32,7 +32,11 @@ function settingsExtras({ prune = false } = {}) {
 }
 function refreshFocusControls() {
   const image = state.images[state.previewIndex], point = image && Object.hasOwn(state.focusById, image.id) && state.focusById[image.id];
-  $('image-focus-setting').hidden = !image || !state.previewReady || state.fit !== 'cover';
+  $('image-focus-setting').hidden = !image;
+  text($('focus-picture'), image ? `Bild ${state.previewIndex + 1} von ${state.images.length}` : '');
+  $('focus-fields').hidden = state.fit !== 'cover';
+  $('focus-fit-note').hidden = state.fit === 'cover';
+  for (const id of ['focus-x', 'focus-y', 'reset-focus']) $(id).disabled = !state.previewReady || state.fit !== 'cover';
   $('focus-x').value = point?.x ?? 50; $('focus-y').value = point?.y ?? 50;
 }
 function updateFocus(reset = false) {
@@ -233,7 +237,7 @@ function useCollection(images, custom, { id = custom ? crypto.randomUUID() : 'ir
   text($('collection-count'), `${images.length} ${images.length === 1 ? 'Bild' : 'Bilder'}`);
   text($('collection-note'), custom ? 'Werden in diesem Browser auf deinem Gerät gespeichert.' : 'Schon bereit. Du kannst direkt loslegen.');
   $('restore-defaults').hidden = !custom; updateStartImage(); showPreview();
-  if (!images.length) { state.startReady = state.previewReady = false; previewView.clear(); $('start-thumb').removeAttribute('src'); text($('preview-position'), ''); text($('start-image-text'), 'Keine Bilder'); $('preview-loading').hidden = false; text($('preview-loading'), 'Diese Diashow enthält nur Textfolien.'); }
+  if (!images.length) { state.startReady = state.previewReady = false; refreshFocusControls(); previewView.clear(); $('start-thumb').removeAttribute('src'); text($('preview-position'), ''); text($('start-image-text'), 'Keine Bilder'); $('preview-loading').hidden = false; text($('preview-loading'), 'Diese Diashow enthält nur Textfolien.'); }
   if (save && !state.restoring) scheduleMediaSave(true);
 }
 
@@ -257,7 +261,7 @@ function renderPicker() {
     if (!matchesPicker(image, index, query)) continue;
     const button = document.createElement('button'); button.type = 'button'; button.className = 'picker-image'; button.dataset.index = index;
     const number = String(index + 1).padStart(2, '0');
-    button.setAttribute('aria-label', `Bild ${number} als Startbild wählen: ${image.alt || image.name}`); button.setAttribute('aria-pressed', String(index === state.startIndex));
+    button.setAttribute('aria-label', `Bild ${number} als erstes Bild wählen: ${image.alt || image.name}`); button.setAttribute('aria-pressed', String(index === state.startIndex));
     const img = new Image(); img.src = image.thumb; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.draggable = false;
     const label = document.createElement('span'); label.textContent = `Bild ${number}`;
     const name = document.createElement('span'); name.className = 'picker-filename'; name.textContent = image.name || image.alt;
@@ -268,12 +272,19 @@ function renderPicker() {
     handle.setAttribute('aria-label', `Bild ${index + 1} verschieben`); handle.setAttribute('aria-describedby', 'reorder-help');
     handle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01"/></svg>';
     const actions = document.createElement('div'); actions.className = 'picker-image-actions';
-    for (const [action, run] of [
-      ['Ersetzen', () => pickGalleryFiles(image.id)],
-      ['Entfernen', () => removeGalleryImage(image.id)]
+    for (const [action, path, run] of [
+      ['Ausschnitt anpassen', 'M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14', () => { pickerCropIndex = index; $('image-picker').close(); }],
+      ['Ersetzen', 'M5 8h14m-4-4 4 4-4 4m4 4H5m4-4-4 4 4 4', () => pickGalleryFiles(image.id)],
+      ['Entfernen', 'M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5', () => removeGalleryImage(image.id)]
     ]) {
-      const control = document.createElement('button'); control.type = 'button'; control.textContent = action;
-      control.setAttribute('aria-label', `Bild ${index + 1} ${action.toLocaleLowerCase('de-CH')}`);
+      const control = document.createElement('button');
+      control.type = 'button'; control.className = 'picker-action';
+      control.title = action;
+      control.setAttribute('aria-label', `Bild ${index + 1}: ${action}`);
+      const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      icon.setAttribute('viewBox', '0 0 24 24'); icon.setAttribute('aria-hidden', 'true');
+      const line = document.createElementNS(icon.namespaceURI, 'path');
+      line.setAttribute('d', path); icon.append(line); control.append(icon);
       control.addEventListener('click', run); actions.append(control);
     }
     card.append(button, handle, actions); grid.append(card);
@@ -284,11 +295,16 @@ function renderPicker() {
   $('picker-filter-hint').hidden = !query;
   syncGalleryControls();
 }
-let pickerOpener;
+let pickerOpener, pickerCropIndex = null;
 function openPicker(event) {
   pickerOpener = event.currentTarget;
+  text($('picker-title'), pickerOpener.id === 'choose-start' ? 'Erstes Bild wählen' : 'Bilder verwalten');
   $('picker-search').value = ''; pickerNotice(); renderPicker(); $('image-picker').showModal();
-  focusPicker(state.startIndex);
+  if (pickerOpener.id === 'choose-start') focusPicker(state.startIndex);
+  else {
+    $('image-picker').scrollTop = 0;
+    $('picker-title').focus({ preventScroll: true });
+  }
 }
 function reorder(from, to) {
   if (from === to || pickerFiltered() || galleryBusy()) return;
@@ -299,7 +315,7 @@ function reorder(from, to) {
   updateStartImage(); showPreview(); renderPicker();
   const handle = pickerCard(to)?.querySelector('.reorder-handle');
   handle?.focus({ preventScroll: true }); handle?.scrollIntoView({ block: 'nearest' });
-  text($('reorder-status'), `Bild von Position ${from + 1} auf Position ${to + 1} verschoben. Das Startbild bleibt erhalten.`);
+  text($('reorder-status'), `Bild von Position ${from + 1} auf Position ${to + 1} verschoben. Das erste Bild bleibt erhalten.`);
 }
 $('picker-grid').addEventListener('keydown', event => {
   if (!document.activeElement.matches('.picker-image,.reorder-handle') || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
@@ -688,7 +704,7 @@ function revealControls() {
   if (!state.presenting) return;
   controls.style.transition = '';
   clearTimeout(controlsTimer); state.controlsVisible = true; presenter.classList.add('controls-visible'); controls.inert = false; controls.setAttribute('aria-hidden', 'false');
-  if (!controlsPressed) controlsTimer = setTimeout(hideControls, 2500);
+  if (!hasAudience() && !controlsPressed) controlsTimer = setTimeout(hideControls, 2500);
 }
 function clockRemaining(ms) { const seconds = Math.ceil(ms / 1000); return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`; }
 function tick() {
@@ -911,7 +927,23 @@ $('picker-files').addEventListener('change', event => {
 });
 $('close-picker').addEventListener('click', () => $('image-picker').close());
 $('image-picker').addEventListener('click', event => { if (event.target !== $('image-picker')) return; const rect = event.target.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) event.target.close(); });
-$('image-picker').addEventListener('close', () => (pickerOpener?.disabled ? $('manage-images') : pickerOpener)?.focus({ preventScroll: true }));
+$('image-picker').addEventListener('focusin', event => {
+  text($('picker-action-hint'), event.target.closest('.picker-action')?.title || '');
+});
+$('image-picker').addEventListener('close', () => {
+  if (pickerCropIndex !== null) {
+    const selected = pickerCropIndex;
+    pickerCropIndex = null;
+    showPreview(selected);
+    const crop = $('image-focus-setting').querySelector('details');
+    crop.open = true;
+    const heading = crop.querySelector('summary');
+    $('dropzone').scrollIntoView({ block: 'nearest' });
+    heading.focus({ preventScroll: true });
+    return;
+  }
+  (pickerOpener?.disabled ? $('manage-images') : pickerOpener)?.focus({ preventScroll: true });
+});
 $('upload-button').addEventListener('click', () => $('image-files').click());
 $('image-files').addEventListener('change', event => { importImages([...event.target.files]); event.target.value = ''; });
 $('restore-defaults').addEventListener('click', async () => {

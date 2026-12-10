@@ -72,7 +72,7 @@ export function pruneSections(sections, images, texts) {
 
 export function createSectionsEditor(host, { onChange } = {}) {
   const doc = host.ownerDocument;
-  const controls = new Map();
+  const controls = new Map(), badges = new Map();
   let sections = normalizeSections();
   let signature;
   function element(tag, value, className) {
@@ -81,43 +81,69 @@ export function createSectionsEditor(host, { onChange } = {}) {
     if (className) node.className = className;
     return node;
   }
+  function updateCounts() {
+    const counts = new Map(SECTIONS.map(({ id }) => [id, 0]));
+    for (const { kind, id } of controls.values()) {
+      const phase = own(sections[kind], id);
+      if (counts.has(phase)) counts.set(phase, counts.get(phase) + 1);
+    }
+    for (const [id, badge] of badges) badge.textContent = String(counts.get(id));
+  }
   function render(value, images, texts) {
     sections = normalizeSections(value);
     const groups = [
-      ['images', 'Bilder', images.map(({ id, name }, i) => [id, `Bild ${i + 1}${name ? ` – ${name}` : ''}`])],
+      ['images', 'Bilder', images.map(({ id, name }, i) => [id, `Bild ${i + 1}`, name])],
       ['texts', 'Textfolien', texts.map(({ id, title, body }, i) => {
         const sample = String(title?.trim() || body?.trim() || '').split(/\r?\n/, 1)[0].slice(0, 100);
-        return [id, `Textfolie ${i + 1}${sample ? ` – ${sample}` : ''}`];
+        return [id, `Textfolie ${i + 1}`, sample];
       })]
     ];
     const nextSignature = JSON.stringify(groups);
     if (signature !== nextSignature) {
       signature = nextSignature;
       const focusKey = [...controls].find(([, { control }]) => control === doc.activeElement)?.[0];
-      controls.clear();
+      controls.clear(); badges.clear();
       const content = doc.createDocumentFragment();
-      content.append(element('p', 'Ordne Bilder und Textfolien optional einer Phase zu. Ohne Zuordnung sind sie in «Alle» zu sehen.', 'diashow-section-note'));
+      const summary = element('ul', null, 'diashow-phase-summary');
+      summary.setAttribute('aria-label', 'Zuordnungen pro Abschnitt');
+      for (const phase of SECTIONS) {
+        const item = element('li', null, 'diashow-phase-summary-item');
+        const count = element('strong', '0');
+        badges.set(phase.id, count);
+        item.append(element('span', phase.label), count);
+        summary.append(item);
+      }
+      content.append(summary);
       const columns = element('div', null, 'diashow-section-groups');
       for (const [kind, label, rows] of groups) {
         const group = element('fieldset', null, 'diashow-section-group');
-        group.append(element('legend', label));
-        if (!rows.some(([id]) => validImageId(id))) group.append(element('p', 'Noch keine Folien vorhanden.', 'diashow-section-note'));
-        for (const [id, label] of rows) {
+        const list = element('div', null, 'diashow-section-list');
+        group.append(element('legend', label), list);
+        if (!rows.some(([id]) => validImageId(id))) list.append(element('p', kind === 'texts' ? 'Noch keine Textfolien.' : 'Noch keine Bilder.', 'diashow-section-note'));
+        for (const [id, title, subtitle] of rows) {
           if (!validImageId(id)) continue;
           const row = element('label', null, 'diashow-section-row');
+          const caption = element('span', null, 'diashow-section-caption');
+          caption.append(element('strong', title));
+          if (subtitle) {
+            const name = element('span', subtitle);
+            name.title = subtitle;
+            caption.append(name);
+          }
           const select = element('select');
-          for (const section of [{ id: '', label: 'Keine Zuordnung' }, ...SECTIONS]) {
+          for (const section of [{ id: '', label: 'Nur unter «Alle»' }, ...SECTIONS]) {
             const option = element('option', section.label);
             option.value = section.id;
             select.append(option);
           }
           select.addEventListener('change', () => {
             sections = setSection(sections, kind, id, select.value);
+            updateCounts();
             onChange?.(sections);
           });
           controls.set(JSON.stringify([kind, id]), { kind, id, control: select });
-          row.append(element('span', label), select);
-          group.append(row);
+          row.append(caption, select);
+          list.append(row);
         }
         columns.append(group);
       }
@@ -128,6 +154,7 @@ export function createSectionsEditor(host, { onChange } = {}) {
     for (const { kind, id, control } of controls.values()) {
       control.value = own(sections[kind], id) ?? '';
     }
+    updateCounts();
   }
   return { render };
 }

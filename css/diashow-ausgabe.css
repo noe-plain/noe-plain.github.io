@@ -27,10 +27,14 @@ body {
   background: #fff;
 }
 
-#output:not([data-kind="standby"]) #output-fullscreen:not(:focus-visible),
-#output:fullscreen #output-fullscreen:not(:focus-visible) {
+/* The audience sees a control only in the window, never in fullscreen. */
+#output:not([data-kind="standby"]):not(:hover) #output-fullscreen:not(:focus-visible) {
   opacity: 0;
   pointer-events: none;
+}
+
+#output:fullscreen #output-fullscreen {
+  display: none;
 }
 
 #output[data-kind="black"] {

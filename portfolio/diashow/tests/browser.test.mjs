@@ -156,10 +156,29 @@ test('General rehearsal, separate audience window, and masked playback', { timeo
 
   await page.locator('#image-focus-setting summary').click();
   await byId(page, 'focus-x').press('End');
+  await byId(page, 'preview-next').click();
+  await page.locator('#preview-viewport img.is-current[alt="Blau.png"]').waitFor({ state: 'attached' });
+  assert.equal(await byId(page, 'focus-x').inputValue(), '50');
+  await byId(page, 'focus-y').press('Home');
+  await byId(page, 'preview-prev').click();
+  await page.locator('#preview-viewport img.is-current[alt="Rot.png"]').waitFor({ state: 'attached' });
+  assert.equal(await byId(page, 'focus-x').inputValue(), '100');
+  assert.equal(await byId(page, 'focus-y').inputValue(), '50');
+  assert(await page.locator('section[aria-labelledby="concert-title"]').count() === 1);
   await byId(page, 'open-sections').click();
   const phases = page.locator('#section-editor fieldset').first().locator('select');
   await phases.nth(0).selectOption('before');
   await phases.nth(2).selectOption('after');
+  assert.deepEqual(await page.locator('.diashow-phase-summary strong').allTextContents(), ['1', '0', '1']);
+  const section = byId(page, 'sections-dialog');
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 760 });
+    const layout = await section.evaluate(el => ({
+      fits: el.scrollWidth <= el.clientWidth,
+      rowHeight: el.querySelector('.diashow-section-row').getBoundingClientRect().height,
+    }));
+    assert(layout.fits && layout.rowHeight < 60, JSON.stringify(layout));
+  }
   await byId(page, 'close-sections').click();
 
   await start(page);
@@ -167,12 +186,28 @@ test('General rehearsal, separate audience window, and masked playback', { timeo
   const image = audience.locator('#output-image img');
   assert.equal(await image.getAttribute('alt'), 'Rot.png');
   assert.equal(await image.evaluate(el => el.style.objectPosition), '100% 50%');
+  await byId(audience, 'output').hover();
+  const fullscreen = byId(audience, 'output-fullscreen');
+  assert.equal(await fullscreen.evaluate(el => getComputedStyle(el).opacity), '1');
+  await fullscreen.click();
+  await audience.waitForFunction(() => document.fullscreenElement === document.querySelector('#output'));
+  assert.equal(await fullscreen.isVisible(), false);
+  await audience.evaluate(() => document.exitFullscreen());
   assert.equal(await page.locator('#section-switcher button').count(), 3);
   assert.doesNotMatch(await byId(page, 'section-switcher').textContent(), /Pause/);
-  for (const [key, mode] of [['k', 'black'], ['w', 'standby']]) {
-    await page.keyboard.press(key);
+  for (const [id, mode] of [['black-picture', 'black'], ['standby-picture', 'standby']]) {
+    const control = byId(page, id);
+    await control.click();
     await outputIs(audience, mode);
-    await page.keyboard.press(key);
+    const toolbar = byId(page, 'presentation-controls');
+    assert.equal(await toolbar.getAttribute('aria-hidden'), 'false');
+    const layout = await page.evaluate(() => {
+      const preview = document.querySelector('#presentation-surface').getBoundingClientRect();
+      const controls = document.querySelector('#presentation-controls').getBoundingClientRect();
+      return { previewBottom: preview.bottom, controlsTop: controls.top };
+    });
+    assert(layout.previewBottom <= layout.controlsTop + 1, JSON.stringify(layout));
+    await control.click();
     await outputIs(audience, 'image');
     assert.equal(await image.getAttribute('alt'), 'Rot.png');
   }
@@ -201,11 +236,16 @@ test('Search and edit the gallery without losing a linked photo on ZIP round-tri
   assert.equal(await cards.locator('.reorder-handle').isDisabled(), true);
   await byId(page, 'picker-search').clear();
   await cards.nth(1).locator('.reorder-handle').press('ArrowLeft');
-  await cards.first().getByRole('button', { name: /entfernen$/ }).click();
+  await cards.first().getByRole('button', { name: /entfernen$/i }).click();
   assert.equal(await cards.count(), 1);
   await byId(page, 'picker-undo').click();
   assert.equal(await cards.count(), 2);
-  await byId(page, 'close-picker').click();
+  const crop = cards.first().getByRole('button', { name: 'Bild 1: Ausschnitt anpassen' });
+  assert.equal(await crop.textContent(), '');
+  await crop.click();
+  await page.waitForFunction(() => document.querySelector('#image-focus-setting details').open
+    && document.querySelector('#focus-picture').textContent === 'Bild 1 von 2');
+  assert.equal(await page.locator('#start-image-label').textContent(), 'Erstes Bild');
   await byId(page, 'open-text-editor').click();
   await page.locator('#text-preview-image[alt="Blau.png"]').waitFor();
   await byId(page, 'finish-text-editor').click();
