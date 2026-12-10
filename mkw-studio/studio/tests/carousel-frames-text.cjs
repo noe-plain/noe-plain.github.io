@@ -53,13 +53,11 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright"),
         return c.toDataURL().split(",")[1];
       });
     await page.locator("#carouselReplace").click();
-    await page
-      .locator("#carouselFile")
-      .setInputFiles({
-        name: "Rahmen.png",
-        mimeType: "image/png",
-        buffer: Buffer.from(png, "base64"),
-      });
+    await page.locator("#carouselFile").setInputFiles({
+      name: "Rahmen.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(png, "base64"),
+    });
     await page.waitForFunction(() => !busy);
     const pixel = async (x, y) =>
       page.evaluate(
@@ -200,7 +198,11 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright"),
       [1, 45, 75],
       [2, 28, null],
     ]) {
-      await require("./browser.cjs").selectTextScope(page, '[data-paragraph-selection]', String(paragraph));
+      await require("./browser.cjs").selectTextScope(
+        page,
+        "[data-paragraph-selection]",
+        String(paragraph),
+      );
       await page.locator("[data-typo=size]").fill(String(size));
       if (leading !== null)
         await page.locator("[data-lines-leading]").fill(String(leading));
@@ -275,13 +277,48 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright"),
         layout = carouselTextLayout(o);
       return {
         height: layout.height,
-        bottom: carouselTextOffset(o, layout) + layout.height,
+        bottom:
+          carouselTextOffset(o, layout) +
+          layout.lines.at(-1).y +
+          carouselTypeBaseline(makeCanvas(1, 1).getContext("2d"), o.font, 10),
       };
     });
     assert(
       Math.abs(overlapping.height - 112) < 0.01 && overlapping.bottom === 650,
-      "Bottom anchoring must include tall earlier lines when custom spacing makes lines overlap",
+      "The final baseline remains at the frame edge even if earlier lines overlap",
     );
+    const optical = await page.evaluate(() => {
+      const variant = (text, font, textAnchor, size = 100) => {
+        const object = {
+          type: "text",
+          text,
+          font,
+          textAnchor,
+          size,
+          w: 950,
+          h: 320,
+          color: "#333333",
+        };
+        return carouselTextOffset(object);
+      };
+      const mixed = (text, font) => variant(text, font, "center");
+      return ["Replica LL", "Harriet Regular", "Missing preview font"].map(
+        (font) => ({
+          mixed: mixed("Musik erleben", font),
+          descenders: mixed("Musik spielen", font),
+          caps: mixed("MUSIK ERLEBEN", font),
+          oldCenter: (320 - 112) / 2,
+          bottom: variant("Takt", font, "bottom"),
+          bottomDescenders: variant("pgy", font, "bottom"),
+        }),
+      );
+    });
+    for (const m of optical) {
+      assert.equal(m.mixed, m.descenders);
+      assert.equal(m.bottom, m.bottomDescenders);
+      assert(m.mixed > m.oldCenter);
+      assert(m.caps > m.mixed);
+    }
     const bottomExport = await page.evaluate(async () => {
       const entry = await encodedBoard(clone(p.boards[1]), {
           format: "png",
@@ -299,7 +336,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright"),
       ctx.fillRect(0, 0, 1080, 1350);
       ctx.fillStyle = "#ffffff";
       ctx.textBaseline = "top";
-      const offset = 650 - (205 + 28 * 1.12);
+      const offset = 650 - (205 + carouselTypeBaseline(ctx, "Replica LL", 28));
       for (const [text, size, y] of [
         ["RÜCKBLICK", 80, 350],
         ["DIE VERWANDLUNG", 45, 480],
@@ -322,8 +359,15 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright"),
         const o = p.carousel.objects.find((o) => o.id === carouselSelection),
           el = document.querySelector(".carousel-inline-text"),
           top = parseFloat(el.style.top),
-          height = parseFloat(el.style.height);
-        return Math.abs((top + height) / carouselZoom - (o.y + o.h)) < 0.01;
+          line = carouselTextLayout(o).lines.at(-1),
+          baseline = carouselTypeBaseline(
+            makeCanvas(1, 1).getContext("2d"),
+            o.font,
+            line.size,
+          );
+        return (
+          Math.abs(top / carouselZoom + line.y + baseline - (o.y + o.h)) < 0.01
+        );
       }),
       "Direct editing must stay anchored to the frame bottom",
     );
@@ -347,7 +391,11 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright"),
       ) < 0.01,
       "Resizing the frame must preserve the bottom anchor",
     );
-    await require("./browser.cjs").selectTextScope(page, '[data-paragraph-selection]', '0');
+    await require("./browser.cjs").selectTextScope(
+      page,
+      "[data-paragraph-selection]",
+      "0",
+    );
     await page.locator("[data-lines-leading]").fill("140");
     assert(
       Math.abs(
@@ -418,9 +466,17 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright"),
     await page.keyboard.press("Escape");
     await page.locator("[data-prop=w]").fill("250");
     await page.locator("[data-prop=w]").press("Enter");
-    await require("./browser.cjs").selectTextScope(page, '[data-paragraph-selection]', '1');
+    await require("./browser.cjs").selectTextScope(
+      page,
+      "[data-paragraph-selection]",
+      "1",
+    );
     assert((await page.locator("[data-line-selection] input").count()) >= 2);
-    await require("./browser.cjs").selectTextScope(page, '[data-line-selection]', "1:1");
+    await require("./browser.cjs").selectTextScope(
+      page,
+      "[data-line-selection]",
+      "1:1",
+    );
     await page.locator("[data-lines-leading]").fill("90");
     layout = await page.evaluate(() =>
       carouselTextLayout(
@@ -519,7 +575,11 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright"),
     );
     await page.locator(`[data-layer="${textId}"] [data-action=select]`).click();
     const content = (await chosen()).text;
-    await require("./browser.cjs").canvasTextRange(page, content.length, content.length);
+    await require("./browser.cjs").canvasTextRange(
+      page,
+      content.length,
+      content.length,
+    );
     await page.keyboard.press("Enter");
     await page.keyboard.insertText("ZUSATZ");
     await page.locator("[data-text-edit-action]").click();
@@ -528,7 +588,11 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright"),
       5,
       "Direct text changes must update paragraph choices",
     );
-    await require("./browser.cjs").canvasTextRange(page, content.length, content.length + 7);
+    await require("./browser.cjs").canvasTextRange(
+      page,
+      content.length,
+      content.length + 7,
+    );
     await page.keyboard.press("Backspace");
     await page.locator("[data-text-edit-action]").click();
     assert.deepEqual((await chosen()).textStyles, expectedStyles);
