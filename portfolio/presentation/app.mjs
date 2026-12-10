@@ -101,10 +101,13 @@ function renderPhotos(){
     tile.append(make('span',String(index+1),'photo-number'));
     return tile;
   }));
+  $('photo-list').hidden=!show||!slide.photos.length;
   $('photo-selection').hidden=!record;
-  $('photo-current').textContent=record?`Bild ${previewPhoto+1} von ${slide.photos.length} – ${record.name}`:'';
+  $('photo-settings').hidden=!record;
+  $('photo-selected-label').textContent=show?'Ausgewähltes Bild':'Datei';
+  $('photo-current').textContent=record?(show?`Bild ${previewPhoto+1} von ${slide.photos.length} – ${record.name}`:record.name):'';
   $('photo-current').title=record?.name||'';
-  $('photo-earlier').hidden=$('photo-later').hidden=!show;
+  $('photo-order').hidden=!show||slide.photos.length<2;
   $('photo-earlier').disabled=busy||previewPhoto===0;
   $('photo-later').disabled=busy||previewPhoto>=slide.photos.length-1;
   $('photo-remove').disabled=busy||!record;
@@ -113,6 +116,7 @@ function renderPhotos(){
   $('photo-hint').textContent=!slide.photos.length?(show?'Bilder lassen sich gesammelt hinzufügen.':''):'';
 }
 function focusPhoto(index){
+  if($('photo-list').hidden){$('pick-files').focus();return;}
   const tile=$('photo-list').children[index];
   tile?.focus({preventScroll:true});tile?.scrollIntoView({block:'nearest',inline:'nearest'});
 }
@@ -136,7 +140,8 @@ function renderEditor() {
   $('cue-enabled').checked=!!slide.cue;$('cue-fields').hidden=!slide.cue;
   renderCueNote();
   $('side').value=slide.side; $('fit').value=slide.fit; $('seconds').value=slide.seconds;
-  $('files').multiple=show; $('pick-files').textContent=show?'Bilder hinzufügen':slide.photos.length?'Bild ersetzen':'Bild auswählen';
+  $('files').multiple=show; $('photo-library-label').textContent=show?'Bilder':'Bild';
+  $('pick-files-label').textContent=show?'Bilder hinzufügen':slide.photos.length?'Bild ersetzen':'Bild auswählen';
   $('pick-files').disabled=busy; $('undo-box').hidden=!removed; $('undo').disabled=busy;
   renderPhotos(); renderPreview();
 }

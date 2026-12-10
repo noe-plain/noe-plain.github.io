@@ -8,8 +8,8 @@ const { chromium, firefox } = require(process.env.PLAYWRIGHT_MODULE || '../diash
 const root = join(__dirname, '../..');
 const server = createServer(async (req,res)=>{
   const path = new URL(req.url,'http://localhost').pathname;
-  if (!/^\/(presentation(?:-ausgabe)?\.html|portfolio\/presentation\/[\w-]+\.(mjs|css)|fonts\/diashow\/[\w-]+\.woff2)$/.test(path)) {res.writeHead(404).end();return;}
-  try { const data=await readFile(join(root,path));res.writeHead(200,{'Content-Type':path.endsWith('.mjs')?'text/javascript':path.endsWith('.css')?'text/css':path.endsWith('.woff2')?'font/woff2':'text/html'}).end(data); }
+  if (!/^\/(presentation(?:-ausgabe)?\.html|portfolio\/presentation\/[\w-]+\.(mjs|css|svg)|fonts\/diashow\/[\w-]+\.woff2)$/.test(path)) {res.writeHead(404).end();return;}
+  try { const data=await readFile(join(root,path));res.writeHead(200,{'Content-Type':path.endsWith('.mjs')?'text/javascript':path.endsWith('.css')?'text/css':path.endsWith('.woff2')?'font/woff2':path.endsWith('.svg')?'image/svg+xml':'text/html'}).end(data); }
   catch {res.writeHead(404).end();}
 });
 let browser,url;
@@ -57,7 +57,17 @@ test('build four types, persist the deck, navigate photos and bypass or follow a
   await id(page,'side').selectOption('left');
   assert.equal(await id(page,'preview').locator('.face').getAttribute('data-side'),'left');
   await add('image');await addFiles('Wartebild.png');
+  const singleLibrary=page.getByRole('region',{name:'Bild',exact:true});
+  assert(await singleLibrary.getByRole('button',{name:'Bild ersetzen'}).isVisible());
+  assert.equal(await id(page,'photo-list').isVisible(),false);
+  assert.equal(await id(page,'seconds-field').isVisible(),false);
   await add('show');await addFiles('Erstes-Foto.png','Zweites-Foto.png');
+  const gallery=page.getByRole('region',{name:'Bilder',exact:true});
+  assert(await gallery.getByRole('button',{name:'Bilder hinzufügen'}).isVisible());
+  assert.equal(await gallery.getByRole('group',{name:'Bildreihenfolge'}).getByRole('button').count(),2);
+  assert(await page.getByRole('region',{name:'Wiedergabe'}).getByRole('spinbutton',{name:'Bilddauer in Sekunden'}).isVisible());
+  assert(await page.getByRole('region',{name:'Darstellung'}).getByRole('combobox',{name:'Bildausschnitt'}).isVisible());
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await id(page,'cue-enabled').check();
   assert.equal(await id(page,'cue-date').inputValue(),'2026-12-10');
   await id(page,'cue-tomorrow').click();
@@ -169,9 +179,11 @@ test('controls reveal only after 50px, and dual output follows the operator', {t
   await page.locator('.view-body.show-controls').waitFor();
   await page.keyboard.press('Escape');
   await id(page,'viewer').waitFor({state:'hidden'});
+  assert.equal(await page.locator('link[rel=icon]').getAttribute('href'),'portfolio/presentation/favicon.svg');
   const opened=page.waitForEvent('popup');
   await id(page,'present-second').click();
   const audience=await opened;
+  assert.equal(await audience.locator('link[rel=icon]').getAttribute('href'),'portfolio/presentation/favicon.svg');
   await audience.locator('#audience-stage h2').waitFor();
   assert.equal(await audience.locator('#audience-stage h2').textContent(),'Erste Folie');
   assert.equal(await page.locator('.operator-mode .view-controls').evaluate(el=>getComputedStyle(el).opacity),'1');
