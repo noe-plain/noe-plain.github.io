@@ -53,15 +53,27 @@ const { launch, artifact } = require("./browser.cjs");
       first = () => page.locator(`[data-text-picker="${ids[0]}"]`);
     await first().locator("summary").click();
     await page.waitForFunction(() => sponsorGroupsLoaded && !sponsorLoading);
-    const rows = await first()
-      .locator(".post-option-row")
-      .evaluateAll((rows) =>
-        rows.map((r) => ({
-          height: r.getBoundingClientRect().height,
-          padding: getComputedStyle(r).paddingLeft,
-          checkbox: r.querySelector("input").getBoundingClientRect().width,
-        })),
-      );
+    // Sponsor initialisation can replace the option list just after opening.
+    // Check the exact geometry in one frame of the live, connected picker.
+    const geometrySnapshot = await page.waitForFunction((id) => {
+      const picker = document.querySelector(`[data-text-picker="${id}"]`);
+      if (!picker?.open) return false;
+      const rows = [...picker.querySelectorAll(".post-option-row")];
+      if (rows.length !== 6) return false;
+      const geometry = rows.map((row) => ({
+        connected: row.isConnected,
+        height: row.getBoundingClientRect().height,
+        padding: getComputedStyle(row).paddingLeft,
+        checkbox: row.querySelector("input")?.getBoundingClientRect().width,
+      }));
+      return geometry.every(
+        (row) =>
+          row.connected && row.height === 48 &&
+          row.padding === "12px" && row.checkbox === 18,
+      ) && geometry;
+    }, ids[0]);
+    const rows = await geometrySnapshot.jsonValue();
+    await geometrySnapshot.dispose();
     assert.equal(rows.length, 6);
     assert(
       rows.every(
