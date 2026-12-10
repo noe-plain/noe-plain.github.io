@@ -18,3 +18,16 @@ z. B. mit `python -m http.server`.
   «Öffnen» zeigt den Inhalt vor dem Ersetzen des Entwurfs. Kein Upload.
 
 Logiktests: `node --test portfolio/presentation/*.test.mjs`.
+
+## Zweiter Bildschirm
+
+«Mit zweitem Bildschirm» öffnet die Publikumsausgabe als separates Fenster.
+Dieses Fenster auf den Beamer oder zweiten Monitor ziehen und dort
+«Vollbild öffnen» wählen (oder F drücken). Im Steuerfenster bleibt die
+Bedienleiste sichtbar. Bei nur einem Bildschirm erscheint sie ab 50 px
+Mausbewegung, durch Berühren der Fläche oder per Tastatur.
+
+Jedes neue Foto wird auf maximal 3840 Pixel an der langen Kante verkleinert
+und als WebP mit Qualität 0,90 vorbereitet; kleinere Bilder werden nicht
+hochskaliert. Eine .pre-Datei ist ein ZIP mit einer Kopie jedes verwendeten
+Bildes, auch wenn mehrere Folien auf dieses Bild verweisen.

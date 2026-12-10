@@ -3,7 +3,7 @@ export const DEFAULT_THEME = '#3648e5';
 export const MAX_SLIDES = 50;
 export const MAX_PHOTOS = 100;
 export const MAX_PER_SHOW = 30;
-export const MAX_FILE_BYTES = 20 * 1024 * 1024;
+export const MAX_FILE_BYTES = 50 * 1024 * 1024;
 export const uid = () => globalThis.crypto.randomUUID();
 export const colourValue = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : DEFAULT_THEME;
 export function contrastText(colour) {
@@ -63,4 +63,16 @@ export function localDay(offset=0, now=Date.now()) {
   date.setDate(date.getDate()+offset);
   const pad=n=>String(n).padStart(2,'0');
   return `${String(date.getFullYear()).padStart(4,'0')}-${pad(date.getMonth()+1)}-${pad(date.getDate())}`;
+}
+
+// Same image preparation settings as the Diashow player.
+export const MAX_PIXELS = 100_000_000;
+export const PHOTO_LONG_EDGE = 3840;
+export const PHOTO_QUALITY = .90;
+export function photoDimensions(width,height) {
+  const scale=Math.min(1,PHOTO_LONG_EDGE/Math.max(width,height));
+  return {width:Math.max(1,Math.round(width*scale)),height:Math.max(1,Math.round(height*scale))};
+}
+export function pointerTravelled(origin,point,threshold=50) {
+  return Math.hypot(point.x-origin.x,point.y-origin.y)>=threshold;
 }

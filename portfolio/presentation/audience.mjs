@@ -1,0 +1,57 @@
+import { TYPES, colourValue, contrastText } from './model.mjs?v=20261210-dual';
+import { createFrameRenderer } from './frame.mjs';
+
+const display=document.getElementById('audience'),stage=document.getElementById('audience-stage');
+const fullscreen=document.getElementById('audience-full'), note=document.getElementById('audience-note');
+const renderer=createFrameRenderer(), origin=location.origin, openerWindow=window.opener;
+let revision=0;
+function reply(state,detail={}) {
+  if (openerWindow && !openerWindow.closed) openerWindow.postMessage({type:'presentation-output-'+state,...detail},origin);
+}
+function photo(value) {
+  if (!value || typeof value.src!=='string') return null;
+  try {
+    const url=new URL(value.src);
+    if(url.protocol!=='blob:'||url.origin!==origin)return null;
+    const img=new Image();
+    img.alt=typeof value.name==='string'?value.name.slice(0,160):'';
+    img.decoding='async';img.draggable=false;img.src=url.href;
+    return img;
+  }catch{return null;}
+}
+window.addEventListener('message',async ({source,origin:sender,data})=>{
+  if(!openerWindow||sender!==origin||source!==openerWindow||data?.type!=='presentation-frame')return;
+  const payload=data.frame, version=++revision;
+  stage.style.setProperty('--theme',colourValue(payload?.colour));
+  stage.style.setProperty('--on-theme',contrastText(payload?.colour));
+  if(payload?.waiting){
+    renderer.clear(stage);return;
+  }
+  if(!Object.hasOwn(TYPES,payload?.type))return;
+  const slide={type:payload.type,title:typeof payload.title==='string'?payload.title.slice(0,80):'',body:typeof payload.body==='string'?payload.body.slice(0,420):'',fit:payload.fit==='contain'?'contain':'cover',side:payload.side==='left'?'left':'right'};
+  const image=photo(payload.photo);
+  if(image){
+    try{await image.decode();}catch{if(version===revision){renderer.render(stage,slide,null);reply('error');}return;}
+  }
+  if(version===revision)renderer.render(stage,slide,image);
+});
+async function toggleFullscreen(){
+  try{
+    if(document.fullscreenElement===display)await document.exitFullscreen();
+    else await display.requestFullscreen({navigationUI:'hide'});
+  }catch{note.textContent='Vollbild ist in diesem Browser gerade nicht verfügbar.';}
+}
+if(document.fullscreenEnabled){
+  fullscreen.hidden=false;
+  fullscreen.addEventListener('click',toggleFullscreen);
+  document.addEventListener('keydown',event=>{
+    if(event.key.toLowerCase()!=='f'||event.ctrlKey||event.metaKey||event.altKey||event.repeat)return;
+    event.preventDefault();void toggleFullscreen();
+  });
+}else note.textContent='Dieser Browser erlaubt hier kein Vollbild.';
+document.addEventListener('fullscreenchange',()=>{
+  const full=document.fullscreenElement===display;
+  fullscreen.textContent=full?'Vollbild verlassen':'Vollbild öffnen';
+  reply('fullscreen',{full});
+});
+reply('ready');

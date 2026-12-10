@@ -8,7 +8,7 @@ const { chromium, firefox } = require(process.env.PLAYWRIGHT_MODULE || '../diash
 const root = join(__dirname, '../..');
 const server = createServer(async (req,res)=>{
   const path = new URL(req.url,'http://localhost').pathname;
-  if (!/^\/(presentation\.html|portfolio\/presentation\/[\w-]+\.(mjs|css)|fonts\/diashow\/[\w-]+\.woff2)$/.test(path)) {res.writeHead(404).end();return;}
+  if (!/^\/(presentation(?:-ausgabe)?\.html|portfolio\/presentation\/[\w-]+\.(mjs|css)|fonts\/diashow\/[\w-]+\.woff2)$/.test(path)) {res.writeHead(404).end();return;}
   try { const data=await readFile(join(root,path));res.writeHead(200,{'Content-Type':path.endsWith('.mjs')?'text/javascript':path.endsWith('.css')?'text/css':path.endsWith('.woff2')?'font/woff2':'text/html'}).end(data); }
   catch {res.writeHead(404).end();}
 });
@@ -80,9 +80,10 @@ test('build four types, persist the deck, navigate photos and bypass or follow a
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.setViewportSize({width:1040,height:820});
   assert(await page.evaluate(()=>{
-    const x=selector=>document.querySelector(selector).getBoundingClientRect().left;
-    return Math.abs(x('.project-identity .name')-x('.filmstrip'))<1 &&
-      Math.abs(x('.project-identity .colour')-x('.workpane'))<1;
+    const rect=selector=>document.querySelector(selector).getBoundingClientRect();
+    return Math.abs(rect('.project-files .name').left-rect('.filmstrip').left)<1 &&
+      Math.abs(rect('.file-actions').left-rect('.workpane').left)<1 &&
+      rect('.presentation-colour').top>=rect('#add-menu').bottom;
   }));
   await page.setViewportSize({width:375,height:780});
   await id(page,'present').click();await stage(page).waitFor();
@@ -95,19 +96,19 @@ test('build four types, persist the deck, navigate photos and bypass or follow a
   await page.keyboard.press('ArrowLeft');assert.equal(await stage(page).locator('img').getAttribute('alt'),'Programm.png');
   for(const [width,height] of [[1024,768],[1440,530],[375,760]]) {
     await page.setViewportSize({width,height});
-    if (!await page.locator('.view-body:fullscreen').count()) await id(page,'full').click();
+    if (!await page.locator('.view-body:fullscreen').count()) await page.keyboard.press('f');
     await page.waitForFunction(()=>document.fullscreenElement===document.querySelector('.view-body'));
     assert(await id(page,'projection').evaluate(el=>Math.abs(el.getBoundingClientRect().width-innerWidth)<2&&Math.abs(el.getBoundingClientRect().height-innerHeight)<2));
     await page.evaluate(()=>document.exitFullscreen());
     await page.waitForFunction(()=>!document.fullscreenElement);
   }
-  await id(page,'stop').click();
+  await page.keyboard.press('Escape');await id(page,'viewer').waitFor({state:'hidden'});
   await id(page,'present').click();
   await page.clock.fastForward(150_000);
   await page.locator('#projection .face[data-type=show]').waitFor();
   assert.match(await id(page,'show-position').textContent(),/Folie 4/);
-  await id(page,'stop').click();
-  const saving=page.waitForEvent('download');await id(page,'save-file').click();const exported=await saving;
+  await page.keyboard.press('Escape');await id(page,'viewer').waitFor({state:'hidden'});
+  const saving=page.waitForEvent('download',{timeout:6500});await id(page,'save-file').click();const exported=await saving;
   assert.equal(exported.suggestedFilename(),'Konzertabend.pre');
   const file=await readFile(await exported.path());
   const fresh=await browser.newPage({timezoneId:'Europe/Zurich'});
@@ -120,7 +121,7 @@ test('build four types, persist the deck, navigate photos and bypass or follow a
   assert.match(await id(fresh,'open-description').textContent(),/4 Folien, 3 Bilder/);
   await id(fresh,'open-confirm').click();await fresh.waitForFunction(()=>!document.querySelector('#open-dialog').open);
   assert.equal(await id(fresh,'theme').inputValue(),'#1833cc');
-  await id(fresh,'slides').locator('button').last().click();
+  await id(fresh,'slides').locator('button[data-index]').last().click();
   assert.equal(await id(fresh,'cue-date').inputValue(),'2026-12-10');
   assert.equal(await id(fresh,'cue-time').inputValue(),'17:00');
   assert.equal(await id(fresh,'photo-list').locator('img').count(),2);
@@ -141,4 +142,73 @@ test('a scheduled first slide can still be started early', {timeout:15_000},asyn
   assert.match(await id(page,'show-position').textContent(),/Start um/);
   await page.keyboard.press('ArrowRight');
   assert.equal(await stage(page).locator('h2').textContent(),'Start');
+});
+
+test('controls reveal only after 50px, and dual output follows the operator', {timeout:25_000},async t=>{
+  const page=await browser.newPage({viewport:{width:1050,height:760},timezoneId:'Europe/Zurich'});
+  t.after(()=>page.close());page.setDefaultTimeout(7000);
+  await page.goto(url);
+  await id(page,'title').fill('Erste Folie');
+  await page.locator('[data-add=image]').click();
+  await id(page,'files').setInputFiles(asset('Wartebild.png'));
+  await page.waitForFunction(()=>!document.querySelector('#present').disabled);
+  const startButton=id(page,'present');
+  await startButton.press('Enter');
+  assert.equal(await page.locator('.view-body.show-controls').count(),0);
+  await page.mouse.move(100,100);
+  await page.mouse.move(132,100);
+  assert.equal(await page.locator('.view-body.show-controls').count(),0);
+  await page.mouse.move(152,100);
+  await page.locator('.view-body.show-controls').waitFor();
+  await page.keyboard.press('Escape');
+  await id(page,'viewer').waitFor({state:'hidden'});
+  const opened=page.waitForEvent('popup');
+  await id(page,'present-second').click();
+  const audience=await opened;
+  await audience.locator('#audience-stage h2').waitFor();
+  assert.equal(await audience.locator('#audience-stage h2').textContent(),'Erste Folie');
+  assert.equal(await page.locator('.operator-mode .view-controls').evaluate(el=>getComputedStyle(el).opacity),'1');
+  await audience.locator('#audience-full').click();
+  await audience.waitForFunction(()=>document.fullscreenElement===document.querySelector('#audience'));
+  await page.waitForFunction(()=>document.querySelector('#operator-status').textContent.includes('läuft im Vollbild'));
+  assert.equal(await page.evaluate(()=>!!document.fullscreenElement),false);
+  assert.equal(await audience.locator('#audience-full').isVisible(),false);
+  await page.getByRole('button',{name:'Weiter',exact:true}).click();
+  await audience.waitForFunction(()=>document.querySelector('#audience-stage img')?.naturalWidth>0);
+  assert.equal(await audience.locator('#audience-stage img').getAttribute('alt'),'Wartebild.png');
+  await audience.close();
+  await page.locator('.view-body.operator-mode').waitFor({state:'detached'});
+  assert.equal(await id(page,'viewer').isVisible(),true);
+  await page.keyboard.press('Escape');
+  await id(page,'viewer').waitFor({state:'hidden'});
+});
+
+test('slides and slideshow photos can be reordered and slides removed inline', {timeout:25_000},async t=>{
+  const page=await browser.newPage({viewport:{width:1050,height:900}});
+  t.after(()=>page.close());page.setDefaultTimeout(6500);
+  await page.goto(url);
+  await id(page,'title').fill('Begrüssung');
+  await page.locator('[data-add=show]').click();
+  await id(page,'files').setInputFiles([asset('Wartebild.png'),asset('Zweites-Foto.png')]);
+  await page.waitForFunction(()=>document.querySelectorAll('#photo-list img').length===2);
+  assert.match(await id(page,'photo-current').textContent(),/Wartebild.png/);
+  const tiles=page.locator('#photo-list .photo-tile');
+  await tiles.last().dragTo(tiles.first());
+  assert.equal(await tiles.first().getAttribute('title'),'Zweites-Foto.png');
+  await id(page,'photo-remove').click();
+  assert.equal(await tiles.count(),1);
+  await id(page,'photo-undo').click();
+  assert.equal(await tiles.first().getAttribute('title'),'Zweites-Foto.png');
+
+  await page.locator('[data-add=text]').click();await id(page,'title').fill('Schluss');
+  const slide=page.locator('#slides .slide-row');
+  await slide.last().dragTo(slide.first());
+  assert.match(await slide.first().textContent(),/Schluss/);
+  await slide.first().hover();
+  const remove=slide.first().getByRole('button',{name:'Folie 1 entfernen'});
+  assert.equal(await remove.evaluate(el=>getComputedStyle(el).opacity),'1');
+  await remove.click();
+  assert.equal(await slide.count(),2);
+  await id(page,'undo').click();
+  assert.match(await slide.first().textContent(),/Schluss/);
 });

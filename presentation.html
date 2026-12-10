@@ -6,23 +6,22 @@
 <meta name="robots" content="noindex">
 <meta name="description" content="Präsentationen mit Text, Bildern und Diashows erstellen.">
 <title>Presentation – Medien von Noé</title>
-<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261210-textfeld">
-<script type="module" src="portfolio/presentation/app.mjs?v=20261210-calendar"></script>
+<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261210-controls">
+<script type="module" src="portfolio/presentation/app.mjs?v=20261210-controls"></script>
 </head>
 <body>
 <main class="workspace">
   <header class="masthead">
     <div><p class="eyebrow">Medien von Noé</p><h1>presentation<span>.</span></h1></div>
-    <div class="head-actions"><a href="diashow.html">Zur Diashow</a><button type="button" id="present" class="primary" disabled>Präsentation starten</button></div>
+    <div class="head-actions"><a href="diashow.html">Zur Diashow</a>
+      <button type="button" id="present-second" disabled>Mit zweitem Bildschirm</button>
+      <button type="button" id="present" class="primary" disabled>Präsentation starten</button></div>
   </header>
+  <p id="display-status" role="status" hidden></p>
   <section class="project-bar" aria-label="Präsentationseinstellungen">
-    <div class="project-identity" role="group" aria-label="Name und Präsentationsfarbe">
-      <label class="name">Name der Präsentation<input id="project-name" maxlength="90" value="Meine Präsentation" disabled></label>
-      <label class="colour">Präsentationsfarbe<span><input id="theme" type="color" value="#3648e5" disabled><output id="theme-code" for="theme">#3648E5</output></span></label>
-    </div>
     <div class="project-files" role="group" aria-labelledby="file-label">
-      <span id="file-label">Präsentationsdatei (.pre)</span>
-      <div class="file-actions">
+      <label class="name" id="file-label">Name der Präsentation<input id="project-name" maxlength="90" value="Meine Präsentation" disabled></label>
+      <div class="file-actions" role="group" aria-label="Präsentationsdatei (.pre)">
         <button id="open-file" type="button" disabled>Datei öffnen</button>
         <button id="save-file" type="button" disabled>Datei speichern</button>
         <input id="project-file" type="file" accept=".pre" hidden>
@@ -43,6 +42,7 @@
           <button type="button" data-add="show" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h15v13M3 6h15v15H3zm6 4 5 3.5L9 17z"/></svg><span>Diashow</span></button>
         </div>
       </div>
+      <label class="colour presentation-colour">Präsentationsfarbe<span><input id="theme" type="color" value="#3648e5" disabled><output id="theme-code" for="theme">#3648E5</output></span></label>
     </aside>
     <section class="workpane" aria-labelledby="preview-label">
       <header class="section-heading"><h2 id="preview-label">Vorschau</h2><output id="slide-position"></output></header>
@@ -52,7 +52,6 @@
         <div class="inline-actions" role="group" aria-label="Folie verwalten">
           <button id="earlier" type="button" aria-label="Folie nach vorne verschieben" title="Nach vorne">↑</button>
           <button id="later" type="button" aria-label="Folie nach hinten verschieben" title="Nach hinten">↓</button>
-          <button id="remove" type="button">Entfernen</button>
         </div>
       </div>
       <aside class="undo" id="undo-box" hidden><span>Folie entfernt.</span> <button id="undo" type="button">Rückgängig</button></aside>
@@ -69,8 +68,17 @@
             <label>Darstellung<select id="fit"><option value="contain">Ganzes Bild</option><option value="cover">Fläche füllen</option></select></label>
             <label id="seconds-field" hidden>Sekunden pro Bild<input id="seconds" type="number" min="1" max="120" step="1"></label>
           </div>
-          <p id="photo-hint">Bilder werden nur in diesem Browser gespeichert.</p>
-          <div id="photo-list" class="photo-list" aria-label="Bilder dieser Folie"></div>
+          <div id="photo-list" class="photo-list" role="group" aria-label="Bilder dieser Folie"></div>
+          <div class="photo-selection" id="photo-selection" hidden>
+            <output id="photo-current"></output>
+            <div class="inline-actions" role="group" aria-label="Ausgewähltes Bild bearbeiten">
+              <button id="photo-earlier" type="button">Nach vorne</button>
+              <button id="photo-later" type="button">Nach hinten</button>
+              <button id="photo-remove" type="button">Entfernen</button>
+            </div>
+          </div>
+          <p id="photo-hint"></p>
+          <div class="undo" id="photo-undo-box" hidden><span>Bild entfernt.</span> <button id="photo-undo" type="button">Rückgängig</button></div>
         </div>
       </div>
       <div id="timing" inert>
@@ -123,14 +131,15 @@
     <div class="stage" id="projection" aria-live="off"></div>
     <nav class="view-controls" aria-label="Präsentation steuern">
       <div class="view-group" role="group" aria-label="Folien und Bilder wechseln">
-        <button id="previous" type="button" title="Pfeil links">Zurück</button>
+        <button id="previous" class="view-icon" type="button" title="Zurück (←)" aria-label="Zurück"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>
         <output id="show-position"></output>
-        <button id="next" type="button" title="Pfeil rechts">Weiter</button>
+        <button id="next" class="view-icon" type="button" title="Weiter (→)" aria-label="Weiter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
       </div>
       <button id="pause" type="button" hidden>Bilder pausieren</button>
       <div class="view-group window-actions" role="group" aria-label="Anzeige und Ende">
-        <button id="full" type="button">Vollbild</button><button id="stop" type="button">Beenden</button>
+        <button id="full" type="button">Vollbild</button><button id="stop" class="view-icon" type="button" title="Beenden (Esc)" aria-label="Beenden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
       </div>
+      <p id="operator-status" role="status" hidden></p>
     </nav>
   </div>
 </dialog>

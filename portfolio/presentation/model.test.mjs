@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { calendarDays } from './calendar.mjs';
 import { test } from 'node:test';
-import { newSlide, normalizeProject, contrastText, validCue, cuesForRun, secondsValue, movement, wrapPhoto, localDay } from './model.mjs';
+import { newSlide, normalizeProject, contrastText, validCue, cuesForRun, secondsValue, movement, wrapPhoto, localDay, photoDimensions, PHOTO_QUALITY, pointerTravelled } from './model.mjs';
 test('the four types retain one common theme and keep their place in the deck',()=>{
   const slides=['text','split','image','show'].map(newSlide);
   slides[0].photos=['not-for-text'];slides[1].photos=['long-id-1','long-id-2'];
@@ -39,4 +39,12 @@ test('calendar starts on Monday and handles leap days',()=>{
   assert.equal(cells[0].key,'2028-01-31');
   assert.equal(cells.filter(cell=>cell.inMonth).length,29);
   assert(cells.some(cell=>cell.inMonth&&cell.key==='2028-02-29'));
+});
+
+test('Diashow photo resolution, compression and the 50-pixel threshold',()=>{
+  assert.deepEqual(photoDimensions(7680,4320),{width:3840,height:2160});
+  assert.deepEqual(photoDimensions(1920,1080),{width:1920,height:1080});
+  assert.equal(PHOTO_QUALITY,.90);
+  assert(!pointerTravelled({x:0,y:0},{x:30,y:39}));
+  assert(pointerTravelled({x:0,y:0},{x:30,y:40}));
 });
