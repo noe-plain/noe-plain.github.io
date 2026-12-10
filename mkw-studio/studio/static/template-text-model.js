@@ -109,27 +109,70 @@
       ...inherited,
     };
   }
+  const namedFormats = [
+    { key: "eyebrow", label: "Übertitel", scale: 0.64 },
+    { key: "title", label: "Titel", scale: 1 },
+    { key: "subtitle", label: "Untertitel", scale: 0.44 },
+  ];
+  const designerFormatSources = new Map([
+    ["mkw-winkel-slidepost", [null, 0, null]],
+    ["mkw-nahe-am-orchester", [0, 1, null]],
+    ["mkw-konzertauftakt", [0, 1, 3]],
+    ["mkw-bilder-slider", [0, 1, null]],
+  ]);
+
+  function paragraphFormat(object, p) {
+    const { leading, ...source } = object.textStyles?.[p.index] || {},
+      chars = character(object, p);
+    const paragraph = {
+      align: object.textAlign || "left",
+      opticalAlign: object.opticalAlign ?? false,
+      lineHeight: object.lineHeight ?? 0.95,
+      spaceBefore: 0,
+      spaceAfter: 0,
+      hyphenate: object.hyphenate ?? true,
+      ...source,
+      size: chars.size,
+    };
+    return { character: chars, paragraph };
+  }
+
   function formats(template) {
     const seen = new Set(),
-      result = [];
-    for (const object of template.carousel.objects.filter(
-      (o) => o.type === "text",
-    ))
+      result = [],
+      objects = template.carousel.objects.filter((o) => o.type === "text"),
+      sources = designerFormatSources.get(template.id);
+    const headline = objects[0];
+    if (sources && headline) {
+      const paragraphs = edit.paragraphs(headline.text);
+      const title = paragraphFormat(
+        headline,
+        paragraphs[sources[1]] || paragraphs[0],
+      );
+      for (const [index, role] of namedFormats.entries()) {
+        const source = paragraphs[sources[index]];
+        const style = source ? paragraphFormat(headline, source) : copy(title);
+        if (!source) {
+          const size = Math.max(
+            1,
+            Math.round(title.character.size * role.scale),
+          );
+          Object.assign(style.character, { size });
+          Object.assign(style.paragraph, {
+            size,
+            spaceBefore: 0,
+            spaceAfter: 0,
+          });
+        }
+        seen.add(JSON.stringify([style.character, style.paragraph]));
+        result.push({ id: `role:${role.key}`, name: role.label, ...style });
+      }
+    }
+    for (const object of objects)
       for (const p of edit.paragraphs(object.text)) {
         if (p.start === p.end) continue;
-        const { leading, ...source } = object.textStyles?.[p.index] || {},
-          chars = character(object, p);
-        const paragraph = {
-          align: object.textAlign || "left",
-          opticalAlign: object.opticalAlign ?? false,
-          lineHeight: object.lineHeight ?? 0.95,
-          spaceBefore: 0,
-          spaceAfter: 0,
-          hyphenate: object.hyphenate ?? true,
-          ...source,
-          size: chars.size,
-        };
-        const key = JSON.stringify([chars, paragraph]);
+        const style = paragraphFormat(object, p);
+        const key = JSON.stringify([style.character, style.paragraph]);
         if (seen.has(key)) continue;
         seen.add(key);
         const sample = object.text
@@ -138,9 +181,8 @@
           .slice(0, 36);
         result.push({
           id: `${object.id}:${p.index}`,
-          name: `${object.name} · ${sample}`,
-          character: chars,
-          paragraph,
+          name: `${object.name} – ${sample}`,
+          ...style,
         });
       }
     return result;
