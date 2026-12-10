@@ -93,7 +93,7 @@ const assert = require("node:assert/strict"),
     assert.equal(await page.locator("#savePSD").count(), 0);
     assert.equal(await page.locator("#saveIDML + #saveTemplate").count(), 1);
     const idml = await save("#saveIDML", "Nachklang-Studio.idml");
-    assert.match(await page.locator("#psdStatus").textContent(), /1 Seite.*4 separate Texte.*1 separate Bilder/);
+    assert.match(await page.locator("#psdStatus").textContent(), /1 Seite.*4 separate Texte.*1 separate Bilder.*3 separate Formen/);
     assert.deepEqual(await page.evaluate(() => ({
       artwork: JSON.stringify([p.carousel, p.images]),
       history: history.length, future: future.length,
@@ -113,12 +113,17 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  assert docmap.get("StoryList").split() == [s.get("Self") for s in stories]
  assert [f.get("ParentStory") for f in spread.findall("TextFrame")] == docmap.get("StoryList").split()
  assert [x.get("PageCount") for x in [spread]] == ["1"]
+ rects=[r for r in spread.findall("Rectangle") if r.get("ContentType")=="Unassigned"]
+ assert len(rects)==3
+ assert all(r.find("Image") is None and r.get("StrokeWeight")=="0" for r in rects)
+ assert [r.get("FillColor") for r in rects] == ["Color/RGBf7eee0","Color/RGBbd542a","Color/RGBbd542a"]
+ assert [r.get("ItemTransform") for r in rects] == ["1 0 0 1 0 0","1 0 0 1 45 61.5","1 0 0 1 45 621.75"]
  images=spread.findall("Rectangle/Image")
  assert all(i.find("Link").get("StoredState")=="Embedded" for i in images)
  image_sizes=[struct.unpack(">II",base64.b64decode(x.findtext("Properties/Contents"))[16:24]) for x in images]
  assert [i.get("ItemTransform") for i in images][0]=="0.75 0 0 0.75 0 0"
  assert float(images[1].get("ItemTransform").split()[-2]) < 0
- assert {c.get("Self") for c in E.fromstring(z.read("Resources/Graphic.xml"))} == {"Color/RGB95431e","Color/RGB152e3a"}
+ assert {c.get("Self") for c in E.fromstring(z.read("Resources/Graphic.xml"))} == {"Color/RGB95431e","Color/RGB152e3a","Color/RGBf7eee0","Color/RGBbd542a"}
  print(json.dumps([image_sizes, [s.findtext(".//Content") for s in stories]]))
 `, idml]).toString());
     assert.deepEqual(data, [[[800, 1000], [840, 560]], [
@@ -130,6 +135,10 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     await page.evaluate(() => {
       carouselSlideSelect(1);
       const frame = MKWCarouselPolicy.frame(p.carousel, 1);
+      carouselObject("shape", {
+        x: frame.x + 30, y: frame.y + 300, w: 120, h: 100,
+        shapeKind: "rect", radius: 12, fill: "#ffcc99", strokeWidth: 0,
+      });
       carouselObject("text", {
         x: frame.x + 70, y: frame.y + 120, w: 570, h: 96,
         text: "Nur zweite Reihe", size: 42,
@@ -148,7 +157,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     assert.match(rowFile.suggestedFilename(), /_R02\.idml$/);
     const row = artifact("Nachklang-Studio-R02.idml");
     await rowFile.saveAs(row);
-    assert.match(await page.locator("#psdStatus").textContent(), /1 Seite.*1 separate Texte/);
+    assert.match(await page.locator("#psdStatus").textContent(), /1 Seite.*1 separate Texte.*0 separate Formen/);
     assert.equal(execFileSync("python3", ["-c", `
 import sys, zipfile, xml.etree.ElementTree as E
 with zipfile.ZipFile(sys.argv[1]) as z:
@@ -159,6 +168,9 @@ with zipfile.ZipFile(sys.argv[2]) as z:
  spreads = [f for f in z.namelist() if f.startswith("Spreads/")]
  stories = [f for f in z.namelist() if f.startswith("Stories/")]
  assert len(spreads) == len(stories) == 1
+ r=E.fromstring(z.read(spreads[0]))[0]
+ assert not any(el.get("ContentType")=="Unassigned" for el in r.findall("Rectangle"))
+ assert len(r.findall("Rectangle/Image"))==1
  print(E.fromstring(z.read(stories[0])).findtext(".//Content"))
 `, all, row]).toString().trim(), "Nur zweite Reihe");
     assert.deepEqual(errors, []);

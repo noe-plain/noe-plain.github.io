@@ -35,3 +35,13 @@ Das Testsujet «Nachklang» wird im Designer angelegt und tatsächlich aus dem S
 ### Wechsel von PSD zu IDML (nur Testzweig)
 
 Der Test-Speicherdialog bietet statt PSD jetzt InDesign-Dateien an. Exportiert wird das ganze Projekt oder bei einem Projekt mit Reihen die aktive Reihe. MKW bleibt das Format zum Weiterarbeiten im Studio. Einfache Texte und Bilder im Designer werden getrennt übernommen; andere Inhalte und FD-Kampagnen kommen als Seitenbilder an. Das ist noch kein gleichwertiger Ersatz für alle bisher nativ bearbeitbaren PSD-Ebenen. Keine Änderung an Main oder der Live-Seite.
+
+### 10. Dezember · editierbare Rechtecke (weiterer Testzweig)
+
+Nutzerpräzisierung: Möglichst alle übertragbaren Inhalte als native, bearbeitbare InDesign-Objekte erhalten. Raster nur als expliziter Fallback für nicht zuverlässig abbildbare Gestaltung und notwendige Reihenfolge/Komposition.
+
+Der nächste begrenzte Test unterstützt achsenparallele Rechtecke ohne Rundung, Kontur, Transparenz, Effekt oder nicht-einfarbige Füllung. Ein Rechteck auf der Seite wird als separates IDML-`Rectangle` mit eigenem Pfad und RGB-Prozessfarbe geschrieben, ohne eingebettetes Bild für diese Form. Die bestehende Reihenfolge und konservative Überlappungsprüfung bleiben erhalten; nicht unterstützte Formen werden weiterhin korrekt gerastert. Die drei einfachen Rechtecke des synthetischen «Nachklang»-Sujets sind im Paket native Formobjekte. Texte und das eingebettete Bild bleiben separat; eine zusätzliche gerundete Form auf der zweiten Seite bleibt im Raster-Fallback. Der Status nennt die Anzahl separater Texte, Bilder und Formen.
+
+`npm run format`, `npm run build` und 276 Modell-/Dateitests bestanden. `studio-idml` und `idml-package` lokal in Chromium und Firefox (je 2/2) bestanden; die unabhängige XML-Prüfung kontrolliert die drei Rechtecke, Pfad-/Transformdaten, Farbressourcen und das Fehlen eines Bildes im Formrahmen sowie den bewusst gerasterten Sonderfall. Das bestehende Paket der leeren Referenz bleibt bytegleich. Die neue Rechteck-Datei wurde noch nicht nativ abgenommen: Die zuvor durchgeführte native Öffnung des älteren Studio-Exports gelang, Schliessen/Wiederöffnen blieb jedoch in einer Zeitüberschreitung hängen. Keine veröffentlichte Editor-Änderung, kein Ersatz des PSD-Exports.
+
+Nächste native Stufen nach stabiler InDesign-Abnahme: weitere einfache Vektorformen/Konturen, Textstile und Schriftfamilien, Bildtransformationen und FD-eigene Text-/Bild-/Logo-Ebenen. Bei gruppierten bzw. überlappenden Rastereffekten die Kompositionsreihenfolge bewahren; bei nicht editierbaren Resten den konkreten Grund nennen. Vor Freigabe den Exportkandidaten gezielt auf den dann aktuellen Hauptzweig integrieren und erneut vollständig prüfen.

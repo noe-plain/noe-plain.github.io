@@ -210,6 +210,18 @@
       : null;
     return { spreadPath, spread, storyId, storyPath, story };
   }
+  // Plain shapes are real page items, not pictures of vectors.
+  const fillReference = (color) =>
+    color === "#000000" ? "Color/Black" : "Color/RGB" + color.slice(1);
+  function solidRectangle(item, suffix) {
+    const corners = [
+      position(0, 0),
+      position(0, item.h),
+      position(item.w, item.h),
+      position(item.w, 0),
+    ].join("");
+    return `<Rectangle Self="uRectangle${suffix}" ItemLayer="uLayer" ContentType="Unassigned" ItemTransform="1 0 0 1 ${item.x} ${item.y}" FillColor="${fillReference(item.color)}" StrokeColor="Swatch/None" StrokeWeight="0"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties></Rectangle>`;
+  }
   function studioParts(page, index) {
     const { width, height, items, y } = page,
       number = index + 1,
@@ -220,12 +232,10 @@
       .map((item, i) => {
         const suffix = "Studio" + number + "Item" + i;
         if (item.kind === "image") return graphicFrame(item, suffix);
+        if (item.kind === "rect") return solidRectangle(item, suffix);
         const storyId = "uStory" + suffix,
           storyPath = "Stories/Story_" + storyId + ".xml",
-          fill =
-            item.color === "#000000"
-              ? "Color/Black"
-              : "Color/RGB" + item.color.slice(1),
+          fill = fillReference(item.color),
           story = part(
             "Story",
             `<Story Self="${storyId}"><ParagraphStyleRange Justification="LeftAlign"><CharacterStyleRange FontStyle="Regular" PointSize="${item.size}" FillColor="${fill}"><Properties><AppliedFont type="string">Arial</AppliedFont></Properties><Content>${xml(item.text)}</Content></CharacterStyleRange></ParagraphStyleRange></Story>`,
@@ -265,7 +275,8 @@
           pages.flatMap((page) =>
             (page.items ?? [])
               .filter(
-                ({ kind, color }) => kind === "text" && color !== "#000000",
+                ({ kind, color }) =>
+                  ["text", "rect"].includes(kind) && color !== "#000000",
               )
               .map(({ color }) => color.slice(1)),
           ),
@@ -383,6 +394,11 @@
           )
             throw Error("Ungültiges IDML-Textformat.");
           return { ...item, color: item.color.toLowerCase() };
+        }
+        if (kind === "rect") {
+          if (!/^#[0-9a-f]{6}$/i.test(item.color))
+            throw Error("Ungültige IDML-Formfarbe.");
+          return { kind, x, y, w, h, color: item.color.toLowerCase() };
         }
         if (kind !== "image") throw Error("Unbekanntes IDML-Element.");
         const { base64, scale, dx, dy, name } = item;

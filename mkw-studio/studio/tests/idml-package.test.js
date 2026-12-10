@@ -188,3 +188,62 @@ test("combined fixture embeds actual PNG pixels with individually editable frame
       }),
     );
 });
+
+test("Studio solid rectangles retain editable geometry and process color alongside editable text", () => {
+  const rect = { kind: "rect", x: 45, y: 15, w: 48, h: 20, color: "#C0ffee" };
+  const text = {
+    kind: "text",
+    x: 10,
+    y: 60,
+    w: 180,
+    h: 42,
+    text: "Hallo",
+    size: 18,
+    color: "#C0ffee",
+  };
+  const options = {
+    name: "Native Formen",
+    pages: [{ w: 800, h: 1000, items: [rect, text] }],
+  };
+  const before = structuredClone(options),
+    bytes = idml.studioDocument(options);
+  const result = JSON.parse(
+    execFileSync(
+      "python3",
+      [
+        "-c",
+        `
+import sys, zipfile, io, json, xml.etree.ElementTree as E
+with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as z:
+ assert z.testzip() is None
+ spread=E.fromstring(z.read("Spreads/Spread_uSpreadStudio1.xml"))[0]
+ rect=spread.find("Rectangle")
+ assert rect.get("ContentType")=="Unassigned"
+ assert rect.find("Image") is None
+ assert rect.get("FillColor")=="Color/RGBc0ffee"
+ assert rect.get("StrokeColor")=="Swatch/None"
+ assert rect.get("StrokeWeight")=="0"
+ assert spread.find("TextFrame") is not None
+ assert [c.get("Self") for c in E.fromstring(z.read("Resources/Graphic.xml"))]==["Color/RGBc0ffee"]
+ print(json.dumps([rect.get("ItemTransform"),[p.get("Anchor") for p in rect.findall(".//PathPointType")]]))
+`,
+      ],
+      { input: bytes },
+    ).toString(),
+  );
+  assert.deepEqual(result, ["1 0 0 1 45 15", ["0 0", "0 20", "48 20", "48 0"]]);
+  assert.deepEqual(options, before);
+  for (const invalid of [
+    { color: "red" },
+    { w: 0 },
+    { x: -2 },
+    { h: 801 },
+    { color: "#ff000080" },
+  ])
+    assert.throws(() =>
+      idml.studioDocument({
+        ...options,
+        pages: [{ w: 800, h: 1000, items: [{ ...rect, ...invalid }] }],
+      }),
+    );
+});

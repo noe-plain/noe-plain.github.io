@@ -31,6 +31,19 @@ function idmlNativeObject(o, frame, project) {
     w: idmlPt(w),
     h: idmlPt(h),
   };
+  if (o.type === "shape" && o.shapeKind === "rect") {
+    const paint = studioPaintRead(o, "fill");
+    if (
+      o.radius ||
+      !o.fillEnabled ||
+      (o.strokeEnabled !== false && o.strokeWidth > 0) ||
+      paint.kind !== "solid" ||
+      paint.alpha !== 1 ||
+      !/^#[0-9a-f]{6}$/i.test(paint.colour)
+    )
+      return null;
+    return async () => ({ kind: "rect", ...rect, color: paint.colour });
+  }
   if (o.type === "image") {
     const source = project.images.find((item) => item.id === o.imageId);
     if (
@@ -150,7 +163,8 @@ async function buildStudioIDML(project, title, progress, pageIds = null) {
   carouselKeepLogosOnTop(c);
   const pages = [];
   let texts = 0,
-    images = 0;
+    images = 0,
+    shapes = 0;
   for (const [i, { frame, index }] of frames.entries()) {
     progress(`IDML: Seite ${i + 1} von ${frames.length} …`);
     const visible = c.objects.filter((o) => {
@@ -214,6 +228,7 @@ async function buildStudioIDML(project, title, progress, pageIds = null) {
     for (const [j, entry] of separated.entries()) {
       const native = await entry.native(`Studio-Bild-${i + 1}-${j + 1}.png`);
       if (native.kind === "text") texts++;
+      else if (native.kind === "rect") shapes++;
       else images++;
       items.push(native);
     }
@@ -223,6 +238,7 @@ async function buildStudioIDML(project, title, progress, pageIds = null) {
     bytes: MKWIDML.studioDocument({ name: title.slice(0, 80), pages }),
     texts,
     images,
+    shapes,
     pages: pages.length,
   };
 }
@@ -231,7 +247,7 @@ function studioIDMLButton() {
   button.id = "saveIDML";
   button.type = "button";
   button.className = "save-choice";
-  button.innerHTML = `<span>${studioIcon("layers")}</span><div><strong>InDesign-Datei · IDML (Test)</strong><small>Designer: einfache Texte und Bilder separat. FD und übriges Design als Seitenbild.</small></div><span aria-hidden="true">${studioIcon("export")}</span>`;
+  button.innerHTML = `<span>${studioIcon("layers")}</span><div><strong>InDesign-Datei · IDML (Test)</strong><small>Designer: einfache Texte, Bilder und Formen separat. FD und übriges Design als Seitenbild.</small></div><span aria-hidden="true">${studioIcon("export")}</span>`;
   button.hidden = true;
   $("#save").addEventListener("click", () => {
     button.hidden = !p.carousel;
@@ -276,7 +292,7 @@ function studioIDMLButton() {
       );
       MKWFields.notice(
         notice,
-        `IDML ${handle ? "gespeichert" : "heruntergeladen"}: ${file.pages} Seite(n), ${file.texts} separate Texte, ${file.images} separate Bilder. Übriges als Seitenbild.`,
+        `IDML ${handle ? "gespeichert" : "heruntergeladen"}: ${file.pages} Seite(n), ${file.texts} separate Texte, ${file.images} separate Bilder, ${file.shapes} separate Formen. Übriges als Seitenbild.`,
       );
     } catch (error) {
       MKWFields.notice(
