@@ -1,5 +1,5 @@
-import { TYPES, colourValue, contrastText } from './model.mjs?v=20261210-dual';
-import { createFrameRenderer } from './frame.mjs';
+import { TYPES, colourValue, contrastText, focalPoint } from './model.mjs?v=20261210-focus';
+import { createFrameRenderer } from './frame.mjs?v=20261210-focus';
 
 const display=document.getElementById('audience'),stage=document.getElementById('audience-stage');
 const fullscreen=document.getElementById('audience-full'), note=document.getElementById('audience-note');
@@ -33,7 +33,7 @@ window.addEventListener('message',async ({source,origin:sender,data})=>{
   if(image){
     try{await image.decode();}catch{if(version===revision){renderer.render(stage,slide,null);reply('error');}return;}
   }
-  if(version===revision)renderer.render(stage,slide,image);
+  if(version===revision)renderer.render(stage,slide,image,false,focalPoint(payload.focus));
 });
 async function toggleFullscreen(){
   try{

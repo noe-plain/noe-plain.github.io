@@ -32,3 +32,11 @@ test('identical bytes occupy only one entry even with two legacy reference IDs',
  assert.equal(opened.photos.size,1);
  assert.equal(opened.project.slides[0].photos[0],opened.project.slides[1].photos[0]);
 });
+
+test('two slides can use different focal points on the same packed image',async()=>{
+ const first={...slide,focus:{[id]:{x:.25,y:.8}}}, other={...newSlide('image'),photos:[id],focus:{[id]:{x:.6,y:.2}}};
+ const opened=await loadPresentation(await packPresentation({...original,slides:[first,other]},media));
+ const key=opened.project.slides[0].photos[0];
+ assert.equal(opened.photos.size,1);
+ assert.deepEqual(opened.project.slides.map(item=>item.focus[key]),[{x:.25,y:.8},{x:.6,y:.2}]);
+});

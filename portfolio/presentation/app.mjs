@@ -1,7 +1,7 @@
-import { TYPES, MAX_SLIDES, MAX_PER_SHOW, MAX_PHOTOS, MAX_FILE_BYTES, MAX_PIXELS, uid, colourValue, contrastText, secondsValue, newSlide, normalizeProject, movement, wrapPhoto, validCue, cuesForRun, photoKey, localDay, photoDimensions, PHOTO_QUALITY, pointerTravelled } from './model.mjs?v=20261210-dual';
+import { TYPES, MAX_SLIDES, MAX_PER_SHOW, MAX_PHOTOS, MAX_FILE_BYTES, MAX_PIXELS, uid, colourValue, contrastText, secondsValue, newSlide, normalizeProject, movement, wrapPhoto, validCue, cuesForRun, photoKey, localDay, photoDimensions, PHOTO_QUALITY, pointerTravelled, focalPoint } from './model.mjs?v=20261210-focus';
 import { openStorage, read, save } from './storage.mjs';
 import { createCalendar } from './calendar.mjs';
-import { createFrameRenderer } from './frame.mjs';
+import { createFrameRenderer } from './frame.mjs?v=20261210-focus';
 
 const $ = id => document.getElementById(id);
 const make = (tag,text = '',className = '') => {
@@ -68,7 +68,7 @@ function image(id,thumbnail=false) {
 const frames=createFrameRenderer();
 function renderFace(host,slide,photoIndex,isPreview) {
   const id=slide.photos[photoIndex]||slide.photos[0];
-  frames.render(host,slide,slide.type==='text'?null:image(id),isPreview);
+  frames.render(host,slide,slide.type==='text'?null:image(id),isPreview,slide.focus?.[id]);
 }
 function renderPreview() { renderFace($('preview'),current(),previewPhoto,true); }
 function renderFilmstrip() {
@@ -108,6 +108,7 @@ function renderPhotos(){
   $('photo-earlier').disabled=busy||previewPhoto===0;
   $('photo-later').disabled=busy||previewPhoto>=slide.photos.length-1;
   $('photo-remove').disabled=busy||!record;
+  $('photo-focus').hidden=slide.fit!=='cover';$('photo-focus').disabled=busy||!record;
   $('photo-undo-box').hidden=removedPhoto?.slideId!==slide.id;
   $('photo-hint').textContent=!slide.photos.length?(show?'Bilder lassen sich gesammelt hinzufügen.':''):'';
 }
@@ -119,7 +120,8 @@ function removePhoto(){
   const slide=current(),id=slide.photos[previewPhoto];
   if(!id||busy)return;
   if(removedPhoto)queueDrop([removedPhoto.id]);
-  removedPhoto={slideId:slide.id,id,index:previewPhoto};slide.photos.splice(previewPhoto,1);
+  removedPhoto={slideId:slide.id,id,index:previewPhoto,focus:slide.focus?.[id]};slide.photos.splice(previewPhoto,1);
+  if(slide.focus)delete slide.focus[id];
   previewPhoto=Math.min(previewPhoto,Math.max(0,slide.photos.length-1));
   renderEditor();changed(true);$('photo-undo').focus();
 }
@@ -228,7 +230,9 @@ async function importPhotos(files) {
   }
   if (added.length) {
     const old=show?[]:slide.photos;
-    slide.photos=show?[...slide.photos,...added]:added;queueDrop(old);
+    slide.photos=show?[...slide.photos,...added]:added;
+    if(slide.focus)for(const id of old){if(!slide.photos.includes(id))delete slide.focus[id];}
+    queueDrop(old);
     previewPhoto=show?slide.photos.length-added.length:0;changed(true);
   }
   setBusy(false);renderEditor();
@@ -312,10 +316,10 @@ function setOperator(active){
 }
 function sendFrame(){
   if(!player||!outputReady||!audienceOpen())return;
-  const slide=project.slides[player.index], record=assets.get(slide.photos[player.photo]||slide.photos[0]);
+  const slide=project.slides[player.index], id=slide.photos[player.photo]||slide.photos[0], record=assets.get(id);
   const frame=player.waiting?{waiting:true,colour:project.colour}:{
     colour:project.colour,type:slide.type,title:slide.title,body:slide.body,fit:slide.fit,side:slide.side,
-    photo:record?{src:record.src,name:record.name}:null
+    photo:record?{src:record.src,name:record.name}:null,focus:slide.focus?.[id]||null
   };
   audience.postMessage({type:'presentation-frame',frame},location.origin);
 }
@@ -430,26 +434,62 @@ $('photo-later').addEventListener('click',()=>movePhoto(previewPhoto,previewPhot
 $('photo-remove').addEventListener('click',removePhoto);
 $('photo-undo').addEventListener('click',()=>{
   if (busy||removedPhoto?.slideId!==current().id) return;
-  const {id,index}=removedPhoto;const slide=current();
+  const {id,index,focus}=removedPhoto;const slide=current();
   if(slide.photos.includes(id)){removedPhoto=null;renderPhotos();return;}
   if(slide.photos.length>=(slide.type==='show'?MAX_PER_SHOW:1)||(!photoIds().has(id)&&photoIds().size>=MAX_PHOTOS)){
     notice('Entferne zuerst ein anderes Bild, bevor du dieses wiederherstellst.');return;
   }
   removedPhoto=null;previewPhoto=Math.min(index,slide.photos.length);
-  slide.photos.splice(previewPhoto,0,id);renderEditor();changed(true);focusPhoto(previewPhoto);
+  slide.photos.splice(previewPhoto,0,id);if(focus)(slide.focus??={})[id]=focus;renderEditor();changed(true);focusPhoto(previewPhoto);
 });
 $('undo').addEventListener('click',()=>{
   if (!removed || busy || project.slides.length>=MAX_SLIDES) return;
   if (photoIds().size+removed.slide.photos.length>MAX_PHOTOS) {notice('Zum Wiederherstellen zuerst andere Bilder entfernen.');return;}
   const {index,slide}=removed;removed=null;project.slides.splice(index,0,slide);select(index,true);changed(true);
 });
+const focusDialog=$('focus-dialog');
+let focusDraft=null;
+function drawFocusMarker() {
+  const point=focusDraft?.point||{x:.5,y:.5};
+  $('focus-marker').style.left=point.x*100+'%';$('focus-marker').style.top=point.y*100+'%';
+}
+$('photo-focus').addEventListener('click',()=>{
+  const slide=current(),id=slide.photos[previewPhoto],record=assets.get(id);
+  if(busy||!record||slide.fit!=='cover')return;
+  focusDraft={slide,id,point:focalPoint(slide.focus?.[id])};
+  $('focus-image').src=record.src;drawFocusMarker();focusDialog.showModal();$('focus-target').focus();
+});
+$('focus-target').addEventListener('click',event=>{
+  if(!focusDraft||event.detail===0)return;
+  const {left,top,width,height}=$('focus-image').getBoundingClientRect();
+  if(!width||!height)return;
+  focusDraft.point=focalPoint({x:(event.clientX-left)/width,y:(event.clientY-top)/height});
+  drawFocusMarker();
+});
+$('focus-target').addEventListener('keydown',event=>{
+  if(!focusDraft)return;
+  const moves={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
+  if(!Object.hasOwn(moves,event.key))return;
+  event.preventDefault();
+  const point=focusDraft.point||{x:.5,y:.5},[x,y]=moves[event.key],step=event.shiftKey?.1:.02;
+  focusDraft.point=focalPoint({x:point.x+x*step,y:point.y+y*step});drawFocusMarker();
+});
+$('focus-reset').addEventListener('click',()=>{if(focusDraft){focusDraft.point=null;drawFocusMarker();}});
+$('focus-cancel').addEventListener('click',()=>focusDialog.close());
+$('focus-apply').addEventListener('click',()=>{
+  if(!focusDraft)return;
+  const {slide,id,point}=focusDraft;
+  slide.focus??={};if(point)slide.focus[id]=point;else delete slide.focus[id];
+  renderPreview();changed(true);focusDialog.close();
+});
+focusDialog.addEventListener('close',()=>{focusDraft=null;$('focus-image').removeAttribute('src');$('photo-focus').focus();});
 for (const button of $('add-menu').querySelectorAll('[data-add]')) button.addEventListener('click',()=>{
   if (busy||!ready||project.slides.length>=MAX_SLIDES) return;
   project.slides.splice(selected+1,0,newSlide(button.dataset.add));select(selected+1);changed(true);
   $(button.dataset.add==='text'||button.dataset.add==='split'?'title':'pick-files').focus();
 });
 for (const id of ['title','body']) $(id).addEventListener('input',()=>{current()[id]=$(id).value;renderFilmstrip();renderPreview();changed();});
-$('fit').addEventListener('change',()=>{current().fit=$('fit').value;renderPreview();changed(true);});
+$('fit').addEventListener('change',()=>{current().fit=$('fit').value;renderPreview();renderPhotos();changed(true);});
 $('side').addEventListener('change',()=>{current().side=$('side').value;renderPreview();changed(true);});
 $('seconds').addEventListener('change',()=>{$('seconds').value=current().seconds=secondsValue($('seconds').value);changed(true);});
 function renderCueNote() {

@@ -18,7 +18,7 @@ export const movement = (list, from, to) => {
 };
 const validId = value => typeof value === 'string' && /^[0-9a-z-]{8,64}$/i.test(value);
 const clip = (value, count) => typeof value === 'string' ? value.slice(0, count) : '';
-export const newSlide = type => ({ id:uid(), type:Object.hasOwn(TYPES,type) ? type : 'text',title:'',body:'', photos:[], side:'right', fit:type==='text' ? 'contain' : 'cover',seconds:5,cue:'' });
+export const newSlide = type => ({ id:uid(), type:Object.hasOwn(TYPES,type) ? type : 'text',title:'',body:'', photos:[], focus:{}, side:'right', fit:type==='text' ? 'contain' : 'cover',seconds:5,cue:'' });
 export function normalizeProject(input) {
   const seenSlides = new Set(), usedPhotos = new Set();
   const slides = [];
@@ -32,7 +32,11 @@ export function normalizeProject(input) {
       if (!validId(id)||photos.includes(id)||!usedPhotos.has(id)&&usedPhotos.size>=MAX_PHOTOS) continue;
       usedPhotos.add(id);photos.push(id);
     }
-    slides.push({id:raw.id,type:raw.type,title:clip(raw.title,80),body:clip(raw.body,420),photos,
+    const focus=Object.fromEntries(photos.flatMap(id=>{
+      const point=raw.focus&&Object.hasOwn(raw.focus,id)?focalPoint(raw.focus[id]):null;
+      return point?[[id,point]]:[];
+    }));
+    slides.push({id:raw.id,type:raw.type,title:clip(raw.title,80),body:clip(raw.body,420),photos,focus,
       side:raw.side==='left'?'left':'right',fit:raw.fit==='cover'?'cover':'contain',seconds:secondsValue(raw.seconds),cue:validCue(raw.cue)});
   }
   if (!slides.length) slides.push(newSlide('text'));
@@ -75,4 +79,22 @@ export function photoDimensions(width,height) {
 }
 export function pointerTravelled(origin,point,threshold=50) {
   return Math.hypot(point.x-origin.x,point.y-origin.y)>=threshold;
+}
+
+export function focalPoint(value) {
+  if (!value||!Number.isFinite(value.x)||!Number.isFinite(value.y)) return null;
+  const clamp=n=>Math.round(Math.max(0,Math.min(1,n))*1000)/1000;
+  return {x:clamp(value.x),y:clamp(value.y)};
+}
+export function cropPosition(point,iw,ih,fw,fh) {
+  const focus=focalPoint(point);
+  if(!focus||![iw,ih,fw,fh].every(n=>Number.isFinite(n)&&n>0))return '50% 50%';
+  const scale=Math.max(fw/iw,fh/ih);
+  const position=(fraction,scaled,frame,alignment)=>{
+    const overflow=scaled-frame;
+    if(overflow<.001)return 50;
+    const covered=Math.max(0,Math.min(overflow,fraction*scaled-alignment*frame));
+    return Math.round(covered/overflow*100000)/1000;
+  };
+  return `${position(focus.x,iw*scale,fw,.5)}% ${position(focus.y,ih*scale,fh,1/3)}%`;
 }

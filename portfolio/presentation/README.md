@@ -31,3 +31,9 @@ Jedes neue Foto wird auf maximal 3840 Pixel an der langen Kante verkleinert
 und als WebP mit Qualität 0,90 vorbereitet; kleinere Bilder werden nicht
 hochskaliert. Eine .pre-Datei ist ein ZIP mit einer Kopie jedes verwendeten
 Bildes, auch wenn mehrere Folien auf dieses Bild verweisen.
+
+Mit «Fokuspunkt setzen» wählst du das Motiv im unbeschnittenen Foto. Bei
+vertikalem Beschnitt versucht «Fläche füllen», es im oberen Drittel zu
+positionieren, bei horizontalem Beschnitt in der Mitte. Der Ausschnitt
+bleibt dabei an den Bildrändern begrenzt. Die Einstellung je Foto und
+Folie wird im Entwurf und in .pre-Dateien mitgespeichert.

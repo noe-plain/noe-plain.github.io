@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { calendarDays } from './calendar.mjs';
 import { test } from 'node:test';
-import { newSlide, normalizeProject, contrastText, validCue, cuesForRun, secondsValue, movement, wrapPhoto, localDay, photoDimensions, PHOTO_QUALITY, pointerTravelled } from './model.mjs';
+import { newSlide, normalizeProject, contrastText, validCue, cuesForRun, secondsValue, movement, wrapPhoto, localDay, photoDimensions, PHOTO_QUALITY, pointerTravelled, cropPosition } from './model.mjs';
 test('the four types retain one common theme and keep their place in the deck',()=>{
   const slides=['text','split','image','show'].map(newSlide);
   slides[0].photos=['not-for-text'];slides[1].photos=['long-id-1','long-id-2'];
@@ -47,4 +47,11 @@ test('Diashow photo resolution, compression and the 50-pixel threshold',()=>{
   assert.equal(PHOTO_QUALITY,.90);
   assert(!pointerTravelled({x:0,y:0},{x:30,y:39}));
   assert(pointerTravelled({x:0,y:0},{x:30,y:40}));
+});
+
+test('cover places vertical focus at one third and horizontal focus in the middle',()=>{
+  assert.equal(cropPosition({x:.5,y:.5},1000,2000,1000,1000),'50% 66.667%');
+  assert.equal(cropPosition({x:.6,y:.3},2000,1000,1000,1000),'70% 50%');
+  assert.equal(cropPosition({x:1,y:1},1000,1500,1000,1000),'50% 100%');
+  assert.equal(cropPosition(null,1000,2000,1000,1000),'50% 50%');
 });

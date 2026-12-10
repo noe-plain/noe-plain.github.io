@@ -152,6 +152,13 @@ test('controls reveal only after 50px, and dual output follows the operator', {t
   await page.locator('[data-add=image]').click();
   await id(page,'files').setInputFiles(asset('Wartebild.png'));
   await page.waitForFunction(()=>!document.querySelector('#present').disabled);
+  await id(page,'photo-focus').click();
+  await id(page,'focus-target').press('Shift+ArrowDown');
+  await id(page,'focus-apply').click();
+  await page.waitForFunction(()=>document.querySelector('#preview img')?.style.objectPosition==='50% 100%');
+  await id(page,'photo-focus').click();
+  assert.equal(await id(page,'focus-marker').evaluate(el=>el.style.top),'60%');
+  await id(page,'focus-cancel').click();
   const startButton=id(page,'present');
   await startButton.press('Enter');
   assert.equal(await page.locator('.view-body.show-controls').count(),0);

@@ -87,7 +87,14 @@ export async function packPresentation(project, assets) {
     metadata.push({id,name:record.name,mime:record.blob.type});
     files.push([`bilder/${id}.${ext}`,record.blob]);
   }
-  const portable={...project,slides:project.slides.map(slide=>({...slide,photos:[...new Set(slide.photos.map(id=>paths.get(id)))]}))};
+  const portable={...project,slides:project.slides.map(slide=>{
+    const focus={};
+    for(const id of slide.photos){
+      const target=paths.get(id);
+      if(slide.focus?.[id]&&!Object.hasOwn(focus,target))focus[target]=slide.focus[id];
+    }
+    return {...slide,focus,photos:[...new Set(slide.photos.map(id=>paths.get(id)))]};
+  })};
   const manifest=new Blob([JSON.stringify({format:'noe-presentation',version:1,project:portable,photos:metadata})],{type:'application/json'});
   return zip([[manifestName,manifest],...files]);
 }

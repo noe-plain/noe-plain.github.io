@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex">
 <meta name="description" content="Präsentationen mit Text, Bildern und Diashows erstellen.">
 <title>Presentation – Medien von Noé</title>
-<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261210-controls">
-<script type="module" src="portfolio/presentation/app.mjs?v=20261210-controls"></script>
+<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261210-focus">
+<script type="module" src="portfolio/presentation/app.mjs?v=20261210-focus"></script>
 </head>
 <body>
 <main class="workspace">
@@ -74,6 +74,7 @@
             <div class="inline-actions" role="group" aria-label="Ausgewähltes Bild bearbeiten">
               <button id="photo-earlier" type="button">Nach vorne</button>
               <button id="photo-later" type="button">Nach hinten</button>
+              <button id="photo-focus" type="button" aria-haspopup="dialog">Fokuspunkt setzen</button>
               <button id="photo-remove" type="button">Entfernen</button>
             </div>
           </div>
@@ -106,6 +107,21 @@
     </section>
   </div>
 </main>
+<dialog id="focus-dialog" class="project-dialog focus-dialog" aria-labelledby="focus-title">
+  <h2 id="focus-title">Fokuspunkt setzen</h2>
+  <p id="focus-help">Tippe auf das Motiv oder verschiebe den Punkt mit den Pfeiltasten.</p>
+  <div class="focus-preview">
+    <button id="focus-target" type="button" aria-labelledby="focus-title" aria-describedby="focus-help">
+      <img id="focus-image" alt="">
+      <span id="focus-marker" aria-hidden="true"></span>
+    </button>
+  </div>
+  <div class="dialog-actions focus-actions">
+    <button id="focus-reset" type="button">Zurücksetzen</button>
+    <button id="focus-cancel" type="button">Abbrechen</button>
+    <button id="focus-apply" type="button" class="primary">Übernehmen</button>
+  </div>
+</dialog>
 <dialog id="date-dialog" class="project-dialog date-dialog" aria-labelledby="date-title">
   <h2 id="date-title">Datum wählen</h2>
   <div class="calendar-header">
