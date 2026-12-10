@@ -213,25 +213,74 @@ function carouselTextHeight(o) {
   return carouselTextLayout(o).height;
 }
 
+// Keep typographic alignment independent of actual descenders, accents and
+// punctuation. The renderer uses a top Canvas baseline; measure its distance
+// to the alphabetic baseline using the same font stack as the painted text.
+const carouselAnchorContext = makeCanvas(1, 1).getContext("2d"),
+  carouselAnchorMetrics = new Map(),
+  carouselOpticalTextCenters = new WeakMap();
+let carouselAnchorFontStatus;
+function carouselTextAnchorMetrics(font, size) {
+  if (carouselAnchorFontStatus !== fontStatus) {
+    carouselAnchorFontStatus = fontStatus;
+    carouselAnchorMetrics.clear();
+  }
+  const key = `${size}px ${fontFamily(font)}`;
+  const cached = carouselAnchorMetrics.get(key);
+  if (cached) return cached;
+  const ctx = carouselAnchorContext;
+  ctx.font = key;
+  ctx.textBaseline = "alphabetic";
+  const cap = ctx.measureText("H").actualBoundingBoxAscent || size * 0.7,
+    x = ctx.measureText("x").actualBoundingBoxAscent || size * 0.5;
+  ctx.textBaseline = "top";
+  const top = ctx.measureText("H").actualBoundingBoxAscent;
+  const metric = {
+    baseline: Number.isFinite(top) ? cap - top : size * 0.8,
+    cap,
+    body: (cap + x) / 2,
+  };
+  if (carouselAnchorMetrics.size >= 512)
+    carouselAnchorMetrics.delete(carouselAnchorMetrics.keys().next().value);
+  carouselAnchorMetrics.set(key, metric);
+  return metric;
+}
+
 function carouselTextOffset(o, layout = carouselTextLayout(o)) {
-  return o.textAnchor === "bottom"
-    ? o.h - layout.height
-    : o.textAnchor === "center"
-      ? (o.h - layout.height) / 2
-      : 0;
+  if (o.textAnchor !== "bottom" && o.textAnchor !== "center") return 0;
+  const last = layout.lines.at(-1);
+  if (!last) return 0;
+  if (o.textAnchor === "bottom")
+    return o.h - last.y - carouselTextAnchorMetrics(o.font, last.size).baseline;
+  const cachedCenter = carouselOpticalTextCenters.get(layout);
+  if (cachedCenter !== undefined) return o.h / 2 - cachedCenter;
+  let top = Infinity,
+    bottom = -Infinity;
+  for (const line of layout.lines) {
+    if (!line.runs.length) {
+      const m = carouselTextAnchorMetrics(o.font, line.size);
+      top = Math.min(top, line.y + m.baseline - m.body);
+      bottom = Math.max(bottom, line.y + m.baseline);
+    }
+    for (const run of line.runs) {
+      const m = carouselTextAnchorMetrics(run.font, run.size),
+        baseline = line.y + run.dy + m.baseline,
+        caps = /\p{Lu}/u.test(run.text) && !/\p{Ll}/u.test(run.text);
+      top = Math.min(top, baseline - (caps ? m.cap : m.body));
+      bottom = Math.max(bottom, baseline);
+    }
+  }
+  const center = (top + bottom) / 2;
+  carouselOpticalTextCenters.set(layout, center);
+  return o.h / 2 - center;
 }
 
 function carouselPositionText(el, o) {
-  const layout = carouselTextLayout(o);
+  const layout = carouselTextLayout(o),
+    origin = carouselToWorld(o, { x: 0, y: carouselTextOffset(o, layout) });
   Object.assign(el.style, {
-    left:
-      carouselToWorld(o, { x: 0, y: carouselTextOffset(o, layout) }).x *
-        carouselZoom +
-      "px",
-    top:
-      carouselToWorld(o, { x: 0, y: carouselTextOffset(o, layout) }).y *
-        carouselZoom +
-      "px",
+    left: origin.x * carouselZoom + "px",
+    top: origin.y * carouselZoom + "px",
     width: o.w * carouselZoom + "px",
     height: layout.height * carouselZoom + "px",
     fontFamily: fontFamily(o.font),
