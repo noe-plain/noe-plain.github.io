@@ -41,18 +41,27 @@ const MKWBrowser = (() => {
       ),
     );
   }
+  async function rasterBitmap(file) {
+    const bitmap = await createImageBitmap(file, {
+      imageOrientation: "from-image",
+      colorSpaceConversion: "default",
+    });
+    if (bitmap.width * bitmap.height > 80000000) {
+      bitmap.close();
+      throw Error("Bild hat mehr als 80 Millionen Pixel.");
+    }
+    return bitmap;
+  }
+  async function checkRaster(file) {
+    (await rasterBitmap(file)).close();
+  }
   async function normalized(file, jpeg = false) {
     if (!jpeg && /\.tiff?$/i.test(file.name || ""))
       throw Error(
         "TIFF bitte zuerst als PNG/JPG speichern oder die lokale Python-Version verwenden.",
       );
-    const bitmap = await createImageBitmap(file, {
-      imageOrientation: "from-image",
-      colorSpaceConversion: "default",
-    });
+    const bitmap = await rasterBitmap(file);
     try {
-      if (bitmap.width * bitmap.height > 80000000)
-        throw Error("Bild hat mehr als 80 Millionen Pixel.");
       const canvas = document.createElement("canvas");
       canvas.width = bitmap.width;
       canvas.height = bitmap.height;
@@ -187,5 +196,5 @@ const MKWBrowser = (() => {
         throw Error("Unbekannte Aktion: " + path);
     }
   }
-  return { init, request, zip };
+  return { init, request, zip, checkRaster };
 })();

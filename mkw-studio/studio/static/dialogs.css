@@ -122,6 +122,14 @@
   overflow-wrap: anywhere;
   pointer-events: none;
 }
+/* A modal needs its snackbar inside the top layer, not behind its scrim. */
+#studioSnackbar[data-inline] {
+  position: relative;
+  inset: auto;
+  translate: none;
+  margin-inline: auto;
+  max-width: min(360px, 100%);
+}
 @media (prefers-reduced-motion: no-preference) {
   #studioSnackbar {
     animation: studio-snackbar-enter var(--studio-motion-effects)

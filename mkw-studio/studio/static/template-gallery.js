@@ -10,6 +10,7 @@ const MKWTemplateGallery = (() => {
     values = Object.create(null),
     pending = 0,
     creating = false,
+    campaignCheck = null,
     stage = "choose";
   const galleryDescription =
     "Wähle ein fertiges Design und ersetze seine Inhalte. Danach bearbeitest du dein Projekt im Designer oder in FD-Kampagnen.";
@@ -30,7 +31,17 @@ const MKWTemplateGallery = (() => {
     el.classList.toggle("is-error", error);
     el.setAttribute("role", error ? "alert" : "status");
   }
+  function setCampaignCheck(check) {
+    campaignCheck = check;
+    $("#templateCampaignPick").setAttribute("aria-disabled", String(!!check));
+    $("#templateCampaign button[type=submit]").disabled = !!check;
+  }
+  function closeCampaignFeedback() {
+    setCampaignCheck(null);
+    if (dialog.contains($("#studioSnackbar"))) MKWFeedback.hideSnackbar();
+  }
   function showStage(next, focus = false) {
+    if (stage === "campaign" && next !== stage) closeCampaignFeedback();
     stage = next;
     dialog.classList.toggle("fd-template-dialog", next === "campaign");
     $("#templateChoose").hidden = next !== "choose";
@@ -457,6 +468,7 @@ const MKWTemplateGallery = (() => {
       if (creating) event.preventDefault();
     });
     dialog.addEventListener("close", () => {
+      closeCampaignFeedback();
       MKWProjectSetup.resumeTemplate(
         $("#templateProjectName").value,
         $("#templateProjectCode").value,
@@ -543,37 +555,89 @@ const MKWTemplateGallery = (() => {
       fileError.hidden = true;
       if (!campaignGallery.count()) $("#templateCampaignPick").focus();
     };
-    function appendCampaignFiles(input) {
-      if (creating || stage !== "campaign") return;
+    function campaignFileError(text) {
+      fileError.textContent = text;
+      fileError.hidden = !text;
+      if (text)
+        MKWFeedback.snackbar(text, {
+          container: dialog.querySelector(".template-footer"),
+          announce: false, // The persistent file alert already announces it.
+        });
+      else if (dialog.contains($("#studioSnackbar")))
+        MKWFeedback.hideSnackbar();
+    }
+    async function appendCampaignFiles(input) {
+      if (creating || campaignCheck || stage !== "campaign") return;
+      const selected = Array.from(input);
+      if (!selected.length) return;
+      const check = Symbol(),
+        valid = [],
+        unreadable = [];
+      let ignored = 0,
+        excess = 0;
       const available =
         MKWTemplates.campaignImageLimit - campaignGallery.count();
-      const selected = [...input],
-        good = selected.filter(
-          (file) =>
-            accepts(file) && file.size > 0 && file.size <= 100 * 1024 * 1024,
-        );
-      if (good.length) {
-        updateCampaignPreviewText();
-        campaignGallery.addFiles(good.slice(0, available));
+      const current = () => campaignCheck === check && dialog.open;
+      setCampaignCheck(check);
+      campaignFileError("");
+      note.textContent = "Bilder werden geprüft …";
+      // Decode one at a time and release bitmaps immediately. Do not normalize,
+      // write to the project or retain another full-size copy at this stage.
+      for (const file of selected) {
+        if (!current()) return;
+        if (
+          !accepts(file) ||
+          file.size === 0 ||
+          file.size > 100 * 1024 * 1024
+        ) {
+          ignored++;
+        } else if (valid.length === available) {
+          excess++;
+        } else {
+          try {
+            await MKWBrowser.checkRaster(file);
+            valid.push(file);
+          } catch {
+            unreadable.push(file.name);
+          }
+        }
       }
+      if (!current()) return;
+      if (valid.length) {
+        updateCampaignPreviewText();
+        campaignGallery.addFiles(valid);
+      }
+      setCampaignCheck(null);
       updateCampaignPhotoCount();
-      const ignored = selected.length - good.length,
-        excess = Math.max(0, good.length - available);
-      fileError.textContent = [
-        ignored
-          ? `${ignored} nicht hinzugefügt. Unterstützt: JPG, PNG, WebP und AVIF bis 100 MB pro Datei.`
-          : "",
-        excess
-          ? `Maximal ${MKWTemplates.campaignImageLimit} Bilder. ${excess} nicht hinzugefügt.`
-          : "",
-      ]
-        .filter(Boolean)
-        .join(" ");
-      fileError.hidden = !fileError.textContent;
+      const names = unreadable
+        .slice(0, 2)
+        .map(
+          (name) =>
+            "«" + (name.length > 56 ? name.slice(0, 53) + "…" : name) + "»",
+        );
+      if (unreadable.length > names.length)
+        names.push("weitere " + (unreadable.length - names.length));
+      campaignFileError(
+        [
+          names.length
+            ? names.join(", ") + ": nicht lesbar oder zu gross."
+            : "",
+          ignored
+            ? `${ignored} nicht hinzugefügt. Unterstützt: JPG, PNG, WebP und AVIF bis 100 MB pro Datei.`
+            : "",
+          excess
+            ? `Maximal ${MKWTemplates.campaignImageLimit} Bilder. ${excess} nicht hinzugefügt.`
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" "),
+      );
     }
-    $("#templateCampaignPick").onclick = () => fileInput.click();
+    $("#templateCampaignPick").onclick = () => {
+      if (!campaignCheck) fileInput.click();
+    };
     fileInput.onchange = () => {
-      appendCampaignFiles(fileInput.files);
+      void appendCampaignFiles(fileInput.files);
       fileInput.value = "";
     };
     const isFileDrag = (event) =>
@@ -583,8 +647,9 @@ const MKWTemplateGallery = (() => {
         if (!isFileDrag(event)) return;
         event.preventDefault();
         event.stopPropagation();
-        event.dataTransfer.dropEffect = creating ? "none" : "copy";
-        drop.classList.toggle("is-dragover", !creating);
+        const allowed = !creating && !campaignCheck;
+        event.dataTransfer.dropEffect = allowed ? "copy" : "none";
+        drop.classList.toggle("is-dragover", allowed);
       });
     drop.addEventListener("dragleave", (event) => {
       if (
@@ -598,12 +663,12 @@ const MKWTemplateGallery = (() => {
       if (!isFileDrag(event)) return;
       event.preventDefault();
       event.stopPropagation();
-      appendCampaignFiles(event.dataTransfer.files);
+      void appendCampaignFiles(event.dataTransfer.files);
     });
     $("#templateCampaignBack").onclick = () => showStage("choose", true);
     $("#templateCampaign").onsubmit = async (event) => {
       event.preventDefault();
-      if (creating) return;
+      if (creating || campaignCheck) return;
       const value = (id) => $(id).value.trim(),
         name = value("#templateCampaignName"),
         photos = campaignGallery.values(),

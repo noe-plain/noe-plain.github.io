@@ -51,6 +51,11 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
         transfer.items.add(
           new File(["kein Bild"], "Dokument.txt", { type: "text/plain" }),
         );
+        transfer.items.add(
+          new File(["defekte Bilddaten"], "Kaputtes Bild.jpg", {
+            type: "image/jpeg",
+          }),
+        );
         zone.dispatchEvent(
           new DragEvent("dragover", {
             bubbles: true,
@@ -70,6 +75,13 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
       }, fs.readFileSync(second).toString("base64"));
     assert.deepEqual(dropResult, [true, true, false]);
     assert.equal(page.url(), urlBefore);
+    const snackbar = page.locator("#templateGallery #studioSnackbar");
+    await snackbar.waitFor();
+    assert.match(await snackbar.textContent(), /Kaputtes Bild\.jpg.*nicht lesbar/);
+    assert.equal(await snackbar.getAttribute("aria-hidden"), "true");
+    const alert = page.locator("#templateCampaignFileError[role=alert]");
+    assert.equal(await alert.textContent(), await snackbar.textContent());
+    assert(!await page.locator("#templateCampaign button[type=submit]").isDisabled());
     assert.match(
       await page.locator("#templateCampaignFileError").textContent(),
       /1 nicht hinzugefügt/,

@@ -9,16 +9,20 @@ const MKWFeedback = (() => {
     snackbarNode?.remove();
     snackbarNode = null;
   }
-  function snackbar(message) {
+  function snackbar(
+    message,
+    { container = document.body, announce = true } = {},
+  ) {
     hideSnackbar();
     // The permanent footer status is the sole announcement. The transient
     // visual surface does not steal focus or add a temporary tab stop.
-    status(message);
+    if (announce) status(message);
     snackbarNode = document.createElement("div");
     snackbarNode.id = "studioSnackbar";
     snackbarNode.setAttribute("aria-hidden", "true");
     snackbarNode.textContent = message;
-    document.body.append(snackbarNode);
+    if (container !== document.body) snackbarNode.dataset.inline = "";
+    container.append(snackbarNode);
     snackbarTimer = setTimeout(hideSnackbar, 4500);
   }
   function ask({
