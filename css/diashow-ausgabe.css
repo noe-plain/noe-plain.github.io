@@ -1,0 +1,42 @@
+body {
+  overflow: hidden;
+}
+
+#output {
+  position: fixed;
+  inset: 0;
+  background: #fff;
+}
+
+#output-image,
+#output-image img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-position: center;
+}
+
+#output-fullscreen {
+  width: auto;
+  font-weight: 400;
+  position: absolute;
+  z-index: 1;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  background: #fff;
+}
+
+#output:not([data-kind="standby"]) #output-fullscreen:not(:focus-visible),
+#output:fullscreen #output-fullscreen:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#output[data-kind="black"] {
+  background: #000;
+}
+
+#output[data-kind="black"] #output-fullscreen {
+  visibility: hidden;
+}

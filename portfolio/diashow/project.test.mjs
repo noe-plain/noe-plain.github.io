@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { saveProject, loadProject, validateProject } from './project.mjs';
+import { resolveTextSlideImage } from './text-model.mjs';
 import { ZipWriter, openZip, validPath, MAX_ARCHIVE_BYTES } from './zip.mjs';
 
 const manifest = JSON.parse(fs.readFileSync(new URL('./images.json', import.meta.url)));
@@ -92,4 +93,20 @@ test('A missing image, modified SHA or an extra ZIP entry cannot silently yield 
     if (mode === 'extra') writer.add('bilder/999-extra.webp', original);
     await assert.rejects(loadProject(writer.finish()));
   }
+});
+
+test('ZIP preserves photo identity across a changed order and accepts legacy version 1 manifests', async () => {
+  const input = snapshot();
+  input.slides[1].imageId = 'image-b';
+  input.images.reverse();
+  const restored = await loadProject(await saveProject(input));
+  assert.deepEqual(restored.slides, input.slides);
+  assert.equal(resolveTextSlideImage(restored.slides[1], restored.images, restored.collection.id), 0);
+  restored.slides[1].imageId = 'removed';
+  assert.doesNotThrow(() => validateProject(restored), 'missing references stay available for editor review');
+  assert.equal(resolveTextSlideImage(restored.slides[1], restored.images, restored.collection.id), -1);
+  restored.slides[1].imageId = {};
+  assert.throws(() => validateProject(restored));
+  delete restored.slides[1].imageId;
+  assert.equal(resolveTextSlideImage(restored.slides[1], restored.images, restored.collection.id), 1);
 });

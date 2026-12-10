@@ -1,0 +1,14 @@
+.diashow-section-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:12px}
+.diashow-section-group{min-width:0;margin:0;padding:6px 10px 10px;border:1px solid var(--line)}
+.diashow-section-group legend{padding:0 5px;font-size:14px;font-weight:600}
+.diashow-section-note{margin:0;color:var(--muted);font-size:13px}
+.diashow-section-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,auto);align-items:center;gap:8px;margin-top:4px;font-size:13px}
+.diashow-section-row>span{overflow-wrap:anywhere}
+.diashow-section-row select,.diashow-section-switch{min-height:44px;padding:5px 8px;border:1px solid var(--line);border-radius:0;background:var(--paper);color:var(--ink);font:inherit}
+.diashow-section-row select:focus-visible,.diashow-section-switch:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.diashow-section-switcher{display:flex;flex-wrap:wrap;gap:6px;padding-block:6px;font-size:13px}
+.diashow-section-switch[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.diashow-section-switch:hover:enabled{border-color:var(--ink)}
+@media(max-width:680px){.diashow-section-groups{grid-template-columns:minmax(0,1fr)}}
+
+.diashow-section-switcher[hidden]{display:none}

@@ -1,18 +1,63 @@
 import { DEFAULT_DURATION, MAX_IMAGES, MAX_PIXELS, durationValue, wrap, moveImage, scheduleTime, clockLabel, pointerTravelled, imageFileError, Playback, PresentationSession } from './model.mjs';
-import { playableTextSlides, textSlideContent } from './text-model.mjs';
+import { playableTextSlides, textSlideContent, resolveTextSlideImage } from './text-model.mjs';
 import { createTextView } from './text-view.mjs';
 import { createTextEditor } from './text-editor.mjs';
 import { readRecord, writeRecord, writeRecords } from './storage.mjs';
 import { createProjectUI } from './project-ui.mjs';
 import { createScreenAwake } from './screen-awake.mjs';
+import { normalizeSections, pruneSections, sectionItems, availableSections, createSectionsEditor, createSectionSwitcher } from './sections.mjs';
 
 const $ = id => document.getElementById(id);
 const state = { restoring: true, projectBusy: false, projectName: 'Diashow', collectionKind: 'irland', collectionId: 'irland-v1', images: [], defaults: [], custom: false, startIndex: 0, previewIndex: 0, seconds: DEFAULT_DURATION, fit: 'cover', scheduledAt: null, playback: null, presenting: false, startReady: false, previewReady: false, importing: false, importVersion: 0, controlsVisible: false, lastIndex: -1, textDeck: [], activeTextDeck: [], activeTextNumbers: [], textIndex: 0, mode: 'images', returnToEditor: false };
+let layoutRevisionId = 'irland-v1';
 let mediaRevision = 0, layoutRevision = 0, mediaSaving = false, mediaDirty = false, fullMediaSave = false, mediaSaveBlocked = false;
-let controlsPressed = false, wakeGeneration = 0, wakeMode = 'images';
+let controlsPressed = false, wakeGeneration = 0, wakeAction = { mode: 'images', timing: 'normal' }, missedMode = 'images';
+let audience = null, audienceReady = false, lastAudiencePayload = '', presentationPayload = { kind: 'standby' }, masked = '', previousModeForMask = '', activePhase = 'all', activeImages = [], failures = new Set();
+let preflightGeneration = 0, preflightPattern = false;
+state.sections = normalizeSections();
+state.focusById = {};
+const imagePosition = image => {
+  const focus = image && Object.hasOwn(state.focusById, image.id) && state.focusById[image.id];
+  return focus ? `${focus.x}% ${focus.y}%` : '50% 50%';
+};
+function cleanFocus(value, images = null) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const allowed = images && new Set(images.map(image => image.id));
+  return Object.fromEntries(Object.entries(value).slice(0, MAX_IMAGES).filter(([id, point]) => id && id.length <= 100 && (!allowed || allowed.has(id)) && [point?.x, point?.y].every(n => Number.isInteger(n) && n >= 0 && n <= 100)));
+}
+function settingsExtras({ prune = false } = {}) {
+  // Keep recently removed IDs in browser storage so Undo restores the setup too.
+  return { sections: prune ? pruneSections(state.sections, state.images, textEditor?.slides || []) : normalizeSections(state.sections),
+    focusById: cleanFocus(state.focusById, prune ? state.images : null) };
+}
+function refreshFocusControls() {
+  const image = state.images[state.previewIndex], point = image && Object.hasOwn(state.focusById, image.id) && state.focusById[image.id];
+  $('image-focus-setting').hidden = !image || !state.previewReady || state.fit !== 'cover';
+  $('focus-x').value = point?.x ?? 50; $('focus-y').value = point?.y ?? 50;
+}
+function updateFocus(reset = false) {
+  const image = state.images[state.previewIndex]; if (!image) return;
+  if (reset) delete state.focusById[image.id];
+  else state.focusById = { ...state.focusById, [image.id]: { x: +$('focus-x').value, y: +$('focus-y').value } };
+  if (reset) refreshFocusControls();
+  previewView.position(image); textEditor?.setImages(state.images, state.fit, state.collectionId);
+  if (reset) scheduleMediaSave();
+}
+
 let previewVersion = 0, startVersion = 0, startAsset = null;
 let controlsTimer, motionOrigin = null, lastPointer = null, touchOrigin = null, suppressClick = false, preload = [], closing = false;
 const ownedURLs = new Set();
+let pickerUpload = null, lastRemoval = null;
+const galleryBusy = () => state.restoring || state.projectBusy || state.importing || state.presenting;
+function pickerNotice(message = '', error = false) { const status = $('picker-status'); text(status, message); status.classList.toggle('is-error', error); }
+function syncGalleryControls() {
+  const blocked = galleryBusy(), filtered = pickerFiltered();
+  $('manage-images').disabled = blocked;
+  $('picker-add').disabled = blocked || state.images.length >= MAX_IMAGES;
+  $('picker-undo').hidden = !lastRemoval;
+  $('picker-undo').disabled = blocked || state.images.length >= MAX_IMAGES;
+  for (const control of $('picker-grid').querySelectorAll('button')) control.disabled = blocked || control.matches('.reorder-handle') && filtered;
+}
 const dialog = $('presentation-dialog'), presenter = $('presenter'), surface = $('presentation-surface'), controls = $('presentation-controls');
 let textEditor;
 const projectedText = createTextView($('presenter-text'));
@@ -27,15 +72,27 @@ function viewport(element, onError) {
   const layers = [...element.querySelectorAll('img')]; let active = 0, version = 0, loaded = '';
   return {
     fit(value) { for (const layer of layers) layer.style.objectFit = value; },
+    position(image) { for (const layer of layers) layer.style.objectPosition = imagePosition(image); },
     clear() { ++version; loaded = ''; for (const layer of layers) { layer.removeAttribute('src'); layer.alt = ''; layer.classList.remove('is-current'); } },
     async show(image, index, count) {
       if (!image) return false;
       const request = ++version;
-      if (loaded === image.src) return true;
+      if (loaded === image.src) { layers[active].style.objectPosition = imagePosition(image); return true; }
       const target = layers[1 - active];
+      target.style.objectPosition = imagePosition(image);
       target.classList.remove('is-current'); target.setAttribute('aria-hidden', 'true'); target.alt = image.alt || `${state.custom ? 'Eigenes Bild' : 'Irland'}, Bild ${index + 1} von ${count}`; target.src = image.src;
       try {
-        await target.decode();
+        try {
+          await target.decode();
+        } catch (error) {
+          if (request !== version) return false;
+          // A reused image layer can reject decode while it changes source in Firefox.
+          // Check that the new source itself decodes before retrying the layer once.
+          const probe = new Image(); probe.src = image.src;
+          await probe.decode();
+          if (request !== version) return false;
+          if (!(target.complete && target.currentSrc === probe.currentSrc && target.naturalWidth)) await target.decode();
+        }
         if (request !== version || !target.naturalWidth) return false;
         layers[active].classList.remove('is-current'); layers[active].setAttribute('aria-hidden', 'true'); target.setAttribute('aria-hidden', 'false'); target.classList.add('is-current'); active = 1 - active; loaded = image.src;
         return true;
@@ -49,9 +106,7 @@ function viewport(element, onError) {
 const previewView = viewport($('preview-viewport'), () => {
   $('preview-loading').hidden = false; text($('preview-loading'), 'Dieses Bild konnte nicht geladen werden. Wähle ein anderes Bild.');
 });
-const presentationView = viewport($('presenter-viewport'), () => {
-  text($('presentation-announcement'), 'Dieses Bild konnte nicht geladen werden. Mit der rechten Pfeiltaste kannst du es überspringen.');
-});
+const presentationView = viewport($('presenter-viewport'), (image, index) => skipFailed(image, index));
 
 function notice(message = '', error = false) { text($('import-status'), message); $('import-status').classList.toggle('is-error', error); }
 function durationInputValue() {
@@ -61,12 +116,13 @@ function durationInputValue() {
 }
 function canLaunch(mode = 'images') { if (state.projectBusy) return false; if (mode === 'texts') return state.textDeck.length > 0 && !state.importing && !state.restoring; return state.images.length > 0 && state.startReady && !state.importing && !state.restoring && durationInputValue() !== null && (!$('scheduled').checked || state.scheduledAt !== null); }
 function updateAvailability() {
-  state.textDeck = playableTextSlides(textEditor?.slides || [], state.images.length, state.collectionId);
+  state.textDeck = playableTextSlides(textEditor?.slides || [], state.images, state.collectionId);
   textEditor?.setImages(state.images, state.fit, state.collectionId);
   $('launch-texts').disabled = !canLaunch('texts') || !state.textDeck.includes(textEditor?.selectedSlide);
   if (state.presenting && !state.playback.images && state.images.length && canLaunch()) {
-    state.playback.images = new Playback(state.images.length, { startIndex: state.startIndex, seconds: state.seconds, startAt: Math.max(Date.now(), state.scheduledAt ?? 0) });
-    if (state.playback.mode === 'texts') state.playback.images.suspend();
+    activeImages = sectionItems(state.images, state.sections, 'images', activePhase);
+    if (activeImages.length) state.playback.images = new Playback(activeImages.length, { startIndex: state.startIndex, seconds: state.seconds, startAt: Math.max(Date.now(), state.scheduledAt ?? 0) });
+    if (state.playback.mode === 'texts') state.playback.images?.suspend();
   }
   $('launch').disabled = !canLaunch(); $('choose-start').disabled = state.images.length === 0 || state.importing;
   $('preview-prev').disabled = $('preview-next').disabled = state.images.length < 2 || state.importing;
@@ -75,6 +131,7 @@ function updateAvailability() {
   $('project-save').disabled = state.restoring || state.importing || state.projectBusy || !textEditor?.isReady || !state.images.length && !textEditor?.slides.length || durationInputValue() === null || $('scheduled').checked && !scheduleTime($('start-time').value);
   $('export-text-slides').disabled = $('export-conflict').disabled = $('project-save').disabled;
   $('import-text-slides').disabled = $('project-open').disabled;
+  if ($('image-picker').open) syncGalleryControls(); else $('manage-images').disabled = galleryBusy();
 }
 function rememberSettings() {
   try { localStorage.setItem('noe.diashow.settings.v1', JSON.stringify({ seconds: state.seconds, fit: state.fit, scheduled: $('scheduled').checked, startTime: $('start-time').value, name: state.projectName })); } catch {}
@@ -106,7 +163,7 @@ function updateFit() {
   state.fit = document.querySelector('input[name="fit"]:checked').value;
   previewView.fit(state.fit); presentationView.fit(state.fit);
   text($('fit-note'), state.fit === 'cover' ? 'Füllt die Fläche. Bildränder können abgeschnitten werden.' : 'Zeigt das ganze Bild. Freie Flächen bleiben weiss.');
-  rememberSettings(); textEditor?.setImages(state.images, state.fit, state.collectionId);
+  rememberSettings(); refreshFocusControls(); textEditor?.setImages(state.images, state.fit, state.collectionId);
 }
 function updateSchedule() {
   const enabled = $('scheduled').checked; $('schedule-field').hidden = !enabled;
@@ -134,13 +191,13 @@ async function showPreview(index = state.previewIndex) {
   if (!state.images.length) return;
   const request = ++previewVersion;
   state.previewIndex = wrap(index, state.images.length); const selected = state.previewIndex;
-  state.previewReady = false; updateAvailability();
+  state.previewReady = false; refreshFocusControls(); updateAvailability();
   text($('preview-position'), `${String(selected + 1).padStart(2, '0')} / ${String(state.images.length).padStart(2, '0')}`);
   $('preview-position').setAttribute('aria-label', `Vorschau: Bild ${selected + 1} von ${state.images.length}`);
   scheduleMediaSave();
   const ready = await previewView.show(state.images[selected], selected, state.images.length);
   if (request !== previewVersion) return;
-  state.previewReady = ready; if (ready) $('preview-loading').hidden = true;
+  state.previewReady = ready; refreshFocusControls(); if (ready) $('preview-loading').hidden = true;
   updateAvailability(); if (ready) preloadNext(selected);
 }
 async function updateStartImage() {
@@ -162,6 +219,8 @@ async function updateStartImage() {
   updateAvailability();
 }
 function useCollection(images, custom, { id = custom ? crypto.randomUUID() : 'irland-v1', kind = custom ? 'custom' : 'irland', startId, previewId, save = true } = {}) {
+  if (state.collectionId !== id) { state.sections = normalizeSections(); state.focusById = {}; }
+  if (id !== state.collectionId || !custom) discardRemoval();
   state.collectionId = id; mediaSaveBlocked = false;
   state.collectionKind = kind;
   $('media-storage-error').hidden = true;
@@ -173,50 +232,83 @@ function useCollection(images, custom, { id = custom ? crypto.randomUUID() : 'ir
   text($('upload-label'), custom ? 'Bilder ersetzen' : 'Eigene Bilder wählen');
   text($('collection-count'), `${images.length} ${images.length === 1 ? 'Bild' : 'Bilder'}`);
   text($('collection-note'), custom ? 'Werden in diesem Browser auf deinem Gerät gespeichert.' : 'Schon bereit. Du kannst direkt loslegen.');
-  $('restore-defaults').hidden = !custom || kind === 'irland' && images.length > 0; updateStartImage(); showPreview();
+  $('restore-defaults').hidden = !custom; updateStartImage(); showPreview();
   if (!images.length) { state.startReady = state.previewReady = false; previewView.clear(); $('start-thumb').removeAttribute('src'); text($('preview-position'), ''); text($('start-image-text'), 'Keine Bilder'); $('preview-loading').hidden = false; text($('preview-loading'), 'Diese Diashow enthält nur Textfolien.'); }
   if (save && !state.restoring) scheduleMediaSave(true);
 }
 
+function pickerFiltered() { return !!$('picker-search').value.trim(); }
+function matchesPicker(image, index, query) {
+  if (!query) return true;
+  const number = query.match(/^(?:bild\s*)?0*(\d+)$/u);
+  return image.name?.toLocaleLowerCase('de-CH').includes(query)
+    || image.alt?.toLocaleLowerCase('de-CH').includes(query)
+    || (number !== null && Number(number[1]) === index + 1);
+}
+function pickerCard(index) { return $('picker-grid').querySelector(`.picker-card[data-index="${index}"]`); }
+function focusPicker(index) {
+  const card = pickerCard(index);
+  (card?.querySelector('.picker-image') || $('picker-search')).focus({ preventScroll: true });
+  card?.scrollIntoView({ block: 'nearest' });
+}
 function renderPicker() {
-  const grid = $('picker-grid'); grid.replaceChildren();
+  const grid = $('picker-grid'), query = $('picker-search').value.trim().toLocaleLowerCase('de-CH'); grid.replaceChildren();
   for (const [index, image] of state.images.entries()) {
+    if (!matchesPicker(image, index, query)) continue;
     const button = document.createElement('button'); button.type = 'button'; button.className = 'picker-image'; button.dataset.index = index;
     const number = String(index + 1).padStart(2, '0');
     button.setAttribute('aria-label', `Bild ${number} als Startbild wählen: ${image.alt || image.name}`); button.setAttribute('aria-pressed', String(index === state.startIndex));
     const img = new Image(); img.src = image.thumb; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.draggable = false;
-    const label = document.createElement('span'); label.textContent = `Bild ${number}`; button.append(img, label);
+    const label = document.createElement('span'); label.textContent = `Bild ${number}`;
+    const name = document.createElement('span'); name.className = 'picker-filename'; name.textContent = image.name || image.alt;
+    button.append(img, label, name);
     button.addEventListener('click', () => { state.startIndex = index; updateStartImage(); $('image-picker').close(); });
     const card = document.createElement('div'); card.className = 'picker-card'; card.dataset.index = index;
     const handle = document.createElement('button'); handle.type = 'button'; handle.className = 'reorder-handle'; handle.dataset.index = index;
     handle.setAttribute('aria-label', `Bild ${index + 1} verschieben`); handle.setAttribute('aria-describedby', 'reorder-help');
     handle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01"/></svg>';
-    card.append(button, handle); grid.append(card);
+    const actions = document.createElement('div'); actions.className = 'picker-image-actions';
+    for (const [action, run] of [
+      ['Ersetzen', () => pickGalleryFiles(image.id)],
+      ['Entfernen', () => removeGalleryImage(image.id)]
+    ]) {
+      const control = document.createElement('button'); control.type = 'button'; control.textContent = action;
+      control.setAttribute('aria-label', `Bild ${index + 1} ${action.toLocaleLowerCase('de-CH')}`);
+      control.addEventListener('click', run); actions.append(control);
+    }
+    card.append(button, handle, actions); grid.append(card);
   }
+  $('picker-empty').hidden = grid.childElementCount > 0;
+  text($('picker-count'), query ? `${grid.childElementCount} von ${state.images.length} Bildern` : '');
+  text($('picker-empty'), state.images.length ? 'Keine Bilder gefunden.' : 'Noch keine Bilder vorhanden.');
+  $('picker-filter-hint').hidden = !query;
+  syncGalleryControls();
 }
-function openPicker() {
-  renderPicker(); $('image-picker').showModal();
-  $('picker-grid').children[state.startIndex]?.querySelector('.picker-image').focus({ preventScroll: true });
-  $('picker-grid').children[state.startIndex]?.scrollIntoView({ block: 'nearest' });
+let pickerOpener;
+function openPicker(event) {
+  pickerOpener = event.currentTarget;
+  $('picker-search').value = ''; pickerNotice(); renderPicker(); $('image-picker').showModal();
+  focusPicker(state.startIndex);
 }
 function reorder(from, to) {
-  if (from === to) return;
+  if (from === to || pickerFiltered() || galleryBusy()) return;
+  textEditor?.pinImageReferences?.();
   const start = state.images[state.startIndex], preview = state.images[state.previewIndex];
   state.images = moveImage(state.images, from, to);
   state.startIndex = state.images.indexOf(start); state.previewIndex = state.images.indexOf(preview);
   updateStartImage(); showPreview(); renderPicker();
-  const handle = $('picker-grid').children[to]?.querySelector('.reorder-handle');
+  const handle = pickerCard(to)?.querySelector('.reorder-handle');
   handle?.focus({ preventScroll: true }); handle?.scrollIntoView({ block: 'nearest' });
   text($('reorder-status'), `Bild von Position ${from + 1} auf Position ${to + 1} verschoben. Das Startbild bleibt erhalten.`);
 }
 $('picker-grid').addEventListener('keydown', event => {
-  if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+  if (!document.activeElement.matches('.picker-image,.reorder-handle') || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
   const cards = [...$('picker-grid').children], card = document.activeElement.closest('.picker-card'), index = cards.indexOf(card); if (index < 0) return;
   const columns = getComputedStyle($('picker-grid')).gridTemplateColumns.split(' ').length;
   const offset = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns }[event.key];
   const target = event.key === 'Home' ? 0 : event.key === 'End' ? cards.length - 1 : Math.min(cards.length - 1, Math.max(0, index + offset));
   event.preventDefault();
-  if (document.activeElement.matches('.reorder-handle')) reorder(index, target);
+  if (document.activeElement.matches('.reorder-handle')) reorder(Number(card.dataset.index), Number(cards[target].dataset.index));
   else cards[target]?.querySelector('.picker-image').focus();
 });
 let sorting = null;
@@ -225,7 +317,7 @@ function clearSort() {
   $('picker-grid').querySelectorAll('.is-dragging,.is-drop-target').forEach(card => card.classList.remove('is-dragging', 'is-drop-target'));
 }
 $('picker-grid').addEventListener('pointerdown', event => {
-  const handle = event.target.closest('.reorder-handle'); if (!handle || event.button !== 0) return;
+  const handle = event.target.closest('.reorder-handle'); if (!handle || galleryBusy() || pickerFiltered() || event.button !== 0) return;
   sorting = { pointerId: event.pointerId, from: Number(handle.dataset.index), to: null, x: event.clientX, y: event.clientY, moved: false };
   handle.setPointerCapture(event.pointerId);
 });
@@ -233,7 +325,7 @@ $('picker-grid').addEventListener('pointermove', event => {
   if (!sorting || sorting.pointerId !== event.pointerId) return;
   if (!sorting.moved && Math.hypot(event.clientX - sorting.x, event.clientY - sorting.y) < 5) return;
   sorting.moved = true; event.preventDefault();
-  const grid = $('picker-grid'); grid.children[sorting.from]?.classList.add('is-dragging');
+  const grid = $('picker-grid'); pickerCard(sorting.from)?.classList.add('is-dragging');
   grid.querySelectorAll('.is-drop-target').forEach(card => card.classList.remove('is-drop-target'));
   const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('.picker-card');
   sorting.to = target && grid.contains(target) ? Number(target.dataset.index) : null;
@@ -260,7 +352,7 @@ async function loadDefaults() {
     const images = data.images.map(item => {
       const source = new URL(item.src, location.href), thumb = new URL(item.thumb, location.href);
       if (source.origin !== allowed.origin || thumb.origin !== allowed.origin || !source.pathname.startsWith(allowed.pathname) || !thumb.pathname.startsWith(allowed.pathname)) throw Error();
-      return { ...item, src: source.href, thumb: thumb.href };
+      return { ...item, stock: true, src: source.href, thumb: thumb.href };
     });
     state.defaultStartId = data.startImageId;
     state.defaults = images; if (!state.custom && !state.importing && !state.restoring) useCollection(images, false);
@@ -281,15 +373,21 @@ async function saveMedia() {
       mediaDirty = false;
       const id = state.collectionId, snapshot = [...state.images], custom = state.custom;
       const startId = snapshot[state.startIndex]?.id, previewId = snapshot[state.previewIndex]?.id;
-      const settings = { seconds: state.seconds, fit: state.fit, scheduled: $('scheduled').checked, startTime: $('start-time').value, name: state.projectName };
+      const settings = { seconds: state.seconds, fit: state.fit, scheduled: $('scheduled').checked, startTime: $('start-time').value, name: state.projectName, ...settingsExtras() };
+      const layoutData = { collectionId: id, order: snapshot.map(image => image.id), startId, previewId, settings };
       if (fullMediaSave) {
         fullMediaSave = false;
-        const data = { id, custom, kind: state.collectionKind, images: snapshot.map(({ id, name, alt, width, height, file, thumbnail }) => ({ id, name, alt, width, height, file, thumbnail })) };
-        const saved = await writeRecord('media', data, mediaRevision); mediaRevision = saved.revision;
-        const layout = await readRecord(`layout-${id}`); layoutRevision = layout?.revision || 0;
+        const data = { id, custom, kind: state.collectionKind, images: snapshot.map(({ id, name, alt, width, height, file, thumbnail, sourceDigest, stock }) => ({ id, name, alt, width, height, file, thumbnail, sourceDigest, stock })) };
+        const layoutKey = `layout-${id}`;
+        const expectedLayout = id === layoutRevisionId ? layoutRevision : (await readRecord(layoutKey))?.revision || 0;
+        const result = await writeRecords([
+          { key: 'media', revision: mediaRevision, data },
+          { key: layoutKey, revision: expectedLayout, data: layoutData }
+        ]);
+        mediaRevision = result.media.revision; layoutRevision = result[layoutKey].revision; layoutRevisionId = id;
+      } else {
+        const saved = await writeRecord(`layout-${id}`, layoutData, layoutRevision); layoutRevision = saved.revision;
       }
-      const data = { collectionId: id, order: snapshot.map(image => image.id), startId, previewId, settings };
-      const saved = await writeRecord(`layout-${id}`, data, layoutRevision); layoutRevision = saved.revision;
       if (id !== state.collectionId) { mediaDirty = true; fullMediaSave = true; }
     }
     if (state.custom && state.collectionKind !== 'irland') text($('collection-name'), 'Deine Bilder · gespeichert');
@@ -305,17 +403,22 @@ async function initializeMedia() {
     mediaRevision = saved?.revision || 0;
     let images = state.defaults, custom = false, id = 'irland-v1';
     if (saved?.data?.custom && Array.isArray(saved.data.images) && saved.data.images.length <= MAX_IMAGES) {
-      if (!saved.data.images.every(image => image.file instanceof Blob && image.thumbnail instanceof Blob && typeof image.id === 'string')) throw Error();
-      images = saved.data.images.map(image => ({ ...image, src: newURL(image.file), thumb: newURL(image.thumbnail) })); custom = true; id = saved.data.id;
+      const stock = new Map(state.defaults.map(image => [image.id, image]));
+      if (!saved.data.images.every(image => typeof image.id === 'string' && (image.stock === true ? stock.has(image.id) : image.file instanceof Blob && image.thumbnail instanceof Blob))) throw Error();
+      images = saved.data.images.map(image => image.stock === true ? stock.get(image.id) : { ...image, src: newURL(image.file), thumb: newURL(image.thumbnail) }); custom = true; id = saved.data.id;
     }
-    const layout = await readRecord(`layout-${id}`); layoutRevision = layout?.revision || 0;
+    const layout = await readRecord(`layout-${id}`); layoutRevision = layout?.revision || 0; layoutRevisionId = id;
     if (layout?.data?.collectionId === id) {
       const byId = new Map(images.map(image => [image.id, image]));
       const ordered = (layout.data.order || []).map(key => byId.get(key)).filter(Boolean);
       images = [...new Set([...ordered, ...images])];
-      if (layout.data.settings) applySettings(layout.data.settings);
+
     }
     if (images.length || saved?.data?.custom) useCollection(images, custom, { id, kind: saved?.data?.kind || (custom ? 'custom' : 'irland'), startId: layout?.data?.startId, previewId: layout?.data?.previewId, save: false });
+    if (layout?.data?.collectionId === id && layout.data.settings) {
+      state.sections = normalizeSections(layout.data.settings.sections); state.focusById = cleanFocus(layout.data.settings.focusById);
+      applySettings(layout.data.settings); previewView.position(state.images[state.previewIndex]); refreshFocusControls();
+    }
   } catch {
     if (state.defaults.length) useCollection(state.defaults, false, { save: false });
     $('media-storage-error').hidden = false; text($('media-storage-error'), 'Gespeicherte Bilder konnten nicht geladen werden. Bildverweise auf andere Sammlungen müssen vor der Wiedergabe neu bestätigt werden.');
@@ -323,22 +426,81 @@ async function initializeMedia() {
 }
 function newURL(blob) { const url = URL.createObjectURL(blob); ownedURLs.add(url); return url; }
 function releaseURL(url) { if (ownedURLs.delete(url)) URL.revokeObjectURL(url); }
-async function importImages(files) {
-  if (!files.length || state.importing || state.projectBusy || state.restoring) return;
-  if (files.reduce((sum, file) => sum + file.size, 0) > 2 * 1024 ** 3) { notice('Bitte höchstens 2 GB Bilder auf einmal auswählen.', true); return; }
-  if (files.length > MAX_IMAGES) { notice('Bitte höchstens 500 Bilder auf einmal auswählen.', true); return; }
-  const version = ++state.importVersion, accepted = [], errors = [], seen = new Set(); state.importing = true; updateAvailability();
-  $('import-progress').hidden = false; $('import-progress').max = files.length; $('import-progress').value = 0;
+async function contentDigest(file) {
+  const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+  return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+function discardRemoval() {
+  if (!lastRemoval) return;
+  releaseURL(lastRemoval.image.src); releaseURL(lastRemoval.image.thumb);
+  lastRemoval = null;
+}
+function galleryIds() { return { startId: state.images[state.startIndex]?.id, previewId: state.images[state.previewIndex]?.id }; }
+function editGallery(images, selection = galleryIds()) {
+  useCollection(images, true, { id: state.collectionId, kind: 'custom', ...selection });
+  if ($('image-picker').open) renderPicker();
+}
+function removeGalleryImage(id) {
+  if (galleryBusy()) return;
+  const index = state.images.findIndex(image => image.id === id);
+  if (index < 0) return;
+  textEditor?.pinImageReferences?.();
+  discardRemoval();
+  const selection = galleryIds(), images = [...state.images];
+  const [image] = images.splice(index, 1);
+  const nextId = images[Math.min(index, images.length - 1)]?.id;
+  lastRemoval = { image, index, selection };
+  editGallery(images, { startId: selection.startId === id ? nextId : selection.startId, previewId: selection.previewId === id ? nextId : selection.previewId });
+  pickerNotice(`Bild ${index + 1} entfernt.`);
+  $('picker-undo').focus();
+}
+function undoGalleryRemoval() {
+  if (galleryBusy() || !lastRemoval || state.images.length >= MAX_IMAGES) return;
+  const { image, index, selection } = lastRemoval;
+  if (state.images.some(item => item.id === image.id)) return;
+  textEditor?.pinImageReferences?.();
+  lastRemoval = null;
+  const images = [...state.images]; images.splice(index, 0, image);
+  editGallery(images, selection);
+  pickerNotice(`Bild ${index + 1} wiederhergestellt.`);
+  focusPicker(index);
+}
+function pickGalleryFiles(id = null) {
+  if (galleryBusy()) return;
+  pickerUpload = { mode: id ? 'replace' : 'append', id };
+  const input = $('picker-files'); input.multiple = !id; input.click();
+}
+async function importImages(files, { mode = 'album', id } = {}) {
+  if (!files.length || galleryBusy()) return;
+  const replaceIndex = mode === 'replace' ? state.images.findIndex(image => image.id === id) : -1;
+  if (mode === 'replace' && replaceIndex < 0) return;
+  if (mode === 'replace') files = files.slice(0, 1);
+  const report = (message, error = false) => {
+    if (mode === 'album' || !$('image-picker').open) notice(message, error); else pickerNotice(message, error);
+  };
+  const existing = mode === 'album' ? [] : state.images.filter(image => image.id !== id);
+  const available = mode === 'append' ? MAX_IMAGES - existing.length : MAX_IMAGES;
+  const fingerprinted = new Set(existing.map(image => image.sourceDigest).filter(Boolean));
+  if (files.reduce((sum, file) => sum + file.size, 0) > 2 * 1024 ** 3) { report('Bitte höchstens 2 GB Bilder auf einmal auswählen.', true); return; }
+  if (files.length > MAX_IMAGES) { report('Bitte höchstens 500 Bilder auf einmal auswählen.', true); return; }
+  const version = ++state.importVersion, accepted = [], errors = []; state.importing = true; updateAvailability();
+  const progress = $(mode === 'album' ? 'import-progress' : 'picker-progress');
+  progress.hidden = false; progress.max = files.length; progress.value = 0;
   for (const [index, file] of files.entries()) {
     if (version !== state.importVersion) break;
-    notice(`Bilder vorbereiten · ${index + 1} von ${files.length}`);
-    const key = `${file.name}:${file.size}:${file.lastModified}`;
+    report(`Bilder vorbereiten – ${index + 1} von ${files.length}`);
     const invalid = imageFileError(file);
     if (invalid) errors.push(`${file.name.slice(0, 100)}: ${invalid}`);
-    else if (!seen.has(key)) {
+    else if (accepted.length >= available) errors.push(`${file.name.slice(0, 100)}: Maximal ${MAX_IMAGES} Bilder insgesamt.`);
+    else {
       let source, thumb, img;
       try {
-        seen.add(key); source = newURL(file); img = new Image(); img.src = source; await img.decode();
+        const sourceDigest = await contentDigest(file);
+        if (fingerprinted.has(sourceDigest)) {
+          errors.push(`${file.name.slice(0, 100)}: Datei mit identischem Inhalt bereits vorhanden.`);
+          continue;
+        }
+        source = newURL(file); img = new Image(); img.src = source; await img.decode();
         if (!img.naturalWidth || !img.naturalHeight || img.naturalWidth * img.naturalHeight > MAX_PIXELS) throw Error('Das Bild ist zu gross oder nicht lesbar.');
         const canvas = document.createElement('canvas'), scale = Math.min(1, 480 / img.naturalWidth, 270 / img.naturalHeight);
         canvas.width = Math.max(1, Math.round(img.naturalWidth * scale)); canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
@@ -350,24 +512,173 @@ async function importImages(files) {
         canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
         const display = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', .90)); if (!display) throw Error('Das Bild konnte nicht vorbereitet werden.');
         releaseURL(source); source = newURL(display);
-        accepted.push({ id: crypto.randomUUID(), name: file.name, src: source, thumb, file: display, thumbnail: blob, width: canvas.width, height: canvas.height });
+        fingerprinted.add(sourceDigest);
+        accepted.push({ id: mode === 'replace' ? id : crypto.randomUUID(), sourceDigest, name: file.name, src: source, thumb, file: display, thumbnail: blob, width: canvas.width, height: canvas.height });
         canvas.width = canvas.height = 1;
       } catch (error) { if (source) releaseURL(source); if (thumb) releaseURL(thumb); errors.push(`${file.name.slice(0, 100)}: Die Datei ist beschädigt, zu gross oder konnte nicht als Bild geöffnet werden.`); }
-      finally { img?.removeAttribute('src'); }
+      finally { img?.removeAttribute('src'); progress.value = index + 1; }
     }
-    $('import-progress').value = index + 1; await new Promise(resolve => setTimeout(resolve, 0));
+    progress.value = index + 1; await new Promise(resolve => setTimeout(resolve, 0));
   }
-  state.importing = false; $('import-progress').hidden = true;
+  state.importing = false; progress.hidden = true;
   if (version !== state.importVersion) { for (const item of accepted) { releaseURL(item.src); releaseURL(item.thumb); } updateAvailability(); return; }
   if (accepted.length) {
-    const previous = state.custom ? state.images : []; useCollection(accepted, true);
-    for (const image of previous) { releaseURL(image.src); releaseURL(image.thumb); }
-    notice(errors.length ? `${accepted.length} Bilder bereit. ${errors.length} ${errors.length === 1 ? 'Datei wurde' : 'Dateien wurden'} übersprungen. ${errors.join(' · ')}` : '', !!errors.length);
-  } else { if (!state.images.length && state.defaults.length) useCollection(state.defaults, false); notice(errors[0] || 'Es wurden keine neuen Bilder ausgewählt. Deine bisherige Auswahl bleibt erhalten.', true); }
+    if (mode === 'album') {
+      const previous = state.images; useCollection(accepted, true);
+      for (const image of previous) { releaseURL(image.src); releaseURL(image.thumb); }
+    } else {
+      textEditor?.pinImageReferences?.();
+      const images = [...state.images];
+      if (mode === 'replace') {
+        const previous = images[replaceIndex]; images[replaceIndex] = accepted[0];
+        editGallery(images); releaseURL(previous.src); releaseURL(previous.thumb);
+      } else editGallery([...images, ...accepted]);
+      if ($('image-picker').open) {
+        if (mode === 'replace') focusPicker(replaceIndex); else $('picker-add').focus();
+      }
+    }
+    const success = mode === 'replace' ? `Bild ${replaceIndex + 1} ersetzt.` : `${accepted.length} ${accepted.length === 1 ? 'Bild' : 'Bilder'} bereit.`;
+    report(errors.length ? `${success} ${errors.length} ${errors.length === 1 ? 'Datei übersprungen' : 'Dateien übersprungen'}: ${errors.join(' – ')}` : mode === 'album' ? '' : success, !!errors.length);
+  } else {
+    if (!state.custom && !state.images.length && state.defaults.length) useCollection(state.defaults, false);
+    report(errors.length ? `${errors.join(' – ')} Deine bisherige Auswahl bleibt erhalten.` : 'Es wurden keine neuen Bilder ausgewählt. Deine bisherige Auswahl bleibt erhalten.', true);
+  }
   updateAvailability();
 }
 
+function sendAudience(payload = presentationPayload, force = false) {
+  if (!audienceReady || !audience || audience.closed) return;
+  const key = JSON.stringify(payload);
+  if (!force && lastAudiencePayload === key) return;
+  lastAudiencePayload = key;
+  audience.postMessage({ type: 'mkw-diashow-output', payload }, location.origin);
+}
+const hasAudience = () => !!audience && !audience.closed;
+function setOperatorMode() {
+  const active = state.presenting && hasAudience();
+  presenter.classList.toggle('operator-mode', active);
+  $('operator-next').hidden = !active;
+  if (active) revealControls();
+}
+function openAudience() {
+  if (hasAudience()) { audience.focus(); return; }
+  audienceReady = false; lastAudiencePayload = '';
+  audience = window.open(new URL('./diashow-ausgabe.html', location.href), 'mkw-diashow-publikum', 'popup,width=1000,height=650');
+  text($('audience-setup-status'), audience ? 'Publikumsfenster geöffnet. Auf den Saalscreen ziehen und dort Vollbild wählen.' : 'Das Fenster wurde blockiert. Bitte Pop-ups für diese Seite erlauben.');
+  setOperatorMode();
+}
+window.addEventListener('message', event => {
+  if (event.origin !== location.origin || !audience || event.source !== audience) return;
+  if (event.data?.type === 'mkw-diashow-output-ready') {
+    audienceReady = true;
+    sendAudience(masked ? { kind: masked } : presentationPayload, true);
+  }
+  if (event.data?.type === 'mkw-diashow-output-error' && event.data.reason === 'image' && event.data.positionKey === presentationPayload.positionKey && presentationPayload.kind === 'image')
+    skipFailed(state.images[presentationPayload.index], presentationPayload.index);
+  if (event.data?.type === 'mkw-diashow-output-error' && event.data.reason === 'fullscreen')
+    text($('audience-setup-status'), 'Vollbild wurde blockiert. Öffne das Vollbild direkt im Publikumsfenster.');
+});
+$('open-audience').addEventListener('click', openAudience);
+function setMask(kind) {
+  if (!state.playback) return;
+  const next = masked === kind ? '' : kind;
+  if (!masked && next) {
+    previousModeForMask = state.playback.mode;
+    if (previousModeForMask === 'images') state.playback.images?.suspend();
+  } else if (masked && !next && previousModeForMask === 'images') state.playback.images?.resume();
+  masked = next;
+  if (!masked) state.lastIndex = -1; else hideControls(true);
+  const shield = $('presentation-mask');
+  shield.hidden = !masked; shield.classList.toggle('is-black', masked === 'black');
+  text(shield, masked === 'black' ? 'Schwarzbild' : 'Wartebild');
+  for (const [id, value] of [['standby-picture','standby'],['black-picture','black']]) $(id).setAttribute('aria-pressed', String(masked === value));
+  tick(); sendAudience(masked ? { kind: masked } : presentationPayload, true);
+}
+function skipFailed(image, index) {
+  if (!state.presenting || masked || !image?.id || failures.has(image.id) || presentationPayload.kind !== 'image' || presentationPayload.index !== index) return;
+  failures.add(image.id);
+  const message = `«${image.name || 'Bild ' + (index + 1)}» konnte nicht geladen werden und wird übersprungen.`;
+  text($('presentation-announcement'), message);
+  text($('presentation-asset-notice'), message); $('presentation-asset-notice').hidden = false;
+  const cursor = state.playback.snapshot(), isText = cursor.mode === 'texts';
+  presentationView.clear();
+  if (isText) {
+    const next = state.activeTextDeck.findIndex((slide, n) => n > cursor.index &&
+      (textSlideContent(slide).kind === 'text' || !failures.has(state.images[resolveTextSlideImage(slide, state.images, state.collectionId)]?.id)));
+    if (next >= 0) { state.playback.seek(next); tick(); return; }
+  } else {
+    for (let n = 1; n < activeImages.length; n++) {
+      const at = wrap(cursor.index + n, activeImages.length);
+      if (failures.has(activeImages[at].id)) continue;
+      if (cursor.waiting) state.playback.images.baseIndex = at;
+      else state.playback.seek(at);
+      tick(); return;
+    }
+  }
+  $('presentation-missing').hidden = false;
+  presentationPayload = { kind: 'standby' }; sendAudience();
+}
+function testStatus(id, message) { const li = document.createElement('li'); li.dataset.kind = id; li.textContent = message; return li; }
+$('open-preflight').addEventListener('click', async () => {
+  const round = ++preflightGeneration, panel = $('preflight-dialog'), list = $('preflight-results');
+  const asset = testStatus('assets', 'Bilder werden geprüft …'), wake = testStatus('wake', 'Bildschirm-Wachhalten wird geprüft …');
+  const output = testStatus('output', hasAudience() ? 'Publikumsfenster offen. Vollbild dort ein- und ausschalten und mit der Testkarte prüfen.' : 'Kein Publikumsfenster verbunden. Lokale Grossansicht weiterhin möglich.');
+  const net = testStatus('network', navigator.onLine ? 'Online. Für echten Offlinebetrieb die ZIP vorab öffnen und ohne Internet testen.' : 'Browser meldet offline. Externe Dateien können fehlen.');
+  list.replaceChildren(asset, wake, output, net); $('preflight-pattern').disabled = !audienceReady; panel.showModal();
+  async function assets() {
+    const missing = [];
+    for (let i=0; i<state.images.length && round===preflightGeneration; i+=4) {
+      await Promise.all(state.images.slice(i,i+4).map(async image => { const probe = new Image(); probe.src = image.src; try { await probe.decode(); } catch { missing.push(image.name); } }));
+    }
+    if (round===preflightGeneration) text(asset, missing.length ? `${missing.length} Bilder fehlen: ${missing.slice(0,5).join(', ')}` : state.images.length ? `${state.images.length} Bilder lesbar.` : 'Keine Bilder ausgewählt.');
+  }
+  async function awake() {
+    try {
+      const sentinel = await navigator.wakeLock?.request('screen');
+      if (!sentinel) throw Error();
+      await sentinel.release();
+      if (round===preflightGeneration) text(wake, 'Der Browser erlaubt Wachhalten. Die Systemeinstellungen am Saalscreen bitte trotzdem prüfen.');
+    } catch { if (round===preflightGeneration) text(wake, 'Wachhalten nicht verfügbar. Ruhezustand und Displaysperre am Gerät prüfen.'); }
+  }
+  await Promise.all([assets(), awake()]);
+});
+$('preflight-pattern').addEventListener('click', () => {
+  if (!audienceReady) return;
+  preflightPattern = !preflightPattern;
+  sendAudience(preflightPattern ? { kind:'text', slide:{ title:'Generalprobe', body:'Ist der ganze Rahmen sichtbar?\n\nText, Grösse und Kontrast am Saalbildschirm prüfen.' } } : presentationPayload, true);
+  text($('preflight-pattern'), preflightPattern ? 'Testkarte ausblenden' : 'Testkarte auf dem Saalscreen');
+});
+$('close-preflight').addEventListener('click', () => $('preflight-dialog').close());
+$('preflight-dialog').addEventListener('close', () => {
+  ++preflightGeneration;
+  if (preflightPattern) { preflightPattern = false; sendAudience(presentationPayload, true); text($('preflight-pattern'), 'Testkarte auf dem Saalscreen'); }
+});
+const sectionEditor = createSectionsEditor($('section-editor'), {onChange(value) {
+  state.sections = normalizeSections(value); scheduleMediaSave();
+}});
+const sectionSwitcher = createSectionSwitcher($('section-switcher'), {onChange: switchSection});
+$('open-sections').addEventListener('click', () => { sectionEditor.render(state.sections, state.images, textEditor?.slides || []); $('sections-dialog').showModal(); });
+$('close-sections').addEventListener('click', () => $('sections-dialog').close());
+function selectPhase(phase, mode, startAt, now) {
+  activePhase = phase;
+  activeImages = sectionItems(state.images, state.sections, 'images', phase);
+  state.activeTextDeck = sectionItems(state.textDeck, state.sections, 'texts', phase);
+  state.activeTextNumbers = state.activeTextDeck.map(slide => textEditor.slides.indexOf(slide) + 1);
+  if (!activeImages.length && !state.activeTextDeck.length) return false;
+  const canImages = activeImages.length && canLaunch(), selectedIndex = mode === 'texts' ? state.activeTextDeck.indexOf(textEditor?.selectedSlide) : 0;
+  const startIndex = Math.max(0, activeImages.indexOf(state.images[state.startIndex]));
+  if (!canImages && !state.activeTextDeck.length) return false;
+  state.playback = new PresentationSession(canImages ? activeImages.length : 0, state.activeTextDeck.length, { mode, textIndex: Math.max(0, selectedIndex), startIndex, seconds: state.seconds, startAt, now });
+  state.lastIndex = -1; return true;
+}
+function switchSection(phase) {
+  if (!state.presenting || masked || phase === activePhase) return;
+  const now = Date.now(), old = state.playback.snapshot(now);
+  const firstMode = sectionItems(state.images, state.sections, 'images', phase).length && canLaunch() ? 'images' : 'texts';
+  if (selectPhase(phase, firstMode, old.waiting ? state.playback.images.anchor : now, now)) tick();
+}
 function hideControls(immediate = false) {
+  if (state.presenting && hasAudience()) return;
   // Keyboard commands must remove an already visible toolbar without a fade-out.
   controls.style.transition = immediate ? 'none' : '';
   clearTimeout(controlsTimer); state.controlsVisible = false; controlsPressed = false; motionOrigin = lastPointer ? { ...lastPointer } : null; presenter.classList.remove('controls-visible'); controls.inert = true; controls.setAttribute('aria-hidden', 'true');
@@ -383,14 +694,28 @@ function clockRemaining(ms) { const seconds = Math.ceil(ms / 1000); return `${Ma
 function tick() {
   if (!state.presenting || !state.playback) return;
   const snapshot = state.playback.snapshot(), isText = snapshot.mode === 'texts';
+  sectionSwitcher.render(availableSections(state.sections, canLaunch() ? state.images : [], state.textDeck), activePhase);
+  $('section-switcher').inert = !!masked;
+  if (hasAudience()) {
+    text($('operator-clock'), clockLabel(Date.now()));
+    text($('operator-status'), masked ? masked === 'black' ? 'Schwarzbild aktiv' : 'Wartebild aktiv' : audienceReady ? 'Publikumsfenster verbunden' : 'Publikumsfenster wird verbunden …');
+    const nextSlide = isText ? state.activeTextDeck[snapshot.index + 1] : null;
+    const nextImage = isText ? nextSlide && state.images[resolveTextSlideImage(nextSlide, state.images, state.collectionId)] : activeImages.length > 1 && activeImages[wrap(snapshot.index + 1, activeImages.length)];
+    const thumb = $('operator-next-photo');
+    thumb.hidden = !nextImage;
+    if (nextImage && thumb.getAttribute('src') !== nextImage.thumb) thumb.src = nextImage.thumb;
+    text($('operator-next-title'), 'Danach: ' + (nextImage?.name || (nextSlide && textSlideContent(nextSlide).title) || '—'));
+  } else if (presenter.classList.contains('operator-mode')) {
+    setOperatorMode(); hideControls(true); text($('audience-setup-status'), 'Publikumsfenster geschlossen.');
+  }
   const editorNumber = index => state.activeTextNumbers[index] || index + 1;
   const slideNumber = isText ? editorNumber(snapshot.index) : snapshot.index + 1;
   text($('presentation-position'), isText ? `Textfolie ${slideNumber} · ${snapshot.index + 1} von ${snapshot.count} bereit` : `Bild ${snapshot.index + 1} von ${snapshot.count}`);
   text($('presentation-state'), isText ? (snapshot.index === snapshot.count - 1 ? 'Letzte Folie' : 'T oder →: weiter') : snapshot.waiting ? `Start ${clockLabel(state.playback.images.anchor)} · noch ${clockRemaining(snapshot.untilStart)}` : snapshot.paused ? 'Pausiert' : `${Math.ceil(snapshot.remaining / 1000)} s bis zum nächsten Bild`);
-  $('start-now').hidden = !snapshot.waiting; $('pause').hidden = isText; $('pause').disabled = snapshot.waiting;
-  $('presentation-prev').disabled = snapshot.waiting || snapshot.count < 2 || isText && snapshot.index === 0;
-  $('presentation-next').disabled = snapshot.waiting || snapshot.count < 2 || isText && snapshot.index === snapshot.count - 1;
-  $('mode-images').disabled = !state.playback.images; $('mode-texts').disabled = !state.playback.textCount || state.playback.textsVisited && state.playback.textIndex === state.playback.textCount - 1;
+  $('start-now').hidden = !snapshot.waiting; $('start-now').disabled = !!masked; $('pause').hidden = isText; $('pause').disabled = !!masked || snapshot.waiting;
+  $('presentation-prev').disabled = !!masked || snapshot.waiting || snapshot.count < 2 || isText && snapshot.index === 0;
+  $('presentation-next').disabled = !!masked || snapshot.waiting || snapshot.count < 2 || isText && snapshot.index === snapshot.count - 1;
+  $('mode-images').disabled = !!masked || !state.playback.images; $('mode-texts').disabled = !!masked || !state.playback.textCount || state.playback.textsVisited && state.playback.textIndex === state.playback.textCount - 1;
   $('mode-images').setAttribute('aria-pressed', String(!isText)); $('mode-texts').setAttribute('aria-pressed', String(isText));
   const heldImage = state.playback.images?.snapshot();
   text($('image-mode-note'), !heldImage ? 'Keine Bilder' : heldImage.waiting ? `Start ${clockLabel(state.playback.images.anchor)}` : `Bild ${heldImage.index + 1} · ${Math.ceil(heldImage.remaining / 1000)} s übrig`);
@@ -405,67 +730,83 @@ function tick() {
   $('pause').setAttribute('aria-label', snapshot.paused ? 'Diashow fortsetzen' : 'Diashow pausieren');
   $('pause-symbol').querySelector('path').setAttribute('d', snapshot.paused ? 'm9 5 10 7-10 7Z' : 'M9 5v14M15 5v14');
   const key = `${snapshot.mode}:${snapshot.index}`;
-  if (key !== state.lastIndex && !document.hidden) {
+  if (key !== state.lastIndex && (!document.hidden || hasAudience()) && !masked) {
     state.lastIndex = key; state.mode = snapshot.mode;
     const slide = isText ? state.activeTextDeck[snapshot.index] : null;
     const content = slide ? textSlideContent(slide) : null;
     const showText = content?.kind === 'text';
+    $('presentation-missing').hidden = true;
     presenter.classList.toggle('is-text-mode', showText);
     $('presenter-text').hidden = !showText; $('presenter-viewport').hidden = showText;
     if (showText) {
-      projectedText.show(slide); surface.setAttribute('aria-label', [content.title, ...content.paragraphs].filter(Boolean).join(' — '));
+      presentationPayload = { kind: 'text', slide }; projectedText.show(slide); surface.setAttribute('aria-label', [content.title, ...content.paragraphs].filter(Boolean).join(' — '));
     } else {
-      const index = isText ? content.index : snapshot.index, image = state.images[index];
+      const image = isText ? state.images[resolveTextSlideImage(slide, state.images, state.collectionId)] : activeImages[snapshot.index];
+      const index = state.images.indexOf(image);
+      if (!image) { $('presentation-missing').hidden = false; presentationPayload = { kind:'standby' }; sendAudience(); return; }
+      presentationPayload = { kind: 'image', src: image.src, alt: image.alt || image.name, fit: state.fit, objectPosition: imagePosition(image), positionKey: activePhase + ':' + key + ':' + image.id, index };
+      if (failures.delete(image.id)) { skipFailed(image, index); return; }
       presentationView.show(image, index, state.images.length); preloadNext(index);
       surface.setAttribute('aria-label', image?.alt || image?.name || `Bild ${index + 1}`);
     }
+    sendAudience();
     text($('presentation-announcement'), isText ? `Textfolie ${slideNumber} · ${snapshot.index + 1} von ${snapshot.count} bereit` : `Bild ${snapshot.index + 1} von ${snapshot.count}`);
   }
 }
-function next(amount = 1) { if (state.playback) { state.playback.step(amount); tick(); } }
+function next(amount = 1) { if (!masked && state.playback) { state.playback.step(amount); tick(); } }
 function switchMode(mode) {
-  if (!state.playback?.switchMode(mode)) return;
+  if (masked || !state.playback?.switchMode(mode)) return;
   state.lastIndex = -1; tick();
 }
 function activateTexts({ restart = false, resume = false } = {}) {
-  if (!state.playback) return;
+  if (masked || !state.playback) return;
   const changed = state.playback.textAction(Date.now(), { restart, resume });
   if (changed) state.lastIndex = -1;
   tick();
   if (!changed && state.playback.mode === 'texts') text($('presentation-announcement'), 'Letzte Textfolie. Mit dem Button Erste Textfolie startest du von vorne.');
 }
 function pause() {
+  if (masked) return;
   const snapshot = state.playback?.togglePause(); if (!snapshot || snapshot.waiting) return;
   tick(); text($('presentation-announcement'), snapshot.paused ? 'Diashow pausiert.' : 'Diashow läuft weiter.');
 }
 async function requestWakeLock() {
   if (state.presenting && !document.hidden) await screenAwake.ensure();
 }
-function wakeWarning(mode) { wakeMode = mode; if (!$('wake-dialog').open) $('wake-dialog').showModal(); }
-function openPresentation(event, mode = 'images', allowUnprotected = false) {
+function wakeWarning(mode, timing) { wakeAction = { mode, timing }; if (!$('wake-dialog').open) $('wake-dialog').showModal(); }
+function openPresentation(event, mode = 'images', allowUnprotected = false, timing = 'normal') {
+  const now = Date.now();
+  const previousDeadline = state.scheduledAt;
+  if (mode === 'images' && timing === 'normal' && $('scheduled').checked && previousDeadline !== null &&
+      previousDeadline < Math.floor(now / 60000) * 60000 && scheduleTime($('start-time').value, now) > now) {
+    missedMode = mode;
+    text($('missed-start-message'), `Der angekündigte Start um ${clockLabel(previousDeadline)} ist vorbei. Jetzt starten oder bis morgen warten?`);
+    $('missed-start-dialog').showModal();
+    return;
+  }
   updateSchedule();
   if (!canLaunch(mode) || state.presenting) return;
-  if (!screenAwake.supported && !allowUnprotected) { wakeWarning(mode); return; }
-  const now = Date.now();
-  state.activeTextDeck = [...state.textDeck];
-  state.activeTextNumbers = state.activeTextDeck.map(slide => textEditor.slides.indexOf(slide) + 1);
-  const selectedIndex = mode === 'texts' ? state.activeTextDeck.indexOf(textEditor?.selectedSlide) : 0;
+  if (!screenAwake.supported && !allowUnprotected) { wakeWarning(mode, timing); return; }
   state.returnToEditor = textEditor?.isOpen || false;
   if (state.returnToEditor) textEditor.close();
-  state.playback = new PresentationSession(canLaunch() ? state.images.length : 0, state.textDeck.length, { mode, textIndex: selectedIndex >= 0 ? selectedIndex : 0, startIndex: state.startIndex, seconds: state.seconds, startAt: Math.max(now, state.scheduledAt ?? now), now });
+  masked = ''; previousModeForMask = ''; failures = new Set();
+  for (const id of ['presentation-mask', 'presentation-missing', 'presentation-asset-notice']) $(id).hidden = true;
+  for (const id of ['standby-picture', 'black-picture']) $(id).setAttribute('aria-pressed', 'false');
+  if (!selectPhase('all', mode, timing === 'now' ? now : Math.max(now, state.scheduledAt ?? now), now)) return;
   state.presenting = true; state.lastIndex = -1; motionOrigin = lastPointer || (event.detail ? { x: event.screenX, y: event.screenY } : null);
-  hideControls(); dialog.showModal(); surface.focus({ preventScroll: true }); document.body.style.overflow = 'hidden'; tick();
-  if (presenter.requestFullscreen && document.fullscreenEnabled) presenter.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+  hideControls(); dialog.showModal(); setOperatorMode(); surface.focus({ preventScroll: true }); document.body.style.overflow = 'hidden'; tick();
+  if (!hasAudience() && presenter.requestFullscreen && document.fullscreenEnabled) presenter.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
   const wakeRequest = ++wakeGeneration;
   screenAwake.start().then(active => {
-    if (!active && !allowUnprotected && state.presenting && wakeRequest === wakeGeneration && !document.hidden) { closePresentation(); wakeWarning(mode); }
+    if (!active && !allowUnprotected && state.presenting && wakeRequest === wakeGeneration && !document.hidden) { closePresentation(); wakeWarning(mode, timing); }
   });
 }
 function closePresentation() {
   if (!state.presenting || closing) return;
   closing = true;
   const session = state.playback;
-  state.textIndex = session.textIndex; state.presenting = false; state.playback = null; hideControls();
+  state.textIndex = session.textIndex; state.presenting = false; state.playback = null; masked = ''; setOperatorMode(); hideControls();
+  presentationPayload = { kind: 'standby' }; sendAudience();
   if (dialog.open) dialog.close(); document.body.style.overflow = ''; ++wakeGeneration; screenAwake.stop();
   if (document.fullscreenElement === presenter) document.exitFullscreen().catch(() => {});
   textEditor?.setSelected(state.activeTextDeck[state.textIndex]);
@@ -497,11 +838,15 @@ controls.addEventListener('pointerdown', () => { if (state.controlsVisible) { co
 for (const eventName of ['pointerup', 'pointercancel']) document.addEventListener(eventName, () => { if (controlsPressed) { controlsPressed = false; if (state.controlsVisible) revealControls(); } });
 document.addEventListener('keydown', event => {
   if (!state.presenting || event.isComposing) return;
-  // Keyboard use never exposes controls, including Tab focus and pause commands.
+  // Avoid exposing controls over a single-screen show; the operator view remains accessible.
+  if (hasAudience() && (event.key === 'Tab' || (event.key === 'Enter' || event.key === ' ') && event.target.closest?.('button,select,input'))) return;
   hideControls(true); motionOrigin = lastPointer ? { ...lastPointer } : null;
   if (event.metaKey || event.ctrlKey || event.altKey) return;
-  if (['ArrowRight', 'ArrowDown', ' ', 'Spacebar', 'ArrowLeft', 'ArrowUp', 'Home', 'End', 'p', 'P', 'Escape', 'Tab', 'b', 'B', 't', 'T', 'Enter'].includes(event.key)) event.preventDefault();
-  if (event.key === 'Enter' && event.shiftKey && state.playback.snapshot().waiting) { state.playback.startNow(); tick(); }
+  if (['ArrowRight', 'ArrowDown', ' ', 'Spacebar', 'ArrowLeft', 'ArrowUp', 'Home', 'End', 'p', 'P', 'Escape', 'Tab', 'b', 'B', 't', 'T', 'k', 'K', 'w', 'W', 'Enter'].includes(event.key)) event.preventDefault();
+  if (event.key.toLowerCase() === 'w' && !event.repeat) setMask('standby');
+  else if (event.key.toLowerCase() === 'k' && !event.repeat) setMask('black');
+  else if (masked && event.key !== 'Escape') return;
+  else if (event.key === 'Enter' && event.shiftKey && state.playback.snapshot().waiting) { state.playback.startNow(); tick(); }
   else if (event.key.toLowerCase() === 'b') switchMode('images');
   else if (event.key.toLowerCase() === 't' && !event.repeat) activateTexts({ resume: event.shiftKey });
   else if (['ArrowRight', 'ArrowDown', ' ', 'Spacebar'].includes(event.key)) next(1);
@@ -514,12 +859,21 @@ document.addEventListener('keydown', event => {
 }, true);
 dialog.addEventListener('cancel', event => { event.preventDefault(); closePresentation(); });
 dialog.addEventListener('close', () => { if (state.presenting) closePresentation(); });
-document.addEventListener('fullscreenchange', () => { if (state.presenting && !document.fullscreenElement) closePresentation(); });
+document.addEventListener('fullscreenchange', () => { if (state.presenting && !hasAudience() && !document.fullscreenElement) closePresentation(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && state.presenting) { tick(); requestWakeLock(); } });
 $('launch').addEventListener('click', event => openPresentation(event, 'images'));
 $('launch-texts').addEventListener('click', event => openPresentation(event, 'texts'));
 $('wake-back').addEventListener('click', () => $('wake-dialog').close());
-$('wake-continue').addEventListener('click', event => { $('wake-dialog').close(); openPresentation(event, wakeMode, true); });
+$('wake-continue').addEventListener('click', event => { $('wake-dialog').close(); openPresentation(event, wakeAction.mode, true, wakeAction.timing); });
+$('missed-start-cancel').addEventListener('click', () => $('missed-start-dialog').close());
+for (const [id,timing] of [['missed-start-now','now'],['missed-start-tomorrow','tomorrow']])
+  $(id).addEventListener('click', event => { $('missed-start-dialog').close(); openPresentation(event, missedMode, false, timing); });
+$('standby-picture').addEventListener('click', () => setMask('standby'));
+$('black-picture').addEventListener('click', () => setMask('black'));
+$('focus-x').addEventListener('input', () => updateFocus());
+$('focus-y').addEventListener('input', () => updateFocus());
+for (const id of ['focus-x', 'focus-y']) $(id).addEventListener('change', () => scheduleMediaSave());
+$('reset-focus').addEventListener('click', () => updateFocus(true));
 $('mode-images').addEventListener('click', () => switchMode('images')); $('mode-texts').addEventListener('click', () => activateTexts());
 $('restart-texts').addEventListener('click', () => activateTexts({ restart: true }));
 $('resume-texts').addEventListener('click', () => activateTexts({ resume: true })); $('exit').addEventListener('click', closePresentation);
@@ -543,12 +897,25 @@ $('start-time').addEventListener('input', rememberSchedule);
 function choosePreview(amount) { showPreview(state.previewIndex + amount); }
 $('preview-prev').addEventListener('click', () => choosePreview(-1)); $('preview-next').addEventListener('click', () => choosePreview(1));
 $('open-help').addEventListener('click', () => $('help-dialog').showModal()); $('close-help').addEventListener('click', () => $('help-dialog').close());
-$('choose-start').addEventListener('click', openPicker); $('close-picker').addEventListener('click', () => $('image-picker').close());
+$('choose-start').addEventListener('click', openPicker); $('manage-images').addEventListener('click', openPicker);
+$('picker-search').addEventListener('input', () => { clearSort(); renderPicker(); });
+$('picker-add').addEventListener('click', () => pickGalleryFiles());
+$('picker-undo').addEventListener('click', undoGalleryRemoval);
+$('picker-files').addEventListener('change', event => {
+  if (pickerUpload) {
+    const operation = pickerUpload;
+    pickerUpload = null;
+    importImages([...event.target.files], operation);
+  }
+  event.target.value = '';
+});
+$('close-picker').addEventListener('click', () => $('image-picker').close());
 $('image-picker').addEventListener('click', event => { if (event.target !== $('image-picker')) return; const rect = event.target.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) event.target.close(); });
-$('image-picker').addEventListener('close', () => $('choose-start').focus({ preventScroll: true }));
+$('image-picker').addEventListener('close', () => (pickerOpener?.disabled ? $('manage-images') : pickerOpener)?.focus({ preventScroll: true }));
 $('upload-button').addEventListener('click', () => $('image-files').click());
 $('image-files').addEventListener('change', event => { importImages([...event.target.files]); event.target.value = ''; });
 $('restore-defaults').addEventListener('click', async () => {
+  if (galleryBusy()) return;
   if (!state.defaults.length) await loadDefaults();
   if (!state.defaults.length) { notice('Die Irland-Bilder sind gerade nicht verfügbar. Deine eigenen Bilder bleiben erhalten.', true); return; }
   const previous = state.custom ? state.images : []; useCollection(state.defaults, false); for (const image of previous) { releaseURL(image.src); releaseURL(image.thumb); } notice();
@@ -563,15 +930,15 @@ window.addEventListener('pagehide', () => { ++wakeGeneration; screenAwake.stop()
 window.addEventListener('beforeunload', event => {
   if (state.projectBusy || state.importing || mediaSaving || mediaDirty && !mediaSaveBlocked) { event.preventDefault(); event.returnValue = ''; }
 });
-textEditor = createTextEditor(() => updateAvailability());
+textEditor = createTextEditor(() => updateAvailability(), { imagePosition });
 createProjectUI({
   editor: textEditor,
   snapshot() {
     return {
       name: state.projectName, collection: { id: state.collectionId, kind: state.collectionKind },
-      images: state.images.map(({ id, name, alt, width, height, file, src }) => ({ id, name, alt: alt || '', width, height, file, src })),
+      images: state.images.map(({ id, name, alt, width, height, file, src, sourceDigest }) => ({ id, name, alt: alt || '', width, height, file, src, sourceDigest })),
       slides: structuredClone(textEditor.slides), selectedSlideId: textEditor.selectedSlide?.id || null,
-      settings: { seconds: state.seconds, fit: state.fit, scheduled: $('scheduled').checked, startTime: $('start-time').value, startImageId: state.images[state.startIndex]?.id || null, previewImageId: state.images[state.previewIndex]?.id || null }
+      settings: { seconds: state.seconds, fit: state.fit, scheduled: $('scheduled').checked, startTime: $('start-time').value, startImageId: state.images[state.startIndex]?.id || null, previewImageId: state.images[state.previewIndex]?.id || null, ...settingsExtras({ prune: true }) }
     };
   },
   busyChanged(value) { state.projectBusy = value; updateAvailability(); },
@@ -582,7 +949,7 @@ createProjectUI({
     // Give each opened project its own identity so other tabs cannot reuse its image references with a different order.
     const id = crypto.randomUUID(), layoutKey = `layout-${id}`;
     const slides = project.slides.map(slide => ({ ...slide, collectionId: slide.collectionId === project.collection.id ? id : slide.collectionId }));
-    const images = project.images.map(({ id, name, alt, width, height, file, thumbnail }) => ({ id, name, alt, width, height, file, thumbnail }));
+    const images = project.images.map(({ id, name, alt, width, height, file, thumbnail, sourceDigest }) => ({ id, name, alt, width, height, file, thumbnail, sourceDigest }));
     let result;
     try {
       result = await writeRecords([
@@ -597,10 +964,12 @@ createProjectUI({
     const previous = state.custom ? state.images : [];
     state.restoring = true;
     try {
-      state.projectName = project.name; mediaRevision = result.media.revision; layoutRevision = result[layoutKey].revision;
+      state.projectName = project.name; mediaRevision = result.media.revision; layoutRevision = result[layoutKey].revision; layoutRevisionId = id;
       $('duration').value = project.settings.seconds; document.querySelector(`input[name="fit"][value="${project.settings.fit}"]`).checked = true;
       $('scheduled').checked = project.settings.scheduled; $('start-time').value = project.settings.startTime;
       useCollection(images.map(image => ({ ...image, src: newURL(image.file), thumb: newURL(image.thumbnail) })), true, { id, kind: project.collection.kind, startId: project.settings.startImageId, previewId: project.settings.previewImageId, save: false });
+      state.sections = normalizeSections(project.settings.sections); state.focusById = cleanFocus(project.settings.focusById, images);
+      previewView.position(state.images[state.previewIndex]); refreshFocusControls();
       textEditor.replace(slides, project.selectedSlideId, result.texts.revision); updateDuration(); updateFit(); updateSchedule(); rememberSettings(); notice(`«${project.name}» geöffnet.`);
       for (const image of previous) { releaseURL(image.src); releaseURL(image.thumb); }
     } finally { state.restoring = false; updateAvailability(); }

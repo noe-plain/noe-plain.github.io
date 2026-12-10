@@ -10,6 +10,9 @@ export function textSlideContent(slide) {
   if (reference) return { kind: 'image', number: Number(reference[1]), index: Number(reference[1]) - 1 };
   return { kind: 'text', title, paragraphs: paragraphs(body) };
 }
+export function validImageId(id) {
+  return typeof id === 'string' && id.length > 0 && id.length <= 100 && !/[\x00-\x1f]/.test(id);
+}
 export function normalizeTextSlides(value) {
   if (!Array.isArray(value)) return [];
   const input = value.slice(0, MAX_TEXT_SLIDES).filter(slide => slide && typeof slide === 'object');
@@ -22,13 +25,30 @@ export function normalizeTextSlides(value) {
       seen.add(id); return id;
     })(),
     title: typeof slide.title === 'string' ? slide.title.slice(0, MAX_TITLE) : '', body: typeof slide.body === 'string' ? slide.body.slice(0, MAX_BODY) : '',
-    collectionId: typeof slide.collectionId === 'string' ? slide.collectionId : null
+    collectionId: typeof slide.collectionId === 'string' ? slide.collectionId : null,
+    ...(validImageId(slide.imageId) ? { imageId: slide.imageId } : {})
   }));
 }
-export function referenceValid(slide, imageCount, collectionId) {
+export function resolveTextSlideImage(slide, images, collectionId) {
   const content = textSlideContent(slide);
-  return content.kind === 'image' && Number.isSafeInteger(content.index) && content.index >= 0 && content.index < imageCount && (collectionId === undefined || slide.collectionId === collectionId);
+  if (content.kind !== 'image' || (collectionId !== undefined && slide.collectionId !== collectionId)) return -1;
+  // A missing pinned photo must never silently resolve to its old position.
+  if (validImageId(slide.imageId)) return Array.isArray(images) ? images.findIndex(image => image.id === slide.imageId) : -1;
+  const count = Array.isArray(images) ? images.length : images;
+  return Number.isSafeInteger(content.index) && content.index >= 0 && content.index < count ? content.index : -1;
 }
-export function playableTextSlides(slides, imageCount, collectionId) {
-  return slides.filter(slide => textSlideContent(slide).kind === 'text' || referenceValid(slide, imageCount, collectionId));
+export function pinTextSlideImages(slides, images, collectionId) {
+  let changed = false;
+  for (const slide of slides) {
+    if (validImageId(slide.imageId)) continue;
+    const image = images[resolveTextSlideImage(slide, images, collectionId)];
+    if (validImageId(image?.id)) { slide.imageId = image.id; changed = true; }
+  }
+  return changed;
+}
+export function referenceValid(slide, images, collectionId) {
+  return resolveTextSlideImage(slide, images, collectionId) !== -1;
+}
+export function playableTextSlides(slides, images, collectionId) {
+  return slides.filter(slide => textSlideContent(slide).kind === 'text' || referenceValid(slide, images, collectionId));
 }

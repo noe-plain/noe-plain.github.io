@@ -9,9 +9,10 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='7' fill='white'/%3E%3Ctext x='7' y='29' font-family='Georgia' font-weight='bold' font-size='30'%3Ed%3C/text%3E%3Ccircle cx='32' cy='28' r='3' fill='%23D73220'/%3E%3C/svg%3E">
   <link rel="preload" href="fonts/diashow/Zodiak-Bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/diashow/PlusJakartaSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/diashow.css?v=20261207-square">
+  <link rel="stylesheet" href="css/diashow.css?v=20261210-operator">
+  <link rel="stylesheet" href="css/diashow-sections.css?v=20261210">
   <script src="mkw-studio/studio/static/numeric-expression.js?v=20261208" defer></script>
-  <script type="module" src="portfolio/diashow/app.js?v=20261208-arithmetic"></script>
+  <script type="module" src="portfolio/diashow/app.js?v=20261210-operator"></script>
 </head>
 <body>
   <main id="setup" class="setup">
@@ -28,14 +29,14 @@
         <div class="drop-overlay" aria-hidden="true"><strong>Bilder hier ablegen</strong><span>Sie ersetzen die aktuelle Auswahl.</span></div>
         <output id="preview-position" class="preview-position" aria-label="Bildposition"></output>
         <div class="preview-navigation" role="group" aria-label="Vorschau und Grossansicht">
-          <button id="launch" class="primary-button" type="button" aria-label="Grossansicht öffnen" title="Grossansicht öffnen" aria-describedby="launch-note" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg><span class="launch-label">Grossansicht<span class="launch-verb"> öffnen</span></span></button>
+          <button id="launch" class="primary-button" type="button" aria-label="Diashow starten" title="Diashow starten" aria-describedby="launch-note" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg><span class="launch-label">Diashow starten</span></button>
           <button id="preview-prev" class="image-control" type="button" aria-label="Vorheriges Bild in der Vorschau" title="Vorheriges Bild"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>
           <button id="preview-next" class="image-control" type="button" aria-label="Nächstes Bild in der Vorschau" title="Nächstes Bild"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
         </div>
       </div>
       <div class="collection-toolbar">
         <div class="collection-heading"><strong id="collection-name">Bilder aus Irland</strong><p id="collection-note" class="sr-only">Schon bereit. Du kannst direkt loslegen.</p><button id="restore-defaults" class="text-button" type="button" hidden>Irland-Bilder verwenden</button></div>
-        <div class="collection-actions"><button id="upload-button" class="secondary-button" type="button" title="Bilder lokal laden und in diesem Browser speichern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M4 15v5h16v-5"/></svg><span id="upload-label">Eigene Bilder wählen</span></button></div>
+        <div class="collection-actions"><button id="upload-button" class="secondary-button" type="button" title="Bilder lokal laden und in diesem Browser speichern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M4 15v5h16v-5"/></svg><span id="upload-label">Eigene Bilder wählen</span></button><button id="manage-images" class="secondary-button" type="button" aria-haspopup="dialog" disabled>Bilder verwalten</button></div>
         <div class="project-actions" role="group" aria-label="Vollständige Diashow als ZIP">
           <button id="project-open" class="secondary-button" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5h6l2 2h10v3M3 7v13h16l3-10H7l-4 10"/></svg><span>Diashow <span class="project-verb">öffnen</span></span></button>
           <button id="project-save" class="secondary-button" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+s Meta+s" title="Bilder, Textfolien und Einstellungen als ZIP speichern (Cmd/Ctrl + S)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg><span>Diashow <span class="project-verb">speichern</span></span></button>
@@ -43,6 +44,12 @@
         <input id="image-files" type="file" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg,.png,.webp,.avif" multiple hidden>
         <input id="project-file" type="file" accept="application/zip,.zip" hidden>
       </div>
+      <details class="operator-options"><summary>Konzertoptionen</summary><div class="operator-setup" aria-label="Konzertbetrieb">
+        <button id="open-audience" class="secondary-button" type="button">Publikumsfenster öffnen</button>
+        <button id="open-preflight" class="secondary-button" type="button">Generalprobe</button>
+        <button id="open-sections" class="secondary-button" type="button">Abschnitte</button>
+        <p id="audience-setup-status" class="field-note" role="status"></p>
+      </div></details>
       <p id="screen-awake-warning" class="status is-error" role="status" hidden>Der Bildschirm kann gerade nicht automatisch wach gehalten werden. Bitte vor dem Konzert Ruhezustand und Bildschirmschoner am Gerät prüfen.</p>
       <p id="media-storage-error" class="status is-error" role="status" hidden></p>
       <p id="import-status" class="status" role="status" aria-live="polite"></p>
@@ -72,6 +79,14 @@
               </div>
               <p id="fit-note" class="sr-only">Füllt die Fläche. Bildränder können abgeschnitten werden.</p>
             </div>
+          </div>
+          <div id="image-focus-setting" class="setting" hidden>
+            <details class="setting-content"><summary>Bildausschnitt anpassen</summary>
+            <div class="image-focus-fields">
+              <label for="focus-x">Horizontal</label><input id="focus-x" type="range" min="0" max="100" value="50">
+              <label for="focus-y">Vertikal</label><input id="focus-y" type="range" min="0" max="100" value="50">
+              <button id="reset-focus" class="text-button" type="button">Zentrieren</button>
+            </div></details>
           </div>
           <div class="setting text-editor-entry">
             <span class="setting-label">Textfolien</span>
@@ -116,6 +131,30 @@
     <noscript><p class="status is-error">Bitte JavaScript aktivieren, um die Diashow zu verwenden.</p></noscript>
   </main>
 
+  <dialog id="missed-start-dialog" class="project-dialog" aria-labelledby="missed-start-title">
+    <h2 id="missed-start-title">Startzeit verpasst</h2>
+    <p id="missed-start-message"></p>
+    <div class="project-dialog-actions">
+      <button id="missed-start-cancel" class="secondary-button" type="button">Abbrechen</button>
+      <button id="missed-start-tomorrow" class="secondary-button" type="button">Morgen warten</button>
+      <button id="missed-start-now" class="secondary-button" type="button">Jetzt starten</button>
+    </div>
+  </dialog>
+  <dialog id="preflight-dialog" class="project-dialog" aria-labelledby="preflight-title">
+    <h2 id="preflight-title">Generalprobe</h2>
+    <p>Die automatische Wiedergabe startet dabei nicht.</p>
+    <ul id="preflight-results" aria-live="polite"></ul>
+    <div class="project-dialog-actions">
+      <button id="preflight-pattern" class="secondary-button" type="button">Testkarte auf dem Saalscreen</button>
+      <button id="close-preflight" class="secondary-button" type="button">Fertig</button>
+    </div>
+  </dialog>
+  <dialog id="sections-dialog" class="project-dialog sections-dialog" aria-labelledby="sections-title">
+    <h2 id="sections-title">Abschnitte</h2>
+    <p>Ordne Bilder und Textfolien bei Bedarf einem Abschnitt zu. Leere Abschnitte erscheinen bei der Wiedergabe nicht.</p>
+    <div id="section-editor"></div>
+    <div class="project-dialog-actions"><button id="close-sections" class="secondary-button" type="button">Fertig</button></div>
+  </dialog>
   <dialog id="wake-dialog" class="project-dialog" aria-labelledby="wake-title">
     <h2 id="wake-title">Bildschirm wach halten</h2>
     <p>Der Browser unterstützt das automatische Wachhalten nicht oder das Gerät hat es abgelehnt.</p>
@@ -179,11 +218,15 @@
 
   <dialog id="image-picker" class="image-picker" aria-labelledby="picker-title">
     <div class="picker-heading"><div><p class="eyebrow">Hier beginnt deine Diashow</p><h2 id="picker-title">Bilder &amp; Startbild</h2></div><button id="close-picker" class="icon-button" type="button" aria-label="Bildauswahl schliessen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
-    <p id="reorder-help" class="picker-help">Am Griff ziehen, um Bilder zu ordnen. Oder den Griff mit Tab anwählen und mit den Pfeiltasten verschieben. Ein Klick aufs Bild wählt dein Startbild.</p><p id="reorder-status" class="sr-only" role="status" aria-live="polite"></p><div id="picker-grid" class="picker-grid"></div>
+    <div class="picker-toolbar"><label for="picker-search">Bilder suchen<input id="picker-search" type="search" placeholder="Dateiname oder Bildnummer" autocomplete="off"></label><button id="picker-add" class="secondary-button" type="button">Bilder hinzufügen</button><button id="picker-undo" class="secondary-button" type="button" hidden>Entfernen rückgängig</button></div>
+    <input id="picker-files" type="file" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg,.png,.webp,.avif" multiple hidden>
+    <progress id="picker-progress" aria-label="Bilder vorbereiten" hidden></progress><p id="picker-status" class="picker-help" role="status" aria-live="polite"></p><p id="picker-count" class="picker-help" role="status"></p>
+    <p id="picker-filter-hint" class="picker-help" hidden>Leere die Suche, um Bilder umzusortieren.</p><p id="picker-empty" class="picker-help" hidden></p>
+    <p id="reorder-help" class="picker-help">Am Griff ziehen, um Bilder zu ordnen. Oder den Griff mit Tab anwählen und mit den Pfeiltasten verschieben. Ein Klick aufs Bild wählt dein Startbild. Unter jedem Bild kannst du es ersetzen oder entfernen.</p><p id="reorder-status" class="sr-only" role="status" aria-live="polite"></p><div id="picker-grid" class="picker-grid"></div>
   </dialog>
 
-  <dialog id="presentation-dialog" class="presentation-dialog" aria-label="Diashow in Grossansicht. Pfeiltasten oder Leertaste wechseln das Bild. B zeigt Bilder, T zeigt Texte. P pausiert die Bilder. Escape beendet."><div id="presenter" class="presenter">
-    <div id="presentation-surface" class="presentation-surface" tabindex="-1"><div id="presenter-viewport" class="image-viewport"><img class="slide-layer" alt="" decoding="async" draggable="false"><img class="slide-layer" alt="" decoding="async" draggable="false"></div><div id="presenter-text" class="text-slide" hidden></div></div>
+  <dialog id="presentation-dialog" class="presentation-dialog" aria-label="Diashow in Grossansicht. Pfeiltasten oder Leertaste wechseln das Bild. B zeigt Bilder, T zeigt Texte. P pausiert. W zeigt das Wartebild, K das Schwarzbild. Escape beendet."><div id="presenter" class="presenter">
+    <div id="presentation-surface" class="presentation-surface" tabindex="-1"><div id="presenter-viewport" class="image-viewport"><img class="slide-layer" alt="" decoding="async" draggable="false"><img class="slide-layer" alt="" decoding="async" draggable="false"></div><div id="presenter-text" class="text-slide" hidden></div><div id="presentation-mask" class="presentation-mask" hidden>Wartebild</div><p id="presentation-missing" class="presentation-mask" hidden>Dieses Bild ist nicht verfügbar.</p></div>
     <div id="presentation-controls" class="presentation-controls" inert aria-hidden="true">
       <div class="presentation-toolbar-top">
         <div class="presentation-modes" role="group" aria-label="Präsentationsmodus">
@@ -196,6 +239,15 @@
         <div class="presentation-info"><span id="presentation-position"></span><span id="presentation-state"></span><span id="screen-awake-state"></span></div>
         <div class="presentation-buttons"><button id="presentation-prev" class="icon-button" type="button" aria-label="Vorherige Folie" title="Zurück (←)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><button id="pause" class="icon-button" type="button" aria-label="Diashow pausieren"><svg id="pause-symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg></button><button id="presentation-next" class="icon-button" type="button" aria-label="Nächste Folie" title="Weiter (→ / Leertaste)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button></div>
         <button id="start-now" class="control-text-button" type="button" aria-keyshortcuts="Shift+Enter" title="Bewusst vorzeitig starten (Shift + Enter)" hidden>Jetzt starten</button>
+      </div>
+      <div class="presentation-extra">
+        <div id="section-switcher" hidden></div>
+        <div class="presentation-privacy" role="group" aria-label="Publikumsbild vorübergehend ausblenden">
+          <button id="standby-picture" class="control-text-button" type="button" aria-keyshortcuts="W" aria-pressed="false">Wartebild</button>
+          <button id="black-picture" class="control-text-button" type="button" aria-keyshortcuts="K" aria-pressed="false">Schwarzbild</button>
+        </div>
+        <div id="operator-next" hidden><div><strong id="operator-clock"></strong><span id="operator-status"></span></div><img id="operator-next-photo" alt="" hidden><span id="operator-next-title"></span></div>
+        <p id="presentation-asset-notice" role="status" hidden></p>
       </div>
       <div id="text-return-actions" class="text-return-actions"><button id="resume-texts" class="control-text-button" type="button" aria-keyshortcuts="Shift+t"><span id="resume-text-label">Letzte Textfolie</span><kbd>⇧ T</kbd></button><button id="restart-texts" class="control-text-button" type="button" title="Textfolien bewusst von vorne beginnen">Erste Textfolie</button></div>
     </div>

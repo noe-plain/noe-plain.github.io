@@ -1,6 +1,7 @@
 import { ZipWriter, openZip, MAX_ARCHIVE_BYTES, MAX_ENTRY_BYTES, MAX_MANIFEST_BYTES, validPath } from './zip.mjs';
 import { MAX_IMAGES, durationValue } from './model.mjs';
-import { MAX_TEXT_SLIDES, MAX_TITLE, MAX_BODY } from './text-model.mjs';
+import { validSections } from './sections.mjs';
+import { MAX_TEXT_SLIDES, MAX_TITLE, MAX_BODY, validImageId } from './text-model.mjs';
 
 const encoder = new TextEncoder(), decoder = new TextDecoder('utf-8', { fatal: true });
 const invalid = () => Error('Die Datei enthält keine vollständige, unterstützte Diashow. Deine aktuelle Diashow bleibt erhalten.');
@@ -21,6 +22,7 @@ export function validateProject(data) {
   const ids = new Set(), paths = new Map(); let total = 0;
   for (const image of images) {
     if (!image || !shortString(image.id) || ids.has(image.id) || !shortString(image.name, 1000) || typeof image.alt !== 'string' || image.alt.length > 2000 || !validPath(image.path) || !image.path.startsWith('bilder/') || !/^[a-f0-9]{64}$/.test(image.sha256) || !Number.isInteger(image.bytes) || image.bytes < 1 || image.bytes > MAX_ENTRY_BYTES || ![image.width, image.height].every(n => Number.isInteger(n) && n > 0 && n <= 3840)) throw invalid();
+    if (image.sourceDigest !== undefined && !/^[a-f0-9]{64}$/.test(image.sourceDigest)) throw invalid();
     const previous = paths.get(image.path);
     if (previous && (previous.sha256 !== image.sha256 || previous.bytes !== image.bytes)) throw invalid();
     if (!previous) total += image.bytes;
@@ -29,10 +31,17 @@ export function validateProject(data) {
   if (total > MAX_ARCHIVE_BYTES) throw invalid();
   const slideIds = new Set();
   for (const slide of slides) {
-    if (!slide || !shortString(slide.id) || slideIds.has(slide.id) || typeof slide.title !== 'string' || slide.title.length > MAX_TITLE || typeof slide.body !== 'string' || slide.body.length > MAX_BODY || slide.collectionId !== null && !shortString(slide.collectionId)) throw invalid();
+    if (!slide || !shortString(slide.id) || slideIds.has(slide.id) || typeof slide.title !== 'string' || slide.title.length > MAX_TITLE || typeof slide.body !== 'string' || slide.body.length > MAX_BODY || (slide.collectionId !== null && !shortString(slide.collectionId)) || (slide.imageId !== undefined && !validImageId(slide.imageId))) throw invalid();
     slideIds.add(slide.id);
   }
   if (!settings || durationValue(settings.seconds) === null || !['cover', 'contain'].includes(settings.fit) || typeof settings.scheduled !== 'boolean' || typeof settings.startTime !== 'string' || settings.startTime !== '' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(settings.startTime) || settings.scheduled && !settings.startTime || images.length && (!ids.has(settings.startImageId) || !ids.has(settings.previewImageId)) || data.selectedSlideId !== null && !slideIds.has(data.selectedSlideId)) throw invalid();
+  if (settings.sections !== undefined && !validSections(settings.sections)) throw invalid();
+  if (settings.focusById !== undefined) {
+    const focus = settings.focusById;
+    if (!focus || typeof focus !== 'object' || Array.isArray(focus) ||
+      Object.entries(focus).some(([id, point]) => !ids.has(id) || !point ||
+        [point.x, point.y].some(n => !Number.isInteger(n) || n < 0 || n > 100))) throw invalid();
+  }
   return data;
 }
 function imagePath(index, name, ext) {
@@ -49,7 +58,7 @@ export async function saveProject(project, { onProgress = () => {}, resolveImage
     const bytes = new Uint8Array(await blob.arrayBuffer()), type = imageType(bytes), hash = await sha256(bytes);
     let path = deduplicated.get(hash);
     if (!path) { path = imagePath(index, image.name, type.ext); writer.add(path, bytes); deduplicated.set(hash, path); }
-    images.push({ id: image.id, name: image.name, alt: image.alt || '', width: image.width, height: image.height, path, sha256: hash, bytes: bytes.length });
+    images.push({ id: image.id, name: image.name, alt: image.alt || '', width: image.width, height: image.height, path, sha256: hash, bytes: bytes.length, ...(image.sourceDigest ? { sourceDigest: image.sourceDigest } : {}) });
   }
   const data = validateProject({ ...project, images, format: 'noe-diashow-project', version: 1 });
   const manifest = encoder.encode(JSON.stringify(data));

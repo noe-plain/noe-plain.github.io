@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PresentationSession } from './model.mjs';
-import { paragraphs, textSlideContent, normalizeTextSlides, playableTextSlides, referenceValid, MAX_BODY } from './text-model.mjs';
+import { paragraphs, textSlideContent, normalizeTextSlides, playableTextSlides, referenceValid, resolveTextSlideImage, pinTextSlideImages, MAX_BODY } from './text-model.mjs';
 
 test('Concert journey: pictures advance, lyrics hold the image timer, and a final picture in the text deck stays indefinitely', () => {
   const deck = [{ body: 'Erster Liedtext' }, { body: 'Zweiter Liedtext' }, { body: 'Bild 35', collectionId: 'concert' }];
@@ -127,4 +127,30 @@ test('Corrupted stored data, oversized decks and missing image references cannot
   const slides = [{ body: '' }, { body: 'Bild 0' }, { body: 'Bild 36' }, { body: 'Bild 999999999999999999999' }, { body: 'Bild 30' }, { title: 'Titel' }];
   assert.deepEqual(playableTextSlides(slides, 35), [slides[4], slides[5]]);
   assert.deepEqual(playableTextSlides(slides, 0), [slides[5]]);
+});
+
+test('Legacy positions can be pinned before sorting and still resolve to the same photo', () => {
+  const images = [{ id: 'red' }, { id: 'blue' }];
+  const legacy = { id: 'slide-a', body: 'Bild 2', collectionId: 'album' };
+  const unconfirmed = { id: 'slide-b', body: 'Bild 2', collectionId: 'another-album' };
+  assert.equal(resolveTextSlideImage(legacy, images, 'album'), 1);
+  assert.equal(pinTextSlideImages([legacy, unconfirmed], images, 'album'), true);
+  assert.equal(legacy.imageId, 'blue');
+  assert.equal(unconfirmed.imageId, undefined);
+  assert.equal(pinTextSlideImages([legacy, unconfirmed], images, 'album'), false);
+  const [restored] = normalizeTextSlides(JSON.parse(JSON.stringify([legacy])));
+  assert.equal(restored.body, 'Bild 2', 'visible syntax stays backward-compatible');
+  assert.equal(resolveTextSlideImage(restored, [...images].reverse(), 'album'), 0);
+  assert.deepEqual(playableTextSlides([restored, unconfirmed], [...images].reverse(), 'album'), [restored]);
+  assert.equal(resolveTextSlideImage(restored, images, 'new-album'), -1, 'matching ID cannot bypass collection confirmation');
+  assert.equal(resolveTextSlideImage(restored, [images[0], { id: 'green' }], 'album'), -1, 'no fallback to positional redirection');
+});
+
+test('Image ids valid on supported projects survive browser normalization', () => {
+  const base = { id: 'slide', body: 'Bild 1', collectionId: 'album' };
+  const limit = 'x'.repeat(100);
+  assert.equal(normalizeTextSlides([{ ...base, imageId: limit }])[0].imageId, limit);
+  for (const imageId of [false, 7, '', 'bad\0id', 'x'.repeat(101)]) {
+    assert.equal(Object.hasOwn(normalizeTextSlides([{ ...base, imageId }])[0], 'imageId'), false);
+  }
 });

@@ -96,7 +96,7 @@
 .project-counts>div{display:flex;align-items:center;justify-content:space-between;gap:8px}.project-counts dt{font-size:13px;color:var(--muted)}.project-counts dd{font-size:20px;font-weight:500;margin:0;font-variant-numeric:tabular-nums}
 #project-download{font-size:13px;text-decoration:none}
 @media(max-width:560px){
-  .preview-navigation .image-control{width:44px;height:44px}.preview-navigation #launch{padding-inline:10px;font-size:12px;gap:6px}.launch-verb{display:none}
+  .preview-navigation .image-control{width:44px;height:44px}.preview-navigation #launch{padding-inline:10px;font-size:12px;gap:6px}
   .preview-position{top:10px;bottom:auto}.collection-toolbar{gap:16px;padding-block:20px 24px}.collection-actions .secondary-button{font-size:12px;padding-inline:10px;gap:7px}
   .project-actions{gap:8px;padding-top:16px}.project-actions .secondary-button{font-size:12px;gap:7px;min-height:50px}
   .project-dialog{padding:22px 20px}.project-dialog h2{font-size:26px}.project-dialog-actions{gap:8px}.project-dialog-actions .secondary-button{padding-inline:12px;flex:1}
@@ -218,3 +218,18 @@
     min-height: auto;
   }
 }
+
+/* Optional control tools; the separate audience window has its own styles. */
+.operator-setup{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}.operator-setup .secondary-button{width:auto}.operator-setup .field-note{margin:0;flex:1 1 100%}.image-focus-fields{display:grid;grid-template-columns:auto minmax(50px,1fr);align-items:center;gap:8px}.image-focus-fields input{min-width:0;width:100%}.image-focus-fields button{grid-column:1/-1;justify-self:start}.presentation-extra{display:grid;gap:6px}.presentation-privacy{display:flex;gap:8px;flex-wrap:wrap}.presentation-privacy [aria-pressed=true]{background:#1e1e1e;color:white}.presentation-mask{position:absolute;inset:0;margin:0;display:grid;place-items:center;background:white;color:#222;z-index:4;text-align:center;padding:20px}.presentation-mask.is-black{background:#000;color:transparent}.operator-mode .presentation-controls{opacity:1;visibility:visible;pointer-events:auto}.operator-mode,.operator-mode *{cursor:auto!important}.operator-mode .presentation-surface{bottom:300px}.operator-mode .presentation-controls{max-height:48dvh;overflow:auto}.operator-mode #operator-next:not([hidden]){display:grid;grid-template-columns:minmax(100px,1fr) auto minmax(90px,1fr);gap:8px;align-items:center}.operator-mode #operator-next img{width:64px;height:38px;object-fit:contain}.operator-mode #operator-status{display:block}.operator-mode #operator-next-title{overflow-wrap:anywhere}#presentation-asset-notice{margin:0;font-size:.82rem;color:#a62818}.sections-dialog{max-height:88dvh;overflow:auto}
+/* The gallery shares the layout and button treatment of the other dialogs. */
+.picker-toolbar { display: flex; gap: .75rem; flex-wrap: wrap; align-items: end; margin-block: .75rem; }
+.picker-toolbar label { display: grid; flex: 1 1 14rem; gap: .25rem; }
+.picker-toolbar input { min-width: 0; box-sizing: border-box; width: 100%; padding: .65rem .75rem; font: inherit; color: inherit; border: 1px solid currentColor; border-radius: 0; background: transparent; }
+.picker-toolbar [hidden], .picker-help:empty { display: none; }
+.picker-filename { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75rem; }
+.picker-image-actions { display: flex; flex-wrap: wrap; gap: .25rem; padding: .25rem; }
+.picker-image-actions button { background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 0; padding: .25rem .4rem; min-height: 28px; font: inherit; font-size: .8rem; cursor: pointer; }
+.picker-image-actions button:disabled, .picker-grid .reorder-handle:disabled { opacity: .45; cursor: default; }
+#picker-status.is-error { color: var(--accent); }
+.picker-image .picker-filename { padding-top: 0; }
+.operator-options{margin-block:10px}.operator-options>summary,.image-focus-setting summary,#image-focus-setting summary{cursor:pointer;min-height:44px;padding-block:11px;font-weight:600}.operator-options .field-note:empty{display:none}.operator-mode #presentation-mask{pointer-events:none}
