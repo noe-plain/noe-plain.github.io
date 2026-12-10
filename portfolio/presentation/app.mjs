@@ -1,4 +1,4 @@
-import { TYPES, MAX_SLIDES, MAX_PER_SHOW, MAX_PHOTOS, MAX_FILE_BYTES, uid, colourValue, contrastText, secondsValue, newSlide, normalizeProject, movement, wrapPhoto, validCue, cuesForRun, photoKey, localDay } from './model.mjs?v=20261210-schedule';
+import { TYPES, MAX_SLIDES, MAX_PER_SHOW, MAX_PHOTOS, MAX_FILE_BYTES, uid, colourValue, contrastText, secondsValue, newSlide, normalizeProject, movement, wrapPhoto, validCue, cuesForRun, photoKey, localDay } from './model.mjs?v=20261210-accent';
 import { openStorage, read, save } from './storage.mjs';
 
 const $ = id => document.getElementById(id);

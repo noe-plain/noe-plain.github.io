@@ -26,3 +26,9 @@ test('today and tomorrow stay in local calendar order across a month change',()=
   assert.equal(localDay(0,new Date(2026,11,31,23,30)), '2026-12-31');
   assert.equal(localDay(1,new Date(2026,11,31,23,30)), '2027-01-01');
 });
+
+test('new decks use Presentation blue while an existing colour is preserved',()=>{
+  assert.equal(normalizeProject().colour,'#3648e5');
+  assert.equal(normalizeProject({colour:'#1833cc'}).colour,'#1833cc');
+  assert.equal(contrastText('#3648e5'),'#ffffff');
+});
