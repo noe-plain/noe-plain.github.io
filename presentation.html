@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <meta name="description" content="Präsentationen mit Text, Bildern und Diashows erstellen.">
 <title>Presentation – Medien von Noé</title>
-<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261210-schedule">
+<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261210-groups">
 <script type="module" src="portfolio/presentation/app.mjs?v=20261210-schedule"></script>
 </head>
 <body>
@@ -16,12 +16,17 @@
     <div class="head-actions"><a href="diashow.html">Zur Diashow</a><button type="button" id="present" class="primary" disabled>Präsentation starten</button></div>
   </header>
   <section class="project-bar" aria-label="Präsentationseinstellungen">
-    <label class="name">Name der Präsentation<input id="project-name" maxlength="90" value="Meine Präsentation" disabled></label>
-    <label class="colour">Präsentationsfarbe<span><input id="theme" type="color" value="#24394c" disabled><output id="theme-code" for="theme">#24394C</output></span></label>
-    <div class="file-actions" aria-label="Präsentationsdatei">
-      <button id="open-file" type="button" disabled>Öffnen</button>
-      <button id="save-file" type="button" disabled>Speichern</button>
-      <input id="project-file" type="file" accept=".pre" hidden>
+    <div class="project-identity" role="group" aria-label="Name und Präsentationsfarbe">
+      <label class="name">Name der Präsentation<input id="project-name" maxlength="90" value="Meine Präsentation" disabled></label>
+      <label class="colour">Präsentationsfarbe<span><input id="theme" type="color" value="#24394c" disabled><output id="theme-code" for="theme">#24394C</output></span></label>
+    </div>
+    <div class="project-files" role="group" aria-labelledby="file-label">
+      <span id="file-label">Präsentationsdatei (.pre)</span>
+      <div class="file-actions">
+        <button id="open-file" type="button" disabled>Datei öffnen</button>
+        <button id="save-file" type="button" disabled>Datei speichern</button>
+        <input id="project-file" type="file" accept=".pre" hidden>
+      </div>
     </div>
     <p id="save-status" role="status">Wird geladen …</p>
   </section>
@@ -44,7 +49,7 @@
       <div class="stage" id="preview" aria-label="Folienvorschau"></div>
       <div class="section-heading edit-heading">
         <h2 id="editor-type">Folie bearbeiten</h2>
-        <div class="inline-actions" aria-label="Folie verwalten">
+        <div class="inline-actions" role="group" aria-label="Folie verwalten">
           <button id="earlier" type="button" aria-label="Folie nach vorne verschieben" title="Nach vorne">↑</button>
           <button id="later" type="button" aria-label="Folie nach hinten verschieben" title="Nach hinten">↓</button>
           <button id="remove" type="button">Entfernen</button>
@@ -58,7 +63,7 @@
         </div>
         <div id="photo-fields" hidden>
           <input id="files" type="file" hidden accept="image/jpeg,image/png,image/webp,image/avif">
-          <div class="inline-actions photo-actions">
+          <div class="inline-actions photo-actions" role="group" aria-label="Bildeinstellungen">
             <button id="pick-files" type="button">Bild auswählen</button>
             <label id="side-field" hidden>Bildseite<select id="side"><option value="right">Rechts</option><option value="left">Links</option></select></label>
             <label>Darstellung<select id="fit"><option value="contain">Ganzes Bild</option><option value="cover">Fläche füllen</option></select></label>
@@ -72,11 +77,13 @@
         <label class="timing-toggle"><input id="cue-enabled" type="checkbox" aria-controls="cue-fields"> Diese Folie zu einer festen Zeit starten</label>
         <div id="cue-fields" hidden>
           <div class="cue-grid">
-            <label>Datum<input id="cue-date" type="date"></label>
-            <label>Uhrzeit<input id="cue-time" type="time" step="60"></label>
-            <div class="quick-dates" aria-label="Datum schnell wählen">
-              <button id="cue-today" type="button">Heute</button><button id="cue-tomorrow" type="button">Morgen</button>
+            <div class="calendar-group" role="group" aria-label="Datum wählen">
+              <label>Datum<input id="cue-date" type="date"></label>
+              <div class="quick-dates">
+                <button id="cue-today" type="button">Heute</button><button id="cue-tomorrow" type="button">Morgen</button>
+              </div>
             </div>
+            <label>Uhrzeit<input id="cue-time" type="time" step="60"></label>
           </div>
           <p id="cue-note" role="status"></p>
         </div>
@@ -98,8 +105,15 @@
   <div class="view-body">
     <div class="stage" id="projection" aria-live="off"></div>
     <nav class="view-controls" aria-label="Präsentation steuern">
-      <button id="previous" type="button" title="Pfeil links">Zurück</button><output id="show-position"></output><button id="next" type="button" title="Pfeil rechts">Weiter</button>
-      <button id="pause" type="button" hidden>Bilder pausieren</button><button id="full" type="button">Vollbild</button><button id="stop" type="button">Beenden</button>
+      <div class="view-group" role="group" aria-label="Folien und Bilder wechseln">
+        <button id="previous" type="button" title="Pfeil links">Zurück</button>
+        <output id="show-position"></output>
+        <button id="next" type="button" title="Pfeil rechts">Weiter</button>
+      </div>
+      <button id="pause" type="button" hidden>Bilder pausieren</button>
+      <div class="view-group window-actions" role="group" aria-label="Anzeige und Ende">
+        <button id="full" type="button">Vollbild</button><button id="stop" type="button">Beenden</button>
+      </div>
     </nav>
   </div>
 </dialog>

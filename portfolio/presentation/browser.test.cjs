@@ -37,6 +37,7 @@ test('build four types, persist the deck, navigate photos and bypass or follow a
   await page.locator('#add-menu button').first().waitFor();
   assert.equal(await page.locator('#add-menu button:visible').count(),4);
   assert.equal(await id(page,'cue-fields').isVisible(),false);
+  assert.equal(await page.getByRole('group',{name:'Präsentationsdatei (.pre)'}).getByRole('button').count(),2);
   await id(page,'project-name').fill('Konzertabend');
   await id(page,'theme').fill('#1833cc');
   await id(page,'title').fill('Willkommen');
@@ -69,6 +70,7 @@ test('build four types, persist the deck, navigate photos and bypass or follow a
   assert.equal(await id(page,'slides').locator('li').count(),4);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await id(page,'present').click();await stage(page).waitFor();
+  assert.equal(await page.getByRole('group',{name:'Anzeige und Ende'}).getByRole('button').count(),2);
   assert.equal(await stage(page).locator('h2').textContent(),'Willkommen');
   await page.keyboard.press('ArrowRight');assert.equal(await stage(page).getAttribute('data-type'),'split');
   await page.keyboard.press('ArrowRight');assert.equal(await stage(page).getAttribute('data-type'),'image');
