@@ -177,8 +177,10 @@ test('controls reveal only after 50px, and dual output follows the operator', {t
   await id(page,'photo-focus').click();
   assert.equal(await id(page,'focus-marker').evaluate(el=>el.style.top),'60%');
   await id(page,'focus-cancel').click();
+  await page.waitForFunction(()=>!document.querySelector('#focus-dialog').open&&document.activeElement===document.querySelector('#photo-focus'));
   const startButton=id(page,'present');
   await startButton.press('Enter');
+  await id(page,'viewer').waitFor();
   assert.equal(await page.locator('.view-body.show-controls').count(),0);
   await page.evaluate(()=>{
     window.observedPointerMoves=0;
@@ -245,15 +247,17 @@ test('slides and slideshow photos can be reordered and slides removed inline', {
   const geometry=await slide.first().evaluate(row=>{
     const select=row.querySelector('button[data-index]'), remove=row.querySelector('.slide-delete');
     const hit=remove.getBoundingClientRect(),card=row.getBoundingClientRect();
+    const range=document.createRange();range.selectNodeContents(remove);const glyph=range.getBoundingClientRect();
     const centre=el=>{const r=el.getBoundingClientRect();return r.top+r.height/2;};
     return {background:getComputedStyle(remove).backgroundColor,width:hit.width,height:hit.height,cardHeight:card.height,
+      glyphOffset:Math.abs(glyph.left+glyph.width/2-hit.left-hit.width/2),
       numberOffset:Math.abs(centre(select.firstElementChild)-centre(select)),
       textOffset:Math.abs(centre(select.lastElementChild)-centre(select))};
   });
   assert.equal(geometry.background,'rgba(0, 0, 0, 0)');
   assert.equal(geometry.width,38);
   assert.equal(geometry.height,geometry.cardHeight);
-  assert(geometry.numberOffset<=1&&geometry.textOffset<=1,JSON.stringify(geometry));
+  assert(geometry.glyphOffset<=1&&geometry.numberOffset<=1&&geometry.textOffset<=1,JSON.stringify(geometry));
   await remove.click();
   assert.equal(await slide.count(),2);
   await id(page,'undo').click();
