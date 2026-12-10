@@ -1,0 +1,85 @@
+const { before, after, test } = require('node:test');
+const assert = require('node:assert/strict');
+const { createServer } = require('node:http');
+const { readFile } = require('node:fs/promises');
+const { join } = require('node:path');
+const { chromium, firefox } = require(process.env.PLAYWRIGHT_MODULE || '../diashow/tests/node_modules/playwright');
+
+const root = join(__dirname, '../..');
+const server = createServer(async (req,res)=>{
+  const path = new URL(req.url,'http://localhost').pathname;
+  if (!/^\/(presentation\.html|portfolio\/presentation\/[\w-]+\.(mjs|css))$/.test(path)) {res.writeHead(404).end();return;}
+  try { const data=await readFile(join(root,path));res.writeHead(200,{'Content-Type':path.endsWith('.mjs')?'text/javascript':path.endsWith('.css')?'text/css':'text/html'}).end(data); }
+  catch {res.writeHead(404).end();}
+});
+let browser,url;
+before(async()=>{
+  await new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',resolve));
+  url=`http://127.0.0.1:${server.address().port}/presentation.html`;
+  browser=await (process.env.PRESENTATION_BROWSER==='firefox'?firefox:chromium).launch({executablePath:process.env.PRESENTATION_BROWSER_EXECUTABLE});
+});
+after(async()=>{await browser?.close();await new Promise(resolve=>server.close(resolve));});
+const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAAAoCAIAAADBrGu+AAATyElEQVR4nA3PAYf6DADA4ffj/CU5OUnOyclJkqkzlbkylalMZSpznakz15krUz9TmcoUEREREdH3eu/5Bs9//wR8An6BgMCDQFDgUSAkEBaICDwJPAtEBV4EYgKvAnGBhEBSICUgCKQF3gREgaxAXkASeBcoCsgCJYGKgCJQFagLqAINgZaAJtAW6AroAh8CnwKGQF/gS8AU+Bb4EbAEfgXGArbARAABR2AmsBBwBZYCawFPYCPw378Mvgz+DIEMDxmCGR4zhDKEM0QyPGV4zhDN8JIhluE1QzxDIkMyQyqDkCGd4S2DmCGbIZ9ByvCeoZhBzlDKUMmgZKhmqGdQMzQytDJoGdoZuhn0DB8ZPjMYGfoZvjKYGb4z/GSwMvxmGGewM0wykMHJMMuwyOBmWGZYZ/AybDJ/ARGfiF8kIPIgEhR5FAmJhEUiIk8izyJRkReRmMirSFwkIZIUSYkIImmRNxFRJCuSF5FE3kWKIrJISaQioohUReoiqkhDpCWiibRFuiK6yIfIp4gh0hf5EjFFvkV+RCyRX5GxiC0yEUHEEZmJLERckaXIWsQT2Yh/gRy+HP4cgRwPOYI5HnOEcoRzRHI85XjOEc3xkiOW4zVHPEciRzJHKoeQI53jLYeYI5sjn0PK8Z6jmEPOUcpRyaHkqOao51BzNHK0cmg52jm6OfQcHzk+cxg5+jm+cpg5vnP85LBy/OYY57BzTHKQw8kxy7HI4eZY5ljn8HJscn8BCZ+EXyIg8SARlHiUCEmEJSISTxLPElGJF4mYxKtEXCIhkZRISQgSaYk3CVEiK5GXkCTeJYoSskRJoiKhSFQl6hKqREOiJaFJtCW6ErrEh8SnhCHRl/iSMCW+JX4kLIlfibGELTGRQMKRmEksJFyJpcRawpPYSH+BAr4C/gKBAg8FggUeC4QKhAtECjwVeC4QLfBSIFbgtUC8QKJAskCqgFAgXeCtgFggWyBfQCrwXqBYQC5QKlApoBSoFqgXUAs0CrQKaAXaBboF9AIfBT4LGAX6Bb4KmAW+C/wUsAr8FhgXsAtMClDAKTArsCjgFlgWWBfwCmwKfwEZn4xfJiDzIBOUeZQJyYRlIjJPMs8yUZkXmZjMq0xcJiGTlEnJCDJpmTcZUSYrk5eRZN5lijKyTEmmIqPIVGXqMqpMQ6Ylo8m0ZboyusyHzKeMIdOX+ZIxZb5lfmQsmV+ZsYwtM5FBxpGZySxkXJmlzFrGk9nIf4EyvjL+MoEyD2WCZR7LhMqEy0TKPJV5LhMt81ImVua1TLxMokyyTKqMUCZd5q2MWCZbJl9GKvNeplhGLlMqUymjlKmWqZdRyzTKtMpoZdplumX0Mh9lPssYZfplvsqYZb7L/JSxyvyWGZexy0zKUMYpMyuzKOOWWZZZl/HKbMp/AQWfgl8hoPCgEFR4VAgphBUiCk8KzwpRhReFmMKrQlwhoZBUSCkICmmFNwVRIauQV5AU3hWKCrJCSaGioChUFeoKqkJDoaWgKbQVugq6wofCp4Kh0Ff4UjAVvhV+FCyFX4Wxgq0wUUDBUZgpLBRchaXCWsFT2Ch/gRq+Gv4agRoPNYI1HmuEaoRrRGo81XiuEa3xUiNW47VGvEaiRrJGqoZQI13jrYZYI1sjX0Oq8V6jWEOuUapRqaHUqNao11BrNGq0amg12jW6NfQaHzU+axg1+jW+apg1vmv81LBq/NYY17BrTGpQw6kxq7Go4dZY1ljX8Gpsan8BFZ+KXyWg8qASVHlUCamEVSIqTyrPKlGVF5WYyqtKXCWhklRJqQgqaZU3FVElq5JXkVTeVYoqskpJpaKiqFRV6iqqSkOlpaKptFW6KrrKh8qniqHSV/lSMVW+VX5ULJVflbGKrTJRQcVRmaksVFyVpcpaxVPZqH+BJr4m/iaBJg9Ngk0em4SahJtEmjw1eW4SbfLSJNbktUm8SaJJskmqidAk3eStidgk2yTfRGry3qTYRG5SalJpojSpNqk3UZs0mrSaaE3aTbpN9CYfTT6bGE36Tb6amE2+m/w0sZr8Nhk3sZtMmtDEaTJrsmjiNlk2WTfxmmyafwENn4ZfI6DxoBHUeNQIaYQ1IhpPGs8aUY0XjZjGq0ZcI6GR1EhpCBppjTcNUSOrkdeQNN41ihqyRkmjoqFoVDXqGqpGQ6OloWm0NboausaHxqeGodHX+NIwNb41fjQsjV+NsYatMdFAw9GYaSw0XI2lxlrD09hof4EOvg7+DoEODx2CHR47hDqEO0Q6PHV47hDt8NIh1uG1Q7xDokOyQ6qD0CHd4a2D2CHbId9B6vDeodhB7lDqUOmgdKh2qHdQOzQ6tDpoHdoduh30Dh8dPjsYHfodvjqYHb47/HSwOvx2GHewO0w60MHpMOuw6OB2WHZYd/A6bDp/AR2fjl8noPOgE9R51AnphHUiOk86zzpRnRedmM6rTlwnoZPUSekIOmmdNx1RJ6uT15F03nWKOrJOSaeio+hUdeo6qk5Dp6Wj6bR1ujq6zofOp46h09f50jF1vnV+dCydX52xjq0z0UHH0ZnpLHRcnaXOWsfT2eh/gR6+Hv4egR4PPYI9HnuEeoR7RHo89XjuEe3x0iPW47VHvEeiR7JHqofQI93jrYfYI9sj30Pq8d6j2EPuUepR6aH0qPao91B7NHq0emg92j26PfQeHz0+exg9+j2+epg9vnv89LB6/PYY97B7THrQw+kx67Ho4fZY9lj38Hpsen8BA5+B3yBg8GAQNHg0CBmEDSIGTwbPBlGDF4OYwatB3CBhkDRIGQgGaYM3A9Ega5A3kAzeDYoGskHJoGKgGFQN6gaqQcOgZaAZtA26BrrBh8GngWHQN/gyMA2+DX4MLINfg7GBbTAxwMAxmBksDFyDpcHawDPYGH+BAb4B/gGBAQ8DggMeB4QGhAdEBjwNeB4QHfAyIDbgdUB8QGJAckBqgDAgPeBtgDggOyA/QBrwPqA4QB5QGlAZoAyoDqgPUAc0BrQGaAPaA7oD9AEfAz4HGAP6A74GmAO+B/wMsAb8DhgPsAdMBjDAGTAbsBjgDlgOWA/wBmwGfwETn4nfJGDyYBI0eTQJmYRNIiZPJs8mUZMXk5jJq0ncJGGSNEmZCCZpkzcT0SRrkjeRTN5NiiayScmkYqKYVE3qJqpJw6Rlopm0TbomusmHyaeJYdI3+TIxTb5Nfkwsk1+TsYltMjHBxDGZmSxMXJOlydrEM9mYf4EhviH+IYEhD0OCQx6HhIaEh0SGPA15HhId8jIkNuR1SHxIYkhySGqIMCQ95G2IOCQ7JD9EGvI+pDhEHlIaUhmiDKkOqQ9RhzSGtIZoQ9pDukP0IR9DPocYQ/pDvoaYQ76H/AyxhvwOGQ+xh0yGMMQZMhuyGOIOWQ5ZD/GGbIZ/AQufhd8iYPFgEbR4tAhZhC0iFk8WzxZRixeLmMWrRdwiYZG0SFkIFmmLNwvRImuRt5As3i2KFrJFyaJioVhULeoWqkXDomWhWbQtuha6xYfFp4Vh0bf4sjAtvi1+LCyLX4uxhW0xscDCsZhZLCxci6XF2sKz2Fh/gRG+Ef4RgREPI4IjHkeERoRHREY8jXgeER3xMiI24nVEfERiRHJEaoQwIj3ibYQ4IjsiP0Ia8T6iOEIeURpRGaGMqI6oj1BHNEa0Rmgj2iO6I/QRHyM+Rxgj+iO+Rpgjvkf8jLBG/I4Yj7BHTEYwwhkxG7EY4Y5YjliP8EZsRn8BG5+N3yZg82ATtHm0CdmEbSI2TzbPNlGbF5uYzatN3CZhk7RJ2Qg2aZs3G9Ema5O3kWzebYo2sk3JpmKj2FRt6jaqTcOmZaPZtG26NrrNh82njWHTt/myMW2+bX5sLJtfm7GNbTOxwcaxmdksbFybpc3axrPZ2H+BKb4p/imBKQ9TglMep4SmhKdEpjxNeZ4SnfIyJTbldUp8SmJKckpqijAlPeVtijglOyU/RZryPqU4RZ5SmlKZokypTqlPUac0prSmaFPaU7pT9CkfUz6nGFP6U76mmFO+p/xMsab8ThlPsadMpjDFmTKbspjiTllOWU/xpmymfwEHn4PfIeDw4BB0eHQIOYQdIg5PDs8OUYcXh5jDq0PcIeGQdEg5CA5phzcH0SHrkHeQHN4dig6yQ8mh4qA4VB3qDqpDw6HloDm0HboOusOHw6eD4dB3+HIwHb4dfhwsh1+HsYPtMHHAwXGYOSwcXIelw9rBc9g4f4E5vjn+OYE5D3OCcx7nhOaE50TmPM15nhOd8zInNud1TnxOYk5yTmqOMCc9522OOCc7Jz9HmvM+pzhHnlOaU5mjzKnOqc9R5zTmtOZoc9pzunP0OR9zPucYc/pzvuaYc77n/Myx5vzOGc+x50zmMMeZM5uzmOPOWc5Zz/HmbOZ/ARefi98l4PLgEnR5dAm5hF0iLk8uzy5RlxeXmMurS9wl4ZJ0SbkILmmXNxfRJeuSd5Fc3l2KLrJLyaXiorhUXeouqkvDpeWiubRdui66y4fLp4vh0nf5cjFdvl1+XCyXX5exi+0yccHFcZm5LFxcl6XL2sVz2bh/gRW+Ff4VgRUPK4IrHleEVoRXRFY8rXheEV3xsiK24nVFfEViRXJFaoWwIr3ibYW4Irsiv0Ja8b6iuEJeUVpRWaGsqK6or1BXNFa0Vmgr2iu6K/QVHys+Vxgr+iu+Vpgrvlf8rLBW/K4Yr7BXTFawwlkxW7FY4a5Yrliv8FZsVn8BD5+H3yPg8eAR9Hj0CHmEPSIeTx7PHlGPF4+Yx6tH3CPhkfRIeQgeaY83D9Ej65H3kDzePYoeskfJo+KheFQ96h6qR8Oj5aF5tD26HrrHh8enh+HR9/jyMD2+PX48LI9fj7GH7THxwMPxmHksPFyPpcfaw/PYeH+BLb4t/i2BLQ9bglset4S2hLdEtjxted4S3fKyJbbldUt8S2JLcktqi7AlveVti7gluyW/RdryvqW4Rd5S2lLZomypbqlvUbc0trS2aFvaW7pb9C0fWz63GFv6W762mFu+t/xssbb8bhlvsbdMtrDF2TLbstjiblluWW/xtmy2f4Edvh3+HYEdDzuCOx53hHaEd0R2PO143hHd8bIjtuN1R3xHYkdyR2qHsCO9422HuCO7I79D2vG+o7hD3lHaUdmh7KjuqO9QdzR2tHZoO9o7ujv0HR87PncYO/o7vnaYO753/OywdvzuGO+wd0x2sMPZMdux2OHuWO5Y7/B2bHZ/gT2+Pf49gT0Pe4J7HveE9oT3RPY87XneE93zsie253VPfE9iT3JPao+wJ73nbY+4J7snv0fa876nuEfeU9pT2aPsqe6p71H3NPa09mh72nu6e/Q9H3s+9xh7+nu+9ph7vvf87LH2/O4Z77H3TPawx9kz27PY4+5Z7lnv8fZs9n+BA74D/gOBAw8HggceD4QOhA9EDjwdeD4QPfByIHbg9UD8QOJA8kDqgHAgfeDtgHggeyB/QDrwfqB4QD5QOlA5oByoHqgfUA80DrQOaAfaB7oH9AMfBz4PGAf6B74OmAe+D/wcsA78HhgfsA9MDnDAOTA7sDjgHlgeWB/wDmwOf4EjviP+I4EjD0eCRx6PhI6Ej0SOPB15PhI98nIkduT1SPxI4kjySOqIcCR95O2IeCR7JH9EOvJ+pHhEPlI6UjmiHKkeqR9RjzSOtI5oR9pHukf0Ix9HPo8YR/pHvo6YR76P/ByxjvweGR+xj0yOcMQ5MjuyOOIeWR5ZH/GObI5/gRO+E/4TgRMPJ4InHk+EToRPRE48nXg+ET3xciJ24vVE/ETiRPJE6oRwIn3i7YR4Insif0I68X6ieEI+UTpROaGcqJ6on1BPNE60Tmgn2ie6J/QTHyc+Txgn+ie+Tpgnvk/8nLBO/J4Yn7BPTE5wwjkxO7E44Z5Ynlif8E5sTn+BM74z/jOBMw9ngmcez4TOhM9EzjydeT4TPfNyJnbm9Uz8TOJM8kzqjHAmfebtjHgmeyZ/RjrzfqZ4Rj5TOlM5o5ypnqmfUc80zrTOaGfaZ7pn9DMfZz7PGGf6Z77OmGe+z/ycsc78nhmfsc9MznDGOTM7szjjnlmeWZ/xzmzOf4ELvgv+C4ELDxeCFx4vhC6EL0QuPF14vhC98HIhduH1QvxC4kLyQuqCcCF94e2CeCF7IX9BuvB+oXhBvlC6ULmgXKheqF9QLzQutC5oF9oXuhf0Cx8XPi8YF/oXvi6YF74v/FywLvxeGF+wL0wucMG5MLuwuOBeWF5YX/AubC5/gSu+K/4rgSsPV4JXHq+EroSvRK48XXm+Er3yciV25fVK/EriSvJK6opwJX3l7Yp4JXslf0W68n6leEW+UrpSuaJcqV6pX1GvNK60rmhX2le6V/QrH1c+rxhX+le+rphXvq/8XLGu/F4ZX7GvTK5wxbkyu7K44l5ZXllf8a5srn+BG74b/huBGw83gjceb4RuhG9EbjzdeL4RvfFyI3bj9Ub8RuJG8kbqhnAjfePthngjeyN/Q7rxfqN4Q75RulG5odyo3qjfUG80brRuaDfaN7o39BsfNz5vGDf6N75umDe+b/zcsG783hjfsG9MbnDDuTG7sbjh3ljeWN/wbmxuf4E7vjv+O4E7D3eCdx7vhO6E70TuPN15vhO983Induf1TvxO4k7yTuqOcCd95+2OeCd7J39HuvN+p3hHvlO6U7mj3Kneqd9R7zTutO5od9p3unf0Ox93Pu8Yd/p3vu6Yd77v/Nyx7vzeGd+x70zucMe5M7uzuOPeWd5Z3/HubO78DzncS+IxQA8cAAAAAElFTkSuQmCC','base64');
+const asset = name=>({name,mimeType:'image/png',buffer:pixel});
+const id = (page,target)=>page.locator('#'+target);
+const stage = page=>id(page,'projection').locator('.face');
+
+test('build four types, persist the deck, navigate photos and bypass or follow a timed cue', {timeout:30_000}, async t=>{
+  const errors=[]; const page=await browser.newPage({timezoneId:'Europe/Zurich',viewport:{width:375,height:780}});
+  page.on('pageerror',e=>errors.push(e.message)); page.setDefaultTimeout(5500);
+  t.after(async()=>{await page.close();assert.deepEqual(errors,[]);});
+  await page.clock.install({time:new Date('2026-12-10T16:58:00+01:00')});
+  await page.goto(url);
+  await id(page,'project-name').fill('Konzertabend');
+  await id(page,'theme').fill('#1833cc');
+  await id(page,'title').fill('Willkommen');
+  await id(page,'body').fill('Schön, dass ihr da seid.');
+  const add = async type => {
+    await page.locator('#add-menu summary').click();
+    await page.locator(`[data-add="${type}"]`).click();
+  };
+  const addFiles = async (...names) => {
+    await id(page,'files').setInputFiles(names.map(asset));
+    await page.waitForFunction(()=>!document.querySelector('#present').disabled);
+    assert.equal(await id(page,'photo-list').locator('img').count(),names.length,await id(page,'notice').textContent());
+  };
+  await add('split');await id(page,'title').fill('Zum Programm');await addFiles('Programm.png');
+  await id(page,'side').selectOption('left');
+  assert.equal(await id(page,'preview').locator('.face').getAttribute('data-side'),'left');
+  await add('image');await addFiles('Wartebild.png');
+  await add('show');await addFiles('Erstes-Foto.png','Zweites-Foto.png');
+  await page.locator('#timing summary').click();
+  await id(page,'cue').fill('2026-12-10T17:00');
+  await page.waitForFunction(()=>document.querySelector('#save-status').textContent==='Auf diesem Gerät gespeichert');
+  await page.reload();await page.waitForFunction(()=>!document.querySelector('#present').disabled);
+  assert.equal(await id(page,'project-name').inputValue(),'Konzertabend');
+  assert.equal(await id(page,'theme').inputValue(),'#1833cc');
+  assert.equal(await id(page,'slides').locator('li').count(),4);
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await id(page,'present').click();await stage(page).waitFor();
+  assert.equal(await stage(page).locator('h2').textContent(),'Willkommen');
+  await page.keyboard.press('ArrowRight');assert.equal(await stage(page).getAttribute('data-type'),'split');
+  await page.keyboard.press('ArrowRight');assert.equal(await stage(page).getAttribute('data-type'),'image');
+  await page.keyboard.press('ArrowRight');assert.equal(await stage(page).getAttribute('data-type'),'show');
+  await page.keyboard.press('ArrowRight');assert.equal(await stage(page).locator('img').getAttribute('alt'),'Zweites-Foto.png');
+  await page.keyboard.press('ArrowLeft');assert.equal(await stage(page).locator('img').getAttribute('alt'),'Erstes-Foto.png');
+  await id(page,'stop').click();
+  await id(page,'present').click();
+  await page.clock.fastForward(150_000);
+  await page.locator('#projection .face[data-type=show]').waitFor();
+  assert.match(await id(page,'show-position').textContent(),/Folie 4/);
+  if(process.env.PRESENTATION_SCREENSHOT){await id(page,'stop').click();await page.setViewportSize({width:1024,height:860});await id(page,'slides').getByRole('button',{name:/Zum Programm/}).click();await page.screenshot({path:process.env.PRESENTATION_SCREENSHOT});}
+});
+
+test('a scheduled first slide can still be started early', {timeout:15_000},async t=>{
+  const page=await browser.newPage({timezoneId:'Europe/Zurich'});
+  t.after(()=>page.close());
+  await page.clock.install({time:new Date('2026-12-10T16:58:00+01:00')});
+  await page.goto(url);
+  await id(page,'title').fill('Start');await id(page,'present').waitFor();
+  await page.locator('#timing summary').click();await id(page,'cue').fill('2026-12-10T17:00');
+  await id(page,'present').click();
+  assert.match(await id(page,'show-position').textContent(),/Start um/);
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await stage(page).locator('h2').textContent(),'Start');
+});

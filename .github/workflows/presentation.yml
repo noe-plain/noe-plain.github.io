@@ -1,0 +1,53 @@
+name: Presentation checks
+on:
+  push:
+    branches: [main, 'codex/presentation-*']
+    paths: &presentation-paths
+      - presentation.html
+      - portfolio/presentation/**
+      - portfolio/diashow/tests/package-lock.json
+      - .github/workflows/presentation.yml
+  pull_request:
+    paths: *presentation-paths
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+    env:
+      PRESENTATION_BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /presentation.html
+            /portfolio/presentation/
+            /portfolio/diashow/tests/package.json
+            /portfolio/diashow/tests/package-lock.json
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: portfolio/diashow/tests/package-lock.json
+      - if: matrix.browser == 'chromium'
+        run: node --test portfolio/presentation/model.test.mjs
+      - run: npm ci --prefix portfolio/diashow/tests --ignore-scripts --no-audit --no-fund
+      - name: Install only the browser being tested
+        working-directory: portfolio/diashow/tests
+        run: |
+          if [[ "$PRESENTATION_BROWSER" == chromium ]]; then
+            npx --no-install playwright install --with-deps --only-shell chromium
+          else
+            npx --no-install playwright install --with-deps firefox
+          fi
+      - run: node --test portfolio/presentation/browser.test.cjs

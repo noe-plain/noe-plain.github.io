@@ -1,0 +1,50 @@
+export const TYPES = Object.freeze({ text:'Text', split:'Text mit Seitenbild', image:'Bild', show:'Diashow' });
+export const DEFAULT_THEME = '#24394c';
+export const MAX_SLIDES = 50;
+export const MAX_PHOTOS = 100;
+export const MAX_PER_SHOW = 30;
+export const MAX_FILE_BYTES = 20 * 1024 * 1024;
+export const uid = () => globalThis.crypto.randomUUID();
+export const colourValue = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : DEFAULT_THEME;
+export function contrastText(colour) {
+  const parts = colourValue(colour).slice(1).match(/../g).map(hex => parseInt(hex, 16) / 255);
+  const [r,g,b] = parts.map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+  return .2126 * r + .7152 * g + .0722 * b >= .179 ? '#000000' : '#ffffff';
+}
+export const secondsValue = value => Math.min(120, Math.max(1, Math.round(Number(value) || 5)));
+export const movement = (list, from, to) => {
+  if (![from,to].every(i => Number.isInteger(i) && i >= 0 && i < list.length) || from === to) return [...list];
+  const copy = [...list]; const [item] = copy.splice(from,1); copy.splice(to,0,item); return copy;
+};
+const validId = value => typeof value === 'string' && /^[0-9a-z-]{8,60}$/i.test(value);
+const clip = (value, count) => typeof value === 'string' ? value.slice(0, count) : '';
+export const newSlide = type => ({ id:uid(), type:Object.hasOwn(TYPES,type) ? type : 'text',title:'',body:'', photos:[], side:'right', fit:type==='split' ? 'cover' : 'contain',seconds:5,cue:'' });
+export function normalizeProject(input) {
+  const seenSlides = new Set(); let total = 0;
+  const slides = [];
+  for (const raw of Array.isArray(input?.slides) ? input.slides.slice(0, MAX_SLIDES) : []) {
+    if (!raw || !validId(raw.id) || seenSlides.has(raw.id) || !Object.hasOwn(TYPES,raw.type)) continue;
+    seenSlides.add(raw.id);
+    const limit = raw.type === 'text' ? 0 : raw.type === 'show' ? MAX_PER_SHOW : 1;
+    const photos = [...new Set(Array.isArray(raw.photos) ? raw.photos.filter(validId) : [])].slice(0, Math.max(0,Math.min(limit,MAX_PHOTOS-total)));
+    total += photos.length;
+    slides.push({id:raw.id,type:raw.type,title:clip(raw.title,80),body:clip(raw.body,420),photos,
+      side:raw.side==='left'?'left':'right',fit:raw.fit==='cover'?'cover':'contain',seconds:secondsValue(raw.seconds),cue:validCue(raw.cue)});
+  }
+  if (!slides.length) slides.push(newSlide('text'));
+  return {name:clip(input?.name,90)||'Meine Präsentation',colour:colourValue(input?.colour),slides};
+}
+export function wrapPhoto(index, count) {
+  return count > 0 ? ((index % count) + count) % count : 0;
+}
+export function validCue(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return '';
+  const d = new Date(value);
+  if (!Number.isFinite(d.getTime())) return '';
+  const pad = n => String(n).padStart(2,'0');
+  return `${String(d.getFullYear()).padStart(4,'0')}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}` === value ? value : '';
+}
+export const cuesForRun = (slides, now = Date.now()) => slides.flatMap((slide,index) => {
+  const due = validCue(slide.cue) ? new Date(slide.cue).getTime() : 0;
+  return due >= now ? [{index,due}] : [];
+}).sort((a,b) => a.due-b.due || a.index-b.index);

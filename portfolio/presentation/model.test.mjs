@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { newSlide, normalizeProject, contrastText, validCue, cuesForRun, secondsValue, movement, wrapPhoto } from './model.mjs';
+test('the four types retain one common theme and keep their place in the deck',()=>{
+  const slides=['text','split','image','show'].map(newSlide);
+  slides[0].photos=['not-for-text'];slides[1].photos=['long-id-1','long-id-2'];
+  slides[3].photos=['long-id-1','long-id-2','long-id-1'];
+  const p=normalizeProject({name:'Konzert',colour:'#FFAABB',slides});
+  assert.equal(p.colour,'#ffaabb');assert.deepEqual(p.slides.map(s=>s.type),['text','split','image','show']);
+  assert.deepEqual(p.slides.map(s=>s.photos.length),[0,1,0,2]);
+  assert.equal(movement(p.slides,0,3)[3].id,slides[0].id);
+});
+test('theme contrast and timer limits are safe',()=>{
+  assert.equal(contrastText('#ffffff'),'#000000');assert.equal(contrastText('#000000'),'#ffffff');
+  assert.equal(contrastText('#777777'),'#000000');assert.equal(secondsValue(-4),1);assert.equal(secondsValue(500),120);
+  assert.equal(wrapPhoto(3,3),0);assert.equal(wrapPhoto(-1,3),2);
+});
+test('local-time cues are valid, ordered and never fire retroactively',()=>{
+  assert.equal(validCue('2026-02-30T10:05'),'');
+  const slides=[{cue:'2026-12-10T16:17'},{cue:'2026-12-10T16:05'},{cue:'2026-12-10T16:14'},{cue:''}];
+  const due=cuesForRun(slides,new Date('2026-12-10T16:10').getTime());
+  assert.deepEqual(due.map(x=>x.index),[2,0]);
+});

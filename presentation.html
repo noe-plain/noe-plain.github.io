@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="description" content="Präsentationen mit Text, Bildern und Diashows erstellen.">
+<title>Presentation – Medien von Noé</title>
+<link rel="stylesheet" href="portfolio/presentation/presentation.css">
+<script type="module" src="portfolio/presentation/app.mjs"></script>
+</head>
+<body>
+<main class="workspace">
+  <header class="masthead">
+    <div><p class="eyebrow">Medien von Noé</p><h1>presentation<span>.</span></h1></div>
+    <div class="head-actions"><a href="diashow.html">Zur Diashow</a><button type="button" id="present" class="primary" disabled>Präsentieren</button></div>
+  </header>
+  <section class="project-bar" aria-label="Präsentationseinstellungen">
+    <label class="name">Name der Präsentation<input id="project-name" maxlength="90" value="Meine Präsentation" disabled></label>
+    <label class="colour">Präsentationsfarbe<span><input id="theme" type="color" value="#24394c" disabled><output id="theme-code" for="theme">#24394C</output></span></label>
+    <p id="save-status" role="status">Wird geladen …</p>
+  </section>
+  <div class="layout">
+    <aside class="filmstrip" aria-labelledby="slides-label">
+      <h2 id="slides-label">Folien</h2>
+      <ol id="slides"></ol>
+      <details id="add-menu"><summary>+ Folie hinzufügen</summary>
+        <div class="add-list">
+          <button type="button" data-add="text">Text</button>
+          <button type="button" data-add="split">Text mit Seitenbild</button>
+          <button type="button" data-add="image">Bild</button>
+          <button type="button" data-add="show">Diashow</button>
+        </div>
+      </details>
+    </aside>
+    <section class="workpane" aria-labelledby="preview-label">
+      <header class="section-heading"><h2 id="preview-label">Vorschau</h2><output id="slide-position"></output></header>
+      <div class="stage" id="preview" aria-label="Folienvorschau"></div>
+      <div class="section-heading edit-heading">
+        <h2 id="editor-type">Folie bearbeiten</h2>
+        <div class="inline-actions" aria-label="Folie verwalten">
+          <button id="earlier" type="button" aria-label="Folie nach vorne verschieben" title="Nach vorne">↑</button>
+          <button id="later" type="button" aria-label="Folie nach hinten verschieben" title="Nach hinten">↓</button>
+          <button id="remove" type="button">Entfernen</button>
+        </div>
+      </div>
+      <aside class="undo" id="undo-box" hidden><span>Folie entfernt.</span> <button id="undo" type="button">Rückgängig</button></aside>
+      <div class="editor" id="editor">
+        <details id="timing"><summary>Automatischer Start dieser Folie</summary>
+          <label>Datum und Uhrzeit<input id="cue" type="datetime-local"></label>
+          <p>Leer lassen für manuellen Wechsel. Eine geplante Folie kann auch vorher mit den Pfeiltasten angezeigt werden.</p>
+        </details>
+        <div id="text-fields">
+          <label>Titel<input id="title" maxlength="80" placeholder="Titel der Folie"></label>
+          <label>Text<textarea id="body" rows="4" maxlength="420" placeholder="Text der Folie"></textarea></label>
+        </div>
+        <div id="photo-fields" hidden>
+          <input id="files" type="file" hidden accept="image/jpeg,image/png,image/webp,image/avif">
+          <div class="inline-actions photo-actions">
+            <button id="pick-files" type="button">Bild auswählen</button>
+            <label id="side-field" hidden>Bildseite<select id="side"><option value="right">Rechts</option><option value="left">Links</option></select></label>
+            <label>Darstellung<select id="fit"><option value="contain">Ganzes Bild</option><option value="cover">Fläche füllen</option></select></label>
+            <label id="seconds-field" hidden>Sekunden pro Bild<input id="seconds" type="number" min="1" max="120" step="1"></label>
+          </div>
+          <p id="photo-hint">Bilder werden nur in diesem Browser gespeichert.</p>
+          <div id="photo-list" class="photo-list" aria-label="Bilder dieser Folie"></div>
+        </div>
+      </div>
+      <p id="notice" role="status"></p>
+    </section>
+  </div>
+</main>
+<dialog id="viewer" aria-label="Präsentation">
+  <div class="view-body">
+    <div class="stage" id="projection" aria-live="off"></div>
+    <nav class="view-controls" aria-label="Präsentation steuern">
+      <button id="previous" type="button" title="Pfeil links">Zurück</button><output id="show-position"></output><button id="next" type="button" title="Pfeil rechts">Weiter</button>
+      <button id="pause" type="button" hidden>Bilder pausieren</button><button id="full" type="button">Vollbild</button><button id="stop" type="button">Beenden</button>
+    </nav>
+  </div>
+</dialog>
+<noscript>Bitte JavaScript aktivieren, um Presentation zu öffnen.</noscript>
+</body>
+</html>
