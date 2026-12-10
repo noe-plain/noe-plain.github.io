@@ -41,6 +41,11 @@ const { launch, artifact, waitForProjectReady } = require("./browser.cjs");
     assert(body);
     const select = host.locator("[data-template-format]"),
       anchor = host.locator("[data-template-anchor]");
+    await select.focus();
+    assert.deepEqual(
+      (await select.locator("option").allTextContents()).slice(1, 4),
+      ["Übertitel", "Titel", "Untertitel"],
+    );
     async function caret(start, end = start) {
       await input.focus();
       await input.evaluate(

@@ -124,3 +124,33 @@ test("replacing an entire field with a common prefix preserves its prepared para
     "Harriet Regular",
   );
 });
+
+test("all built-in Designer templates supply named formats for three paragraphs of one field", () => {
+  for (const id of [
+    "mkw-winkel-slidepost",
+    "mkw-nahe-am-orchester",
+    "mkw-konzertauftakt",
+    "mkw-bilder-slider",
+  ]) {
+    const template = require(`../static/templates/${id}.json`);
+    const formats = model.formats(template).slice(0, 3);
+    assert.deepEqual(
+      formats.map((format) => format.name),
+      ["Übertitel", "Titel", "Untertitel"],
+    );
+    const object = template.carousel.objects.find(
+      (item) => item.type === "text",
+    );
+    const before = structuredClone(object);
+    let draft = { text: "Einleitung\nKonzert\nStadthaus" };
+    for (const [index, start] of [0, 11, 19].entries())
+      draft = model.apply(object, draft, formats[index], { start });
+    const sizes = formats.map((format) => format.character.size);
+    assert.deepEqual(
+      draft.textStyles.map((style) => style.size),
+      sizes,
+    );
+    assert.equal(new Set(sizes).size, 3);
+    assert.deepEqual(object, before);
+  }
+});
