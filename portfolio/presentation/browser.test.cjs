@@ -36,6 +36,7 @@ test('build four types, persist the deck, navigate photos and bypass or follow a
   {const response=await page.goto(url); assert(response?.ok(), String(response?.status())+" "+(await page.content()).slice(0,400));}
   await page.locator('#add-menu button').first().waitFor();
   assert.equal(await page.locator('#add-menu button:visible').count(),4);
+  assert.equal(await page.locator('#add-menu svg[aria-hidden=true]').count(),4);
   assert.equal(await id(page,'cue-fields').isVisible(),false);
   assert.equal(await page.getByRole('group',{name:'Präsentationsdatei (.pre)'}).getByRole('button').count(),2);
   await id(page,'project-name').fill('Konzertabend');
@@ -60,7 +61,14 @@ test('build four types, persist the deck, navigate photos and bypass or follow a
   assert.equal(await id(page,'cue-date').inputValue(),'2026-12-10');
   await id(page,'cue-tomorrow').click();
   assert.equal(await id(page,'cue-date').inputValue(),'2026-12-11');
-  await id(page,'cue-date').fill('2026-12-10');await id(page,'cue-time').fill('17:00');
+  await id(page,'pick-date').click();
+  await id(page,'calendar-next').click();
+  assert.match(await id(page,'calendar-month').textContent(),/Januar 2027/);
+  await id(page,'calendar-prev').click();
+  const selectedDay=page.locator('#calendar-days [aria-pressed="true"]');
+  await selectedDay.focus();await page.keyboard.press('ArrowLeft');await page.keyboard.press('Enter');
+  assert.deepEqual(await id(page,'cue-date').inputValue(),'2026-12-10');
+  await id(page,'cue-time').fill('17:00');
   await page.waitForFunction(()=>document.querySelector('#save-status').textContent==='Auf diesem Gerät gespeichert');
   await page.reload();await page.waitForFunction(()=>!document.querySelector('#present').disabled);
   assert.equal(await id(page,'project-name').inputValue(),'Konzertabend');
@@ -69,6 +77,13 @@ test('build four types, persist the deck, navigate photos and bypass or follow a
   assert.equal(await id(page,'theme').inputValue(),'#1833cc');
   assert.equal(await id(page,'slides').locator('li').count(),4);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.setViewportSize({width:1040,height:820});
+  assert(await page.evaluate(()=>{
+    const x=selector=>document.querySelector(selector).getBoundingClientRect().left;
+    return Math.abs(x('.project-identity .name')-x('.filmstrip'))<1 &&
+      Math.abs(x('.project-identity .colour')-x('.workpane'))<1;
+  }));
+  await page.setViewportSize({width:375,height:780});
   await id(page,'present').click();await stage(page).waitFor();
   assert.equal(await page.getByRole('group',{name:'Anzeige und Ende'}).getByRole('button').count(),2);
   assert.equal(await stage(page).locator('h2').textContent(),'Willkommen');
@@ -118,7 +133,9 @@ test('a scheduled first slide can still be started early', {timeout:15_000},asyn
   page.on('pageerror',e=>console.error(e.message));page.setDefaultTimeout(5500);
   {const response=await page.goto(url); assert(response?.ok(), String(response?.status())+" "+(await page.content()).slice(0,400));}
   await id(page,'title').fill('Start');await id(page,'present').waitFor();
-  await id(page,'cue-enabled').check();await id(page,'cue-date').fill('2026-12-10');await id(page,'cue-time').fill('17:00');
+  await id(page,'cue-enabled').check();await id(page,'pick-date').click();
+  await page.locator('#calendar-days [data-date="2026-12-10"]').click();
+  await id(page,'cue-time').fill('17:00');
   await id(page,'present').click();
   assert.match(await id(page,'show-position').textContent(),/Start um/);
   await page.keyboard.press('ArrowRight');

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { calendarDays } from './calendar.mjs';
 import { test } from 'node:test';
 import { newSlide, normalizeProject, contrastText, validCue, cuesForRun, secondsValue, movement, wrapPhoto, localDay } from './model.mjs';
 test('the four types retain one common theme and keep their place in the deck',()=>{
@@ -31,4 +32,11 @@ test('new decks use Presentation blue while an existing colour is preserved',()=
   assert.equal(normalizeProject().colour,'#3648e5');
   assert.equal(normalizeProject({colour:'#1833cc'}).colour,'#1833cc');
   assert.equal(contrastText('#3648e5'),'#ffffff');
+});
+
+test('calendar starts on Monday and handles leap days',()=>{
+  const cells=calendarDays(new Date(2028,1,15,12));
+  assert.equal(cells[0].key,'2028-01-31');
+  assert.equal(cells.filter(cell=>cell.inMonth).length,29);
+  assert(cells.some(cell=>cell.inMonth&&cell.key==='2028-02-29'));
 });

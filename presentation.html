@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex">
 <meta name="description" content="Präsentationen mit Text, Bildern und Diashows erstellen.">
 <title>Presentation – Medien von Noé</title>
-<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261210-accent">
-<script type="module" src="portfolio/presentation/app.mjs?v=20261210-accent"></script>
+<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261210-calendar">
+<script type="module" src="portfolio/presentation/app.mjs?v=20261210-calendar"></script>
 </head>
 <body>
 <main class="workspace">
@@ -37,10 +37,10 @@
       <div id="add-menu" aria-labelledby="add-label">
         <h3 id="add-label">Folie hinzufügen</h3>
         <div class="add-list">
-          <button type="button" data-add="text" disabled>Text</button>
-          <button type="button" data-add="split" disabled>Text mit Seitenbild</button>
-          <button type="button" data-add="image" disabled>Bild</button>
-          <button type="button" data-add="show" disabled>Diashow</button>
+          <button type="button" data-add="text" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14m-7 0v13m-3 0h6"/></svg><span>Text</span></button>
+          <button type="button" data-add="split" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM12 5v14M6 9h3m-3 3h3m-3 3h2m7 0 2-3 2 3"/></svg><span>Text mit Seitenbild</span></button>
+          <button type="button" data-add="image" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM6 16l4-4 3 3 2-2 3 3M16 9h.01"/></svg><span>Bild</span></button>
+          <button type="button" data-add="show" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h15v13M3 6h15v15H3zm6 4 5 3.5L9 17z"/></svg><span>Diashow</span></button>
         </div>
       </div>
     </aside>
@@ -78,7 +78,13 @@
         <div id="cue-fields" hidden>
           <div class="cue-grid">
             <div class="calendar-group" role="group" aria-label="Datum wählen">
-              <label>Datum<input id="cue-date" type="date"></label>
+              <div class="date-control">
+                <span id="cue-date-label">Datum</span>
+                <button id="pick-date" type="button" aria-haspopup="dialog" aria-labelledby="cue-date-label picked-date">
+                  <span id="picked-date">Datum wählen</span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="14" rx="0"/><path d="M8 4v4m8-4v4M4 10h16"/></svg>
+                </button>
+                <input id="cue-date" type="hidden">
+              </div>
               <div class="quick-dates">
                 <button id="cue-today" type="button">Heute</button><button id="cue-tomorrow" type="button">Morgen</button>
               </div>
@@ -92,6 +98,17 @@
     </section>
   </div>
 </main>
+<dialog id="date-dialog" class="project-dialog date-dialog" aria-labelledby="date-title">
+  <h2 id="date-title">Datum wählen</h2>
+  <div class="calendar-header">
+    <button id="calendar-prev" type="button" aria-label="Vorheriger Monat" title="Vorheriger Monat">‹</button>
+    <output id="calendar-month" aria-live="polite"></output>
+    <button id="calendar-next" type="button" aria-label="Nächster Monat" title="Nächster Monat">›</button>
+  </div>
+  <div class="calendar-week" aria-hidden="true"><span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span>Sa</span><span>So</span></div>
+  <div id="calendar-days" class="calendar-days" role="group" aria-label="Kalendertage"></div>
+  <div class="dialog-actions"><button id="calendar-close" type="button">Abbrechen</button></div>
+</dialog>
 <dialog id="open-dialog" class="project-dialog" aria-labelledby="open-title">
   <h2 id="open-title">Präsentation öffnen?</h2>
   <p id="open-description"></p>

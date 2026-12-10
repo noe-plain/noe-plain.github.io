@@ -1,5 +1,6 @@
 import { TYPES, MAX_SLIDES, MAX_PER_SHOW, MAX_PHOTOS, MAX_FILE_BYTES, uid, colourValue, contrastText, secondsValue, newSlide, normalizeProject, movement, wrapPhoto, validCue, cuesForRun, photoKey, localDay } from './model.mjs?v=20261210-accent';
 import { openStorage, read, save } from './storage.mjs';
+import { createCalendar } from './calendar.mjs';
 
 const $ = id => document.getElementById(id);
 const make = (tag,text = '',className = '') => {
@@ -327,6 +328,7 @@ $('seconds').addEventListener('change',()=>{$('seconds').value=current().seconds
 function renderCueNote() {
   const slide=current(),date=$('cue-date').value,time=$('cue-time').value;
   const past=slide.cue&&new Date(slide.cue).getTime()<Date.now();
+  $('picked-date').textContent=date?new Intl.DateTimeFormat('de-CH',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(date+'T12:00')):'Datum wählen';
   $('cue-note').textContent=past?'Der Zeitpunkt ist vorbei. Die Folie bleibt manuell erreichbar.':
     date&&time&&!slide.cue?'Diese Zeit gibt es an diesem Datum nicht. Bitte wähle eine andere Uhrzeit.':
     slide.cue?'Die Folie startet zu dieser Zeit. Du kannst vorher mit → weitergehen.':'Wähle Datum und Uhrzeit für den automatischen Start.';
@@ -344,7 +346,11 @@ $('cue-enabled').addEventListener('change',()=>{
     renderCueNote();$('cue-time').focus();
   } else { $('cue-date').value='';$('cue-time').value='';updateCue(); }
 });
-for (const id of ['cue-date','cue-time']) $(id).addEventListener('change',updateCue);
+$('cue-time').addEventListener('change',updateCue);
+createCalendar({
+  dialog:$('date-dialog'), opener:$('pick-date'), getDate:()=>$('cue-date').value,
+  onPick:value=>{$('cue-date').value=value;updateCue();}
+});
 for (const [id,offset] of [['cue-today',0],['cue-tomorrow',1]]) $(id).addEventListener('click',()=>{$('cue-date').value=localDay(offset);updateCue();});
 $('pick-files').addEventListener('click',()=>$('files').click());
 $('files').addEventListener('change',()=>{const selectedFiles=[...$('files').files];$('files').value='';void importPhotos(selectedFiles);});

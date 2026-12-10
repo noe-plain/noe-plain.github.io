@@ -138,3 +138,44 @@ noscript{display:block;margin:24px;color:var(--muted)}
   .window-actions{padding-inline-start:0;border-inline-start:0}
 }
 @media(max-width:440px){.project-identity{width:100%}}
+
+/* One ruler for the editor: project, filmstrip and preview share their column edges. */
+.workspace{--grid-gap:24px;--rail:clamp(184px,21vw,216px)}
+.layout{grid-template-columns:var(--rail) minmax(0,1fr);gap:var(--grid-gap)}
+.filmstrip,.workpane{min-width:0;padding-top:12px;border-top:1px solid var(--line)}
+#slides-label,#preview-label{font-size:14px;font-weight:600;line-height:1.5}
+#slides-label,.workpane>.section-heading:first-child{min-height:22px}
+#slides{margin-block:8px 0}
+#add-menu{margin-top:16px;padding-top:12px}
+.edit-heading{margin-block:16px 8px}
+.project-identity .name input{width:100%}
+@media(min-width:760px){
+  .project-bar{display:grid;grid-template-columns:minmax(0,1fr) max-content;column-gap:var(--grid-gap)}
+  .project-identity{display:grid;grid-template-columns:var(--rail) minmax(0,1fr);column-gap:var(--grid-gap)}
+  #save-status{grid-column:1/-1}
+}
+@media(max-width:759px){
+  .workspace{--grid-gap:16px}
+  .layout{grid-template-columns:minmax(0,1fr)}
+  #slides{display:flex;max-height:none;overflow:auto;padding:4px}
+  #slides li{flex:0 0 148px}
+  #add-menu{padding-bottom:4px}
+}
+
+.date-control{display:grid;gap:4px;font-size:.86rem}
+#pick-date{display:flex;align-items:center;justify-content:space-between;gap:9px;min-width:134px;padding-inline:9px;font-size:.95rem;font-weight:400}
+#pick-date svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}
+.date-dialog{width:min(382px,calc(100% - 24px));padding:clamp(15px,4vw,24px)}
+.calendar-header{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:5px;margin:16px 0 8px}
+.calendar-header button{padding:0;font-size:1.45rem}
+#calendar-month{text-align:center;font-size:14px;font-weight:600}
+.calendar-week,.calendar-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.calendar-week{margin-bottom:5px;text-align:center;color:var(--muted);font-size:.75rem}
+.calendar-days button{min-width:0;min-height:42px;padding:0;font-size:.88rem;font-variant-numeric:tabular-nums}
+.calendar-days button[aria-current=date]{box-shadow:inset 0 0 0 1px var(--ink)}
+.calendar-days button[aria-pressed=true]{background:var(--theme);color:var(--on-theme);border-color:var(--ink);font-weight:600}
+.calendar-days button:focus-visible{outline-offset:-3px}
+.calendar-days button[aria-pressed=true]:focus-visible{outline-color:var(--on-theme)}
+
+.add-list button{display:grid;grid-template-rows:20px 1fr;align-items:start;gap:4px;min-height:65px}
+.add-list svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
