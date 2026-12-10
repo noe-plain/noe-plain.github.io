@@ -44,6 +44,7 @@ test('build four types, persist the deck, navigate photos and bypass or follow a
   await id(page,'title').fill('Willkommen');
   assert(await id(page,'preview').locator('.slide-rule').isVisible());
   await id(page,'body').fill('Schön, dass ihr da seid.');
+  assert.equal(await id(page,'body').evaluate(el=>getComputedStyle(el).resize),'vertical');
   const add = async type => {
     await page.locator(`[data-add="${type}"]`).click();
   };
