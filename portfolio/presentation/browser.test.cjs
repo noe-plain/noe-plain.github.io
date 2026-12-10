@@ -180,10 +180,17 @@ test('controls reveal only after 50px, and dual output follows the operator', {t
   const startButton=id(page,'present');
   await startButton.press('Enter');
   assert.equal(await page.locator('.view-body.show-controls').count(),0);
+  await page.evaluate(()=>{
+    window.observedPointerMoves=0;
+    document.querySelector('#viewer').addEventListener('pointermove',()=>{window.observedPointerMoves++;});
+  });
   await page.mouse.move(100,100);
+  await page.waitForFunction(()=>window.observedPointerMoves>=1);
   await page.mouse.move(132,100);
+  await page.waitForFunction(()=>window.observedPointerMoves>=2);
   assert.equal(await page.locator('.view-body.show-controls').count(),0);
-  await page.mouse.move(152,100);
+  await page.mouse.move(155,100);
+  await page.waitForFunction(()=>window.observedPointerMoves>=3);
   await page.locator('.view-body.show-controls').waitFor();
   await page.keyboard.press('Escape');
   await id(page,'viewer').waitFor({state:'hidden'});
@@ -234,6 +241,19 @@ test('slides and slideshow photos can be reordered and slides removed inline', {
   await slide.first().hover();
   const remove=slide.first().getByRole('button',{name:'Folie 1 entfernen'});
   assert.equal(await remove.evaluate(el=>getComputedStyle(el).opacity),'1');
+  await remove.hover();
+  const geometry=await slide.first().evaluate(row=>{
+    const select=row.querySelector('button[data-index]'), remove=row.querySelector('.slide-delete');
+    const hit=remove.getBoundingClientRect(),card=row.getBoundingClientRect();
+    const centre=el=>{const r=el.getBoundingClientRect();return r.top+r.height/2;};
+    return {background:getComputedStyle(remove).backgroundColor,width:hit.width,height:hit.height,cardHeight:card.height,
+      numberOffset:Math.abs(centre(select.firstElementChild)-centre(select)),
+      textOffset:Math.abs(centre(select.lastElementChild)-centre(select))};
+  });
+  assert.equal(geometry.background,'rgba(0, 0, 0, 0)');
+  assert.equal(geometry.width,38);
+  assert.equal(geometry.height,geometry.cardHeight);
+  assert(geometry.numberOffset<=1&&geometry.textOffset<=1,JSON.stringify(geometry));
   await remove.click();
   assert.equal(await slide.count(),2);
   await id(page,'undo').click();

@@ -217,14 +217,15 @@ noscript{display:block;margin:24px;color:var(--muted)}
 @media(prefers-reduced-motion:reduce){.view-controls{transition:none!important}}
 
 .slide-row{position:relative;min-width:0}
-#slides .slide-row>button:first-child{padding-inline-end:38px}
+#slides .slide-row>button:first-child{align-items:center;padding-inline-end:38px}
+#slides .slide-row>button:first-child>span:first-child{text-align:center;font-variant-numeric:tabular-nums}
 #slides .slide-delete{
   position:absolute;inset:0 0 0 auto;display:grid;place-items:center;
   width:38px;min-width:38px;min-height:0;padding:0;border-color:transparent;
-  font-size:1.25rem;background:transparent;opacity:0;pointer-events:none
+  font-size:1.25rem;line-height:1;background:transparent;opacity:0;pointer-events:none
 }
 #slides .slide-row:hover .slide-delete,#slides .slide-row:focus-within .slide-delete{opacity:1;pointer-events:auto}
-#slides .slide-delete:hover{background:#f2f2f2}
+#slides .slide-delete:hover,#slides .slide-delete:active,#slides .slide-delete:focus-visible{background:transparent}
 [data-order][draggable=true]{cursor:grab}
 [data-order][draggable=true]:active{cursor:grabbing}
 .slide-row[data-drop-side=before]{box-shadow:0 -2px 0 var(--ink)}
