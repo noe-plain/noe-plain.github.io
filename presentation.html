@@ -6,14 +6,14 @@
 <meta name="robots" content="noindex">
 <meta name="description" content="Präsentationen mit Text, Bildern und Diashows erstellen.">
 <title>Presentation – Medien von Noé</title>
-<link rel="stylesheet" href="portfolio/presentation/presentation.css">
+<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261210-diashow">
 <script type="module" src="portfolio/presentation/app.mjs"></script>
 </head>
 <body>
 <main class="workspace">
   <header class="masthead">
     <div><p class="eyebrow">Medien von Noé</p><h1>presentation<span>.</span></h1></div>
-    <div class="head-actions"><a href="diashow.html">Zur Diashow</a><button type="button" id="present" class="primary" disabled>Präsentieren</button></div>
+    <div class="head-actions"><a href="diashow.html">Zur Diashow</a><button type="button" id="present" class="primary" disabled>Präsentation starten</button></div>
   </header>
   <section class="project-bar" aria-label="Präsentationseinstellungen">
     <label class="name">Name der Präsentation<input id="project-name" maxlength="90" value="Meine Präsentation" disabled></label>
@@ -24,14 +24,15 @@
     <aside class="filmstrip" aria-labelledby="slides-label">
       <h2 id="slides-label">Folien</h2>
       <ol id="slides"></ol>
-      <details id="add-menu"><summary>+ Folie hinzufügen</summary>
+      <div id="add-menu" aria-labelledby="add-label">
+        <h3 id="add-label">Folie hinzufügen</h3>
         <div class="add-list">
-          <button type="button" data-add="text">Text</button>
-          <button type="button" data-add="split">Text mit Seitenbild</button>
-          <button type="button" data-add="image">Bild</button>
-          <button type="button" data-add="show">Diashow</button>
+          <button type="button" data-add="text" disabled>Text</button>
+          <button type="button" data-add="split" disabled>Text mit Seitenbild</button>
+          <button type="button" data-add="image" disabled>Bild</button>
+          <button type="button" data-add="show" disabled>Diashow</button>
         </div>
-      </details>
+      </div>
     </aside>
     <section class="workpane" aria-labelledby="preview-label">
       <header class="section-heading"><h2 id="preview-label">Vorschau</h2><output id="slide-position"></output></header>
@@ -45,11 +46,7 @@
         </div>
       </div>
       <aside class="undo" id="undo-box" hidden><span>Folie entfernt.</span> <button id="undo" type="button">Rückgängig</button></aside>
-      <div class="editor" id="editor">
-        <details id="timing"><summary>Automatischer Start dieser Folie</summary>
-          <label>Datum und Uhrzeit<input id="cue" type="datetime-local"></label>
-          <p>Leer lassen für manuellen Wechsel. Eine geplante Folie kann auch vorher mit den Pfeiltasten angezeigt werden.</p>
-        </details>
+      <div class="editor" id="editor" inert>
         <div id="text-fields">
           <label>Titel<input id="title" maxlength="80" placeholder="Titel der Folie"></label>
           <label>Text<textarea id="body" rows="4" maxlength="420" placeholder="Text der Folie"></textarea></label>
@@ -64,6 +61,13 @@
           </div>
           <p id="photo-hint">Bilder werden nur in diesem Browser gespeichert.</p>
           <div id="photo-list" class="photo-list" aria-label="Bilder dieser Folie"></div>
+        </div>
+      </div>
+      <div id="timing">
+        <label class="timing-toggle"><input id="cue-enabled" type="checkbox" aria-controls="cue-fields"> Diese Folie zu einer festen Zeit starten</label>
+        <div id="cue-fields" hidden>
+          <label>Datum und Uhrzeit<input id="cue" type="datetime-local"></label>
+          <p>Mit der rechten Pfeiltaste kannst du auch vorher weitergehen.</p>
         </div>
       </div>
       <p id="notice" role="status"></p>

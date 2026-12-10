@@ -8,8 +8,8 @@ const { chromium, firefox } = require(process.env.PLAYWRIGHT_MODULE || '../diash
 const root = join(__dirname, '../..');
 const server = createServer(async (req,res)=>{
   const path = new URL(req.url,'http://localhost').pathname;
-  if (!/^\/(presentation\.html|portfolio\/presentation\/[\w-]+\.(mjs|css))$/.test(path)) {res.writeHead(404).end();return;}
-  try { const data=await readFile(join(root,path));res.writeHead(200,{'Content-Type':path.endsWith('.mjs')?'text/javascript':path.endsWith('.css')?'text/css':'text/html'}).end(data); }
+  if (!/^\/(presentation\.html|portfolio\/presentation\/[\w-]+\.(mjs|css)|fonts\/diashow\/[\w-]+\.woff2)$/.test(path)) {res.writeHead(404).end();return;}
+  try { const data=await readFile(join(root,path));res.writeHead(200,{'Content-Type':path.endsWith('.mjs')?'text/javascript':path.endsWith('.css')?'text/css':path.endsWith('.woff2')?'font/woff2':'text/html'}).end(data); }
   catch {res.writeHead(404).end();}
 });
 let browser,url;
@@ -30,12 +30,13 @@ test('build four types, persist the deck, navigate photos and bypass or follow a
   t.after(async()=>{await page.close();assert.deepEqual(errors,[]);});
   await page.clock.install({time:new Date('2026-12-10T16:58:00+01:00')});
   await page.goto(url);
+  assert.equal(await page.locator('#add-menu button:visible').count(),4);
+  assert.equal(await id(page,'cue-fields').isVisible(),false);
   await id(page,'project-name').fill('Konzertabend');
   await id(page,'theme').fill('#1833cc');
   await id(page,'title').fill('Willkommen');
   await id(page,'body').fill('Schön, dass ihr da seid.');
   const add = async type => {
-    await page.locator('#add-menu summary').click();
     await page.locator(`[data-add="${type}"]`).click();
   };
   const addFiles = async (...names) => {
@@ -48,11 +49,13 @@ test('build four types, persist the deck, navigate photos and bypass or follow a
   assert.equal(await id(page,'preview').locator('.face').getAttribute('data-side'),'left');
   await add('image');await addFiles('Wartebild.png');
   await add('show');await addFiles('Erstes-Foto.png','Zweites-Foto.png');
-  await page.locator('#timing summary').click();
+  await id(page,'cue-enabled').check();
   await id(page,'cue').fill('2026-12-10T17:00');
   await page.waitForFunction(()=>document.querySelector('#save-status').textContent==='Auf diesem Gerät gespeichert');
   await page.reload();await page.waitForFunction(()=>!document.querySelector('#present').disabled);
   assert.equal(await id(page,'project-name').inputValue(),'Konzertabend');
+  assert.match(await page.locator('h1').evaluate(el=>getComputedStyle(el).fontFamily), /Zodiak/);
+  assert.equal(await page.locator('html').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)');
   assert.equal(await id(page,'theme').inputValue(),'#1833cc');
   assert.equal(await id(page,'slides').locator('li').count(),4);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -77,7 +80,7 @@ test('a scheduled first slide can still be started early', {timeout:15_000},asyn
   await page.clock.install({time:new Date('2026-12-10T16:58:00+01:00')});
   await page.goto(url);
   await id(page,'title').fill('Start');await id(page,'present').waitFor();
-  await page.locator('#timing summary').click();await id(page,'cue').fill('2026-12-10T17:00');
+  await id(page,'cue-enabled').check();await id(page,'cue').fill('2026-12-10T17:00');
   await id(page,'present').click();
   assert.match(await id(page,'show-position').textContent(),/Start um/);
   await page.keyboard.press('ArrowRight');
