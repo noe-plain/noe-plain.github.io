@@ -13,7 +13,8 @@ z. B. mit `python -m http.server`.
   Vergangene Uhrzeiten werden beim Öffnen nicht nachträglich ausgeführt.
 - Die Seite muss für einen Zeitstart geöffnet bleiben. Ruhezustand und die
   Drosselung eines inaktiven Browserfensters können den Zeitpunkt verzögern.
-- Der Entwurf und seine Bilder bleiben lokal in IndexedDB. Löschen der
-  Website-Daten löscht den Entwurf. Es findet kein Upload statt.
+- Der Entwurf und seine Bilder bleiben lokal in IndexedDB. Über «Speichern»
+  entsteht eine portable .pre-Datei mit Folien, Bildern, Farbe und Startzeiten;
+  «Öffnen» zeigt den Inhalt vor dem Ersetzen des Entwurfs. Kein Upload.
 
-Logiktests: `node --test portfolio/presentation/model.test.mjs`.
+Logiktests: `node --test portfolio/presentation/*.test.mjs`.

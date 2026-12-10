@@ -42,7 +42,7 @@ jobs:
           cache: npm
           cache-dependency-path: portfolio/diashow/tests/package-lock.json
       - if: matrix.browser == 'chromium'
-        run: node --test portfolio/presentation/model.test.mjs
+        run: node --test portfolio/presentation/*.test.mjs
       - run: npm ci --prefix portfolio/diashow/tests --ignore-scripts --no-audit --no-fund
       - name: Install only the browser being tested
         working-directory: portfolio/diashow/tests

@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { newSlide, photoKey } from './model.mjs';
+import { packPresentation, loadPresentation, filename } from './archive.mjs';
+
+const slide=newSlide('show'), id='test-photo-image';
+slide.photos=[id];slide.cue='2026-12-10T17:00';
+const original={name:'Konzert',colour:'#ffd80c',slides:[slide]};
+const media=new Map([[id,{name:'Foto.png',blob:new Blob([Uint8Array.of(137,80,78,71,13,10,26,10,0)],{type:'image/png'})}]]);
+test('portable file retains all content and uses a three-letter extension',async()=>{
+  const blob=await packPresentation(original,media);
+  const result=await loadPresentation(blob);
+  const key=await photoKey(media.get(id).blob);
+  assert.deepEqual(result.project,{...original,slides:[{...slide,photos:[key]}]});
+  assert.equal(result.photos.get(key).name,'Foto.png');
+  assert.deepEqual(await result.photos.get(key).blob.arrayBuffer(),await media.get(id).blob.arrayBuffer());
+  assert.equal(filename('Konzert/Ost.pre'),'Konzert-Ost.pre');
+});
+test('truncated or corrupted bytes do not open',async()=>{
+  const blob=await packPresentation(original,media);
+  const content=new Uint8Array(await blob.arrayBuffer());
+  content[50]^=1;
+  await assert.rejects(loadPresentation(new Blob([content])));
+  await assert.rejects(loadPresentation(blob.slice(0,blob.size-30)));
+});
+
+test('identical bytes occupy only one entry even with two legacy reference IDs',async()=>{
+ const duplicate='test-photo-copy';
+ const input={...original,slides:[slide,{...newSlide('image'),photos:[duplicate]}]};
+ const packed=await packPresentation(input,new Map([...media,[duplicate,media.get(id)]]));
+ const opened=await loadPresentation(packed);
+ assert.equal(opened.photos.size,1);
+ assert.equal(opened.project.slides[0].photos[0],opened.project.slides[1].photos[0]);
+});

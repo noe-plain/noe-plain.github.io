@@ -1,4 +1,4 @@
-import { TYPES, MAX_SLIDES, MAX_PER_SHOW, MAX_PHOTOS, MAX_FILE_BYTES, uid, colourValue, contrastText, secondsValue, newSlide, normalizeProject, movement, wrapPhoto, validCue, cuesForRun } from './model.mjs';
+import { TYPES, MAX_SLIDES, MAX_PER_SHOW, MAX_PHOTOS, MAX_FILE_BYTES, uid, colourValue, contrastText, secondsValue, newSlide, normalizeProject, movement, wrapPhoto, validCue, cuesForRun, photoKey } from './model.mjs?v=20261210-pre';
 import { openStorage, read, save } from './storage.mjs';
 
 const $ = id => document.getElementById(id);
@@ -10,13 +10,14 @@ const assets = new Map(), pending = new Map(), deletions = new Set();
 const photoIds = () => new Set(project.slides.flatMap(slide => slide.photos));
 let project = normalizeProject(), selected = 0, previewPhoto = 0, db, ready = false, busy = false;
 let removed = null, saving = null, saveAgain = false, saveTimer;
-let player = null, photoTimer, cueTimer, controlTimer;
+let player = null, photoTimer, cueTimer, controlTimer, openedProject = null;
 const current = () => project.slides[selected];
 const notice = text => { $('notice').textContent = text; };
 const status = text => { $('save-status').textContent = text; };
-const viewer = $('viewer');
+const viewer = $('viewer'), fullBody=viewer.querySelector('.view-body'), openDialog=$('open-dialog');
+fullBody.tabIndex=-1;
 function addAsset(id,record) {
-  assets.set(id,{name:typeof record.name==='string'?record.name:'Bild', src:URL.createObjectURL(record.blob)});
+  assets.set(id,{name:typeof record.name==='string'?record.name:'Bild', blob:record.blob, src:URL.createObjectURL(record.blob)});
 }
 function queueDrop(ids) {
   const retained = photoIds();
@@ -64,7 +65,7 @@ function fitCopy(words, slide) {
   // Scale down only when text needs more room. Approximate first, then fit in the actual layout.
   let heading=split?4.7:6.3, body=split?2.55:3.1;
   for (let i=0;i<16;i++) {
-    words.style.setProperty('--heading',heading+'cqw'); words.style.setProperty('--copy',body+'cqw');
+    words.style.setProperty('--heading','calc(var(--unit) * '+heading+')'); words.style.setProperty('--copy','calc(var(--unit) * '+body+')');
     if (words.scrollHeight <= words.clientHeight+1 && h.scrollWidth <= h.clientWidth+1 && p.scrollWidth <= p.clientWidth+1) break;
     heading*=.92; body*=.92;
   }
@@ -152,10 +153,10 @@ async function decodePhoto(file) {
   try {
     const pic=new Image();pic.src=url;await pic.decode();
     if (!pic.naturalWidth || pic.naturalWidth * pic.naturalHeight > 60_000_000) throw new Error('Bild zu gross');
-    const scale=Math.min(1,2560/Math.max(pic.naturalWidth,pic.naturalHeight)), canvas=document.createElement('canvas');
+    const scale=Math.min(1,2160/Math.max(pic.naturalWidth,pic.naturalHeight)), canvas=document.createElement('canvas');
     canvas.width=Math.max(1,Math.round(pic.naturalWidth*scale));canvas.height=Math.max(1,Math.round(pic.naturalHeight*scale));
     canvas.getContext('2d').drawImage(pic,0,0,canvas.width,canvas.height);
-    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.89));
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.84));
     if (!blob) throw new Error('Bild nicht lesbar');
     return {name:file.name.slice(0,160),blob};
   } finally { URL.revokeObjectURL(url); }
@@ -163,15 +164,20 @@ async function decodePhoto(file) {
 async function importPhotos(files) {
   if (!files.length || busy || !ready) return;
   const slide=current(), show=slide.type==='show';
-  const room=Math.min(show?MAX_PER_SHOW-slide.photos.length:1,MAX_PHOTOS-photoIds().size+(show?0:slide.photos.length));
+  const room=show?MAX_PER_SHOW-slide.photos.length:1;
   if (room<=0) {notice('Bildlimit erreicht. Entferne zuerst ein Bild.');return;}
-  busy=true; $('present').disabled=true; renderFilmstrip(); renderEditor();
+  setBusy(true);
   const added=[], errors=[];
+  const common=new Set(project.slides.filter(other=>show||other!==slide).flatMap(other=>other.photos));
+  let skipped=0, atLimit=false;
   for (const file of files.slice(0,room)) {
     notice(`Bereite ${file.name} vor …`);
     try {
-      const record=await decodePhoto(file), id=uid();
-      pending.set(id,record);addAsset(id,record);added.push(id);
+      const record=await decodePhoto(file), id=await photoKey(record.blob);
+      if(added.includes(id)||show&&slide.photos.includes(id)){skipped++;continue;}
+      if(!common.has(id)&&common.size>=MAX_PHOTOS){atLimit=true;continue;}
+      common.add(id);if(!assets.has(id)){pending.set(id,record);addAsset(id,record);}
+      added.push(id);
     } catch {errors.push(file.name);}
   }
   if (added.length) {
@@ -179,8 +185,8 @@ async function importPhotos(files) {
     slide.photos=show?[...slide.photos,...added]:added;queueDrop(old);
     previewPhoto=show?slide.photos.length-added.length:0;changed(true);
   }
-  busy=false; $('present').disabled=false;renderFilmstrip();renderEditor();
-  notice([files.length>room&&'Das Bildlimit wurde erreicht.',errors.length&&`Nicht lesbar oder nicht unterstützt: ${errors.slice(0,3).join(', ')}${errors.length>3?` und ${errors.length-3} weitere`:''}.`].filter(Boolean).join(' ')||'');
+  setBusy(false);renderEditor();
+  notice([(files.length>room||atLimit)&&'Das Bildlimit wurde erreicht.',skipped>0&&'Identische Bilder sind bereits auf dieser Folie.',errors.length&&`Nicht lesbar oder nicht unterstützt: ${errors.slice(0,3).join(', ')}${errors.length>3?` und ${errors.length-3} weitere`:''}.`].filter(Boolean).join(' ')||'');
 }
 
 function syncPhotoTimer() {
@@ -259,13 +265,13 @@ function togglePhotoPause() {
 }
 async function fullscreen() {
   try {
-    if (document.fullscreenElement===viewer) await document.exitFullscreen();
-    else await viewer.requestFullscreen({navigationUI:'hide'});
-    viewer.focus();
+    if (document.fullscreenElement===fullBody) await document.exitFullscreen();
+    else await fullBody.requestFullscreen({navigationUI:'hide'});
+    fullBody.focus();
   } catch { $('full').textContent='Vollbild nicht verfügbar'; }
 }
 function end() {
-  if (document.fullscreenElement===viewer) document.exitFullscreen().catch(()=>{});
+  if (document.fullscreenElement===fullBody) document.exitFullscreen().catch(()=>{});
   viewer.close();
 }
 viewer.addEventListener('close',()=>{
@@ -286,7 +292,7 @@ viewer.addEventListener('keydown',event=>{
     event.preventDefault();mapped[key]();
   }
 });
-document.addEventListener('fullscreenchange',()=>{ $('full').textContent=document.fullscreenElement===viewer?'Vollbild verlassen':'Vollbild'; });
+document.addEventListener('fullscreenchange',()=>{ $('full').textContent=document.fullscreenElement===fullBody?'Vollbild verlassen':'Vollbild'; });
 document.addEventListener('visibilitychange',()=>{
   if (document.hidden && ready && (pending.size||deletions.size||saveTimer)) void flush();
   if (!document.hidden && player) applyCues();
@@ -331,8 +337,68 @@ async function initialize() {
     for (const slide of project.slides) slide.photos=slide.photos.filter(id=>assets.has(id));
     status('Speichert auf diesem Gerät');
   } catch { db=null;status('Lokales Speichern nicht verfügbar.'); }
-  ready=true; $('editor').inert=false; $('project-name').value=project.name;$('theme').value=project.colour;
-  $('project-name').disabled=$('theme').disabled=$('present').disabled=false;$('full').hidden=!document.fullscreenEnabled;
+  ready=true; $('project-name').value=project.name;$('theme').value=project.colour;
+  setBusy(false);$('full').hidden=!document.fullscreenEnabled;
   theme();renderFilmstrip();renderEditor();
 }
+function setBusy(value) {
+  busy=value;
+  for(const id of ['project-name','theme','present','open-file','save-file','pick-files','cue-enabled']) $(id).disabled=value||!ready;
+  $('editor').inert=value||!ready;
+  renderFilmstrip();
+}
+function prepareDownload(blob,name) {
+  const link=make('a'),url=URL.createObjectURL(blob);
+  link.href=url;link.download=name;link.hidden=true;document.body.append(link);
+  link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),10_000);
+}
+async function saveToFile() {
+  if(busy||!ready)return;
+  setBusy(true);notice('Präsentationsdatei wird erstellt …');
+  try {
+    const {packPresentation,filename}=await import('./archive.mjs');
+    const blob=await packPresentation(structuredClone(project),assets);
+    const name=filename(project.name);
+    prepareDownload(blob,name);notice(name+' wurde zum Download bereitgestellt.');
+  } catch { notice('Datei konnte nicht erstellt werden. Höchstens 200 MB sind möglich.'); }
+  finally {setBusy(false);}
+}
+async function inspectFile(file) {
+  if(!file||busy||!ready)return;
+  setBusy(true);notice('Präsentationsdatei wird geprüft …');
+  try {
+    const {loadPresentation}=await import('./archive.mjs');
+    openedProject=await loadPresentation(file);
+    const slides=openedProject.project.slides.length, photos=openedProject.photos.size;
+    $('open-description').textContent=`«${openedProject.project.name}» – ${slides} ${slides===1?'Folie':'Folien'}, ${photos} ${photos===1?'Bild':'Bilder'}.`;
+    notice('');openDialog.showModal();
+  } catch { openedProject=null;notice('Diese .pre-Datei konnte nicht gelesen werden. Dein Entwurf bleibt unverändert.'); }
+  finally {setBusy(false);}
+}
+async function replaceProject() {
+  if(!openedProject||busy)return;
+  const {project:next,photos}=openedProject;
+  setBusy(true);$('open-confirm').disabled=$('open-cancel').disabled=true;
+  try {
+    clearTimeout(saveTimer);saveAgain=false;
+    while(saving) await saving;
+    if(db)await save(db,next,{add:[...photos],remove:[...new Set([...assets.keys(),...deletions])].filter(id=>!photos.has(id))});
+    for(const item of assets.values()) URL.revokeObjectURL(item.src);
+    assets.clear(); pending.clear();deletions.clear();removed=null;
+    for(const [id,record] of photos) addAsset(id,record);
+    project=next;selected=previewPhoto=0;openedProject=null;
+    $('project-name').value=project.name;$('theme').value=project.colour;theme();renderEditor();
+    status(db?'Auf diesem Gerät gespeichert':'Änderungen bleiben nur in diesem Fenster.');
+    openDialog.close();notice('Präsentation geöffnet.');
+  } catch { $('open-description').textContent='Nicht genügend Speicher verfügbar. Dein aktueller Entwurf bleibt unverändert.'; }
+  finally {setBusy(false);$('open-confirm').disabled=$('open-cancel').disabled=false;if(!openDialog.open)$('open-file').focus();}
+}
+$('save-file').addEventListener('click',saveToFile);
+$('open-file').addEventListener('click',()=>$('project-file').click());
+$('project-file').addEventListener('change',()=>{const [file]=$('project-file').files;$('project-file').value='';void inspectFile(file);});
+$('open-confirm').addEventListener('click',replaceProject);
+$('open-cancel').addEventListener('click',()=>openDialog.close());
+openDialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
+openDialog.addEventListener('close',()=>{openedProject=null;$('open-file').focus();});
+
 void initialize();

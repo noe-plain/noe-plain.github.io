@@ -16,18 +16,22 @@ export const movement = (list, from, to) => {
   if (![from,to].every(i => Number.isInteger(i) && i >= 0 && i < list.length) || from === to) return [...list];
   const copy = [...list]; const [item] = copy.splice(from,1); copy.splice(to,0,item); return copy;
 };
-const validId = value => typeof value === 'string' && /^[0-9a-z-]{8,60}$/i.test(value);
+const validId = value => typeof value === 'string' && /^[0-9a-z-]{8,64}$/i.test(value);
 const clip = (value, count) => typeof value === 'string' ? value.slice(0, count) : '';
-export const newSlide = type => ({ id:uid(), type:Object.hasOwn(TYPES,type) ? type : 'text',title:'',body:'', photos:[], side:'right', fit:type==='split' ? 'cover' : 'contain',seconds:5,cue:'' });
+export const newSlide = type => ({ id:uid(), type:Object.hasOwn(TYPES,type) ? type : 'text',title:'',body:'', photos:[], side:'right', fit:type==='text' ? 'contain' : 'cover',seconds:5,cue:'' });
 export function normalizeProject(input) {
-  const seenSlides = new Set(); let total = 0;
+  const seenSlides = new Set(), usedPhotos = new Set();
   const slides = [];
   for (const raw of Array.isArray(input?.slides) ? input.slides.slice(0, MAX_SLIDES) : []) {
     if (!raw || !validId(raw.id) || seenSlides.has(raw.id) || !Object.hasOwn(TYPES,raw.type)) continue;
     seenSlides.add(raw.id);
     const limit = raw.type === 'text' ? 0 : raw.type === 'show' ? MAX_PER_SHOW : 1;
-    const photos = [...new Set(Array.isArray(raw.photos) ? raw.photos.filter(validId) : [])].slice(0, Math.max(0,Math.min(limit,MAX_PHOTOS-total)));
-    total += photos.length;
+    const photos = [];
+    for (const id of Array.isArray(raw.photos) ? raw.photos.slice(0,MAX_PER_SHOW) : []) {
+      if (photos.length>=limit) break;
+      if (!validId(id)||photos.includes(id)||!usedPhotos.has(id)&&usedPhotos.size>=MAX_PHOTOS) continue;
+      usedPhotos.add(id);photos.push(id);
+    }
     slides.push({id:raw.id,type:raw.type,title:clip(raw.title,80),body:clip(raw.body,420),photos,
       side:raw.side==='left'?'left':'right',fit:raw.fit==='cover'?'cover':'contain',seconds:secondsValue(raw.seconds),cue:validCue(raw.cue)});
   }
@@ -48,3 +52,8 @@ export const cuesForRun = (slides, now = Date.now()) => slides.flatMap((slide,in
   const due = validCue(slide.cue) ? new Date(slide.cue).getTime() : 0;
   return due >= now ? [{index,due}] : [];
 }).sort((a,b) => a.due-b.due || a.index-b.index);
+
+export async function photoKey(blob) {
+  const digest=await globalThis.crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
+  return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+}
