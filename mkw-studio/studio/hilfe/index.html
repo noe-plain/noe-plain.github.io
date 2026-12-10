@@ -18,7 +18,7 @@
     />
     <link rel="stylesheet" href="../static/ui-theme.css?v=b86a421a3a48" />
     <link rel="stylesheet" href="hilfe.css?v=3e987be568a9" />
-    <script src="hilfe.js?v=9a7cb13c8678" defer></script>
+    <script src="hilfe.js?v=822a5b396fe1" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#helpContent">Zum Inhalt springen</a>
@@ -45,12 +45,12 @@
           <a href="#wiki-nachschlagen" data-help-mode="lookup">Tool</a>
         </div>
         <div id="helpSearchTools" hidden>
-          <label for="helpSearch">Was möchtest du machen?</label>
+          <label for="helpSearch">Gestaltung und Tool durchsuchen</label>
           <div class="help-search-field">
             <input
               id="helpSearch"
               type="search"
-              placeholder="Thema suchen"
+              placeholder="Themen und Anleitungen suchen"
               aria-controls="helpContent"
               aria-describedby="searchHint"
               autocomplete="off"
@@ -73,7 +73,7 @@
             </button>
           </div>
           <p class="search-ready" hidden id="searchHint">
-            Enter öffnet die passendste Anleitung
+            Enter öffnet den passendsten Treffer
           </p>
         </div>
         <button
@@ -166,10 +166,10 @@
         <div
           id="helpQuickResults"
           class="wiki-quick-results"
-          aria-label="Passende Anleitungen"
+          aria-label="Passende Themen"
           hidden
         >
-          <h2>Passende Anleitungen</h2>
+          <h2>Passende Themen</h2>
           <ol></ol>
         </div>
         <section id="grundlagen" data-help-view="learn">

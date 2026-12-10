@@ -51,7 +51,31 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
     assert(await page.locator("#design-uebung").isVisible());
     assert(await page.locator("#grundlagen").isVisible());
     assert(await page.locator("#export").isHidden());
-    assert(await page.locator("#helpSearch").isHidden());
+    const sharedSearch = page.locator("#helpSearch");
+    assert(await sharedSearch.isVisible());
+    await sharedSearch.fill("MKW");
+    assert(await page.locator("#grundlagen").isVisible());
+    assert(await page.locator("#schnellstart").isVisible());
+    await sharedSearch.press("Escape");
+    assert(await page.locator("#grundlagen").isVisible());
+    assert(await page.locator("#schnellstart").isHidden());
+    await sharedSearch.fill("Schnellexport");
+    const fromDesign = page.locator(
+      '#helpQuickResults a[href="#schnellexport"]',
+    );
+    assert.match(await fromDesign.innerText(), /Tool/);
+    await fromDesign.click();
+    assert.equal(await mode("lookup").getAttribute("aria-current"), "page");
+    assert.equal(new URL(page.url()).hash, "#schnellexport");
+    await sharedSearch.fill("So gestalten wir beim MKW");
+    const fromTool = page.locator(
+      '#helpQuickResults a[href="#grundlagen-hilfe-so-gestalten-wir-beim-mkw"]',
+    );
+    assert.match(await fromTool.innerText(), /Gestaltung/);
+    await fromTool.click();
+    assert.equal(await mode("learn").getAttribute("aria-current"), "page");
+    assert(await page.locator("#grundlagen").isVisible());
+    assert.equal(await sharedSearch.inputValue(), "");
     const marks = page.getByRole("navigation", {
       name: "Kapitelmarken: Gestaltungsgrundlagen",
     });
