@@ -68,44 +68,43 @@ const quick = document.getElementById("helpQuickResults"),
     ),
   matchesGroups = (body, groups) =>
     groups.every((group) => group.some((word) => body.includes(word))),
-  helpTopics = sections
-    .filter((section) => section.dataset.helpView !== "learn")
-    .flatMap((section) => {
-      const headings = [...section.querySelectorAll("h2,h3,h4")];
-      return headings.map((heading, index) => {
-        if (!heading.id) {
-          const base =
-            section.id +
-            "-hilfe-" +
-            normalize(heading.textContent)
-              .replace(/[^a-z0-9]+/g, "-")
-              .replace(/^-|-$/g, "");
-          let id = base,
-            suffix = 1;
-          while (document.getElementById(id)) id = base + "-" + suffix++;
-          heading.id = id;
-        }
-        const level = +heading.tagName[1],
-          end = headings
-            .slice(index + 1)
-            .find((next) => +next.tagName[1] <= level),
-          range = document.createRange();
-        range.setStartAfter(heading);
-        if (end) range.setEndBefore(end);
-        else range.setEnd(section, section.childNodes.length);
-        const body = range.toString().replace(/\s+/g, " ").trim(),
-          title = heading.textContent.trim();
-        return {
-          id: heading.id,
-          title,
-          heading,
-          body,
-          normalized: normalize(title + " " + body),
-          titleWords: normalize(title),
-          chapter: section.querySelector("h2").textContent.trim(),
-        };
-      });
+  helpTopics = sections.flatMap((section) => {
+    const headings = [...section.querySelectorAll("h2,h3,h4")];
+    return headings.map((heading, index) => {
+      if (!heading.id) {
+        const base =
+          section.id +
+          "-hilfe-" +
+          normalize(heading.textContent)
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-|-$/g, "");
+        let id = base,
+          suffix = 1;
+        while (document.getElementById(id)) id = base + "-" + suffix++;
+        heading.id = id;
+      }
+      const level = +heading.tagName[1],
+        end = headings
+          .slice(index + 1)
+          .find((next) => +next.tagName[1] <= level),
+        range = document.createRange();
+      range.setStartAfter(heading);
+      if (end) range.setEndBefore(end);
+      else range.setEnd(section, section.childNodes.length);
+      const body = range.toString().replace(/\s+/g, " ").trim(),
+        title = heading.textContent.trim();
+      return {
+        id: heading.id,
+        title,
+        heading,
+        body,
+        normalized: normalize(title + " " + body),
+        titleWords: normalize(title),
+        area: section.dataset.helpView === "learn" ? "Gestaltung" : "Tool",
+        chapter: section.querySelector("h2").textContent.trim(),
+      };
     });
+  });
 function renderQuickResults(words, groups) {
   quickList.replaceChildren();
   quick.hidden = !words.length;
@@ -138,7 +137,10 @@ function renderQuickResults(words, groups) {
     link.href = "#" + topic.id;
     title.textContent = topic.title;
     context.className = "wiki-search-context";
-    context.textContent = topic.chapter;
+    context.textContent =
+      topic.title === topic.chapter
+        ? topic.area
+        : topic.area + " – " + topic.chapter;
     const sentences = topic.body.split(/(?<=[.!?])\s+/),
       sentence =
         sentences.find((part) => matchesGroups(normalize(part), groups)) ||
@@ -199,7 +201,7 @@ function renderView() {
   searchTitle.hidden = !searching;
   document.body.classList.toggle("wiki-search-active", searching);
   clear.hidden = !search.value;
-  searchTools.hidden = mode !== "lookup";
+  searchTools.hidden = false;
   for (const link of modeLinks) {
     if (link.dataset.helpMode === mode)
       link.setAttribute("aria-current", "page");
@@ -208,9 +210,9 @@ function renderView() {
   for (const entry of entryViews) entry.hidden = modeFor(entry) !== mode;
   let count = 0;
   for (const section of sections) {
-    section.hidden =
-      modeFor(section) !== mode ||
-      (searching && !matchesGroups(text.get(section.id), groups));
+    section.hidden = searching
+      ? !matchesGroups(text.get(section.id), groups)
+      : modeFor(section) !== mode;
     if (!section.hidden) count++;
     chapterLinks.get(section.id).hidden = section.hidden;
   }
@@ -229,12 +231,11 @@ function renderView() {
   results.hidden = !words.length;
   results.textContent = count
     ? `${count} ${count === 1 ? "passendes Kapitel" : "passende Kapitel"}`
-    : "Keine Treffer. Versuche zum Beispiel «Bild zuschneiden», «Textgrösse» oder «Speichern».";
+    : "Keine Treffer. Versuche zum Beispiel «Bildhierarchie», «Textgrösse» oder «Speichern».";
   scheduleReadingChapter();
 }
 search.addEventListener("input", () => {
   const enteringSearch = queryWords(search.value).length > 0 && !intro.hidden;
-  if (enteringSearch) mode = "lookup";
   renderView();
   if (enteringSearch) window.scrollTo({ top: 0, behavior: "instant" });
 });
