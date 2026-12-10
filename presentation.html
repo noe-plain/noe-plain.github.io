@@ -7,8 +7,8 @@
 <meta name="description" content="Präsentationen mit Text, Bildern und Diashows erstellen.">
 <title>Presentation – Medien von Noé</title>
 <link rel="icon" type="image/svg+xml" href="portfolio/presentation/favicon.svg">
-<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261210-bildgruppen">
-<script type="module" src="portfolio/presentation/app.mjs?v=20261210-bildgruppen"></script>
+<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261210-einzelbild">
+<script type="module" src="portfolio/presentation/app.mjs?v=20261210-einzelbild"></script>
 </head>
 <body>
 <main class="workspace">
@@ -65,22 +65,24 @@
           <input id="files" type="file" hidden accept="image/jpeg,image/png,image/webp,image/avif">
           <section class="photo-library" aria-labelledby="photo-library-label">
             <div class="photo-library-heading">
-              <h3 id="photo-library-label">Bilder</h3>
+              <div class="photo-library-title" id="photo-library-title"><h3 id="photo-library-label">Bilder</h3></div>
+              <div id="photo-file-actions" class="photo-file-actions" role="group" aria-label="Bilddatei">
               <button id="pick-files" class="photo-add" type="button">
                 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
                 <span id="pick-files-label">Bild auswählen</span>
               </button>
+              </div>
             </div>
             <div id="photo-list" class="photo-list" role="group" aria-label="Bilder dieser Folie"></div>
             <p id="photo-hint"></p>
             <div class="photo-selection" id="photo-selection" hidden>
-              <p class="photo-selected-title"><strong id="photo-selected-label">Ausgewähltes Bild</strong><output id="photo-current"></output></p>
+              <p id="photo-selected-title" class="photo-selected-title"><strong id="photo-selected-label">Ausgewähltes Bild</strong><output id="photo-current"></output></p>
               <div class="photo-selection-actions">
                 <div class="photo-order" id="photo-order" role="group" aria-label="Bildreihenfolge">
                   <button id="photo-earlier" type="button" title="Nach vorne" aria-label="Nach vorne"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>
                   <button id="photo-later" type="button" title="Nach hinten" aria-label="Nach hinten"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
                 </div>
-                <div class="photo-tools" role="group" aria-label="Ausgewähltes Bild bearbeiten">
+                <div class="photo-tools" id="photo-selected-tools" role="group" aria-label="Ausgewähltes Bild bearbeiten">
                   <button id="photo-focus" type="button" aria-haspopup="dialog">Fokuspunkt setzen</button>
                   <button id="photo-remove" type="button">Entfernen</button>
                 </div>
@@ -93,7 +95,8 @@
               <h3 id="photo-display-label">Darstellung</h3>
               <div class="photo-settings-fields">
                 <label id="side-field" hidden>Bildseite<select id="side"><option value="right">Rechts</option><option value="left">Links</option></select></label>
-                <label>Bildausschnitt<select id="fit"><option value="contain">Ganzes Bild</option><option value="cover">Fläche füllen</option></select></label>
+                <label class="photo-fit-field">Bildausschnitt<select id="fit"><option value="contain">Ganzes Bild</option><option value="cover">Fläche füllen</option></select></label>
+                <div id="photo-crop-actions" class="photo-crop-actions"></div>
               </div>
             </section>
             <section class="photo-setting" id="seconds-field" aria-labelledby="photo-playback-label" hidden>

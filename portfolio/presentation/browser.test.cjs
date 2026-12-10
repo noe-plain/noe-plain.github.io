@@ -58,7 +58,15 @@ test('build four types, persist the deck, navigate photos and bypass or follow a
   assert.equal(await id(page,'preview').locator('.face').getAttribute('data-side'),'left');
   await add('image');await addFiles('Wartebild.png');
   const singleLibrary=page.getByRole('region',{name:'Bild',exact:true});
-  assert(await singleLibrary.getByRole('button',{name:'Bild ersetzen'}).isVisible());
+  const fileActions=singleLibrary.getByRole('group',{name:'Bilddatei'});
+  assert(await fileActions.getByRole('button',{name:'Bild ersetzen'}).isVisible());
+  assert(await fileActions.getByRole('button',{name:'Entfernen',exact:true}).isVisible());
+  const imageDisplay=page.getByRole('region',{name:'Darstellung'});
+  assert(await imageDisplay.getByRole('button',{name:'Fokuspunkt setzen'}).isVisible());
+  await id(page,'fit').selectOption('contain');
+  assert.equal(await id(page,'photo-focus').isVisible(),false);
+  await id(page,'fit').selectOption('cover');
+  assert.equal(await id(page,'photo-selection').isVisible(),false);
   assert.equal(await id(page,'photo-list').isVisible(),false);
   assert.equal(await id(page,'seconds-field').isVisible(),false);
   await add('show');await addFiles('Erstes-Foto.png','Zweites-Foto.png');

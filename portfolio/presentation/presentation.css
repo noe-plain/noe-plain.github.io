@@ -292,3 +292,11 @@ noscript{display:block;margin:24px;color:var(--muted)}
 .seconds-control #seconds{width:76px}
 .seconds-control>span{font-size:.8rem;color:var(--muted)}
 @media(max-width:460px){.photo-settings{grid-template-columns:minmax(0,1fr);gap:10px}}
+
+.photo-library-title{flex:1 1 135px;min-width:0}
+.photo-library-title output{display:block;margin-top:2px}
+.photo-file-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.photo-file-actions button:not(.photo-add),.photo-crop-actions button{font-size:.86rem}
+.photo-settings.single-photo{grid-template-columns:minmax(0,1fr)}
+.photo-crop-actions:empty{display:none}
+.photo-crop-actions{display:flex;align-items:end}

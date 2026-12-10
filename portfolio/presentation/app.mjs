@@ -102,14 +102,16 @@ function renderPhotos(){
     return tile;
   }));
   $('photo-list').hidden=!show||!slide.photos.length;
-  $('photo-selection').hidden=!record;
+  $('photo-selection').hidden=!record||!show;
   $('photo-settings').hidden=!record;
   $('photo-selected-label').textContent=show?'Ausgewähltes Bild':'Datei';
   $('photo-current').textContent=record?(show?`Bild ${previewPhoto+1} von ${slide.photos.length} – ${record.name}`:record.name):'';
   $('photo-current').title=record?.name||'';
+  $('photo-current').hidden=!record;
   $('photo-order').hidden=!show||slide.photos.length<2;
   $('photo-earlier').disabled=busy||previewPhoto===0;
   $('photo-later').disabled=busy||previewPhoto>=slide.photos.length-1;
+  $('photo-remove').hidden=!record;
   $('photo-remove').disabled=busy||!record;
   $('photo-focus').hidden=slide.fit!=='cover';$('photo-focus').disabled=busy||!record;
   $('photo-undo-box').hidden=removedPhoto?.slideId!==slide.id;
@@ -129,8 +131,22 @@ function removePhoto(){
   previewPhoto=Math.min(previewPhoto,Math.max(0,slide.photos.length-1));
   renderEditor();changed(true);$('photo-undo').focus();
 }
+function positionPhotoActions(show){
+  const place=(id,slot)=>{
+    const control=$(id),target=$(slot);
+    if(control.parentElement!==target)target.append(control);
+  };
+  place('photo-current',show?'photo-selected-title':'photo-library-title');
+  place('photo-remove',show?'photo-selected-tools':'photo-file-actions');
+  const tools=$('photo-selected-tools');
+  if(show){
+    if($('photo-focus').parentElement!==tools)tools.prepend($('photo-focus'));
+  }else place('photo-focus','photo-crop-actions');
+  $('photo-settings').classList.toggle('single-photo',!show);
+}
 function renderEditor() {
   const slide=current(), show=slide.type==='show', split=slide.type==='split';
+  positionPhotoActions(show);
   $('editor-type').textContent=TYPES[slide.type]+' bearbeiten';
   $('text-fields').hidden=slide.type!=='text'&&!split; $('photo-fields').hidden=slide.type==='text';
   $('seconds-field').hidden=!show; $('side-field').hidden=!split;
