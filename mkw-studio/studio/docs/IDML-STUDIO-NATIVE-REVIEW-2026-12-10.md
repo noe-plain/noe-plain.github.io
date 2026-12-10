@@ -43,3 +43,8 @@ Die Bildfläche ist `225,45,588.75,555` pt. InDesign verschob das eingebettete B
 | Destruktiver Fehlersucher | App-Zeitüberschreitung und Verbindungsabbruch ehrlich protokolliert; Originale/Produktionszweig geschützt. | offen |
 
 Expertenprüfung, keine Nutzerstudie. **F03/F04 nicht abschliessen, PSD nicht ablösen.** Nächstes messbares Ziel ist das Wiederöffnen der gesicherten eigenen INDD in einer stabilen nativen Sitzung, dann nativ Mehrseiten-/Reihenauswahl und repräsentative FD-/Rasterfälle prüfen, bevor eine separate Freigabe des inzwischen gegenüber main älteren Kandidaten erwogen werden kann.
+
+
+## Nutzerpräzisierung nach der Teilabnahme
+
+Native Bearbeitbarkeit hat ausdrücklich Vorrang. Der folgende getrennte Kandidat [`725dd10`](https://github.com/noe-plain/noe-plain.github.io/commit/725dd1035c88798fce1d3132ed0f933c5485adb8) erzeugt drei einfache Rechtecke im Testdesign als eigenständige IDML-Formen mit Pfad und Prozessfarbe, statt sie ins Seitenbild zu integrieren. Der Text-/Bild-Nachweis bleibt erhalten. Eine gerundete Form wird bewusst weiterhin gerastert; die Statusmeldung nennt die Anzahl separat ausgegebener Formen. 276 Modelltests, Build und je zwei Chromium-/Firefox-Suiten grün. Das ist zunächst ein Paket-/Browsernachweis, keine neue native Abnahme. Der Testzweig basiert bewusst auf dem bisherigen separat geprüften Exportkandidaten, nicht auf einer Veröffentlichung alter Studio-Änderungen. Vor der Freigabe auf den dann aktuellen Hauptzweig integrieren und erneut prüfen.
