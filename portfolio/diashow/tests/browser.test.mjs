@@ -20,7 +20,7 @@ const manifest = {
   startImageId: 'sample-1',
   images: Object.keys(photos).map((name, index) => ({
     id: `sample-${index + 1}`, name, alt: name, width: 32, height: 20,
-    src: '.' + prefix + name, thumb: '.' + prefix + name,
+    src: '.' + prefix + name, thumb: '.' + prefix + 'thumb-' + name,
   })),
 };
 const mime = {
@@ -35,9 +35,10 @@ const server = createServer(async (request, response) => {
     response.end(JSON.stringify(manifest));
     return;
   }
-  if (pathname.startsWith(prefix) && Object.hasOwn(photos, pathname.slice(prefix.length))) {
+  const photoName = pathname.startsWith(prefix) ? pathname.slice(prefix.length).replace(/^thumb-/, '') : '';
+  if (Object.hasOwn(photos, photoName)) {
     response.writeHead(200, { 'Content-Type': 'image/png' });
-    response.end(photos[pathname.slice(prefix.length)]);
+    response.end(photos[photoName]);
     return;
   }
   if (/^(?:\/diashow(?:-ausgabe)?\.html|\/css\/diashow[\w-]*\.css|\/fonts\/diashow\/[\w-]+\.woff2|\/portfolio\/diashow\/(?:vendor\/)?[\w-]+\.m?js|\/mkw-studio\/studio\/static\/numeric-expression\.js)$/.test(pathname)) {
@@ -167,6 +168,12 @@ test('General rehearsal, separate audience window, and masked playback', { timeo
   assert(await page.locator('section[aria-labelledby="concert-title"]').count() === 1);
   await byId(page, 'open-sections').click();
   const phases = page.locator('#section-editor fieldset').first().locator('select');
+  const previews = page.locator('#section-editor img.diashow-section-thumbnail');
+  assert.equal(await previews.count(), 3);
+  assert.deepEqual(await previews.evaluateAll(images => images.map(image => [
+    new URL(image.src).pathname.split('/').at(-1), image.loading,
+  ])), [['thumb-Rot.png', 'lazy'], ['thumb-Blau.png', 'lazy'], ['thumb-Gruen.png', 'lazy']]);
+  await page.waitForFunction(() => document.querySelector('#section-editor img')?.naturalWidth > 0);
   await phases.nth(0).selectOption('before');
   await phases.nth(2).selectOption('after');
   assert.deepEqual(await page.locator('.diashow-phase-summary strong').allTextContents(), ['1', '0', '1']);

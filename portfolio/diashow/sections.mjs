@@ -92,7 +92,7 @@ export function createSectionsEditor(host, { onChange } = {}) {
   function render(value, images, texts) {
     sections = normalizeSections(value);
     const groups = [
-      ['images', 'Bilder', images.map(({ id, name }, i) => [id, `Bild ${i + 1}`, name])],
+      ['images', 'Bilder', images.map(({ id, name, thumb }, i) => [id, `Bild ${i + 1}`, name, thumb])],
       ['texts', 'Textfolien', texts.map(({ id, title, body }, i) => {
         const sample = String(title?.trim() || body?.trim() || '').split(/\r?\n/, 1)[0].slice(0, 100);
         return [id, `Textfolie ${i + 1}`, sample];
@@ -120,10 +120,22 @@ export function createSectionsEditor(host, { onChange } = {}) {
         const list = element('div', null, 'diashow-section-list');
         group.append(element('legend', label), list);
         if (!rows.some(([id]) => validImageId(id))) list.append(element('p', kind === 'texts' ? 'Noch keine Textfolien.' : 'Noch keine Bilder.', 'diashow-section-note'));
-        for (const [id, title, subtitle] of rows) {
+        for (const [id, title, subtitle, thumbnail] of rows) {
           if (!validImageId(id)) continue;
           const row = element('label', null, 'diashow-section-row');
           const caption = element('span', null, 'diashow-section-caption');
+          const item = element('span', null, 'diashow-section-item');
+          if (thumbnail) {
+            const image = element('img', null, 'diashow-section-thumbnail');
+            image.alt = '';
+            image.width = 52;
+            image.height = 36;
+            image.loading = 'lazy';
+            image.decoding = 'async';
+            image.src = thumbnail;
+            item.append(image);
+          }
+          item.append(caption);
           caption.append(element('strong', title));
           if (subtitle) {
             const name = element('span', subtitle);
@@ -132,7 +144,7 @@ export function createSectionsEditor(host, { onChange } = {}) {
           }
           const select = element('select');
           for (const section of [{ id: '', label: 'Nur unter «Alle»' }, ...SECTIONS]) {
-            const option = element('option', section.label);
+            const option = element('option', section.id === 'before' ? 'Vor Konzert' : section.id === 'after' ? 'Nach Konzert' : section.label);
             option.value = section.id;
             select.append(option);
           }
@@ -142,7 +154,7 @@ export function createSectionsEditor(host, { onChange } = {}) {
             onChange?.(sections);
           });
           controls.set(JSON.stringify([kind, id]), { kind, id, control: select });
-          row.append(caption, select);
+          row.append(item, select);
           list.append(row);
         }
         columns.append(group);

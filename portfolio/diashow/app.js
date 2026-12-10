@@ -5,7 +5,7 @@ import { createTextEditor } from './text-editor.mjs';
 import { readRecord, writeRecord, writeRecords } from './storage.mjs';
 import { createProjectUI } from './project-ui.mjs';
 import { createScreenAwake } from './screen-awake.mjs';
-import { normalizeSections, pruneSections, sectionItems, availableSections, createSectionsEditor, createSectionSwitcher } from './sections.mjs?v=20261210-crop';
+import { normalizeSections, pruneSections, sectionItems, availableSections, createSectionsEditor, createSectionSwitcher } from './sections.mjs?v=20261210-thumbnails';
 
 const $ = id => document.getElementById(id);
 const state = { restoring: true, projectBusy: false, projectName: 'Diashow', collectionKind: 'irland', collectionId: 'irland-v1', images: [], defaults: [], custom: false, startIndex: 0, previewIndex: 0, seconds: DEFAULT_DURATION, fit: 'cover', scheduledAt: null, playback: null, presenting: false, startReady: false, previewReady: false, importing: false, importVersion: 0, controlsVisible: false, lastIndex: -1, textDeck: [], activeTextDeck: [], activeTextNumbers: [], textIndex: 0, mode: 'images', returnToEditor: false };
