@@ -1,0 +1,11 @@
+{
+  "name": "mkw-diashow-browser-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test browser.test.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.58.2"
+  }
+}

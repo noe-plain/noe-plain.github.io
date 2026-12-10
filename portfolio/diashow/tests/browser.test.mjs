@@ -1,0 +1,226 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { extname, join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { chromium, firefox } from 'playwright';
+
+const root = fileURLToPath(new URL('../../../', import.meta.url));
+const engine = process.env.DIASHOW_BROWSER ?? 'chromium';
+const launcher = { chromium, firefox }[engine];
+assert(launcher, `Unknown browser: ${engine}`);
+const photos = {
+  'Rot.png': Buffer.from('iVBORw0KGgoAAAANSUhEUgAAACAAAAAUCAIAAABj86gYAAAAIElEQVR4nGM4oWRMU8QwasGoBaMWjFowasGoBaMWEIMAz1fIn6Gh6wkAAAAASUVORK5CYII=', 'base64'),
+  'Blau.png': Buffer.from('iVBORw0KGgoAAAANSUhEUgAAACAAAAAUCAIAAABj86gYAAAAIElEQVR4nGMQ8b5DU8QwasGoBaMWjFowasGoBaMWEIMApU4TritS0b8AAAAASUVORK5CYII=', 'base64'),
+  'Gruen.png': Buffer.from('iVBORw0KGgoAAAANSUhEUgAAACAAAAAUCAIAAABj86gYAAAAIElEQVR4nGOQmW5DU8QwasGoBaMWjFowasGoBaMWEIMAMzxVn8odGs0AAAAASUVORK5CYII=', 'base64'),
+};
+const prefix = '/images/diashow/irland/';
+const manifest = {
+  startImageId: 'sample-1',
+  images: Object.keys(photos).map((name, index) => ({
+    id: `sample-${index + 1}`, name, alt: name, width: 32, height: 20,
+    src: '.' + prefix + name, thumb: '.' + prefix + name,
+  })),
+};
+const mime = {
+  '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript',
+  '.css': 'text/css', '.woff2': 'font/woff2',
+};
+// The browser suite checks the real entry points with fixed, tiny local images.
+const server = createServer(async (request, response) => {
+  const { pathname } = new URL(request.url, 'http://localhost');
+  if (pathname === '/portfolio/diashow/images.json') {
+    response.writeHead(200, { 'Content-Type': 'application/json' });
+    response.end(JSON.stringify(manifest));
+    return;
+  }
+  if (pathname.startsWith(prefix) && Object.hasOwn(photos, pathname.slice(prefix.length))) {
+    response.writeHead(200, { 'Content-Type': 'image/png' });
+    response.end(photos[pathname.slice(prefix.length)]);
+    return;
+  }
+  if (/^(?:\/diashow(?:-ausgabe)?\.html|\/css\/diashow[\w-]*\.css|\/fonts\/diashow\/[\w-]+\.woff2|\/portfolio\/diashow\/(?:vendor\/)?[\w-]+\.m?js|\/mkw-studio\/studio\/static\/numeric-expression\.js)$/.test(pathname)) {
+    try {
+      const data = await readFile(join(root, pathname));
+      response.writeHead(200, { 'Content-Type': mime[extname(pathname)] });
+      response.end(data);
+      return;
+    } catch { /* fall through to 404 */ }
+  }
+  response.writeHead(404).end();
+});
+
+let browser;
+let url;
+before(async () => {
+  await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve));
+  url = `http://127.0.0.1:${server.address().port}/diashow.html`;
+  browser = await launcher.launch({ executablePath: process.env.DIASHOW_BROWSER_EXECUTABLE });
+}, { timeout: 12_000 });
+after(async () => {
+  await browser?.close();
+  await new Promise(resolve => server.close(resolve));
+});
+
+async function open(t, { missingPhoto, ...options } = {}) {
+  const context = await browser.newContext({ timezoneId: 'Europe/Zurich', reducedMotion: 'reduce', ...options });
+  const errors = [];
+  t.after(async () => {
+    await context.close();
+    assert.deepEqual(errors, []);
+  });
+  // OS wake lock is not available on all headless Linux machines.
+  // Its availability and release paths are covered by screen-awake.test.mjs.
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'wakeLock', {
+      value: { request: async () => Object.assign(new EventTarget(), { released: false, release: async () => {} }) },
+    });
+  });
+  context.on('page', page => {
+    page.setDefaultTimeout(6_000);
+    page.on('pageerror', error => errors.push(error.message));
+  });
+  const page = await context.newPage();
+  if (missingPhoto) await page.route('**' + prefix + missingPhoto, route => route.fulfill({ status: 404 }));
+  await page.goto(url, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => !document.querySelector('#launch').disabled);
+  return page;
+}
+
+const upload = (name, buffer = photos[name]) => ({ name, buffer, mimeType: 'image/png' });
+const byId = (page, id) => page.locator('#' + id);
+const button = (page, name) => page.getByRole('button', { name, exact: true });
+const current = page => page.locator('#presenter-viewport img.is-current');
+function outputIs(page, kind) {
+  return page.locator(`#output[data-kind="${kind}"]`).waitFor({ state: 'visible' });
+}
+async function start(page) {
+  await button(page, 'Diashow starten').click();
+  await byId(page, 'presentation-dialog').waitFor();
+}
+
+test('First use: choose images, preview, and start on a narrow screen', { timeout: 18_000 }, async t => {
+  const page = await open(t, { viewport: { width: 375, height: 760 } });
+  assert.equal(await byId(page, 'open-audience').isVisible(), false);
+  const chooser = page.waitForEvent('filechooser');
+  await button(page, 'Eigene Bilder wählen').click();
+  await (await chooser).setFiles([
+    upload('Rot.png'), upload('Blau.png'), upload('Kopie.png', photos['Rot.png']),
+    upload('Kaputt.png', Buffer.from('unlesbares PNG')),
+  ]);
+  await page.waitForFunction(() => document.querySelector('#collection-count').textContent === '2 Bilder' &&
+    !document.querySelector('#launch').disabled);
+  const status = await byId(page, 'import-status').textContent();
+  assert.match(status, /Kopie.png/);
+  assert.match(status, /Kaputt.png/);
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await button(page, 'Nächstes Bild in der Vorschau').click();
+  await page.waitForFunction(() => document.querySelector('#preview-viewport img.is-current')?.alt.endsWith('Bild 2 von 2'));
+  await start(page);
+  await current(page).waitFor({ state: 'attached' });
+  assert.match(await byId(page, 'presentation-position').textContent(), /Bild 1 von 2/);
+});
+
+test('A missed start is explicit and a failed slide does not stop playback', { timeout: 18_000 }, async t => {
+  const page = await open(t, { missingPhoto: 'Blau.png' });
+  await page.clock.setFixedTime(new Date('2026-12-10T16:58:00+01:00'));
+  await byId(page, 'scheduled').check();
+  await byId(page, 'start-time').fill('17:00');
+  assert.equal(await byId(page, 'schedule-day').textContent(), 'Heute');
+  await page.clock.setFixedTime(new Date('2026-12-10T17:02:00+01:00'));
+  await button(page, 'Diashow starten').click();
+  await byId(page, 'missed-start-dialog').waitFor();
+  assert(await button(page, 'Morgen warten').isVisible());
+  await button(page, 'Jetzt starten').click();
+  await current(page).waitFor({ state: 'attached' });
+  assert.equal(await current(page).getAttribute('alt'), 'Rot.png');
+  await page.keyboard.press('ArrowRight');
+  await page.locator('#presenter-viewport img.is-current[alt="Gruen.png"]').waitFor({ state: 'attached' });
+  assert.match(await byId(page, 'presentation-asset-notice').textContent(), /Blau.png/);
+});
+
+test('General rehearsal, separate audience window, and masked playback', { timeout: 18_000 }, async t => {
+  const page = await open(t);
+  await page.locator('.operator-options summary').click();
+  const popup = page.waitForEvent('popup');
+  await button(page, 'Publikumsfenster öffnen').click();
+  const audience = await popup;
+  await outputIs(audience, 'standby');
+  await button(page, 'Generalprobe').click();
+  await page.locator('#preflight-results [data-kind=assets]').filter({ hasText: '3 Bilder lesbar' }).waitFor();
+  await byId(page, 'preflight-pattern').click();
+  await outputIs(audience, 'text');
+  await byId(page, 'close-preflight').click();
+  await outputIs(audience, 'standby');
+
+  await page.locator('#image-focus-setting summary').click();
+  await byId(page, 'focus-x').press('End');
+  await byId(page, 'open-sections').click();
+  const phases = page.locator('#section-editor fieldset').first().locator('select');
+  await phases.nth(0).selectOption('before');
+  await phases.nth(2).selectOption('after');
+  await byId(page, 'close-sections').click();
+
+  await start(page);
+  await outputIs(audience, 'image');
+  const image = audience.locator('#output-image img');
+  assert.equal(await image.getAttribute('alt'), 'Rot.png');
+  assert.equal(await image.evaluate(el => el.style.objectPosition), '100% 50%');
+  assert.equal(await page.locator('#section-switcher button').count(), 3);
+  assert.doesNotMatch(await byId(page, 'section-switcher').textContent(), /Pause/);
+  for (const [key, mode] of [['k', 'black'], ['w', 'standby']]) {
+    await page.keyboard.press(key);
+    await outputIs(audience, mode);
+    await page.keyboard.press(key);
+    await outputIs(audience, 'image');
+    assert.equal(await image.getAttribute('alt'), 'Rot.png');
+  }
+  await page.locator('#section-switcher button').last().click();
+  await audience.locator('#output-image img[alt="Gruen.png"]').waitFor({ state: 'visible' });
+  await page.keyboard.press('Escape');
+  await outputIs(audience, 'standby');
+});
+
+test('Search and edit the gallery without losing a linked photo on ZIP round-trip', { timeout: 18_000 }, async t => {
+  const page = await open(t);
+  const uploadInput = byId(page, 'image-files');
+  await uploadInput.setInputFiles([upload('Rot.png'), upload('Blau.png')]);
+  await page.waitForFunction(() => document.querySelector('#collection-count').textContent === '2 Bilder' &&
+    !document.querySelector('#launch').disabled);
+  await byId(page, 'open-text-editor').click();
+  await byId(page, 'add-text-slide').click();
+  await byId(page, 'text-title').fill('Bild 2');
+  await page.locator('#text-preview-image[alt="Blau.png"]').waitFor();
+  await byId(page, 'finish-text-editor').click();
+
+  await byId(page, 'manage-images').click();
+  const cards = page.locator('#picker-grid .picker-card');
+  await byId(page, 'picker-search').fill('Blau');
+  assert.equal(await cards.count(), 1);
+  assert.equal(await cards.locator('.reorder-handle').isDisabled(), true);
+  await byId(page, 'picker-search').clear();
+  await cards.nth(1).locator('.reorder-handle').press('ArrowLeft');
+  await cards.first().getByRole('button', { name: /entfernen$/ }).click();
+  assert.equal(await cards.count(), 1);
+  await byId(page, 'picker-undo').click();
+  assert.equal(await cards.count(), 2);
+  await byId(page, 'close-picker').click();
+  await byId(page, 'open-text-editor').click();
+  await page.locator('#text-preview-image[alt="Blau.png"]').waitFor();
+  await byId(page, 'finish-text-editor').click();
+
+  await byId(page, 'project-save').click();
+  await byId(page, 'project-name').fill('Regression');
+  const downloading = page.waitForEvent('download');
+  await byId(page, 'project-confirm').click();
+  const download = await downloading;
+  const archive = await readFile(await download.path());
+  const fresh = await open(t);
+  await byId(fresh, 'project-file').setInputFiles({ name: 'Regression.zip', buffer: archive, mimeType: 'application/zip' });
+  await button(fresh, 'Diashow übernehmen').click();
+  await fresh.waitForFunction(() => document.querySelector('#collection-count').textContent === '2 Bilder' &&
+    !document.querySelector('#launch').disabled);
+  await byId(fresh, 'open-text-editor').click();
+  await fresh.locator('#text-preview-image[alt="Blau.png"]').waitFor();
+});

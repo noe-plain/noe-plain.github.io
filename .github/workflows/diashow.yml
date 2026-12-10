@@ -1,0 +1,73 @@
+name: Diashow checks
+on:
+  push:
+    branches: [main, 'codex/diashow-*']
+    paths: &diashow-paths
+      - 'diashow*.html'
+      - 'portfolio/diashow/**'
+      - 'css/diashow*.css'
+      - 'images/diashow/**'
+      - 'fonts/diashow/**'
+      - 'mkw-studio/studio/static/numeric-expression.js'
+      - '.github/workflows/diashow.yml'
+  pull_request:
+    paths: *diashow-paths
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  logic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            portfolio/diashow
+            images/diashow/irland
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: node --test portfolio/diashow/*.test.mjs
+  browser:
+    name: Browser (${{ matrix.browser }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+    defaults:
+      run:
+        working-directory: portfolio/diashow/tests
+    env:
+      DIASHOW_BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /diashow*.html
+            /portfolio/diashow/
+            /css/diashow*.css
+            /fonts/diashow/
+            /mkw-studio/studio/static/numeric-expression.js
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: portfolio/diashow/tests/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install only the browser being tested
+        shell: bash
+        run: |
+          if [[ "$DIASHOW_BROWSER" == chromium ]]; then
+            npx --no-install playwright install --with-deps --only-shell chromium
+          else
+            npx --no-install playwright install --with-deps firefox
+          fi
+      - run: npm test
