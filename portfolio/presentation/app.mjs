@@ -1,7 +1,7 @@
 import { TYPES, TRANSITIONS, transitionValue, MAX_SLIDES, MAX_PER_SHOW, MAX_PHOTOS, MAX_FILE_BYTES, MAX_PIXELS, uid, colourValue, contrastText, secondsValue, newSlide, normalizeProject, movement, wrapPhoto, validCue, cuesForRun, photoKey, localDay, photoDimensions, PHOTO_QUALITY, pointerTravelled, focalPoint } from './model.mjs?v=20261211-uebergaenge';
 import { openStorage, read, save } from './storage.mjs';
 import { createColourPicker, interfaceAccent } from './colour-picker.mjs?v=20261211-folienkontrast';
-import { createTimePicker, canonicalTime } from './time-picker.mjs';
+import { createTimePicker, canonicalTime } from './time-picker.mjs?v=20261211-zeigeruhr';
 import { keepScreenAwake } from './wake-lock.mjs';
 import { createCalendar } from './calendar.mjs';
 import { createStageTransition } from './transitions.mjs';

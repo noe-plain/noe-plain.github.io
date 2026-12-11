@@ -1,4 +1,4 @@
-import { canonicalTime } from './time-picker.mjs';
+import { canonicalTime, dialValue } from './time-picker.mjs';
 import assert from 'node:assert/strict';
 import { calendarDays } from './calendar.mjs';
 import { test } from 'node:test';
@@ -65,4 +65,17 @@ test('time entry accepts Swiss and colon spelling but rejects times outside the 
   for(const value of ['24:00','18:60','12','7:5',''])assert.equal(canonicalTime(value),'');
   assert.equal(normalizeProject({transition:'dip'}).transition,'dip');
   assert.equal(normalizeProject({transition:'mystery'}).transition,'none');
+});
+
+test('clock geometry differentiates both 24-hour rings and all sixty individual minutes',()=>{
+  for(let i=0;i<60;i++){
+    const a=i*Math.PI/30;
+    assert.equal(dialValue(.42*Math.sin(a),-.42*Math.cos(a),'minute'),i);
+  }
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6;
+    assert.equal(dialValue(.42*Math.sin(a),-.42*Math.cos(a),'hour'),i||12);
+    assert.equal(dialValue(.27*Math.sin(a),-.27*Math.cos(a),'hour'),i?i+12:0);
+  }
+  assert.equal(dialValue(0,0,'hour'),null);
 });

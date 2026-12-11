@@ -7,9 +7,9 @@
 <meta name="description" content="Präsentationen mit Text, Bildern und Diashows erstellen.">
 <title>Presentation – Medien von Noé</title>
 <link rel="icon" type="image/svg+xml" href="portfolio/presentation/favicon.svg?v=20261211-akzent">
-<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261211-vorschau2">
+<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261211-zeigeruhr">
 <link rel="stylesheet" href="css/diashow-header.css?v=20261211">
-<script type="module" src="portfolio/presentation/app.mjs?v=20261211-vorschau"></script>
+<script type="module" src="portfolio/presentation/app.mjs?v=20261211-zeigeruhr"></script>
 </head>
 <body>
 <main class="workspace">
@@ -208,13 +208,18 @@
 </dialog>
 <dialog id="time-dialog" class="project-dialog date-dialog time-dialog" aria-labelledby="time-title">
   <h2 id="time-title">Uhrzeit wählen</h2>
-  <p class="time-preview">Gewählte Uhrzeit: <output id="picked-time" aria-live="polite"></output></p>
-  <div id="time-hours" class="time-hours" role="group" aria-label="Stunden"></div>
-  <label class="time-minute-label" for="time-minute">Minuten</label>
-  <div class="time-minute-row">
-    <input id="time-minute" type="text" maxlength="2" inputmode="numeric" autocomplete="off" aria-describedby="time-error">
-    <div id="time-quick" class="time-quick" role="group" aria-label="Minuten schnell wählen"></div>
+  <output id="picked-time" class="preview-sr" aria-live="polite"></output>
+  <div class="clock-steps" role="group" aria-label="Stunden oder Minuten wählen">
+    <button id="clock-hour-step" type="button" aria-pressed="true"><strong id="clock-hour-value">00</strong><span>Stunde</span></button>
+    <button id="clock-minute-step" type="button" aria-pressed="false"><strong id="clock-minute-value">00</strong><span>Minute</span></button>
   </div>
+  <p id="clock-help" class="clock-help"></p>
+  <div id="time-dial" class="time-dial" tabindex="0" role="slider" aria-label="Stunde" aria-valuemin="0" aria-valuemax="23" aria-valuenow="0" aria-describedby="clock-help">
+    <div id="clock-hours" class="clock-marks" aria-hidden="true"></div>
+    <div id="clock-minutes" class="clock-marks" aria-hidden="true" hidden></div>
+    <span class="clock-hand" aria-hidden="true"></span><span class="clock-centre" aria-hidden="true"></span>
+  </div>
+  <label class="time-minute-label" for="time-minute">Minuten direkt eingeben<input id="time-minute" type="text" maxlength="2" inputmode="numeric" autocomplete="off" aria-describedby="time-error"></label>
   <p id="time-error" role="status" hidden>Gib eine Zahl zwischen 00 und 59 ein.</p>
   <div class="dialog-actions"><button id="time-close" type="button">Abbrechen</button><button id="time-apply" class="primary" type="button">Übernehmen</button></div>
 </dialog>

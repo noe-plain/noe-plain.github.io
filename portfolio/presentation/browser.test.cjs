@@ -455,23 +455,33 @@ test('operator sees saved speaker notes and the real next step, never the audien
   assert.equal(await id(page,'slide-notes').inputValue(),'Private Regienotiz');
 });
 
-test('custom time picker supports exact minutes, keyboard and cancel', {timeout:20_000}, async t=>{
+test('24-hour dial selects hours and individual minutes; keyboard and cancel work', {timeout:20_000}, async t=>{
   const page=await browser.newPage({viewport:{width:375,height:740}});t.after(()=>page.close());page.setDefaultTimeout(5500);
   await page.goto(url);await page.waitForFunction(()=>!document.querySelector('#present').disabled);
   await id(page,'cue-enabled').check();
+  assert(await page.evaluate(()=>document.querySelector('#cue-time').getBoundingClientRect().top>document.querySelector('#pick-date').getBoundingClientRect().bottom));
   await id(page,'cue-time').fill('8.03');await id(page,'cue-time').press('Enter');
   assert.equal(await id(page,'cue-time').inputValue(),'08:03');
   await id(page,'pick-time').click();
   assert.equal(await id(page,'picked-time').textContent(),'08:03');
-  await page.getByRole('button',{name:'08 Uhr',exact:true}).press('ArrowRight');
-  await id(page,'time-minute').fill('77');assert.equal(await id(page,'time-apply').isDisabled(),true);
-  await id(page,'time-minute').fill('47');await id(page,'time-apply').click();
-  await id(page,'time-dialog').waitFor({state:'hidden'});
-  assert.equal(await id(page,'cue-time').inputValue(),'09:47');
+  const dial=id(page,'time-dial');await dial.scrollIntoViewIfNeeded();
+  const pointer=async (value,max,radius,drag=false)=>{
+    const b=await dial.boundingBox(),a=(value/max)*Math.PI*2;
+    const x=b.x+b.width*(.5+radius*Math.sin(a)),y=b.y+b.height*(.5-radius*Math.cos(a));
+    if(drag){await page.mouse.move(b.x+b.width*.5,b.y+b.height*.23);await page.mouse.down();await page.mouse.move(x,y,{steps:7});await page.mouse.up();}
+    else await page.mouse.click(x,y);
+  };
+  await pointer(5,12,.27,true);
+  assert.equal(await dial.getAttribute('aria-label'),'Minute');
+  await pointer(23,60,.42);
+  assert.equal(await id(page,'picked-time').textContent(),'17:23');
+  await id(page,'time-apply').click();await id(page,'time-dialog').waitFor({state:'hidden'});
+  assert.equal(await id(page,'cue-time').inputValue(),'17:23');
   await id(page,'pick-time').click();
-  await page.getByRole('button',{name:'15',exact:true}).click();
-  await page.keyboard.press('Escape');
-  assert.equal(await id(page,'cue-time').inputValue(),'09:47');
+  await dial.press('ArrowRight');await dial.press('Enter');await dial.press('ArrowRight');
+  assert.equal(await id(page,'picked-time').textContent(),'18:24');
+  await id(page,'time-minute').fill('77');assert.equal(await id(page,'time-apply').isDisabled(),true);
+  await page.keyboard.press('Escape');assert.equal(await id(page,'cue-time').inputValue(),'17:23');
 });
 
 test('global transition applies to both slideshow pictures and separate slides and respects reduced motion', {timeout:25_000}, async t=>{
