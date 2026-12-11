@@ -7,9 +7,9 @@
 <meta name="description" content="Präsentationen mit Text, Bildern und Diashows erstellen.">
 <title>Presentation – Medien von Noé</title>
 <link rel="icon" type="image/svg+xml" href="portfolio/presentation/favicon.svg?v=20261211-akzent">
-<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261211-bedienmonitor">
+<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261211-mediathek">
 <link rel="stylesheet" href="css/diashow-header.css?v=20261211">
-<script type="module" src="portfolio/presentation/app.mjs?v=20261211-regie-wachhalten"></script>
+<script type="module" src="portfolio/presentation/app.mjs?v=20261211-mediathek"></script>
 </head>
 <body>
 <main class="workspace">
@@ -93,6 +93,10 @@
               <button id="pick-files" class="photo-add" type="button">
                 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
                 <span id="pick-files-label">Bild auswählen</span>
+              </button>
+              <button id="pick-library" class="photo-add" type="button" aria-haspopup="dialog">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h15v13M3 6h15v15H3zM6 17l3-3 2 2 2-3 2 4"/></svg>
+                <span>Aus Mediathek</span>
               </button>
               </div>
             </div>
@@ -230,6 +234,18 @@
   <div class="dialog-actions">
     <button id="open-cancel" type="button" autofocus>Abbrechen</button>
     <button id="open-confirm" type="button" class="primary">Präsentation öffnen</button>
+  </div>
+</dialog>
+<dialog id="media-dialog" class="project-dialog media-dialog" aria-labelledby="media-heading">
+  <h2 id="media-heading">Projektmediathek</h2>
+  <p>Hier findest du Bilder, die bereits auf einer anderen Folie verwendet werden.</p>
+  <label class="media-search">Bildname suchen<input id="media-search" type="search" autofocus></label>
+  <div id="media-results" class="photo-list media-grid" role="group" aria-label="Projektbilder"></div>
+  <p id="media-shortcuts" hidden>Mehrere Bilder: Shift wählt einen Bereich, ⌘ oder Ctrl schaltet einzelne Bilder um.</p>
+  <p id="media-status" role="status"></p>
+  <div class="dialog-actions">
+    <button id="media-cancel" type="button">Abbrechen</button>
+    <button id="media-apply" class="primary" type="button" disabled>Einfügen</button>
   </div>
 </dialog>
 <dialog id="viewer" aria-label="Präsentation">

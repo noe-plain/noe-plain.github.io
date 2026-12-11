@@ -3,8 +3,8 @@ export const DEFAULT_THEME = '#db5461';
 export const TRANSITIONS = Object.freeze({none:'Ohne Übergang',fade:'Überblenden',slide:'Schieben',dip:'Über Schwarz'});
 export const transitionValue = value => Object.hasOwn(TRANSITIONS,value) ? value : 'none';
 export const MAX_SLIDES = 50;
-export const MAX_PHOTOS = 100;
-export const MAX_PER_SHOW = 30;
+export const MAX_PHOTOS = 500;
+export const MAX_PER_SHOW = MAX_PHOTOS;
 export const MAX_FILE_BYTES = 50 * 1024 * 1024;
 export const uid = () => globalThis.crypto.randomUUID();
 export const colourValue = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : DEFAULT_THEME;
@@ -28,11 +28,11 @@ export function normalizeProject(input) {
     if (!raw || !validId(raw.id) || seenSlides.has(raw.id) || !Object.hasOwn(TYPES,raw.type)) continue;
     seenSlides.add(raw.id);
     const limit = raw.type === 'text' ? 0 : raw.type === 'show' ? MAX_PER_SHOW : 1;
-    const photos = [];
+    const photos = [], seenPhotos = new Set();
     for (const id of Array.isArray(raw.photos) ? raw.photos.slice(0,MAX_PER_SHOW) : []) {
       if (photos.length>=limit) break;
-      if (!validId(id)||photos.includes(id)||!usedPhotos.has(id)&&usedPhotos.size>=MAX_PHOTOS) continue;
-      usedPhotos.add(id);photos.push(id);
+      if (!validId(id)||seenPhotos.has(id)||!usedPhotos.has(id)&&usedPhotos.size>=MAX_PHOTOS) continue;
+      usedPhotos.add(id);seenPhotos.add(id);photos.push(id);
     }
     const focus=Object.fromEntries(photos.flatMap(id=>{
       const point=raw.focus&&Object.hasOwn(raw.focus,id)?focalPoint(raw.focus[id]):null;

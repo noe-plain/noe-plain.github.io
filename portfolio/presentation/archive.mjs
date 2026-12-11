@@ -1,7 +1,11 @@
 // Portable .pre files are a versioned, uncompressed ZIP. Photos are already compressed.
-import { normalizeProject, MAX_PHOTOS, photoKey } from './model.mjs?v=20261211-uebergaenge';
+import { normalizeProject, MAX_PHOTOS, photoKey } from './model.mjs?v=20261211-bilderlimit';
 
-const MAX_ARCHIVE = 200 * 1024 ** 2;
+const MAX_ARCHIVE_MB = 768;
+const MAX_ARCHIVE = MAX_ARCHIVE_MB * 1024 ** 2;
+const MAX_ENTRY_NAME_BYTES = 128;
+// Bound central directory allocation by entry count and permitted name length.
+const MAX_DIRECTORY = (MAX_PHOTOS + 1) * (46 + MAX_ENTRY_NAME_BYTES);
 const MAX_PHOTO = 20 * 1024 ** 2;
 const MAX_JSON = 256 * 1024;
 const encoder = new TextEncoder(), decoder = new TextDecoder('utf-8',{fatal:true});
@@ -9,6 +13,7 @@ const manifestName = 'presentation.json';
 const validPath = name => name === manifestName || /^bilder\/[0-9a-z-]{8,64}\.(webp|png|jpg)$/.test(name);
 const formats = { 'image/webp':'webp', 'image/png':'png', 'image/jpeg':'jpg' };
 const fail = () => new Error('Diese .pre-Datei ist beschädigt oder nicht unterstützt.');
+const tooLarge = () => new RangeError(`Die .pre-Datei überschreitet ${MAX_ARCHIVE_MB} MB. Verwende kleinere Bilder oder teile die Präsentation auf.`);
 const table = Uint32Array.from({length:256},(_,n)=>{
   for (let i=0;i<8;i++) n=(n>>>1)^(n&1?0xedb88320:0);
   return n;
@@ -25,7 +30,8 @@ async function checksum(blob) {
 }
 async function zip(items) {
   const parts=[],index=[],used=new Set();let offset=0,directoryLength=0;
-  if(!items.length || items.length>MAX_PHOTOS+1 || items.reduce((sum,[,blob])=>sum+blob.size,0)>MAX_ARCHIVE) throw fail();
+  if(!items.length || items.length>MAX_PHOTOS+1) throw fail();
+  if(items.reduce((sum,[,blob])=>sum+blob.size,0)>MAX_ARCHIVE) throw tooLarge();
   for(const [name,blob] of items) {
     if(!validPath(name)||used.has(name)||!blob.size||blob.size>(name===manifestName?MAX_JSON:MAX_PHOTO))throw fail();
     used.add(name);
@@ -39,7 +45,7 @@ async function zip(items) {
   }
   const tail=new Uint8Array(22),e=dataView(tail);
   e.setUint32(0,0x06054b50,true);e.setUint16(8,index.length,true);e.setUint16(10,index.length,true);e.setUint32(12,directoryLength,true);e.setUint32(16,offset,true);
-  if(offset+directoryLength+tail.length>MAX_ARCHIVE) throw fail();
+  if(offset+directoryLength+tail.length>MAX_ARCHIVE) throw tooLarge();
   return new Blob([...parts,...index,tail],{type:'application/zip'});
 }
 async function unzip(file) {
@@ -50,7 +56,7 @@ async function unzip(file) {
   };
   const end=dataView(await read(file.size-22,22)),count=end.getUint16(10,true);
   const size=end.getUint32(12,true),offset=end.getUint32(16,true);
-  if(end.getUint32(0,true)!==0x06054b50||end.getUint32(4,true)!==0||end.getUint16(8,true)!==count||!count||count>MAX_PHOTOS+1||end.getUint16(20,true)!==0||size>16384||offset+size!==file.size-22)throw fail();
+  if(end.getUint32(0,true)!==0x06054b50||end.getUint32(4,true)!==0||end.getUint16(8,true)!==count||!count||count>MAX_PHOTOS+1||end.getUint16(20,true)!==0||size>MAX_DIRECTORY||offset+size!==file.size-22)throw fail();
   const bytes=await read(offset,size),directory=dataView(bytes),entries=new Map();
   let cursor=0,nextOffset=0;
   for(let index=0;index<count;index++){
@@ -58,7 +64,7 @@ async function unzip(file) {
     const flags=directory.getUint16(cursor+8,true),method=directory.getUint16(cursor+10,true);
     const crc=directory.getUint32(cursor+16,true),compressed=directory.getUint32(cursor+20,true),length=directory.getUint32(cursor+24,true),nameLength=directory.getUint16(cursor+28,true);
     const local=directory.getUint32(cursor+42,true);
-    if(flags!==0x800||method!==0||compressed!==length||!length||!nameLength||nameLength>128||cursor+46+nameLength>size||local!==nextOffset||directory.getUint16(cursor+30,true)||directory.getUint16(cursor+32,true)||directory.getUint16(cursor+34,true))throw fail();
+    if(flags!==0x800||method!==0||compressed!==length||!length||!nameLength||nameLength>MAX_ENTRY_NAME_BYTES||cursor+46+nameLength>size||local!==nextOffset||directory.getUint16(cursor+30,true)||directory.getUint16(cursor+32,true)||directory.getUint16(cursor+34,true))throw fail();
     const name=decoder.decode(bytes.subarray(cursor+46,cursor+46+nameLength));
     if(!validPath(name)||entries.has(name)||length>(name===manifestName?MAX_JSON:MAX_PHOTO))throw fail();
     const headBytes=await read(local,30+nameLength),head=dataView(headBytes);

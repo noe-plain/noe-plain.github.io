@@ -649,3 +649,87 @@ test('the editor stays the same width when a scrollbar becomes necessary', {time
   await page.waitForFunction(()=>document.scrollingElement.scrollTop===0);
   assert.deepEqual((await measure()).widths,short.widths);
 });
+
+test('300 photos import, persist, play and round-trip in one slideshow', {timeout:45_000}, async t=>{
+  const page=await browser.newPage();t.after(()=>page.close());page.setDefaultTimeout(9000);
+  await page.goto(url);await page.waitForFunction(()=>!document.querySelector('#present').disabled);
+  await page.locator('[data-add=show]').click();
+  await page.evaluate(async()=>{
+    const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d');
+    canvas.width=64;canvas.height=48;
+    const photos=new DataTransfer();
+    for(let i=0;i<300;i++){
+      ctx.fillStyle='#f6dec5';ctx.fillRect(0,0,64,48);
+      ctx.fillStyle='#1f5e48';
+      for(let bit=0;bit<9;bit++)if(i&(1<<bit))ctx.fillRect(4+bit%3*20,4+Math.floor(bit/3)*14,12,9);
+      const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+      photos.items.add(new File([blob],`Foto-${i+1}.png`,{type:'image/png'}));
+    }
+    const input=document.querySelector('#files');input.files=photos.files;input.dispatchEvent(new Event('change',{bubbles:true}));
+  });
+  await page.waitForFunction(()=>document.querySelectorAll('#photo-list img').length===300);
+  await page.waitForFunction(()=>document.querySelector('#save-status').textContent.includes('gespeichert'));
+  await page.reload();await page.waitForFunction(()=>!document.querySelector('#present').disabled);
+  await id(page,'slides').locator('button[data-index]').last().click();
+  assert.equal(await id(page,'photo-list').locator('img').count(),300);
+  await page.setViewportSize({width:1024,height:720});
+  assert(await id(page,'photo-list').evaluate(grid=>{
+    const [first,second]=grid.children;
+    return getComputedStyle(grid).display==='grid'&&first.offsetTop===second.offsetTop&&
+      second.offsetLeft>first.offsetLeft&&grid.scrollHeight>grid.clientHeight;
+  }));
+  const first=id(page,'photo-list').getByRole('button',{name:'Bild 1 anzeigen',exact:true});
+  await first.focus();await first.press('End');
+  assert.equal(await id(page,'photo-list').getByRole('button',{name:'Bild 300 anzeigen',exact:true}).getAttribute('aria-pressed'),'true');
+  const save=page.waitForEvent('download');
+  await id(page,'save-file').click();
+  const pre=await readFile(await (await save).path());
+  const fresh=await browser.newPage();t.after(()=>fresh.close());fresh.setDefaultTimeout(9000);
+  await fresh.goto(url);await fresh.waitForFunction(()=>!document.querySelector('#present').disabled);
+  await id(fresh,'project-file').setInputFiles({name:'300-Bilder.pre',mimeType:'application/zip',buffer:pre});
+  await id(fresh,'open-dialog').waitFor();
+  assert.match(await id(fresh,'open-description').textContent(),/300 Bilder/);
+  await id(fresh,'open-confirm').click();await id(fresh,'open-dialog').waitFor({state:'hidden'});
+  await id(fresh,'slides').locator('button[data-index]').last().click();
+  await id(fresh,'photo-list').getByRole('button',{name:'Bild 300 anzeigen',exact:true}).click();
+  assert.match(await id(fresh,'photo-current').textContent(),/Bild 300 von 300/);
+  await id(fresh,'present').click();
+  await fresh.keyboard.press('ArrowDown');
+  await fresh.locator('#projection img[alt="Foto-1.png"]').waitFor();
+  await fresh.keyboard.press('ArrowRight');
+  await fresh.locator('#projection img[alt="Foto-2.png"]').waitFor();
+});
+
+test('project media can be reused across photo slides and slideshows without another stored copy', {timeout:25_000}, async t=>{
+  const page=await browser.newPage();t.after(()=>page.close());page.setDefaultTimeout(5500);
+  await page.goto(url);await page.waitForFunction(()=>!document.querySelector('#present').disabled);
+  await page.locator('[data-add=show]').click();
+  assert(await id(page,'pick-library').isDisabled());
+  await id(page,'files').setInputFiles([asset('Wartebild.png'),asset('Zweites-Foto.png'),asset('Programm.png')]);
+  await page.waitForFunction(()=>document.querySelectorAll('#photo-list img').length===3);
+  assert(await id(page,'pick-library').isDisabled());
+  await page.locator('[data-add=image]').click();
+  await id(page,'pick-library').click();
+  const media=id(page,'media-dialog');
+  await id(page,'media-search').fill('zweites');
+  assert.equal(await id(page,'media-results').getByRole('button').count(),1);
+  await media.getByRole('button',{name:'Zweites-Foto.png'}).click();
+  await id(page,'media-apply').click();
+  await page.locator('#preview img[alt="Zweites-Foto.png"]').waitFor();
+  await page.locator('[data-add=show]').click();
+  await id(page,'pick-library').click();
+  await media.getByRole('button',{name:'Wartebild.png'}).click();
+  await media.getByRole('button',{name:'Programm.png'}).click({modifiers:['Shift']});
+  assert.equal(await id(page,'media-results').locator('[aria-pressed=true]').count(),3);
+  const middle=media.getByRole('button',{name:'Zweites-Foto.png'});
+  await middle.click({modifiers:['Control']});assert.equal(await middle.getAttribute('aria-pressed'),'false');
+  await middle.click({modifiers:['Meta']});assert.equal(await middle.getAttribute('aria-pressed'),'true');
+  await middle.click({modifiers:['Meta']});assert.equal(await middle.getAttribute('aria-pressed'),'false');
+  await id(page,'media-apply').click();
+  assert.equal(await id(page,'photo-list').locator('img').count(),2);
+  const saving=page.waitForEvent('download');await id(page,'save-file').click();
+  const file=await readFile(await (await saving).path());
+  await id(page,'project-file').setInputFiles({name:'Mediathek.pre',mimeType:'application/zip',buffer:file});
+  await id(page,'open-dialog').waitFor();
+  assert.match(await id(page,'open-description').textContent(),/4 Folien, 3 Bilder/);
+});
