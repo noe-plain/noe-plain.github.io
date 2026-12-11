@@ -2,7 +2,7 @@ import { TYPES, TRANSITIONS, transitionValue, MAX_SLIDES, MAX_PER_SHOW, MAX_PHOT
 import { openStorage, read, save } from './storage.mjs';
 import { createColourPicker, interfaceAccent } from './colour-picker.mjs?v=20261211-folienkontrast';
 import { createTimePicker, canonicalTime } from './time-picker.mjs?v=20261211-zeigeruhr';
-import { keepScreenAwake } from './wake-lock.mjs';
+import { keepScreenAwake } from './wake-lock.mjs?v=20261211-wachhalten';
 import { createCalendar } from './calendar.mjs';
 import { createStageTransition } from './transitions.mjs';
 import { createFrameRenderer } from './frame.mjs?v=20261211-uebergaenge';

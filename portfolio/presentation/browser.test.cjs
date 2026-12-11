@@ -346,7 +346,7 @@ test('screen stays awake only while a presentation window is visible and active'
       const token=new EventTarget();
       token.released=false;
       token.release=async()=>{if(!token.released){token.released=true;window.lockReleases++;token.dispatchEvent(new Event('release'));}};
-      return token;
+      window.lastLock=token;return token;
     }}});
   });
   const page=await context.newPage();await page.goto(url);
@@ -367,8 +367,11 @@ test('screen stays awake only while a presentation window is visible and active'
   const output=await outputWait;
   await output.waitForFunction(()=>window.lockRequests===1,null,{polling:50});
   await output.locator('#audience-stage h2').waitFor();
+  await page.waitForFunction(()=>window.lastLock&&!window.lastLock.released,null,{polling:50});
+  await output.evaluate(()=>window.lastLock.release());
+  await output.waitForFunction(()=>window.lockRequests===2&&!window.lastLock.released,null,{polling:50});
   await output.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide')));
-  await output.waitForFunction(()=>window.lockReleases===1,null,{polling:50});
+  await output.waitForFunction(()=>window.lockReleases===2,null,{polling:50});
   await id(page,'stop').click();await id(page,'viewer').waitFor({state:'hidden'});
 });
 

@@ -2,7 +2,7 @@ import { TYPES, transitionValue, colourValue, contrastText, focalPoint } from '.
 import { createStageTransition } from './transitions.mjs';
 import { createFrameRenderer } from './frame.mjs?v=20261211-uebergaenge';
 
-import { keepScreenAwake } from './wake-lock.mjs';
+import { keepScreenAwake } from './wake-lock.mjs?v=20261211-wachhalten';
 
 const display=document.getElementById('audience'),stage=document.getElementById('audience-stage');
 const fullscreen=document.getElementById('audience-full'), note=document.getElementById('audience-note');
