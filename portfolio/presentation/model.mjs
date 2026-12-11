@@ -18,7 +18,7 @@ export const movement = (list, from, to) => {
 };
 const validId = value => typeof value === 'string' && /^[0-9a-z-]{8,64}$/i.test(value);
 const clip = (value, count) => typeof value === 'string' ? value.slice(0, count) : '';
-export const newSlide = type => ({ id:uid(), type:Object.hasOwn(TYPES,type) ? type : 'text',title:'',body:'', photos:[], focus:{}, side:'right', fit:type==='text' ? 'contain' : 'cover',seconds:5,cue:'' });
+export const newSlide = type => ({ id:uid(), type:Object.hasOwn(TYPES,type) ? type : 'text',title:'',body:'',notes:'', photos:[], focus:{}, side:'right', fit:type==='text' ? 'contain' : 'cover',seconds:5,cue:'' });
 export function normalizeProject(input) {
   const seenSlides = new Set(), usedPhotos = new Set();
   const slides = [];
@@ -36,7 +36,7 @@ export function normalizeProject(input) {
       const point=raw.focus&&Object.hasOwn(raw.focus,id)?focalPoint(raw.focus[id]):null;
       return point?[[id,point]]:[];
     }));
-    slides.push({id:raw.id,type:raw.type,title:clip(raw.title,80),body:clip(raw.body,420),photos,focus,
+    slides.push({id:raw.id,type:raw.type,title:clip(raw.title,80),body:clip(raw.body,420),notes:clip(raw.notes,1200),photos,focus,
       side:raw.side==='left'?'left':'right',fit:raw.fit==='cover'?'cover':'contain',seconds:secondsValue(raw.seconds),cue:validCue(raw.cue)});
   }
   if (!slides.length) slides.push(newSlide('text'));

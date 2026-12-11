@@ -4,7 +4,7 @@ import { newSlide, photoKey } from './model.mjs';
 import { packPresentation, loadPresentation, filename } from './archive.mjs';
 
 const slide=newSlide('show'), id='test-photo-image';
-slide.photos=[id];slide.cue='2026-12-10T17:00';
+slide.photos=[id];slide.cue='2026-12-10T17:00';slide.notes='Private Notiz für die Moderation';
 const original={name:'Konzert',colour:'#ffd80c',slides:[slide]};
 const media=new Map([[id,{name:'Foto.png',blob:new Blob([Uint8Array.of(137,80,78,71,13,10,26,10,0)],{type:'image/png'})}]]);
 test('portable file retains all content and uses a three-letter extension',async()=>{

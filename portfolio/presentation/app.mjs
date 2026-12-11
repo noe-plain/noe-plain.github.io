@@ -1,8 +1,8 @@
-import { TYPES, MAX_SLIDES, MAX_PER_SHOW, MAX_PHOTOS, MAX_FILE_BYTES, MAX_PIXELS, uid, colourValue, contrastText, secondsValue, newSlide, normalizeProject, movement, wrapPhoto, validCue, cuesForRun, photoKey, localDay, photoDimensions, PHOTO_QUALITY, pointerTravelled, focalPoint } from './model.mjs?v=20261211-akzent';
+import { TYPES, MAX_SLIDES, MAX_PER_SHOW, MAX_PHOTOS, MAX_FILE_BYTES, MAX_PIXELS, uid, colourValue, contrastText, secondsValue, newSlide, normalizeProject, movement, wrapPhoto, validCue, cuesForRun, photoKey, localDay, photoDimensions, PHOTO_QUALITY, pointerTravelled, focalPoint } from './model.mjs?v=20261211-regie';
 import { openStorage, read, save } from './storage.mjs';
 import { keepScreenAwake } from './wake-lock.mjs';
 import { createCalendar } from './calendar.mjs';
-import { createFrameRenderer } from './frame.mjs?v=20261211-akzent';
+import { createFrameRenderer } from './frame.mjs?v=20261211-regie';
 
 const $ = id => document.getElementById(id);
 const make = (tag,text = '',className = '') => {
@@ -20,6 +20,7 @@ let removed = null, removedPhoto = null, saving = null, saveAgain = false, saveT
 let player = null, photoTimer, cueTimer, controlTimer, openedProject = null;
 let audience=null, outputReady=false, connectionTimer, controlsAnchor=null,lastPointer=null,returnButton=null;
 const current = () => project.slides[selected];
+let operatorNextKey=null;
 const notice = text => { $('notice').textContent = text; };
 const status = text => { $('save-status').textContent = text; };
 const viewer = $('viewer'), fullBody=viewer.querySelector('.view-body'), openDialog=$('open-dialog');
@@ -215,7 +216,7 @@ function renderEditor() {
   $('editor-type').textContent=TYPES[slide.type]+' bearbeiten';
   $('text-fields').hidden=slide.type!=='text'&&!split; $('photo-fields').hidden=slide.type==='text';
   $('seconds-field').hidden=!show; $('side-field').hidden=!split;
-  $('title').value=slide.title; $('body').value=slide.body;
+  $('title').value=slide.title; $('body').value=slide.body; $('slide-notes').value=slide.notes;
   const [date='',time='']=slide.cue.split('T');
   $('cue-date').value=date;$('cue-time').value=time;
   $('cue-enabled').checked=!!slide.cue;$('cue-fields').hidden=!slide.cue;
@@ -335,6 +336,21 @@ function syncPhotoTimer() {
     photoTimer=setInterval(()=>{ if (!player) return; player.photo=wrapPhoto(player.photo+1,slide.photos.length);renderShow(); },slide.seconds*1000);
   }
 }
+function renderOperator(){
+  if(!audienceOpen()||!player)return;
+  const {waiting,index,photo}=player,slide=project.slides[index];
+  const notes=$('operator-notes-text');
+  notes.textContent=waiting?'Die Notizen erscheinen mit der ersten Folie.':slide.notes||'Keine Notizen für diese Folie.';
+  const nextPhoto=!waiting&&slide.type==='show'&&photo+1<slide.photos.length;
+  const nextIndex=waiting?0:nextPhoto?index:index+1;
+  const next=project.slides[nextIndex], position=nextPhoto?photo+1:0;
+  const host=$('operator-next-preview'), label=$('operator-next-label');
+  host.hidden=!next;
+  if(!next){ label.textContent='Letzte Folie';frames.clear(host);operatorNextKey=null;return; }
+  label.textContent=nextPhoto?`Folie ${index+1} – Bild ${position+1} von ${slide.photos.length}`:`Folie ${nextIndex+1} – ${TYPES[next.type]}`;
+  const key=next.id+':'+position;
+  if(operatorNextKey!==key){renderFace(host,next,position,false);operatorNextKey=key;}
+}
 function renderShow() {
   if (!player) return;
   if (player.waiting) {
@@ -343,7 +359,7 @@ function renderShow() {
     $('projection').replaceChildren(standby);
     $('show-position').textContent='Start um '+new Intl.DateTimeFormat('de-CH',{hour:'2-digit',minute:'2-digit'}).format(time);
     $('previous').disabled=true;$('next').disabled=false;$('pause').hidden=true;
-    sendFrame();return;
+    renderOperator();sendFrame();return;
   }
   const slide=project.slides[player.index], multiple=slide.type==='show'&&slide.photos.length>1;
   renderFace($('projection'),slide,player.photo,false);
@@ -352,7 +368,7 @@ function renderShow() {
   $('next').disabled=player.index===project.slides.length-1&&(!multiple||player.photo===slide.photos.length-1);
   $('pause').hidden=!multiple;
   $('pause').textContent=player.paused?'Bilder fortsetzen':'Bilder pausieren';
-  sendFrame();
+  renderOperator();sendFrame();
 }
 function scheduleCue() {
   clearTimeout(cueTimer);
@@ -398,6 +414,8 @@ function operatorStatus(text) {
 }
 function setOperator(active){
   fullBody.classList.toggle('operator-mode',active);
+  $('operator-sidebar').hidden=!active;
+  if(!active){frames.clear($('operator-next-preview'));operatorNextKey=null;}
   $('full').hidden=!active&&!document.fullscreenEnabled;
   $('full').textContent=active?'Beamerfenster zeigen':document.fullscreenElement===fullBody?'Vollbild verlassen':'Vollbild';
   if(active){clearTimeout(controlTimer);fullBody.classList.remove('show-controls');}
@@ -491,7 +509,7 @@ toolbar.addEventListener('pointerenter',()=>{if(fullBody.classList.contains('sho
 toolbar.addEventListener('pointerleave',()=>{if(fullBody.classList.contains('show-controls'))peekControls();});
 viewer.addEventListener('keydown',event=>{
   if (!player || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
-  if (event.key===' ' && event.target.closest('button')) return;
+  if (event.target.id==='operator-notes-text'||event.key===' '&&event.target.closest('button')) return;
   const mapped={ArrowLeft:()=>navigate(-1),ArrowRight:()=>navigate(1),ArrowUp:()=>navigate(-1,false),ArrowDown:()=>navigate(1,false),
     ' ':()=>navigate(1),Home:()=>showSlide(0),End:()=>showSlide(project.slides.length-1),f:fullscreen,p:togglePhotoPause};
   const key=Object.hasOwn(mapped,event.key)?event.key:event.key.toLowerCase();
@@ -611,6 +629,10 @@ for (const id of ['title','body']) $(id).addEventListener('input',()=>{
   if(current()[id]===$(id).value)return;
   const first=remember(id);current()[id]=$(id).value;renderFilmstrip();renderPreview();changed(false,first);
 });
+$('slide-notes').addEventListener('input',()=>{
+  const value=$('slide-notes').value;if(current().notes===value)return;
+  const first=remember('notes');current().notes=value;changed(false,first);
+});
 $('fit').addEventListener('change',()=>{if(current().fit===$('fit').value)return;remember();current().fit=$('fit').value;renderPreview();renderPhotos();changed(true);});
 $('side').addEventListener('change',()=>{if(current().side===$('side').value)return;remember();current().side=$('side').value;renderPreview();changed(true);});
 $('seconds').addEventListener('change',()=>{const seconds=secondsValue($('seconds').value);$('seconds').value=seconds;if(current().seconds===seconds)return;remember();current().seconds=seconds;changed(true);});
@@ -675,7 +697,7 @@ async function saveToFile() {
   if(busy||!ready)return;
   setBusy(true);notice('Präsentationsdatei wird erstellt …');
   try {
-    const {packPresentation,filename}=await import('./archive.mjs?v=20261211-akzent');
+    const {packPresentation,filename}=await import('./archive.mjs?v=20261211-regie');
     const blob=await packPresentation(structuredClone(project),assets);
     const name=filename(project.name);
     prepareDownload(blob,name);notice(name+' wurde zum Download bereitgestellt.');
@@ -686,7 +708,7 @@ async function inspectFile(file) {
   if(!file||busy||!ready)return;
   setBusy(true);notice('Präsentationsdatei wird geprüft …');
   try {
-    const {loadPresentation}=await import('./archive.mjs?v=20261211-akzent');
+    const {loadPresentation}=await import('./archive.mjs?v=20261211-regie');
     openedProject=await loadPresentation(file);
     const slides=openedProject.project.slides.length, photos=openedProject.photos.size;
     $('open-description').textContent=`«${openedProject.project.name}» – ${slides} ${slides===1?'Folie':'Folien'}, ${photos} ${photos===1?'Bild':'Bilder'}.`;

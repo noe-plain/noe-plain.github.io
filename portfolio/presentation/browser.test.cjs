@@ -403,3 +403,36 @@ test('dragging a slideshow focus point pans the crop without changing its scale'
   await id(page,'photo-list').getByRole('button',{name:'Bild 1 anzeigen'}).click();
   await page.waitForFunction(()=>document.querySelector('#preview img')?.style.objectPosition==='50% 100%');
 });
+
+test('operator sees saved speaker notes and the real next step, never the audience', {timeout:25_000}, async t=>{
+  const page=await browser.newPage({viewport:{width:1100,height:820}});
+  t.after(()=>page.close());page.setDefaultTimeout(5500);
+  await page.goto(url);await page.waitForFunction(()=>!document.querySelector('#present').disabled);
+  await id(page,'title').fill('Willkommen');
+  await page.locator('.slide-notes summary').click();
+  await id(page,'slide-notes').fill('Private Regienotiz');
+  await page.locator('[data-add=show]').click();
+  await id(page,'files').setInputFiles([asset('Wartebild.png'),asset('Zweites-Foto.png')]);
+  await page.waitForFunction(()=>document.querySelectorAll('#photo-list img').length===2);
+  await id(page,'slide-notes').fill('Hinweis zu den Bildern');
+  const outputWait=page.waitForEvent('popup');
+  await id(page,'present-second').click();
+  const output=await outputWait;
+  await output.getByRole('heading',{name:'Willkommen'}).waitFor();
+  assert.equal(await id(page,'operator-notes-text').textContent(),'Private Regienotiz');
+  assert.equal(await id(page,'operator-next-preview').locator('img').getAttribute('alt'),'Wartebild.png');
+  assert.equal(await output.getByText('Private Regienotiz').count(),0);
+  assert(await page.locator('.view-controls').evaluate(el=>innerHeight-el.getBoundingClientRect().bottom>=22));
+  await id(page,'next').click();
+  await output.getByRole('img',{name:'Wartebild.png'}).waitFor();
+  assert.equal(await id(page,'operator-notes-text').textContent(),'Hinweis zu den Bildern');
+  assert.equal(await id(page,'operator-next-preview').locator('img').getAttribute('alt'),'Zweites-Foto.png');
+  await id(page,'next').click();
+  await output.getByRole('img',{name:'Zweites-Foto.png'}).waitFor();
+  assert.equal(await id(page,'operator-next-label').textContent(),'Letzte Folie');
+  await id(page,'stop').click();
+  await id(page,'viewer').waitFor({state:'hidden'});
+  await page.reload();await page.waitForFunction(()=>!document.querySelector('#present').disabled);
+  await page.locator('.slide-notes summary').click();
+  assert.equal(await id(page,'slide-notes').inputValue(),'Private Regienotiz');
+});
