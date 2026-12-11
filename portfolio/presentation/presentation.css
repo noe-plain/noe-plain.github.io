@@ -367,7 +367,8 @@ noscript{display:block;margin:24px;color:var(--muted)}
 .colour-result{display:grid;grid-template-columns:minmax(0,1fr) minmax(85px,1fr);align-items:end;gap:10px;margin-top:8px}
 .colour-result label{display:grid;gap:4px;font-size:.84rem;min-width:0}
 #colour-sample{margin:0;min-height:44px;display:grid;place-items:center;text-align:center;font-size:.9rem;background:var(--pick-colour);color:var(--pick-text);border:1px solid var(--muted)}
-#colour-feedback{color:var(--muted);font-size:.8rem;margin:8px 0 0}
+/* Reserve room for the longest feedback so the centered picker never moves under the pointer. */
+#colour-feedback{color:var(--muted);font-size:.8rem;line-height:1.4;block-size:4.2em;margin:8px 0 0;overflow:auto}
 #colour-feedback[data-valid=false]{color:#922232}
 
 .preview-frame-editor{position:relative}
