@@ -212,7 +212,7 @@ test('controls reveal only after 50px, and dual output follows the operator', {t
   assert.equal(await audience.locator('#audience-stage h2').textContent(),'Erste Folie');
   assert.equal(await page.locator('.operator-mode .view-controls').evaluate(el=>getComputedStyle(el).opacity),'1');
   await id(page,'full').click();
-  await audience.waitForFunction(()=>!!document.fullscreenElement||document.querySelector('#audience-note').textContent.includes('F drücken'));
+  await audience.waitForFunction(()=>!!document.fullscreenElement||document.querySelector('#audience')?.classList.contains('confirm-fullscreen'));
   if(!await audience.evaluate(()=>!!document.fullscreenElement))await audience.locator('#audience-full').click();
   await audience.waitForFunction(()=>document.fullscreenElement===document.querySelector('#audience'));
   await page.waitForFunction(()=>document.querySelector('#operator-status').textContent.includes('läuft im Vollbild'));
@@ -222,13 +222,19 @@ test('controls reveal only after 50px, and dual output follows the operator', {t
   await id(page,'full').click();
   await audience.waitForFunction(()=>!document.fullscreenElement);
   await page.waitForFunction(()=>document.querySelector('#full').textContent.includes('öffnen'));
+  // A separate window without its own user gesture cannot enter fullscreen remotely.
+  await audience.evaluate(()=>Object.defineProperty(navigator,'userActivation',{configurable:true,value:{isActive:false}}));
   await id(page,'full').click();
-  await audience.waitForFunction(()=>!!document.fullscreenElement||document.querySelector('#audience-note').textContent.startsWith('«Vollbild'));
-  if(!await audience.evaluate(()=>!!document.fullscreenElement)){
-    await audience.bringToFront();
-    await audience.locator('#audience-full').click();
-  }
+  await id(page,'operator-full-hint').waitFor();
+  assert.match(await id(page,'operator-full-hint').textContent(),/direkten Klick/);
+  await audience.locator('#audience.confirm-fullscreen').waitFor();
+  assert.equal(await audience.evaluate(()=>!!document.fullscreenElement),false);
+  await audience.evaluate(()=>delete navigator.userActivation);
+  await audience.bringToFront();
+  await audience.locator('#audience-full').click();
   await audience.waitForFunction(()=>document.fullscreenElement===document.querySelector('#audience'));
+  await id(page,'operator-full-hint').waitFor({state:'hidden'});
+  assert.equal(await audience.locator('#audience.confirm-fullscreen').count(),0);
   await page.getByRole('button',{name:'Weiter',exact:true}).click();
   await audience.waitForFunction(()=>document.querySelector('#audience-stage img')?.naturalWidth>0);
   assert.equal(await audience.locator('#audience-stage img').getAttribute('alt'),'Wartebild.png');

@@ -21,7 +21,7 @@ let editGroup = null;
 let project = normalizeProject(), selected = 0, previewPhoto = 0, db, ready = false, busy = false;
 let removed = null, removedPhoto = null, saving = null, saveAgain = false, saveTimer;
 let player = null, photoTimer, cueTimer, operatorTimer, controlTimer, openedProject = null;
-let audience=null, outputReady=false, outputFull=false, outputCanFullscreen=false, connectionTimer, controlsAnchor=null,lastPointer=null,returnButton=null;
+let audience=null, outputReady=false, outputFull=false, outputCanFullscreen=false, outputFullscreenTimer, connectionTimer, controlsAnchor=null,lastPointer=null,returnButton=null;
 const current = () => project.slides[selected];
 let operatorNextKey=null;
 const notice = text => { $('notice').textContent = text; };
@@ -572,8 +572,19 @@ function setOperator(active){
   if(!active){clearInterval(operatorTimer);frames.clear($('operator-next-preview'));operatorNextKey=null;fullBody.style.removeProperty('--output-ratio');}
   syncBlackout();
   $('show-output').hidden=!active;
+  if(!active)clearOutputFullscreenHint();
   updateFullscreenButton();
   if(active){clearTimeout(controlTimer);fullBody.classList.remove('show-controls');}
+}
+function outputFullscreenHint(text){
+  const hint=$('operator-full-hint');
+  hint.textContent=text;hint.hidden=!text;
+  if(text)$('full').setAttribute('aria-describedby',hint.id);
+  else $('full').removeAttribute('aria-describedby');
+}
+function clearOutputFullscreenHint(){
+  clearTimeout(outputFullscreenTimer);outputFullscreenTimer=undefined;
+  outputFullscreenHint('');
 }
 function updateFullscreenButton(){
   const button=$('full'),dual=audienceOpen();
@@ -601,7 +612,7 @@ window.addEventListener('message',({source,origin,data})=>{
   }else if(data?.type==='presentation-output-ratio'&&Number.isFinite(data.ratio)&&data.ratio>=.2&&data.ratio<=7){
     fullBody.style.setProperty('--output-ratio',data.ratio);
   }else if(data?.type==='presentation-output-fullscreen'&&typeof data.full==='boolean'){
-    outputFull=data.full;updateFullscreenButton();
+    outputFull=data.full;clearOutputFullscreenHint();updateFullscreenButton();
     operatorStatus(data.full?'Beamer läuft im Vollbild.':'Beamer im Fenster.');
   }else if(data?.type==='presentation-output-error')operatorStatus('Das aktuelle Bild konnte auf dem Beamer nicht angezeigt werden.');
 });
@@ -660,18 +671,28 @@ async function fullscreen() {
   if(audienceOpen()){
     if(!outputReady||!outputCanFullscreen)return;
     const popup=audience;
+    clearOutputFullscreenHint();
+    const confirmInPopup=()=>{
+      clearTimeout(outputFullscreenTimer);outputFullscreenTimer=undefined;
+      if(popup!==audience||!audienceOpen()||!player||outputFull)return;
+      outputFullscreenHint('Im Beamerfenster auf «Vollbild öffnen» klicken. Dein Browser braucht dort einen direkten Klick.');
+      popup.postMessage({type:'presentation-confirm-fullscreen'},location.origin);
+      try{popup.focus();}catch{}
+    };
     try{
       const output=popup.document,stage=output.getElementById('audience');
-      if(output.fullscreenElement){await output.exitFullscreen();return;}
-      // The click's activation may not be available in a separate window.
+      if(output.fullscreenElement){
+        try{await output.exitFullscreen();}
+        catch{outputFullscreenHint('Vollbild im Beamerfenster mit Esc verlassen.');}
+        return;
+      }
+      // Browser activation is scoped to a window. A remote request may be refused or delayed.
       if(stage&&popup.navigator.userActivation?.isActive!==false){
+        outputFullscreenTimer=setTimeout(confirmInPopup,1000);
         await stage.requestFullscreen({navigationUI:'hide'});return;
       }
     }catch{}
-    if(popup!==audience||!audienceOpen()||!player)return;
-    popup.focus();
-    popup.postMessage({type:'presentation-confirm-fullscreen'},location.origin);
-    operatorStatus('Im Beamerfenster «Vollbild öffnen» anklicken oder F drücken.');
+    confirmInPopup();
     return;
   }
   try {

@@ -28,7 +28,8 @@ function photo(value) {
 window.addEventListener('message',async ({source,origin:sender,data})=>{
   if(!openerWindow||sender!==origin||source!==openerWindow)return;
   if(data?.type==='presentation-confirm-fullscreen'&&document.fullscreenEnabled&&!document.fullscreenElement){
-    note.textContent='«Vollbild öffnen» anklicken oder F drücken.';
+    display.classList.add('confirm-fullscreen');
+    note.textContent='Ein Klick für Vollbild';
     fullscreen.focus({preventScroll:true});
     return;
   }
@@ -67,6 +68,7 @@ if(document.fullscreenEnabled){
 }else note.textContent='Dieser Browser erlaubt hier kein Vollbild.';
 document.addEventListener('fullscreenchange',()=>{
   const full=document.fullscreenElement===display;
+  display.classList.remove('confirm-fullscreen');
   fullscreen.textContent=full?'Vollbild verlassen':'Vollbild öffnen';
   if(!full)note.textContent='Für Vollbild hier klicken oder F drücken.';
   reply('fullscreen',{full});
