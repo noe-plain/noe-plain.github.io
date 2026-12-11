@@ -7,8 +7,8 @@
 <meta name="description" content="Präsentationen mit Text, Bildern und Diashows erstellen.">
 <title>Presentation – Medien von Noé</title>
 <link rel="icon" type="image/svg+xml" href="portfolio/presentation/favicon.svg?v=20261211-akzent">
-<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261211-fokus">
-<script type="module" src="portfolio/presentation/app.mjs?v=20261211-fokus"></script>
+<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261211-regie2">
+<script type="module" src="portfolio/presentation/app.mjs?v=20261211-regie2"></script>
 </head>
 <body>
 <main class="workspace">
@@ -105,6 +105,11 @@
             </section>
           </div>
         </div>
+        <details class="slide-notes">
+          <summary>Sprechernotizen</summary>
+          <label for="slide-notes">Nur auf dem Bedienmonitor sichtbar</label>
+          <textarea id="slide-notes" rows="3" maxlength="1200" placeholder="Notizen zu dieser Folie"></textarea>
+        </details>
       </div>
       <div id="timing" inert>
         <label class="timing-toggle"><input id="cue-enabled" type="checkbox" aria-controls="cue-fields"> Diese Folie zu einer festen Zeit starten</label>
@@ -169,15 +174,30 @@
 <dialog id="viewer" aria-label="Präsentation">
   <div class="view-body">
     <div class="stage" id="projection" aria-live="off"></div>
+    <aside id="operator-sidebar" class="operator-sidebar" aria-label="Bedienmonitor" hidden>
+      <section class="operator-next" aria-labelledby="operator-next-title">
+        <h2 id="operator-next-title">Als Nächstes</h2>
+        <p id="operator-next-label"></p>
+        <div class="stage" id="operator-next-preview" aria-label="Vorschau bei Weiter" hidden></div>
+      </section>
+      <section class="operator-notes" aria-labelledby="operator-notes-title">
+        <h2 id="operator-notes-title">Sprechernotizen</h2>
+        <p id="operator-notes-text" tabindex="0"></p>
+      </section>
+    </aside>
     <nav class="view-controls" aria-label="Präsentation steuern">
+      <div class="view-primary">
       <div class="view-group" role="group" aria-label="Folien und Bilder wechseln">
         <button id="previous" class="view-icon" type="button" title="Zurück (←)" aria-label="Zurück"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>
         <output id="show-position"></output>
         <button id="next" class="view-icon" type="button" title="Weiter (→)" aria-label="Weiter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
       </div>
-      <button id="pause" type="button" hidden>Bilder pausieren</button>
-      <div class="view-group window-actions" role="group" aria-label="Anzeige und Ende">
-        <button id="full" type="button">Vollbild</button><button id="stop" class="view-icon" type="button" title="Beenden (Esc)" aria-label="Beenden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+      <button id="stop" type="button" title="Beenden (Esc)">Beenden</button>
+      </div>
+      <div class="view-secondary" role="group" aria-label="Weitere Aktionen">
+        <button id="pause" type="button" hidden>Bilder pausieren</button>
+        <button id="full" type="button">Vollbild</button>
+        <button id="blackout" type="button" aria-pressed="false">Schwarzbild</button>
       </div>
       <p id="operator-status" role="status" hidden></p>
       <p id="viewer-wake-note" role="status" hidden></p>

@@ -1,5 +1,5 @@
-import { TYPES, colourValue, contrastText, focalPoint } from './model.mjs?v=20261211-akzent';
-import { createFrameRenderer } from './frame.mjs?v=20261211-akzent';
+import { TYPES, colourValue, contrastText, focalPoint } from './model.mjs?v=20261211-regie';
+import { createFrameRenderer } from './frame.mjs?v=20261211-regie';
 
 import { keepScreenAwake } from './wake-lock.mjs';
 
@@ -27,9 +27,11 @@ function photo(value) {
 window.addEventListener('message',async ({source,origin:sender,data})=>{
   if(!openerWindow||sender!==origin||source!==openerWindow||data?.type!=='presentation-frame')return;
   const payload=data.frame;
-  if(!payload?.waiting&&!Object.hasOwn(TYPES,payload?.type))return;
+  if(!payload?.waiting&&!payload?.blackout&&!Object.hasOwn(TYPES,payload?.type))return;
   wakeScreen(true);
   const version=++revision;
+  display.classList.toggle('blackout',payload.blackout===true);
+  if(payload.blackout===true){renderer.clear(stage);return;}
   stage.style.setProperty('--theme',colourValue(payload?.colour));
   stage.style.setProperty('--on-theme',contrastText(payload?.colour));
   if(payload?.waiting){
@@ -61,4 +63,11 @@ document.addEventListener('fullscreenchange',()=>{
   fullscreen.textContent=full?'Vollbild verlassen':'Vollbild öffnen';
   reply('fullscreen',{full});
 });
+let lastRatio;
+const resize=new ResizeObserver(([entry])=>{
+  const {width,height}=entry.contentRect;
+  const ratio=Math.round(width/Math.max(1,height)*1000)/1000;
+  if(ratio!==lastRatio){lastRatio=ratio;reply('ratio',{ratio});}
+});
+resize.observe(stage);
 reply('ready');

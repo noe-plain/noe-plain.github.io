@@ -1,5 +1,5 @@
 // Portable .pre files are a versioned, uncompressed ZIP. Photos are already compressed.
-import { normalizeProject, MAX_PHOTOS, photoKey } from './model.mjs?v=20261211-akzent';
+import { normalizeProject, MAX_PHOTOS, photoKey } from './model.mjs?v=20261211-regie';
 
 const MAX_ARCHIVE = 200 * 1024 ** 2;
 const MAX_PHOTO = 20 * 1024 ** 2;

@@ -108,7 +108,7 @@ test('build four types, persist the deck, navigate photos and bypass or follow a
   }));
   await page.setViewportSize({width:375,height:780});
   await id(page,'present').click();await stage(page).waitFor();
-  assert.equal(await page.getByRole('group',{name:'Anzeige und Ende'}).getByRole('button').count(),2);
+  assert.equal(await page.getByRole('group',{name:'Weitere Aktionen'}).getByRole('button').count(),2);
   assert.equal(await stage(page).locator('h2').textContent(),'Willkommen');
   await page.keyboard.press('ArrowRight');assert.equal(await stage(page).getAttribute('data-type'),'split');
   await page.keyboard.press('ArrowRight');assert.equal(await stage(page).getAttribute('data-type'),'image');
@@ -402,4 +402,55 @@ test('dragging a slideshow focus point pans the crop without changing its scale'
   assert.equal(await preview.evaluate(img=>getComputedStyle(img).objectPosition),'50% 50%');
   await id(page,'photo-list').getByRole('button',{name:'Bild 1 anzeigen'}).click();
   await page.waitForFunction(()=>document.querySelector('#preview img')?.style.objectPosition==='50% 100%');
+});
+
+test('operator sees saved speaker notes and the real next step, never the audience', {timeout:25_000}, async t=>{
+  const page=await browser.newPage({viewport:{width:1100,height:820}});
+  t.after(()=>page.close());page.setDefaultTimeout(5500);
+  await page.goto(url);await page.waitForFunction(()=>!document.querySelector('#present').disabled);
+  await id(page,'title').fill('Willkommen');
+  await page.locator('.slide-notes summary').click();
+  await id(page,'slide-notes').fill('Private Regienotiz');
+  await page.locator('[data-add=show]').click();
+  await id(page,'files').setInputFiles([asset('Wartebild.png'),asset('Zweites-Foto.png')]);
+  await page.waitForFunction(()=>document.querySelectorAll('#photo-list img').length===2);
+  await id(page,'slide-notes').fill('Hinweis zu den Bildern');
+  const outputWait=page.waitForEvent('popup');
+  await id(page,'present-second').click();
+  const output=await outputWait;
+  await output.getByRole('heading',{name:'Willkommen'}).waitFor();
+  assert.equal(await id(page,'operator-notes-text').textContent(),'Private Regienotiz');
+  assert.equal(await id(page,'operator-next-preview').locator('img').getAttribute('alt'),'Wartebild.png');
+  assert.equal(await output.getByText('Private Regienotiz').count(),0);
+  assert(await page.locator('.view-controls').evaluate(el=>innerHeight-el.getBoundingClientRect().bottom>=22));
+
+  const controls=await page.locator('.view-controls').evaluate(el=>{
+    const a=el.querySelector('.view-primary'),b=el.querySelector('.view-secondary');
+    return {top:a.getBoundingClientRect().bottom,bottom:b.getBoundingClientRect().top,line:getComputedStyle(b).borderTopWidth};
+  });
+  assert(controls.bottom>=controls.top&&controls.line==='1px');
+  for(const [width,height] of [[1280,720],[800,600],[500,820]]){
+    await output.setViewportSize({width,height});
+    await output.waitForFunction(()=>{const r=document.querySelector('#audience-stage').getBoundingClientRect();
+      return Math.abs(r.width-innerWidth)<2&&Math.abs(r.height-innerHeight)<2;});
+    await page.waitForFunction(ratio=>Math.abs(parseFloat(document.querySelector('.view-body').style.getPropertyValue('--output-ratio'))-ratio)<.01,width/height);
+  }
+  await id(page,'blackout').click();await output.locator('#audience.blackout').waitFor();
+  assert.equal(await output.getByText('Private Regienotiz').count(),0);
+  assert.equal(await output.locator('#audience-stage .face').count(),0);
+  assert.equal(await id(page,'operator-notes-text').textContent(),'Private Regienotiz');
+  await id(page,'blackout').click();await output.getByRole('heading',{name:'Willkommen'}).waitFor();
+
+  await id(page,'next').click();
+  await output.getByRole('img',{name:'Wartebild.png'}).waitFor();
+  assert.equal(await id(page,'operator-notes-text').textContent(),'Hinweis zu den Bildern');
+  assert.equal(await id(page,'operator-next-preview').locator('img').getAttribute('alt'),'Zweites-Foto.png');
+  await id(page,'next').click();
+  await output.getByRole('img',{name:'Zweites-Foto.png'}).waitFor();
+  assert.equal(await id(page,'operator-next-label').textContent(),'Letzte Folie');
+  await id(page,'stop').click();
+  await id(page,'viewer').waitFor({state:'hidden'});
+  await page.reload();await page.waitForFunction(()=>!document.querySelector('#present').disabled);
+  await page.locator('.slide-notes summary').click();
+  assert.equal(await id(page,'slide-notes').inputValue(),'Private Regienotiz');
 });
