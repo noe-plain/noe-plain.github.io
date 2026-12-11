@@ -40,10 +40,12 @@ test('build four types, persist the deck, navigate photos and bypass or follow a
   assert.equal(await id(page,'cue-fields').isVisible(),false);
   assert.equal(await page.getByRole('group',{name:'Präsentationsdatei (.pre)'}).getByRole('button').count(),2);
   await id(page,'project-name').fill('Konzertabend');
-  assert.equal(await id(page,'theme').inputValue(),'#db5461');
+  assert.equal(await id(page,'theme').getAttribute('value'),'#db5461');
   assert.equal(await id(page,'theme-code').textContent(),'#DB5461');
   assert.equal(await page.locator('html').evaluate(el=>getComputedStyle(el).getPropertyValue('--on-theme').trim()),'#000000');
-  await id(page,'theme').fill('#1833cc');
+  await id(page,'theme').click();
+  await id(page,'colour-hex').fill('#1833cc');
+  await id(page,'colour-apply').click();
   await id(page,'title').fill('Willkommen');
   assert(await id(page,'preview').locator('.slide-rule').isVisible());
   await id(page,'body').fill('Schön, dass ihr da seid.');
@@ -96,7 +98,7 @@ test('build four types, persist the deck, navigate photos and bypass or follow a
   assert.equal(await id(page,'project-name').inputValue(),'Konzertabend');
   assert.match(await page.locator('h1').evaluate(el=>getComputedStyle(el).fontFamily), /Zodiak/);
   assert.equal(await page.locator('html').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)');
-  assert.equal(await id(page,'theme').inputValue(),'#1833cc');
+  assert.equal(await id(page,'theme').getAttribute('value'),'#1833cc');
   assert.equal(await id(page,'slides').locator('li').count(),4);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.setViewportSize({width:1040,height:820});
@@ -141,7 +143,7 @@ test('build four types, persist the deck, navigate photos and bypass or follow a
   await id(fresh,'open-dialog').waitFor();
   assert.match(await id(fresh,'open-description').textContent(),/4 Folien, 3 Bilder/);
   await id(fresh,'open-confirm').click();await fresh.waitForFunction(()=>!document.querySelector('#open-dialog').open);
-  assert.equal(await id(fresh,'theme').inputValue(),'#1833cc');
+  assert.equal(await id(fresh,'theme').getAttribute('value'),'#1833cc');
   await id(fresh,'slides').locator('button[data-index]').last().click();
   assert.equal(await id(fresh,'cue-date').inputValue(),'2026-12-10');
   assert.equal(await id(fresh,'cue-time').inputValue(),'17:00');
@@ -509,4 +511,32 @@ test('global transition applies to both slideshow pictures and separate slides a
   await out.waitForFunction(()=>document.querySelector('#audience-stage').dataset.transitioning==='fade',null,{polling:25});
   await out.getByRole('img',{name:'Wartebild.png'}).waitFor();
   await id(page,'stop').click();
+});
+
+test('colour picker previews continuously and blocks colours too light against white', {timeout:20_000}, async t=>{
+  const page=await browser.newPage({viewport:{width:375,height:740}});t.after(()=>page.close());page.setDefaultTimeout(5500);
+  await page.goto(url);await page.waitForFunction(()=>!document.querySelector('#theme').disabled);
+  await id(page,'theme').click();
+  await id(page,'colour-hex').fill('#eeeeee');
+  assert.equal(await id(page,'colour-apply').isDisabled(),true);
+  assert.match(await id(page,'colour-feedback').textContent(),/Zu hell/);
+  assert.equal(await id(page,'theme-code').textContent(),'#DB5461');
+  await id(page,'colour-hex').fill('#12345Z');
+  assert.equal(await id(page,'colour-hex').getAttribute('aria-invalid'),'true');
+  await id(page,'colour-hex').fill('#174078');
+  assert.equal(await id(page,'colour-sample').evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)');
+  const field=await id(page,'colour-field').boundingBox();
+  await page.mouse.move(field.x+field.width*.6,field.y+field.height*.6);await page.mouse.down();
+  const first=await id(page,'colour-hex').inputValue();
+  await page.mouse.move(field.x+field.width*.72,field.y+field.height*.72,{steps:5});
+  assert.notEqual(await id(page,'colour-hex').inputValue(),first);await page.mouse.up();
+  await page.keyboard.press('Escape');
+  await id(page,'colour-dialog').waitFor({state:'hidden'});
+  assert.equal(await id(page,'theme-code').textContent(),'#DB5461');
+  await id(page,'theme').click();await id(page,'colour-hex').fill('#174078');
+  await id(page,'colour-apply').click();
+  assert.equal(await id(page,'theme-code').textContent(),'#174078');
+  await page.waitForFunction(()=>document.querySelector('#save-status').textContent==='Auf diesem Gerät gespeichert');
+  await page.reload();await page.waitForFunction(()=>!document.querySelector('#theme').disabled);
+  assert.equal(await id(page,'theme-code').textContent(),'#174078');
 });

@@ -1,5 +1,6 @@
 import { TYPES, TRANSITIONS, transitionValue, MAX_SLIDES, MAX_PER_SHOW, MAX_PHOTOS, MAX_FILE_BYTES, MAX_PIXELS, uid, colourValue, contrastText, secondsValue, newSlide, normalizeProject, movement, wrapPhoto, validCue, cuesForRun, photoKey, localDay, photoDimensions, PHOTO_QUALITY, pointerTravelled, focalPoint } from './model.mjs?v=20261211-uebergaenge';
 import { openStorage, read, save } from './storage.mjs';
+import { createColourPicker } from './colour-picker.mjs';
 import { createTimePicker, canonicalTime } from './time-picker.mjs';
 import { keepScreenAwake } from './wake-lock.mjs';
 import { createCalendar } from './calendar.mjs';
@@ -560,8 +561,13 @@ document.addEventListener('keydown',event=>{
   restoreHistory(event.shiftKey);
 });
 $('project-name').addEventListener('input',()=>{if(project.name!==$('project-name').value){const first=remember('name');project.name=$('project-name').value;changed(false,first);}});
-$('theme').addEventListener('input',()=>{const colour=colourValue($('theme').value);if(project.colour!==colour){const first=remember('colour');project.colour=colour;theme();changed(false,first);}});
-$('theme').addEventListener('change',()=>{editGroup=null;});
+createColourPicker({
+  dialog:$('colour-dialog'),opener:$('theme'),getColour:()=>project.colour,
+  onPick:colour=>{
+    if(project.colour===colour)return;
+    remember();project.colour=colour;$('theme').value=colour;theme();changed(true);
+  }
+});
 transitionInput.addEventListener('change',()=>{
   const value=transitionValue(transitionInput.value);if(value===project.transition)return;
   remember();project.transition=value;changed(true);

@@ -7,8 +7,8 @@
 <meta name="description" content="Präsentationen mit Text, Bildern und Diashows erstellen.">
 <title>Presentation – Medien von Noé</title>
 <link rel="icon" type="image/svg+xml" href="portfolio/presentation/favicon.svg?v=20261211-akzent">
-<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261211-uebergaenge">
-<script type="module" src="portfolio/presentation/app.mjs?v=20261211-uebergaenge"></script>
+<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261211-farbfenster">
+<script type="module" src="portfolio/presentation/app.mjs?v=20261211-farbfenster"></script>
 </head>
 <body>
 <main class="workspace">
@@ -43,7 +43,12 @@
           <button type="button" data-add="show" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h15v13M3 6h15v15H3zm6 4 5 3.5L9 17z"/></svg><span>Diashow</span></button>
         </div>
       </div>
-      <label class="colour presentation-colour">Präsentationsfarbe<span><input id="theme" type="color" value="#db5461" disabled><output id="theme-code" for="theme">#DB5461</output></span></label>
+      <div class="presentation-colour">
+        <span id="colour-label">Präsentationsfarbe</span>
+        <button id="theme" type="button" value="#db5461" aria-labelledby="colour-label theme-code" aria-haspopup="dialog" aria-controls="colour-dialog" disabled>
+          <span class="colour-swatch" aria-hidden="true"></span><span id="theme-code">#DB5461</span>
+        </button>
+      </div>
       <label class="deck-transition">Übergänge
         <select id="deck-transition" aria-describedby="transition-help" disabled></select>
       </label>
@@ -146,6 +151,21 @@
     </section>
   </div>
 </main>
+<dialog id="colour-dialog" class="project-dialog colour-dialog" aria-labelledby="colour-title">
+  <h2 id="colour-title">Präsentationsfarbe wählen</h2>
+  <div id="colour-field" class="colour-field" aria-hidden="true"><span id="colour-point"></span></div>
+  <div class="colour-values">
+    <label>Farbton<input id="colour-hue" type="range" min="0" max="359.99" step="any"></label>
+    <label>Sättigung<input id="colour-saturation" type="range" min="0" max="100" step="any"></label>
+    <label>Helligkeit<input id="colour-value" type="range" min="0" max="100" step="any"></label>
+  </div>
+  <div class="colour-result">
+    <p id="colour-sample">Beispieltext</p>
+    <label for="colour-hex">Farbcode<input id="colour-hex" type="text" maxlength="7" autocomplete="off" spellcheck="false"></label>
+  </div>
+  <p id="colour-feedback" role="status"></p>
+  <div class="dialog-actions"><button id="colour-close" type="button">Abbrechen</button><button id="colour-apply" class="primary" type="button">Übernehmen</button></div>
+</dialog>
 <dialog id="focus-dialog" class="project-dialog focus-dialog" aria-labelledby="focus-title">
   <h2 id="focus-title">Fokuspunkt setzen</h2>
   <p id="focus-help">Klicke oder ziehe auf das Motiv. Mit den Pfeiltasten kannst du den Punkt fein verschieben.</p>
