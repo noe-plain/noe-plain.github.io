@@ -454,3 +454,59 @@ test('operator sees saved speaker notes and the real next step, never the audien
   await page.locator('.slide-notes summary').click();
   assert.equal(await id(page,'slide-notes').inputValue(),'Private Regienotiz');
 });
+
+test('custom time picker supports exact minutes, keyboard and cancel', {timeout:20_000}, async t=>{
+  const page=await browser.newPage({viewport:{width:375,height:740}});t.after(()=>page.close());page.setDefaultTimeout(5500);
+  await page.goto(url);await page.waitForFunction(()=>!document.querySelector('#present').disabled);
+  await id(page,'cue-enabled').check();
+  await id(page,'cue-time').fill('8.03');await id(page,'cue-time').press('Enter');
+  assert.equal(await id(page,'cue-time').inputValue(),'08:03');
+  await id(page,'pick-time').click();
+  assert.equal(await id(page,'picked-time').textContent(),'08:03');
+  await page.getByRole('button',{name:'08 Uhr',exact:true}).press('ArrowRight');
+  await id(page,'time-minute').fill('77');assert.equal(await id(page,'time-apply').isDisabled(),true);
+  await id(page,'time-minute').fill('47');await id(page,'time-apply').click();
+  await id(page,'time-dialog').waitFor({state:'hidden'});
+  assert.equal(await id(page,'cue-time').inputValue(),'09:47');
+  await id(page,'pick-time').click();
+  await page.getByRole('button',{name:'15',exact:true}).click();
+  await page.keyboard.press('Escape');
+  assert.equal(await id(page,'cue-time').inputValue(),'09:47');
+});
+
+test('global transition applies to both slideshow pictures and separate slides and respects reduced motion', {timeout:25_000}, async t=>{
+  const page=await browser.newPage({viewport:{width:1000,height:750}});
+  t.after(()=>page.close());page.setDefaultTimeout(5500);
+  await page.goto(url);await page.waitForFunction(()=>!document.querySelector('#present').disabled);
+  await id(page,'title').fill('Anfang');
+  await page.locator('[data-add=show]').click();
+  await id(page,'files').setInputFiles([asset('Wartebild.png'),asset('Zweites-Foto.png')]);
+  await page.waitForFunction(()=>document.querySelectorAll('#photo-list img').length===2);
+  await id(page,'seconds').fill('10');await id(page,'seconds').press('Tab');
+  await page.locator('[data-add=text]').click();await id(page,'title').fill('Schluss');
+  for(const mode of ['fade','slide','dip']){
+    await id(page,'deck-transition').selectOption(mode);
+    await id(page,'present').click();
+    await page.keyboard.press('ArrowRight');
+    await page.waitForFunction(v=>document.querySelector('#projection').dataset.transitioning===v,mode);
+    await page.keyboard.press('ArrowRight');
+    await page.waitForFunction(v=>document.querySelector('#projection').dataset.transitioning===v&&document.querySelector('#projection .face:not(.transition-ghost) img')?.alt==='Zweites-Foto.png',mode);
+    await page.keyboard.press('ArrowRight');
+    await page.waitForFunction(v=>document.querySelector('#projection').dataset.transitioning===v&&document.querySelector('#projection .face:not(.transition-ghost) h2')?.textContent==='Schluss',mode);
+    await page.keyboard.press('Escape');await id(page,'viewer').waitFor({state:'hidden'});
+  }
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await id(page,'present').click();await page.keyboard.press('ArrowRight');
+  assert.equal(await id(page,'projection').getAttribute('data-transitioning'),null);
+  await page.keyboard.press('Escape');await id(page,'viewer').waitFor({state:'hidden'});
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await id(page,'deck-transition').selectOption('fade');
+  const audienceWait=page.waitForEvent('popup');
+  await id(page,'present-second').click();
+  const out=await audienceWait;
+  await out.getByRole('heading',{name:'Anfang'}).waitFor();
+  await id(page,'next').click();
+  await out.waitForFunction(()=>document.querySelector('#audience-stage').dataset.transitioning==='fade',null,{polling:25});
+  await out.getByRole('img',{name:'Wartebild.png'}).waitFor();
+  await id(page,'stop').click();
+});

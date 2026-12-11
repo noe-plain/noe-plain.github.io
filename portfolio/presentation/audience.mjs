@@ -1,11 +1,12 @@
-import { TYPES, colourValue, contrastText, focalPoint } from './model.mjs?v=20261211-regie';
-import { createFrameRenderer } from './frame.mjs?v=20261211-regie';
+import { TYPES, transitionValue, colourValue, contrastText, focalPoint } from './model.mjs?v=20261211-uebergaenge';
+import { createStageTransition } from './transitions.mjs';
+import { createFrameRenderer } from './frame.mjs?v=20261211-uebergaenge';
 
 import { keepScreenAwake } from './wake-lock.mjs';
 
 const display=document.getElementById('audience'),stage=document.getElementById('audience-stage');
 const fullscreen=document.getElementById('audience-full'), note=document.getElementById('audience-note');
-const renderer=createFrameRenderer(), origin=location.origin, openerWindow=window.opener;
+const renderer=createFrameRenderer(), motion=createStageTransition(stage), origin=location.origin, openerWindow=window.opener;
 let revision=0;
 const wakeScreen=keepScreenAwake(text=>{
   const status=document.getElementById('audience-wake-note');status.hidden=!text;status.textContent=text;
@@ -31,18 +32,18 @@ window.addEventListener('message',async ({source,origin:sender,data})=>{
   wakeScreen(true);
   const version=++revision;
   display.classList.toggle('blackout',payload.blackout===true);
-  if(payload.blackout===true){renderer.clear(stage);return;}
+  if(payload.blackout===true){motion.reset();renderer.clear(stage);return;}
   stage.style.setProperty('--theme',colourValue(payload?.colour));
   stage.style.setProperty('--on-theme',contrastText(payload?.colour));
   if(payload?.waiting){
-    renderer.clear(stage);return;
+    motion.reset();renderer.clear(stage);return;
   }
   const slide={type:payload.type,title:typeof payload.title==='string'?payload.title.slice(0,80):'',body:typeof payload.body==='string'?payload.body.slice(0,420):'',fit:payload.fit==='contain'?'contain':'cover',side:payload.side==='left'?'left':'right'};
   const image=photo(payload.photo);
   if(image){
     try{await image.decode();}catch{if(version===revision){renderer.render(stage,slide,null);reply('error');}return;}
   }
-  if(version===revision)renderer.render(stage,slide,image,false,focalPoint(payload.focus));
+  if(version===revision)motion.render(typeof payload.key==='string'?payload.key.slice(0,80):null,transitionValue(payload.transition),()=>renderer.render(stage,slide,image,false,focalPoint(payload.focus)));
 });
 async function toggleFullscreen(){
   try{

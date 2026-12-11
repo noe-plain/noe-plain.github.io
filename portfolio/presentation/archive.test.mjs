@@ -5,7 +5,7 @@ import { packPresentation, loadPresentation, filename } from './archive.mjs';
 
 const slide=newSlide('show'), id='test-photo-image';
 slide.photos=[id];slide.cue='2026-12-10T17:00';slide.notes='Private Notiz für die Moderation';
-const original={name:'Konzert',colour:'#ffd80c',slides:[slide]};
+const original={name:'Konzert',colour:'#ffd80c',transition:'slide',slides:[slide]};
 const media=new Map([[id,{name:'Foto.png',blob:new Blob([Uint8Array.of(137,80,78,71,13,10,26,10,0)],{type:'image/png'})}]]);
 test('portable file retains all content and uses a three-letter extension',async()=>{
   const blob=await packPresentation(original,media);
@@ -20,6 +20,7 @@ test('an explicitly saved accent is not replaced by the new default',async()=>{
   const deck={name:'Alte Präsentation',colour:'#3648E5',slides:[newSlide('text')]};
   const {project}=await loadPresentation(await packPresentation(deck,new Map()));
   assert.equal(project.colour,'#3648e5');
+  assert.equal(project.transition,'none');
 });
 test('truncated or corrupted bytes do not open',async()=>{
   const blob=await packPresentation(original,media);

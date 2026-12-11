@@ -1,3 +1,4 @@
+import { canonicalTime } from './time-picker.mjs';
 import assert from 'node:assert/strict';
 import { calendarDays } from './calendar.mjs';
 import { test } from 'node:test';
@@ -56,4 +57,12 @@ test('cover places vertical focus at one third and horizontal focus in the middl
   assert.equal(cropPosition({x:.6,y:.3},2000,1000,1000,1000),'70% 50%');
   assert.equal(cropPosition({x:1,y:1},1000,1500,1000,1000),'50% 100%');
   assert.equal(cropPosition(null,1000,2000,1000,1000),'50% 50%');
+});
+
+test('time entry accepts Swiss and colon spelling but rejects times outside the day',()=>{
+  assert.equal(canonicalTime('7.05'),'07:05');
+  assert.equal(canonicalTime('23:59'),'23:59');
+  for(const value of ['24:00','18:60','12','7:5',''])assert.equal(canonicalTime(value),'');
+  assert.equal(normalizeProject({transition:'dip'}).transition,'dip');
+  assert.equal(normalizeProject({transition:'mystery'}).transition,'none');
 });

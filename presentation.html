@@ -7,8 +7,8 @@
 <meta name="description" content="Präsentationen mit Text, Bildern und Diashows erstellen.">
 <title>Presentation – Medien von Noé</title>
 <link rel="icon" type="image/svg+xml" href="portfolio/presentation/favicon.svg?v=20261211-akzent">
-<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261211-regie2">
-<script type="module" src="portfolio/presentation/app.mjs?v=20261211-regie2"></script>
+<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261211-uebergaenge">
+<script type="module" src="portfolio/presentation/app.mjs?v=20261211-uebergaenge"></script>
 </head>
 <body>
 <main class="workspace">
@@ -44,6 +44,10 @@
         </div>
       </div>
       <label class="colour presentation-colour">Präsentationsfarbe<span><input id="theme" type="color" value="#db5461" disabled><output id="theme-code" for="theme">#DB5461</output></span></label>
+      <label class="deck-transition">Übergänge
+        <select id="deck-transition" aria-describedby="transition-help" disabled></select>
+      </label>
+      <p id="transition-help" class="transition-help">Für alle Folien und Bilder einer Diashow.</p>
     </aside>
     <section class="workpane" aria-labelledby="preview-label">
       <header class="section-heading"><h2 id="preview-label">Vorschau</h2><output id="slide-position"></output></header>
@@ -127,7 +131,13 @@
                 <button id="cue-today" type="button">Heute</button><button id="cue-tomorrow" type="button">Morgen</button>
               </div>
             </div>
-            <label>Uhrzeit<input id="cue-time" type="time" step="60"></label>
+            <div class="time-control">
+              <label for="cue-time">Uhrzeit</label>
+              <div class="time-entry">
+                <input id="cue-time" type="text" maxlength="5" autocomplete="off" spellcheck="false" placeholder="19:00" aria-describedby="cue-note">
+                <button id="pick-time" type="button" aria-label="Uhrzeit wählen" aria-haspopup="dialog" aria-controls="time-dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg><span>Wählen</span></button>
+              </div>
+            </div>
           </div>
           <p id="cue-note" role="status"></p>
         </div>
@@ -161,6 +171,18 @@
   <div class="calendar-week" aria-hidden="true"><span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span>Sa</span><span>So</span></div>
   <div id="calendar-days" class="calendar-days" role="group" aria-label="Kalendertage"></div>
   <div class="dialog-actions"><button id="calendar-close" type="button">Abbrechen</button></div>
+</dialog>
+<dialog id="time-dialog" class="project-dialog date-dialog time-dialog" aria-labelledby="time-title">
+  <h2 id="time-title">Uhrzeit wählen</h2>
+  <p class="time-preview">Gewählte Uhrzeit: <output id="picked-time" aria-live="polite"></output></p>
+  <div id="time-hours" class="time-hours" role="group" aria-label="Stunden"></div>
+  <label class="time-minute-label" for="time-minute">Minuten</label>
+  <div class="time-minute-row">
+    <input id="time-minute" type="text" maxlength="2" inputmode="numeric" autocomplete="off" aria-describedby="time-error">
+    <div id="time-quick" class="time-quick" role="group" aria-label="Minuten schnell wählen"></div>
+  </div>
+  <p id="time-error" role="status" hidden>Gib eine Zahl zwischen 00 und 59 ein.</p>
+  <div class="dialog-actions"><button id="time-close" type="button">Abbrechen</button><button id="time-apply" class="primary" type="button">Übernehmen</button></div>
 </dialog>
 <dialog id="open-dialog" class="project-dialog" aria-labelledby="open-title">
   <h2 id="open-title">Präsentation öffnen?</h2>

@@ -1,5 +1,7 @@
 export const TYPES = Object.freeze({ text:'Text', split:'Text mit Seitenbild', image:'Bild', show:'Diashow' });
 export const DEFAULT_THEME = '#db5461';
+export const TRANSITIONS = Object.freeze({none:'Ohne Übergang',fade:'Überblenden',slide:'Schieben',dip:'Über Schwarz'});
+export const transitionValue = value => Object.hasOwn(TRANSITIONS,value) ? value : 'none';
 export const MAX_SLIDES = 50;
 export const MAX_PHOTOS = 100;
 export const MAX_PER_SHOW = 30;
@@ -40,7 +42,7 @@ export function normalizeProject(input) {
       side:raw.side==='left'?'left':'right',fit:raw.fit==='cover'?'cover':'contain',seconds:secondsValue(raw.seconds),cue:validCue(raw.cue)});
   }
   if (!slides.length) slides.push(newSlide('text'));
-  return {name:clip(input?.name,90)||'Meine Präsentation',colour:colourValue(input?.colour),slides};
+  return {name:clip(input?.name,90)||'Meine Präsentation',colour:colourValue(input?.colour),transition:transitionValue(input?.transition),slides};
 }
 export function wrapPhoto(index, count) {
   return count > 0 ? ((index % count) + count) % count : 0;

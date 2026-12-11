@@ -1,8 +1,10 @@
-import { TYPES, MAX_SLIDES, MAX_PER_SHOW, MAX_PHOTOS, MAX_FILE_BYTES, MAX_PIXELS, uid, colourValue, contrastText, secondsValue, newSlide, normalizeProject, movement, wrapPhoto, validCue, cuesForRun, photoKey, localDay, photoDimensions, PHOTO_QUALITY, pointerTravelled, focalPoint } from './model.mjs?v=20261211-regie';
+import { TYPES, TRANSITIONS, transitionValue, MAX_SLIDES, MAX_PER_SHOW, MAX_PHOTOS, MAX_FILE_BYTES, MAX_PIXELS, uid, colourValue, contrastText, secondsValue, newSlide, normalizeProject, movement, wrapPhoto, validCue, cuesForRun, photoKey, localDay, photoDimensions, PHOTO_QUALITY, pointerTravelled, focalPoint } from './model.mjs?v=20261211-uebergaenge';
 import { openStorage, read, save } from './storage.mjs';
+import { createTimePicker, canonicalTime } from './time-picker.mjs';
 import { keepScreenAwake } from './wake-lock.mjs';
 import { createCalendar } from './calendar.mjs';
-import { createFrameRenderer } from './frame.mjs?v=20261211-regie';
+import { createStageTransition } from './transitions.mjs';
+import { createFrameRenderer } from './frame.mjs?v=20261211-uebergaenge';
 
 const $ = id => document.getElementById(id);
 const make = (tag,text = '',className = '') => {
@@ -124,6 +126,7 @@ function theme() {
   document.documentElement.style.setProperty('--theme',project.colour);
   document.documentElement.style.setProperty('--on-theme',contrastText(project.colour));
   $('theme-code').textContent = project.colour.toUpperCase();
+  transitionInput.value=project.transition;
 }
 function image(id,thumbnail=false) {
   const record = assets.get(id);
@@ -131,7 +134,9 @@ function image(id,thumbnail=false) {
   const pic = make('img'); pic.src=(thumbnail&&record.thumb)||record.src; pic.alt=record.name; pic.decoding='async'; pic.draggable=false;
   return pic;
 }
-const frames=createFrameRenderer();
+const frames=createFrameRenderer(), motion=createStageTransition($('projection'));
+const transitionInput=$('deck-transition');
+for(const [value,title] of Object.entries(TRANSITIONS))transitionInput.add(new Option(title,value));
 function renderFace(host,slide,photoIndex,isPreview) {
   const id=slide.photos[photoIndex]||slide.photos[0];
   frames.render(host,slide,slide.type==='text'?null:image(id),isPreview,slide.focus?.[id]);
@@ -218,6 +223,7 @@ function renderEditor() {
   $('seconds-field').hidden=!show; $('side-field').hidden=!split;
   $('title').value=slide.title; $('body').value=slide.body; $('slide-notes').value=slide.notes;
   const [date='',time='']=slide.cue.split('T');
+  $('cue-time').removeAttribute('aria-invalid');
   $('cue-date').value=date;$('cue-time').value=time;
   $('cue-enabled').checked=!!slide.cue;$('cue-fields').hidden=!slide.cue;
   renderCueNote();
@@ -356,13 +362,13 @@ function renderShow() {
   if (player.waiting) {
     const standby = make('div','','face');
     const time = new Date(player.cues.find(cue=>cue.index===0).due);
-    $('projection').replaceChildren(standby);
+    motion.reset();$('projection').replaceChildren(standby);
     $('show-position').textContent='Start um '+new Intl.DateTimeFormat('de-CH',{hour:'2-digit',minute:'2-digit'}).format(time);
     $('previous').disabled=true;$('next').disabled=false;$('pause').hidden=true;
     renderOperator();sendFrame();return;
   }
   const slide=project.slides[player.index], multiple=slide.type==='show'&&slide.photos.length>1;
-  renderFace($('projection'),slide,player.photo,false);
+  motion.render(slide.id + ':' + player.photo,player.blackout?'none':project.transition,()=>renderFace($('projection'),slide,player.photo,false));
   $('show-position').textContent=`Folie ${player.index+1} / ${project.slides.length}`+(multiple?` – Bild ${player.photo+1} / ${slide.photos.length}`:'');
   $('previous').disabled=player.index===0&&player.photo===0;
   $('next').disabled=player.index===project.slides.length-1&&(!multiple||player.photo===slide.photos.length-1);
@@ -425,7 +431,7 @@ function sendFrame(){
   if(!player||!outputReady||!audienceOpen())return;
   const slide=project.slides[player.index], id=slide.photos[player.photo]||slide.photos[0], record=assets.get(id);
   const frame=player.blackout?{blackout:true}:player.waiting?{waiting:true,colour:project.colour}:{
-    colour:project.colour,type:slide.type,title:slide.title,body:slide.body,fit:slide.fit,side:slide.side,
+    key:slide.id+':'+player.photo,transition:project.transition,colour:project.colour,type:slide.type,title:slide.title,body:slide.body,fit:slide.fit,side:slide.side,
     photo:record?{src:record.src,name:record.name}:null,focus:slide.focus?.[id]||null
   };
   audience.postMessage({type:'presentation-frame',frame},location.origin);
@@ -482,6 +488,7 @@ function syncBlackout(){
   const black=!!player?.blackout;
   $('blackout').setAttribute('aria-pressed',String(black));
   fullBody.classList.toggle('blackout',black&&!audienceOpen());
+  if(black&&!audienceOpen())motion.reset();
 }
 $('blackout').addEventListener('click',()=>{
   if(!player)return;
@@ -508,7 +515,7 @@ viewer.addEventListener('close',()=>{
   if(audienceOpen())audience.close();
   audience=null;outputReady=false;
   setOperator(false);operatorStatus('');hideControls();
-  frames.clear($('projection'));(returnButton||$('present')).focus();
+  motion.reset();frames.clear($('projection'));(returnButton||$('present')).focus();
 });
 viewer.addEventListener('pointermove',event=>{
   if(!player||audienceOpen()||event.pointerType&&event.pointerType!=='mouse')return;
@@ -555,6 +562,10 @@ document.addEventListener('keydown',event=>{
 $('project-name').addEventListener('input',()=>{if(project.name!==$('project-name').value){const first=remember('name');project.name=$('project-name').value;changed(false,first);}});
 $('theme').addEventListener('input',()=>{const colour=colourValue($('theme').value);if(project.colour!==colour){const first=remember('colour');project.colour=colour;theme();changed(false,first);}});
 $('theme').addEventListener('change',()=>{editGroup=null;});
+transitionInput.addEventListener('change',()=>{
+  const value=transitionValue(transitionInput.value);if(value===project.transition)return;
+  remember();project.transition=value;changed(true);
+});
 $('earlier').addEventListener('click',()=>moveSlide(selected,selected-1));
 $('later').addEventListener('click',()=>moveSlide(selected,selected+1));
 bindReorder($('slides'),moveSlide);bindReorder($('photo-list'),movePhoto);
@@ -651,14 +662,18 @@ $('seconds').addEventListener('change',()=>{const seconds=secondsValue($('second
 function renderCueNote() {
   const slide=current(),date=$('cue-date').value,time=$('cue-time').value;
   const past=slide.cue&&new Date(slide.cue).getTime()<Date.now();
+  const invalid=$('cue-time').getAttribute('aria-invalid')==='true';
   $('picked-date').textContent=date?new Intl.DateTimeFormat('de-CH',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(date+'T12:00')):'Datum wählen';
-  $('cue-note').textContent=past?'Der Zeitpunkt ist vorbei. Die Folie bleibt manuell erreichbar.':
+  $('cue-note').textContent=invalid?'Gib eine Uhrzeit von 00:00 bis 23:59 ein, zum Beispiel 19:30.':past?'Der Zeitpunkt ist vorbei. Die Folie bleibt manuell erreichbar.':
     date&&time&&!slide.cue?'Diese Zeit gibt es an diesem Datum nicht. Bitte wähle eine andere Uhrzeit.':
     slide.cue?'Die Folie startet zu dieser Zeit. Du kannst vorher mit → weitergehen.':'Wähle Datum und Uhrzeit für den automatischen Start.';
   for (const [id,offset] of [['cue-today',0],['cue-tomorrow',1]]) $(id).setAttribute('aria-pressed',String(date===localDay(offset)));
 }
 function updateCue() {
-  const date=$('cue-date').value,time=$('cue-time').value;
+  const date=$('cue-date').value,raw=$('cue-time').value,time=canonicalTime(raw);
+  if(raw.trim()&&!time){$('cue-time').setAttribute('aria-invalid','true');renderCueNote();return;}
+  $('cue-time').removeAttribute('aria-invalid');
+  if(time)$('cue-time').value=time;
   const cue=validCue(date+'T'+time);
   if(current().cue!==cue){remember();current().cue=cue;changed(true);}
   renderCueNote();renderFilmstrip();
@@ -670,7 +685,17 @@ $('cue-enabled').addEventListener('change',()=>{
     renderCueNote();$('cue-time').focus();
   } else { $('cue-date').value='';$('cue-time').value='';updateCue(); }
 });
-$('cue-time').addEventListener('change',updateCue);
+const timeField=$('cue-time');
+timeField.addEventListener('input',()=>{
+  if(/^\d{2}:\d{2}$/.test(timeField.value)&&canonicalTime(timeField.value))updateCue();
+  else if(timeField.hasAttribute('aria-invalid')){timeField.removeAttribute('aria-invalid');renderCueNote();}
+});
+timeField.addEventListener('change',updateCue);
+timeField.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();updateCue();}});
+createTimePicker({
+  dialog:$('time-dialog'),opener:$('pick-time'),getTime:()=>timeField.value,
+  onPick:value=>{timeField.value=value;updateCue();}
+});
 createCalendar({
   dialog:$('date-dialog'), opener:$('pick-date'), getDate:()=>$('cue-date').value,
   onPick:value=>{$('cue-date').value=value;updateCue();}
@@ -696,7 +721,7 @@ async function initialize() {
 }
 function setBusy(value) {
   busy=value;
-  for(const id of ['project-name','theme','present','present-second','open-file','save-file','pick-files','cue-enabled']) $(id).disabled=value||!ready;
+  for(const id of ['project-name','theme','deck-transition','present','present-second','open-file','save-file','pick-files','cue-enabled']) $(id).disabled=value||!ready;
   $('editor').inert=$('timing').inert=value||!ready;
   renderFilmstrip();
 }
@@ -709,7 +734,7 @@ async function saveToFile() {
   if(busy||!ready)return;
   setBusy(true);notice('Präsentationsdatei wird erstellt …');
   try {
-    const {packPresentation,filename}=await import('./archive.mjs?v=20261211-regie');
+    const {packPresentation,filename}=await import('./archive.mjs?v=20261211-uebergaenge');
     const blob=await packPresentation(structuredClone(project),assets);
     const name=filename(project.name);
     prepareDownload(blob,name);notice(name+' wurde zum Download bereitgestellt.');
@@ -720,7 +745,7 @@ async function inspectFile(file) {
   if(!file||busy||!ready)return;
   setBusy(true);notice('Präsentationsdatei wird geprüft …');
   try {
-    const {loadPresentation}=await import('./archive.mjs?v=20261211-regie');
+    const {loadPresentation}=await import('./archive.mjs?v=20261211-uebergaenge');
     openedProject=await loadPresentation(file);
     const slides=openedProject.project.slides.length, photos=openedProject.photos.size;
     $('open-description').textContent=`«${openedProject.project.name}» – ${slides} ${slides===1?'Folie':'Folien'}, ${photos} ${photos===1?'Bild':'Bilder'}.`;
