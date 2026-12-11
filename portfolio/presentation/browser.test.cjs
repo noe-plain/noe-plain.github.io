@@ -252,7 +252,7 @@ test('slides and slideshow photos can be reordered and slides removed inline', {
   const geometry=await slide.first().evaluate(row=>{
     const select=row.querySelector('button[data-index]'), remove=row.querySelector('.slide-delete');
     const hit=remove.getBoundingClientRect(),card=row.getBoundingClientRect();
-    const range=document.createRange();range.selectNodeContents(remove);const glyph=range.getBoundingClientRect();
+    const glyph=remove.querySelector('svg path').getBoundingClientRect();
     const baseline=el=>{
       const marker=document.createElement('i');
       marker.style.cssText='display:inline-block;width:0;height:0;padding:0;border:0;margin:0;vertical-align:baseline';
@@ -260,13 +260,14 @@ test('slides and slideshow photos can be reordered and slides removed inline', {
     };
     return {background:getComputedStyle(remove).backgroundColor,width:hit.width,height:hit.height,cardHeight:card.height,
       glyphOffset:Math.abs(glyph.left+glyph.width/2-hit.left-hit.width/2),
+      glyphVerticalOffset:Math.abs(glyph.top+glyph.height/2-card.top-card.height/2),
       hitVerticalOffset:Math.abs(hit.top+hit.height/2-card.top-card.height/2),
       baselineOffset:Math.abs(baseline(select.firstElementChild)-baseline(select.querySelector('.slide-label > span')))};
   });
   assert.equal(geometry.background,'rgba(0, 0, 0, 0)');
   assert.equal(geometry.width,38);
   assert.equal(geometry.height,geometry.cardHeight);
-  assert(geometry.glyphOffset<=1&&geometry.hitVerticalOffset<=1&&geometry.baselineOffset<=1,JSON.stringify(geometry));
+  assert(geometry.glyphOffset<=.5&&geometry.glyphVerticalOffset<=.5&&geometry.hitVerticalOffset<=1&&geometry.baselineOffset<=1,JSON.stringify(geometry));
   await remove.click();
   assert.equal(await slide.count(),2);
   await id(page,'undo').click();

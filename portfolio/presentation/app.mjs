@@ -151,7 +151,11 @@ function renderFilmstrip() {
     b.dataset.index=i; b.setAttribute('aria-current',String(i===selected));
     const title=make('span','','slide-label'); title.append(make('span',slide.title.trim()||TYPES[slide.type]),make('small',slide.cue?'Mit Startzeit':slide.title.trim()?TYPES[slide.type]:''));
     b.append(make('span',String(i+1).padStart(2,'0')),title);
-    const remove=action('×',()=>deleteSlide(i),`Folie ${i+1} entfernen`);
+    const remove=action('',()=>deleteSlide(i),`Folie ${i+1} entfernen`);
+    const svgNS='http://www.w3.org/2000/svg';
+    const icon=document.createElementNS(svgNS,'svg'), stroke=document.createElementNS(svgNS,'path');
+    icon.setAttribute('viewBox','0 0 16 16');icon.setAttribute('aria-hidden','true');icon.setAttribute('focusable','false');
+    stroke.setAttribute('d','M4 4l8 8m0-8-8 8');icon.append(stroke);remove.append(icon);
     remove.className='slide-delete';remove.title='Folie entfernen';remove.hidden=project.slides.length<=1;
     remove.disabled=busy;
     item.append(b,remove);return item;

@@ -249,8 +249,9 @@ noscript{display:block;margin:24px;color:var(--muted)}
 #slides .slide-delete{
   position:absolute;inset:0 0 0 auto;display:grid;grid-template-columns:1fr;gap:0;place-items:center;
   width:38px;min-width:38px;min-height:0;padding:0;border-color:transparent;
-  font-size:1.25rem;line-height:1;background:transparent;opacity:0;pointer-events:none
+  background:transparent;opacity:0;pointer-events:none
 }
+#slides .slide-delete svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;pointer-events:none}
 #slides .slide-row:hover .slide-delete,#slides .slide-row:focus-within .slide-delete{opacity:1;pointer-events:auto}
 #slides .slide-delete:hover,#slides .slide-delete:active,#slides .slide-delete:focus-visible{background:transparent}
 [data-order][draggable=true]{cursor:grab}
