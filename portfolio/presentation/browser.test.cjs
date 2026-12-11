@@ -410,6 +410,7 @@ test('operator sees saved speaker notes and the real next step, never the audien
   await page.goto(url);await page.waitForFunction(()=>!document.querySelector('#present').disabled);
   await id(page,'title').fill('Willkommen');
   await page.locator('.slide-notes summary').click();
+  await id(page,'project-name').fill('Konzertabend');
   await id(page,'slide-notes').fill('Private Regienotiz');
   await page.locator('[data-add=show]').click();
   await id(page,'files').setInputFiles([asset('Wartebild.png'),asset('Zweites-Foto.png')]);
@@ -420,6 +421,22 @@ test('operator sees saved speaker notes and the real next step, never the audien
   const output=await outputWait;
   await output.getByRole('heading',{name:'Willkommen'}).waitFor();
   assert.equal(await id(page,'operator-notes-text').textContent(),'Private Regienotiz');
+  assert.equal(await id(page,'operator-project').textContent(),'Konzertabend');
+  assert.equal(await page.locator('.operator-mode').evaluate(el=>getComputedStyle(el).colorScheme),'dark');
+  assert.equal(await output.locator('#audience').getByText('Bedienmonitor',{exact:false}).count(),0);
+  assert(await page.locator('.operator-current,.operator-next,.operator-notes,.operator-mode .view-controls').evaluateAll(elements=>elements.every(el=>getComputedStyle(el).borderRadius==='0px')));
+  assert.equal(await id(page,'operator-current-type').textContent(),'Text');
+  assert.equal(await id(page,'operator-current-type').locator('path').getAttribute('d'),
+    await page.locator('[data-add=text] path').getAttribute('d'));
+  assert.equal(await id(page,'operator-current-label').textContent(),'Willkommen');
+  for (const [width,height] of [[1024,600],[390,640]]){
+    await page.setViewportSize({width,height});
+    assert(await page.locator('.operator-mode').evaluate(el=>el.scrollWidth===el.clientWidth));
+    const next=await id(page,'next').boundingBox();
+    assert(next && next.y+next.height<=height && next.height>=44);
+    assert(await id(page,'projection').evaluate(el=>el.getBoundingClientRect().width>80));
+  }
+  await page.setViewportSize({width:1200,height:800});
   assert.equal(await id(page,'operator-next-preview').locator('img').getAttribute('alt'),'Wartebild.png');
   assert.equal(await output.getByText('Private Regienotiz').count(),0);
   assert(await page.locator('.view-controls').evaluate(el=>innerHeight-el.getBoundingClientRect().bottom>=22));
@@ -436,6 +453,7 @@ test('operator sees saved speaker notes and the real next step, never the audien
     await page.waitForFunction(ratio=>Math.abs(parseFloat(document.querySelector('.view-body').style.getPropertyValue('--output-ratio'))-ratio)<.01,width/height);
   }
   await id(page,'blackout').click();await output.locator('#audience.blackout').waitFor();
+  await id(page,'operator-blackout').waitFor();
   assert.equal(await output.getByText('Private Regienotiz').count(),0);
   assert.equal(await output.locator('#audience-stage .face').count(),0);
   assert.equal(await id(page,'operator-notes-text').textContent(),'Private Regienotiz');
@@ -444,6 +462,8 @@ test('operator sees saved speaker notes and the real next step, never the audien
   await id(page,'next').click();
   await output.getByRole('img',{name:'Wartebild.png'}).waitFor();
   assert.equal(await id(page,'operator-notes-text').textContent(),'Hinweis zu den Bildern');
+  assert.equal(await id(page,'operator-current-type').textContent(),'Diashow');
+  assert.equal(await id(page,'operator-current-type').locator('svg').count(),1);
   assert.equal(await id(page,'operator-next-preview').locator('img').getAttribute('alt'),'Zweites-Foto.png');
   await id(page,'next').click();
   await output.getByRole('img',{name:'Zweites-Foto.png'}).waitFor();

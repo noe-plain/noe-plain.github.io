@@ -7,9 +7,9 @@
 <meta name="description" content="Präsentationen mit Text, Bildern und Diashows erstellen.">
 <title>Presentation – Medien von Noé</title>
 <link rel="icon" type="image/svg+xml" href="portfolio/presentation/favicon.svg?v=20261211-akzent">
-<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261211-scroll">
+<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261211-bedienmonitor">
 <link rel="stylesheet" href="css/diashow-header.css?v=20261211">
-<script type="module" src="portfolio/presentation/app.mjs?v=20261211-zeigeruhr"></script>
+<script type="module" src="portfolio/presentation/app.mjs?v=20261211-bedienmonitor"></script>
 </head>
 <body>
 <main class="workspace">
@@ -234,24 +234,48 @@
 </dialog>
 <dialog id="viewer" aria-label="Präsentation">
   <div class="view-body">
-    <div class="stage" id="projection" aria-live="off"></div>
+    <header id="operator-header" class="operator-header" hidden>
+      <div class="operator-identity">
+        <p>BEDIENMONITOR</p>
+        <h2 id="operator-project"></h2>
+      </div>
+      <p id="operator-status" role="status" hidden></p>
+    </header>
+    <div class="operator-content">
+      <section class="operator-current">
+        <div id="operator-current-heading" class="operator-card-heading" hidden>
+          <h2>Aktuell</h2>
+          <p id="operator-current-label"></p>
+          <span id="operator-current-type" class="operator-type" hidden></span>
+          <p id="operator-blackout" role="status" hidden>Schwarzbild auf dem Beamer aktiv</p>
+        </div>
+        <div class="operator-stage-well">
+          <div class="stage" id="projection" aria-live="off"></div>
+        </div>
+      </section>
     <aside id="operator-sidebar" class="operator-sidebar" aria-label="Bedienmonitor" hidden>
       <section class="operator-next" aria-labelledby="operator-next-title">
-        <h2 id="operator-next-title">Als Nächstes</h2>
-        <p id="operator-next-label"></p>
+        <div class="operator-card-heading">
+          <h2 id="operator-next-title">Als Nächstes</h2>
+          <p id="operator-next-label"></p>
+        </div>
         <div class="stage" id="operator-next-preview" aria-label="Vorschau bei Weiter" hidden></div>
       </section>
       <section class="operator-notes" aria-labelledby="operator-notes-title">
-        <h2 id="operator-notes-title">Sprechernotizen</h2>
+        <div class="operator-card-heading">
+          <h2 id="operator-notes-title">Sprechernotizen</h2>
+          <p>Nicht auf dem Beamer</p>
+        </div>
         <p id="operator-notes-text" tabindex="0"></p>
       </section>
     </aside>
+    </div>
     <nav class="view-controls" aria-label="Präsentation steuern">
       <div class="view-primary">
       <div class="view-group" role="group" aria-label="Folien und Bilder wechseln">
-        <button id="previous" class="view-icon" type="button" title="Zurück (←)" aria-label="Zurück"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>
+        <button id="previous" class="view-icon" type="button" title="Zurück (←)" aria-label="Zurück"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg><span class="operator-button-label">Zurück</span></button>
         <output id="show-position"></output>
-        <button id="next" class="view-icon" type="button" title="Weiter (→)" aria-label="Weiter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
+        <button id="next" class="view-icon" type="button" title="Weiter (→)" aria-label="Weiter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg><span class="operator-button-label">Weiter</span></button>
       </div>
       <button id="stop" type="button" title="Beenden (Esc)">Beenden</button>
       </div>
@@ -260,7 +284,6 @@
         <button id="full" type="button">Vollbild</button>
         <button id="blackout" type="button" aria-pressed="false">Schwarzbild</button>
       </div>
-      <p id="operator-status" role="status" hidden></p>
       <p id="viewer-wake-note" role="status" hidden></p>
     </nav>
   </div>
