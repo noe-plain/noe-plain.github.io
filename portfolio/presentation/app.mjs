@@ -354,14 +354,29 @@ function renderOperator(){
   if(!audienceOpen()||!player)return;
   const {waiting,index,photo}=player,slide=project.slides[index];
   const notes=$('operator-notes-text');
-  notes.textContent=waiting?'Die Notizen erscheinen mit der ersten Folie.':slide.notes||'Keine Notizen für diese Folie.';
+  const note=waiting?'Die Notizen erscheinen mit der ersten Folie.':slide.notes||'Keine Notizen für diese Folie.';
+  const noteKey=waiting?'waiting':slide.id;
+  if(notes.dataset.slide!==noteKey||notes.textContent!==note){
+    notes.dataset.slide=noteKey;notes.textContent=note;notes.scrollTop=0;
+  }
+  notes.classList.toggle('is-empty',waiting||!slide.notes);
+  const current=$('operator-current-label');
+  const currentText=waiting?'Wartet auf den Start':slide.title.trim()||TYPES[slide.type];
+  if(current.textContent!==currentText)current.textContent=currentText;
+  const type=$('operator-current-type');
+  type.hidden=waiting;
+  if(!waiting&&type.dataset.type!==slide.type){
+    const icon=document.querySelector(`#add-menu [data-add="${slide.type}"] svg`);
+    type.replaceChildren(...(icon?[icon.cloneNode(true)]:[]),document.createTextNode(TYPES[slide.type]));
+    type.dataset.type=slide.type;
+  }
   const nextPhoto=!waiting&&slide.type==='show'&&photo+1<slide.photos.length;
   const nextIndex=waiting?0:nextPhoto?index:index+1;
   const next=project.slides[nextIndex], position=nextPhoto?photo+1:0;
   const host=$('operator-next-preview'), label=$('operator-next-label');
   host.hidden=!next;
   if(!next){ label.textContent='Letzte Folie';frames.clear(host);operatorNextKey=null;return; }
-  label.textContent=nextPhoto?`Folie ${index+1} – Bild ${position+1} von ${slide.photos.length}`:`Folie ${nextIndex+1} – ${TYPES[next.type]}`;
+  label.textContent=nextPhoto?`Folie ${index+1} – Bild ${position+1} von ${slide.photos.length}`:`Folie ${nextIndex+1} – ${next.title.trim()||TYPES[next.type]}`;
   const key=next.id+':'+position;
   if(operatorNextKey!==key){renderFace(host,next,position,false);operatorNextKey=key;}
 }
@@ -429,6 +444,12 @@ function operatorStatus(text) {
 function setOperator(active){
   fullBody.classList.toggle('operator-mode',active);
   $('operator-sidebar').hidden=!active;
+  $('operator-current-heading').hidden=!active;
+  $('operator-header').hidden=!active;
+  if(active){
+    $('operator-project').textContent=project.name.trim()||'Unbenannte Präsentation';
+    delete $('operator-notes-text').dataset.slide;
+  }
   if(!active){frames.clear($('operator-next-preview'));operatorNextKey=null;fullBody.style.removeProperty('--output-ratio');}
   syncBlackout();
   $('full').hidden=!active&&!document.fullscreenEnabled;
@@ -495,6 +516,7 @@ function start(event,dual=false) {
 function syncBlackout(){
   const black=!!player?.blackout;
   $('blackout').setAttribute('aria-pressed',String(black));
+  $('operator-blackout').hidden=!black;
   fullBody.classList.toggle('blackout',black&&!audienceOpen());
   if(black&&!audienceOpen())motion.reset();
 }
