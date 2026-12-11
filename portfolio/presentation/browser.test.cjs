@@ -224,7 +224,10 @@ test('controls reveal only after 50px, and dual output follows the operator', {t
   await page.waitForFunction(()=>document.querySelector('#full').textContent.includes('öffnen'));
   await id(page,'full').click();
   await audience.waitForFunction(()=>!!document.fullscreenElement||document.querySelector('#audience-note').textContent.startsWith('«Vollbild'));
-  if(!await audience.evaluate(()=>!!document.fullscreenElement))await audience.locator('#audience-full').press('f');
+  if(!await audience.evaluate(()=>!!document.fullscreenElement)){
+    await audience.bringToFront();
+    await audience.locator('#audience-full').click();
+  }
   await audience.waitForFunction(()=>document.fullscreenElement===document.querySelector('#audience'));
   await page.getByRole('button',{name:'Weiter',exact:true}).click();
   await audience.waitForFunction(()=>document.querySelector('#audience-stage img')?.naturalWidth>0);
