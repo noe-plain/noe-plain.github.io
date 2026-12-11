@@ -3,6 +3,9 @@
 @font-face{font-family:'Plus Jakarta Sans';src:url('../../fonts/diashow/PlusJakartaSans-Medium.woff2') format('woff2');font-weight:500;font-display:swap}
 @font-face{font-family:'Plus Jakarta Sans';src:url('../../fonts/diashow/PlusJakartaSans-SemiBold.woff2') format('woff2');font-weight:600;font-display:swap}
 :root{color-scheme:light;--paper:#fff;--card:#fff;--ink:#141414;--line:#e4e4e4;--muted:#656565;--theme:#db5461;--on-theme:#000;font:16px/1.55 "Plus Jakarta Sans",Arial,sans-serif;color:var(--ink);background:var(--paper)}
+/* Reserve the same space with and without overflow; the browser still handles scrolling. */
+html{overflow-y:auto;scrollbar-gutter:stable both-edges;scrollbar-width:thin;scrollbar-color:#757575 transparent}
+@media(forced-colors:active){html{scrollbar-color:auto;scrollbar-width:auto}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 a{color:inherit;text-underline-offset:4px}

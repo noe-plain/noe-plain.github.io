@@ -587,3 +587,27 @@ test('preview groups icon controls in its lower right and keeps the editor selec
     return outer.right-bar.right>=5&&outer.right-bar.right<=17&&outer.bottom-bar.bottom>=5&&outer.bottom-bar.bottom<=17&&bar.left>=outer.left;
   }));
 });
+
+test('the editor stays the same width when a scrollbar becomes necessary', {timeout:20_000}, async t=>{
+  const page=await browser.newPage({viewport:{width:1080,height:1300}});t.after(()=>page.close());page.setDefaultTimeout(5500);
+  await page.goto(url);await page.waitForFunction(()=>!document.querySelector('#present').disabled);
+  await page.evaluate(()=>document.fonts.ready);
+  const measure=()=>page.evaluate(()=>{
+    const root=document.scrollingElement,w=document.querySelector('.workspace').getBoundingClientRect();
+    const p=document.querySelector('#preview').getBoundingClientRect(),style=getComputedStyle(document.documentElement);
+    return {widths:[w.left,w.width,p.left,p.width],overflow:root.scrollHeight>root.clientHeight,
+      gutter:style.scrollbarGutter,mode:style.overflowY,horizontal:root.scrollWidth>root.clientWidth};
+  });
+  const short=await measure();
+  assert.equal(short.overflow,false);assert.equal(short.mode,'auto');
+  assert.equal(short.gutter,'stable both-edges');
+  await page.setViewportSize({width:1080,height:550});
+  const long=await measure();
+  assert.equal(long.overflow,true);assert.equal(long.horizontal,false);
+  assert.deepEqual(long.widths,short.widths);
+  await page.keyboard.press('PageDown');
+  await page.waitForFunction(()=>document.scrollingElement.scrollTop>0);
+  await page.setViewportSize({width:1080,height:1300});
+  await page.waitForFunction(()=>document.scrollingElement.scrollTop===0);
+  assert.deepEqual((await measure()).widths,short.widths);
+});
