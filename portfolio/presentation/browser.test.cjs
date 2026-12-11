@@ -424,7 +424,10 @@ test('operator sees saved speaker notes and the real next step, never the audien
   assert.equal(await id(page,'operator-project').textContent(),'Konzertabend');
   assert.equal(await page.locator('.operator-mode').evaluate(el=>getComputedStyle(el).colorScheme),'dark');
   assert.equal(await output.locator('#audience').getByText('Bedienmonitor',{exact:false}).count(),0);
-  assert(await page.locator('.operator-current,.operator-next,.operator-notes,.operator-mode .view-controls').evaluateAll(elements=>elements.every(el=>getComputedStyle(el).borderRadius==='0px')));
+  assert(await page.locator('.operator-current,.operator-next,.operator-notes,.operator-mode .view-controls').evaluateAll(elements=>elements.every(el=>{
+    const styles=getComputedStyle(el), canvas=getComputedStyle(el.closest('.operator-mode'));
+    return styles.borderRadius==='0px'&&styles.backgroundColor===canvas.backgroundColor;
+  })));
   assert.equal(await id(page,'operator-current-type').textContent(),'Text');
   assert.equal(await id(page,'operator-current-type').locator('path').getAttribute('d'),
     await page.locator('[data-add=text] path').getAttribute('d'));

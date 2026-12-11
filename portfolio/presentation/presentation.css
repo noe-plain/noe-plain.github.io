@@ -204,7 +204,7 @@ html:has(#viewer[open] .operator-mode){background:#151619}
 .view-body:not(.operator-mode) :is(.operator-content,.operator-current,.operator-stage-well){display:contents}
 .view-body:not(.operator-mode) .operator-button-label{display:none}
 .view-body.operator-mode{
-  --regie-surface:#151619;--regie-panel:#202124;--regie-line:#3b3d42;
+  --regie-surface:#151619;--regie-line:#3b3d42;
   --regie-ink:#e7e8eb;--regie-muted:#b8bbc3;--regie-active:#414a59;
   color-scheme:dark;
   width:100%;height:100dvh;min-height:0;overflow:hidden;
@@ -220,7 +220,7 @@ html:has(#viewer[open] .operator-mode){background:#151619}
 #operator-status{max-width:min(100%,32ch);margin:0;font-size:.77rem;line-height:1.35;color:var(--regie-muted)}
 .operator-content{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(0,1fr);gap:clamp(8px,1.4vw,18px);min-height:0;overflow:auto}
 .operator-sidebar{display:grid;grid-template-rows:auto minmax(92px,1fr);gap:clamp(8px,1.4vw,18px);min-height:0;min-width:0}
-.operator-current,.operator-next,.operator-notes{border:1px solid var(--regie-line);background:var(--regie-panel);color:var(--regie-ink);min-width:0}
+.operator-current,.operator-next,.operator-notes{border:1px solid var(--regie-line);background:var(--regie-surface);color:var(--regie-ink);min-width:0}
 .operator-current{display:grid;grid-template-rows:auto minmax(68px,1fr);overflow:hidden;padding:clamp(7px,1.1vw,15px);gap:8px}
 .operator-card-heading{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;min-width:0}
 .operator-card-heading h2{font-size:.87rem;font-weight:700;line-height:1.3;margin:0}
@@ -241,7 +241,7 @@ html:has(#viewer[open] .operator-mode){background:#151619}
 .slide-notes label{margin:4px 0;color:var(--muted)}
 .operator-mode .view-controls{
   position:relative;inset:auto;opacity:1;pointer-events:auto;max-width:none;
-  margin-block:0;padding:7px clamp(8px,1.2vw,16px);background:var(--regie-panel);border:1px solid var(--regie-line);color:var(--regie-ink);overflow:auto;max-height:45dvh;
+  margin-block:0;padding:7px clamp(8px,1.2vw,16px);background:var(--regie-surface);border:1px solid var(--regie-line);color:var(--regie-ink);overflow:auto;max-height:45dvh;
 }
 .operator-mode .view-primary{justify-content:space-between;flex-wrap:nowrap}
 .operator-mode .view-group{justify-content:flex-start}
