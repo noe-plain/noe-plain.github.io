@@ -513,13 +513,13 @@ test('global transition applies to both slideshow pictures and separate slides a
   await id(page,'stop').click();
 });
 
-test('colour picker previews continuously and blocks colours too light against white', {timeout:20_000}, async t=>{
+test('colour picker accepts readable pale fills and blocks the reported pink', {timeout:20_000}, async t=>{
   const page=await browser.newPage({viewport:{width:375,height:740}});t.after(()=>page.close());page.setDefaultTimeout(5500);
   await page.goto(url);await page.waitForFunction(()=>!document.querySelector('#theme').disabled);
   await id(page,'theme').click();
-  await id(page,'colour-hex').fill('#eeeeee');
+  await id(page,'colour-hex').fill('#ff00d7');
   assert.equal(await id(page,'colour-apply').isDisabled(),true);
-  assert.match(await id(page,'colour-feedback').textContent(),/Zu hell/);
+  assert.match(await id(page,'colour-feedback').textContent(),/6,2:1.*7:1/);
   assert.equal(await id(page,'theme-code').textContent(),'#DB5461');
   await id(page,'colour-hex').fill('#12345Z');
   assert.equal(await id(page,'colour-hex').getAttribute('aria-invalid'),'true');
@@ -533,10 +533,15 @@ test('colour picker previews continuously and blocks colours too light against w
   await page.keyboard.press('Escape');
   await id(page,'colour-dialog').waitFor({state:'hidden'});
   assert.equal(await id(page,'theme-code').textContent(),'#DB5461');
-  await id(page,'theme').click();await id(page,'colour-hex').fill('#174078');
+  await id(page,'theme').click();await id(page,'colour-hex').fill('#cfffff');
+  assert.equal(await id(page,'colour-apply').isEnabled(),true);
+  assert.equal(await id(page,'colour-sample').evaluate(el=>getComputedStyle(el).color),'rgb(0, 0, 0)');
   await id(page,'colour-apply').click();
-  assert.equal(await id(page,'theme-code').textContent(),'#174078');
+  assert.equal(await id(page,'theme-code').textContent(),'#CFFFFF');
+  const palette=await page.locator('html').evaluate(el=>['--theme','--on-theme','--ui-theme'].map(key=>getComputedStyle(el).getPropertyValue(key).trim()));
+  assert.deepEqual(palette.slice(0,2),['#cfffff','#000000']);
+  assert.notEqual(palette[0],palette[2]);
   await page.waitForFunction(()=>document.querySelector('#save-status').textContent==='Auf diesem Gerät gespeichert');
   await page.reload();await page.waitForFunction(()=>!document.querySelector('#theme').disabled);
-  assert.equal(await id(page,'theme-code').textContent(),'#174078');
+  assert.equal(await id(page,'theme-code').textContent(),'#CFFFFF');
 });

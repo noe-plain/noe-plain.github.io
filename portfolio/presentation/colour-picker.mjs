@@ -4,11 +4,22 @@ const rgb=hex=>hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255);
 function luminance(hex){
   return rgb(hex).map(n=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
 }
+export const MIN_SLIDE_CONTRAST = 7;
 export function assessColour(hex) {
   const value=parse(hex);if(!value)return null;
   const l=luminance(value),againstWhite=1.05/(l+.05),againstBlack=(l+.05)/.05;
   const [text,reading]=againstBlack>=againstWhite?['#000000',againstBlack]:['#ffffff',againstWhite];
-  return {value,text,reading,againstWhite,allowed:reading>=4.5&&againstWhite>=3};
+  return {value,text,reading,againstWhite,allowed:reading>=MIN_SLIDE_CONTRAST};
+}
+// Light deck colours are preserved in the file and slide; only UI accents on white are tinted.
+export function interfaceAccent(hex){
+  const value=parse(hex);if(!value)return '#141414';
+  const channels=rgb(value);
+  for(let step=0;step<=10;step++){
+    const tone='#'+channels.map(n=>Math.round(n*255*(1-step/10)).toString(16).padStart(2,'0')).join('');
+    if(1.05/(luminance(tone)+.05)>=3)return tone;
+  }
+  return '#141414';
 }
 export function rgbToHsv(hex){
   const [r,g,b]=rgb(hex),max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min;
@@ -36,8 +47,8 @@ export function createColourPicker({dialog,opener,getColour,onPick}){
       hue.value=hsv.h;saturation.value=hsv.s*100;brightness.value=hsv.v*100;
     }
     const message=!candidate?'Gib sechs Hexadezimalstellen ein, zum Beispiel #DB5461.':
-      !candidate.allowed?'Zu hell auf Weiss. Wähle einen dunkleren oder kräftigeren Ton.':
-      `Genügend Kontrast – Text ${candidate.reading.toFixed(1).replace('.',',')}:1`;
+      !candidate.allowed?`Textkontrast ${candidate.reading.toFixed(1).replace('.',',')}:1. Wähle einen helleren oder dunkleren Ton (mindestens 7:1).`:
+      `Guter Textkontrast – ${candidate.reading.toFixed(1).replace('.',',')}:1`;
     if(feedback.textContent!==message)feedback.textContent=message;
     feedback.dataset.valid=String(!!candidate?.allowed);apply.disabled=!candidate?.allowed;
     if(candidate)hex.removeAttribute('aria-invalid');else hex.setAttribute('aria-invalid','true');

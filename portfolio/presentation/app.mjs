@@ -1,6 +1,6 @@
 import { TYPES, TRANSITIONS, transitionValue, MAX_SLIDES, MAX_PER_SHOW, MAX_PHOTOS, MAX_FILE_BYTES, MAX_PIXELS, uid, colourValue, contrastText, secondsValue, newSlide, normalizeProject, movement, wrapPhoto, validCue, cuesForRun, photoKey, localDay, photoDimensions, PHOTO_QUALITY, pointerTravelled, focalPoint } from './model.mjs?v=20261211-uebergaenge';
 import { openStorage, read, save } from './storage.mjs';
-import { createColourPicker } from './colour-picker.mjs';
+import { createColourPicker, interfaceAccent } from './colour-picker.mjs?v=20261211-folienkontrast';
 import { createTimePicker, canonicalTime } from './time-picker.mjs';
 import { keepScreenAwake } from './wake-lock.mjs';
 import { createCalendar } from './calendar.mjs';
@@ -125,6 +125,7 @@ function changed(immediate = false, collect = true) {
 }
 function theme() {
   document.documentElement.style.setProperty('--theme',project.colour);
+  document.documentElement.style.setProperty('--ui-theme',interfaceAccent(project.colour));
   document.documentElement.style.setProperty('--on-theme',contrastText(project.colour));
   $('theme-code').textContent = project.colour.toUpperCase();
   transitionInput.value=project.transition;
