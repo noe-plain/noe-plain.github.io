@@ -163,6 +163,8 @@ function renderFilmstrip() {
   $('slides').replaceChildren(...children);
   $('slide-position').textContent=`Folie ${selected+1} von ${project.slides.length}`;
   $('earlier').disabled=busy||selected===0; $('later').disabled=busy||selected===project.slides.length-1;
+  $('preview-prev').disabled=busy||!ready||selected===0;
+  $('preview-next').disabled=busy||!ready||selected===project.slides.length-1;
   for (const b of $('add-menu').querySelectorAll('button')) b.disabled=busy||!ready||project.slides.length>=MAX_SLIDES;
 }
 function renderPhotos(){
@@ -577,6 +579,8 @@ transitionInput.addEventListener('change',()=>{
   const value=transitionValue(transitionInput.value);if(value===project.transition)return;
   remember();project.transition=value;changed(true);
 });
+$('preview-prev').addEventListener('click',()=>{if(selected>0)select(selected-1);});
+$('preview-next').addEventListener('click',()=>{if(selected+1<project.slides.length)select(selected+1);});
 $('earlier').addEventListener('click',()=>moveSlide(selected,selected-1));
 $('later').addEventListener('click',()=>moveSlide(selected,selected+1));
 bindReorder($('slides'),moveSlide);bindReorder($('photo-list'),movePhoto);

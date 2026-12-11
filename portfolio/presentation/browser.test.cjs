@@ -8,7 +8,7 @@ const { chromium, firefox } = require(process.env.PLAYWRIGHT_MODULE || '../diash
 const root = join(__dirname, '../..');
 const server = createServer(async (req,res)=>{
   const path = new URL(req.url,'http://localhost').pathname;
-  if (!/^\/(presentation(?:-ausgabe)?\.html|portfolio\/presentation\/[\w-]+\.(mjs|css|svg)|fonts\/diashow\/[\w-]+\.woff2)$/.test(path)) {res.writeHead(404).end();return;}
+  if (!/^\/(presentation(?:-ausgabe)?\.html|css\/diashow-header\.css|portfolio\/presentation\/[\w-]+\.(mjs|css|svg)|fonts\/diashow\/[\w-]+\.woff2)$/.test(path)) {res.writeHead(404).end();return;}
   try { const data=await readFile(join(root,path));res.writeHead(200,{'Content-Type':path.endsWith('.mjs')?'text/javascript':path.endsWith('.css')?'text/css':path.endsWith('.woff2')?'font/woff2':path.endsWith('.svg')?'image/svg+xml':'text/html'}).end(data); }
   catch {res.writeHead(404).end();}
 });
@@ -545,4 +545,29 @@ test('colour picker accepts readable pale fills and blocks the reported pink', {
   await page.waitForFunction(()=>document.querySelector('#save-status').textContent==='Auf diesem Gerät gespeichert');
   await page.reload();await page.waitForFunction(()=>!document.querySelector('#theme').disabled);
   assert.equal(await id(page,'theme-code').textContent(),'#CFFFFF');
+});
+
+test('preview groups icon controls in its lower right and keeps the editor selected', {timeout:20_000}, async t=>{
+  const page=await browser.newPage({viewport:{width:375,height:740}});t.after(()=>page.close());page.setDefaultTimeout(5500);
+  await page.goto(url);await page.waitForFunction(()=>!document.querySelector('#present').disabled);
+  const nav=page.getByRole('navigation',{name:'Werkzeuge'});
+  assert.equal(await nav.locator('[aria-current=page]').textContent(),'Presentation');
+  assert.equal(await nav.getByRole('link',{name:'Diashow',exact:true}).getAttribute('href'),'diashow.html');
+  assert.equal(await page.locator('.tool-header').evaluate(el=>getComputedStyle(el).borderBottomStyle),'solid');
+  const wrap=page.locator('.preview-frame-editor');
+  assert.equal(await wrap.locator('button svg').count(),4);
+  assert.equal(await wrap.locator('button.primary').getAttribute('id'),'present-second');
+  assert.equal(await id(page,'preview-prev').isDisabled(),true);
+  assert.equal(await id(page,'preview-next').isDisabled(),true);
+  await id(page,'title').fill('Beginn');
+  await page.locator('[data-add=text]').click();await id(page,'title').fill('Schluss');
+  await id(page,'preview-prev').click();
+  assert.equal(await id(page,'title').inputValue(),'Beginn');
+  await id(page,'preview-next').click();
+  assert.equal(await id(page,'title').inputValue(),'Schluss');
+  assert.equal(await id(page,'viewer').isVisible(),false);
+  assert(await wrap.evaluate(el=>{
+    const outer=el.getBoundingClientRect(),bar=el.querySelector('.preview-actions').getBoundingClientRect();
+    return outer.right-bar.right>=5&&outer.right-bar.right<=17&&outer.bottom-bar.bottom>=5&&outer.bottom-bar.bottom<=17&&bar.left>=outer.left;
+  }));
 });

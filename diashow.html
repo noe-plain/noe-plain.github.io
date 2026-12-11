@@ -11,14 +11,18 @@
   <link rel="preload" href="fonts/diashow/PlusJakartaSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/diashow.css?v=20261211-fokus">
   <link rel="stylesheet" href="css/diashow-sections.css?v=20261210">
+  <link rel="stylesheet" href="css/diashow-header.css?v=20261211">
   <script src="mkw-studio/studio/static/numeric-expression.js?v=20261208" defer></script>
   <script type="module" src="portfolio/diashow/app.js?v=20261211-fokus"></script>
 </head>
 <body>
   <main id="setup" class="setup">
-    <header class="masthead">
-      <h1 class="wordmark">diashow<span aria-hidden="true">.</span></h1>
-      <div class="header-actions"><a class="portfolio-link" href="index.html">Medien von Noé</a><button id="open-help" class="help-button" type="button" aria-label="Anleitung öffnen" title="Anleitung"><span aria-hidden="true">?</span></button></div>
+    <header class="tool-header">
+      <div class="tool-title"><a class="tool-owner" href="index.html">Medien von Noé</a><h1 class="tool-wordmark">diashow<span aria-hidden="true">.</span></h1></div>
+      <nav class="tool-navigation" aria-label="Werkzeuge">
+        <span aria-current="page">Diashow</span><a href="presentation.html">Presentation</a>
+        <button id="open-help" class="help-button" type="button" aria-label="Anleitung öffnen" title="Anleitung"><span aria-hidden="true">?</span></button>
+      </nav>
     </header>
 
     <section class="preview-section" aria-label="Bilder und Vorschau">

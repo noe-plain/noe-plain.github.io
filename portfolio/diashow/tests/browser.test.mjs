@@ -103,6 +103,9 @@ async function start(page) {
 test('First use: choose images, preview, and start on a narrow screen', { timeout: 18_000 }, async t => {
   const page = await open(t, { viewport: { width: 375, height: 760 } });
   assert.equal(await byId(page, 'open-audience').isVisible(), false);
+  assert.equal(await page.getByRole('navigation',{name:'Werkzeuge'}).locator('[aria-current=page]').textContent(),'Diashow');
+  assert.equal(await page.getByRole('link',{name:'Presentation',exact:true}).getAttribute('href'),'presentation.html');
+  assert.match(await page.locator('.tool-header').evaluate(el=>getComputedStyle(el).borderBottomStyle),/solid/);
   const chooser = page.waitForEvent('filechooser');
   await button(page, 'Eigene Bilder wählen').click();
   await (await chooser).setFiles([

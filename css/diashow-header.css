@@ -1,0 +1,15 @@
+/* Shared masthead for both presentation tools. */
+.tool-header{
+  display:flex;justify-content:space-between;align-items:flex-end;gap:14px 24px;flex-wrap:wrap;
+  margin:0 0 20px;padding:0 0 16px;border-bottom:1px solid var(--line,#e4e4e4);
+}
+.tool-header .tool-owner{display:inline-block;margin:0 0 2px;font-size:13px;line-height:1.4;font-weight:500;color:var(--muted,#656565);text-decoration:none}
+.tool-header .tool-owner:hover{text-decoration:underline;text-underline-offset:3px}
+.tool-header .tool-wordmark{margin:0;font:700 clamp(2.75rem,6.3vw,4.875rem)/1.08 Zodiak,Georgia,serif;letter-spacing:-.055em}
+.tool-header .tool-wordmark span{color:var(--ui-theme,var(--accent,var(--theme,#db5461)))}
+.tool-navigation{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px}
+.tool-navigation>a,.tool-navigation>span{display:flex;align-items:center;min-height:44px;border-bottom:1px solid transparent;font-size:14px;line-height:1.25;text-decoration:none;color:var(--ink,#141414)}
+.tool-navigation>[aria-current=page]{border-color:var(--ink,#141414);font-weight:600}
+.tool-navigation>a:hover{border-color:var(--muted,#656565)}
+.tool-navigation .help-button{flex:none}
+@media(max-width:480px){.tool-header{align-items:flex-start;gap:5px 18px;margin-bottom:14px;padding-bottom:10px}}

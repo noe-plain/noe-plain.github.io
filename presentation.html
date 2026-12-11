@@ -7,18 +7,18 @@
 <meta name="description" content="Präsentationen mit Text, Bildern und Diashows erstellen.">
 <title>Presentation – Medien von Noé</title>
 <link rel="icon" type="image/svg+xml" href="portfolio/presentation/favicon.svg?v=20261211-akzent">
-<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261211-x-mitte">
-<script type="module" src="portfolio/presentation/app.mjs?v=20261211-x-mitte"></script>
+<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261211-vorschau">
+<link rel="stylesheet" href="css/diashow-header.css?v=20261211">
+<script type="module" src="portfolio/presentation/app.mjs?v=20261211-vorschau"></script>
 </head>
 <body>
 <main class="workspace">
-  <header class="masthead">
-    <div><p class="eyebrow">Medien von Noé</p><h1>presentation<span>.</span></h1></div>
-    <div class="head-actions"><a href="diashow.html">Zur Diashow</a>
-      <button type="button" id="present-second" disabled>Mit zweitem Bildschirm</button>
-      <button type="button" id="present" class="primary" disabled>Präsentation starten</button></div>
+  <header class="tool-header">
+    <div class="tool-title"><a class="tool-owner" href="index.html">Medien von Noé</a><h1 class="tool-wordmark">presentation<span aria-hidden="true">.</span></h1></div>
+    <nav class="tool-navigation" aria-label="Werkzeuge">
+      <a href="diashow.html">Diashow</a><span aria-current="page">Presentation</span>
+    </nav>
   </header>
-  <p id="display-status" role="status" hidden></p>
   <section class="project-bar" aria-label="Präsentationseinstellungen">
     <div class="project-files" role="group" aria-labelledby="file-label">
       <label class="name" id="file-label">Name der Präsentation<input id="project-name" maxlength="90" value="Meine Präsentation" disabled></label>
@@ -56,7 +56,21 @@
     </aside>
     <section class="workpane" aria-labelledby="preview-label">
       <header class="section-heading"><h2 id="preview-label">Vorschau</h2><output id="slide-position"></output></header>
-      <div class="stage" id="preview" aria-label="Folienvorschau"></div>
+      <div class="preview-frame-editor">
+        <div class="stage" id="preview" aria-label="Folienvorschau"></div>
+        <div class="preview-actions">
+          <div class="preview-start" role="group" aria-label="Präsentation starten">
+            <button id="present-second" class="preview-icon primary" type="button" disabled aria-label="Mit zweitem Bildschirm starten" aria-describedby="second-screen-hint" title="Mit zweitem Bildschirm starten"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h13v10h-3m-2-6H3v10h13zm-7 10v2m-3 0h6"/></svg></button>
+            <button id="present" class="preview-icon" type="button" disabled aria-label="Präsentation starten" title="Präsentation starten"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg></button>
+          </div>
+          <div class="preview-browse" role="group" aria-label="Vorschau durchblättern">
+            <button id="preview-prev" class="preview-icon" type="button" disabled aria-label="Vorherige Folie in der Vorschau" title="Vorherige Folie"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>
+            <button id="preview-next" class="preview-icon" type="button" disabled aria-label="Nächste Folie in der Vorschau" title="Nächste Folie"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
+          </div>
+        </div>
+      </div>
+      <span id="second-screen-hint" class="preview-sr">Öffnet ein separates Fenster für den Beamer.</span>
+      <p id="display-status" role="status" hidden></p>
       <div class="section-heading edit-heading">
         <h2 id="editor-type">Folie bearbeiten</h2>
         <div class="inline-actions" role="group" aria-label="Folie verwalten">
