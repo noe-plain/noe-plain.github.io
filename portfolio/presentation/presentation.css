@@ -200,6 +200,7 @@ noscript{display:block;margin:24px;color:var(--muted)}
 .view-icon svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 
 /* Local operator UI. Single-screen playback keeps the same fullscreen stage. */
+html:has(#viewer[open] .operator-mode){background:#151619}
 .view-body:not(.operator-mode) :is(.operator-content,.operator-current,.operator-stage-well){display:contents}
 .view-body:not(.operator-mode) .operator-button-label{display:none}
 .view-body.operator-mode{
