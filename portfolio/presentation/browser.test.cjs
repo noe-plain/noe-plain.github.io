@@ -157,20 +157,22 @@ test('a scheduled first slide can still be started early', {timeout:15_000},asyn
   await page.clock.install({time:new Date('2026-12-10T16:58:00+01:00')});
   page.on('pageerror',e=>console.error(e.message));page.setDefaultTimeout(5500);
   {const response=await page.goto(url); assert(response?.ok(), String(response?.status())+" "+(await page.content()).slice(0,400));}
-  await id(page,'title').fill('Start');await id(page,'present').waitFor();
+  await page.waitForFunction(()=>!document.querySelector('#present').disabled);
+  await id(page,'title').fill('Start');
   await id(page,'cue-enabled').check();await id(page,'pick-date').click();
   await page.locator('#calendar-days [data-date="2026-12-10"]').click();
   await id(page,'cue-time').fill('17:00');
   await id(page,'present').click();
   assert.match(await id(page,'show-position').textContent(),/Start um/);
-  await page.keyboard.press('ArrowRight');
-  assert.equal(await stage(page).locator('h2').textContent(),'Start');
+  await id(page,'viewer').press('ArrowRight');
+  await stage(page).getByRole('heading',{name:'Start',exact:true}).waitFor();
 });
 
 test('controls reveal only after 50px, and dual output follows the operator', {timeout:25_000},async t=>{
   const page=await browser.newPage({viewport:{width:1050,height:760},timezoneId:'Europe/Zurich'});
   t.after(()=>page.close());page.setDefaultTimeout(7000);
   await page.goto(url);
+  await page.waitForFunction(()=>!document.querySelector('#present').disabled);
   await id(page,'title').fill('Erste Folie');
   await page.locator('[data-add=image]').click();
   await id(page,'files').setInputFiles(asset('Wartebild.png'));
@@ -187,17 +189,12 @@ test('controls reveal only after 50px, and dual output follows the operator', {t
   await startButton.press('Enter');
   await id(page,'viewer').waitFor();
   assert.equal(await page.locator('.view-body.show-controls').count(),0);
-  await page.evaluate(()=>{
-    window.observedPointerMoves=0;
-    document.querySelector('#viewer').addEventListener('pointermove',()=>{window.observedPointerMoves++;});
-  });
-  await page.mouse.move(100,100);
-  await page.waitForFunction(()=>window.observedPointerMoves>=1);
-  await page.mouse.move(132,100);
-  await page.waitForFunction(()=>window.observedPointerMoves>=2);
+  // Dispatch exact screen coordinates without relying on headless window placement.
+  const move=x=>id(page,'viewer').dispatchEvent('pointermove',{pointerType:'mouse',screenX:x,screenY:100});
+  await move(100);
+  await move(132);
   assert.equal(await page.locator('.view-body.show-controls').count(),0);
-  await page.mouse.move(155,100);
-  await page.waitForFunction(()=>window.observedPointerMoves>=3);
+  await move(155);
   await page.locator('.view-body.show-controls').waitFor();
   await page.keyboard.press('Escape');
   await id(page,'viewer').waitFor({state:'hidden'});
