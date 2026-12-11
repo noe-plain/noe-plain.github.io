@@ -1,5 +1,5 @@
 import { TYPES, TRANSITIONS, transitionValue, MAX_SLIDES, MAX_PER_SHOW, MAX_PHOTOS, MAX_FILE_BYTES, MAX_PIXELS, uid, colourValue, contrastText, secondsValue, newSlide, normalizeProject, movement, wrapPhoto, validCue, cuesForRun, photoKey, localDay, photoDimensions, PHOTO_QUALITY, pointerTravelled, focalPoint } from './model.mjs?v=20261211-bilderlimit';
-import { openStorage, read, save } from './storage.mjs';
+import { DraftConflict, openStorage, readDraft, save } from './storage.mjs?v=20261211-draft-revision';
 import { createColourPicker, interfaceAccent } from './colour-picker.mjs?v=20261211-folienkontrast';
 import { createTimePicker, canonicalTime } from './time-picker.mjs?v=20261211-zeigeruhr';
 import { keepScreenAwake } from './wake-lock.mjs?v=20261211-wachhalten';
@@ -14,7 +14,8 @@ const make = (tag,text = '',className = '') => {
 const action = (text,fn,label) => { const b = make('button',text); b.type='button'; if (label) b.setAttribute('aria-label',label); b.addEventListener('click',fn); return b; };
 const assets = new Map();
 const photoIds = (deck = project) => new Set(deck.slides.flatMap(slide => slide.photos));
-let persistedIds = new Set();
+let persistedIds = new Set(), revision = null, draftConflict = false;
+const conflictHint = 'In einem anderen Tab wurde gespeichert. Sichere deine Änderungen hier als .pre, bevor du diesen Tab neu lädst.';
 const past = [], future = [];
 const HISTORY_LIMIT = 24, HISTORY_IMAGE_BUDGET = 96 * 1024 * 1024;
 let editGroup = null;
@@ -100,6 +101,7 @@ function restoreHistory(redo) {
 function flush() {
   clearTimeout(saveTimer); saveTimer = null;
   if (!db) { status('Lokales Speichern nicht verfügbar.'); return Promise.resolve(); }
+  if (draftConflict) { status(conflictHint); return Promise.resolve(); }
   if (saving) { saveAgain = true; return saving; }
   const ids = photoIds(), snapshot = structuredClone(project);
   const add = [...ids].filter(id => !persistedIds.has(id)).map(id => {
@@ -107,10 +109,14 @@ function flush() {
     return [id,{name,blob,thumb:thumbBlob}];
   });
   const remove = [...persistedIds].filter(id => !ids.has(id));
-  saving = save(db,snapshot,{add,remove}).then(() => {
+  saving = save(db,snapshot,{revision,add,remove}).then(nextRevision => {
+    revision = nextRevision;
     persistedIds = ids;
     status('Auf diesem Gerät gespeichert');
-  }).catch(() => status('Nicht gespeichert. Browser-Speicher prüfen.')).finally(() => {
+  }).catch(error => {
+    if (error instanceof DraftConflict) { draftConflict = true; status(conflictHint); }
+    else status('Nicht gespeichert. Browser-Speicher prüfen.');
+  }).finally(() => {
     saving = null;
     if (saveAgain) { saveAgain = false; void flush(); }
   });
@@ -120,6 +126,7 @@ function changed(immediate = false, collect = true) {
   if (collect) pruneAssets();
   clearTimeout(saveTimer); saveTimer = null;
   if (!db) { status('Änderungen bleiben nur in diesem Fenster.'); return; }
+  if(draftConflict) { status(conflictHint); return; }
   status('Speichert …');
   if (immediate) void flush(); else saveTimer = setTimeout(flush,160);
 }
@@ -915,11 +922,9 @@ $('files').addEventListener('change',()=>{const selectedFiles=[...$('files').fil
 async function initialize() {
   try {
     db=await openStorage();db.onversionchange=()=>{db.close();db=null;status('Speicherverbindung geschlossen.');};
-    project=normalizeProject(await read(db,'project','active'));
-    for (const id of photoIds()) {
-      const record=await read(db,'photos',id);
-      if (record?.blob instanceof Blob) addAsset(id,record);
-    }
+    const draft=await readDraft(db,normalizeProject,photoIds);
+    project=draft.project;revision=draft.revision;
+    for (const [id,record] of draft.photos) addAsset(id,record);
     for (const slide of project.slides) slide.photos=slide.photos.filter(id=>assets.has(id));
     persistedIds=photoIds();
     status('Speichert auf diesem Gerät');
@@ -970,7 +975,7 @@ async function replaceProject() {
   try {
     clearTimeout(saveTimer);saveTimer=null;saveAgain=false;
     while(saving) await saving;
-    if(db)await save(db,next,{add:[...photos],remove:[...persistedIds].filter(id=>!photos.has(id))});
+    if(db)revision=await save(db,next,{revision,add:[...photos],remove:[...persistedIds].filter(id=>!photos.has(id))});
     for(const item of assets.values()) releaseAsset(item);
     assets.clear();past.length=future.length=0;editGroup=null;removed=removedPhoto=null;
     persistedIds=new Set(photos.keys());
@@ -979,7 +984,12 @@ async function replaceProject() {
     $('project-name').value=project.name;$('theme').value=project.colour;theme();renderEditor();
     status(db?'Auf diesem Gerät gespeichert':'Änderungen bleiben nur in diesem Fenster.');
     openDialog.close();notice('Präsentation geöffnet.');
-  } catch { $('open-description').textContent='Nicht genügend Speicher verfügbar. Dein aktueller Entwurf bleibt unverändert.'; }
+  } catch(error) {
+    if(error instanceof DraftConflict) {
+      draftConflict = true;status(conflictHint);
+      $('open-description').textContent='Der Entwurf wurde in einem anderen Tab geändert. Schliesse dieses Fenster und sichere deine Änderungen bei Bedarf als .pre. Keine Datei wurde ersetzt.';
+    } else $('open-description').textContent='Nicht genügend Speicher verfügbar. Dein aktueller Entwurf bleibt unverändert.';
+  }
   finally {setBusy(false);$('open-confirm').disabled=$('open-cancel').disabled=false;if(!openDialog.open)$('open-file').focus();}
 }
 $('save-file').addEventListener('click',saveToFile);
