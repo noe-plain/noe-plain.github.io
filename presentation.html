@@ -7,9 +7,9 @@
 <meta name="description" content="Präsentationen mit Text, Bildern und Diashows erstellen.">
 <title>Presentation – Medien von Noé</title>
 <link rel="icon" type="image/svg+xml" href="portfolio/presentation/favicon.svg?v=20261211-akzent">
-<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261211-mediathek">
+<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261211-regie-timer">
 <link rel="stylesheet" href="css/diashow-header.css?v=20261211">
-<script type="module" src="portfolio/presentation/app.mjs?v=20261211-mediathek"></script>
+<script type="module" src="portfolio/presentation/app.mjs?v=20261211-regie-timer"></script>
 </head>
 <body>
 <main class="workspace">
@@ -263,6 +263,7 @@
           <h2>Aktuell</h2>
           <p id="operator-current-label"></p>
           <span id="operator-current-type" class="operator-type" hidden></span>
+          <p id="operator-photo-timer" class="operator-timer" hidden></p>
           <p id="operator-blackout" role="status" hidden>Schwarzbild auf dem Beamer aktiv</p>
         </div>
         <div class="operator-stage-well">
@@ -274,6 +275,7 @@
         <div class="operator-card-heading">
           <h2 id="operator-next-title">Als Nächstes</h2>
           <p id="operator-next-label"></p>
+          <p id="operator-cue-timer" class="operator-timer" hidden></p>
         </div>
         <div class="stage" id="operator-next-preview" aria-label="Vorschau bei Weiter" hidden></div>
       </section>
@@ -297,7 +299,8 @@
       </div>
       <div class="view-secondary" role="group" aria-label="Weitere Aktionen">
         <button id="pause" type="button" hidden>Bilder pausieren</button>
-        <button id="full" type="button">Vollbild</button>
+        <button id="full" type="button" aria-keyshortcuts="F">Vollbild</button>
+        <button id="show-output" type="button" hidden>Beamerfenster zeigen</button>
         <button id="blackout" type="button" aria-pressed="false">Schwarzbild</button>
       </div>
       <p id="viewer-wake-note" role="status" hidden></p>

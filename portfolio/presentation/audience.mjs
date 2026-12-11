@@ -26,7 +26,13 @@ function photo(value) {
   }catch{return null;}
 }
 window.addEventListener('message',async ({source,origin:sender,data})=>{
-  if(!openerWindow||sender!==origin||source!==openerWindow||data?.type!=='presentation-frame')return;
+  if(!openerWindow||sender!==origin||source!==openerWindow)return;
+  if(data?.type==='presentation-confirm-fullscreen'&&document.fullscreenEnabled&&!document.fullscreenElement){
+    note.textContent='«Vollbild öffnen» anklicken oder F drücken.';
+    fullscreen.focus({preventScroll:true});
+    return;
+  }
+  if(data?.type!=='presentation-frame')return;
   const payload=data.frame;
   if(!payload?.waiting&&!payload?.blackout&&!Object.hasOwn(TYPES,payload?.type))return;
   wakeScreen(true);
@@ -62,6 +68,7 @@ if(document.fullscreenEnabled){
 document.addEventListener('fullscreenchange',()=>{
   const full=document.fullscreenElement===display;
   fullscreen.textContent=full?'Vollbild verlassen':'Vollbild öffnen';
+  if(!full)note.textContent='Für Vollbild hier klicken oder F drücken.';
   reply('fullscreen',{full});
 });
 let lastRatio;
@@ -71,4 +78,4 @@ const resize=new ResizeObserver(([entry])=>{
   if(ratio!==lastRatio){lastRatio=ratio;reply('ratio',{ratio});}
 });
 resize.observe(stage);
-reply('ready');
+reply('ready',{canFullscreen:document.fullscreenEnabled===true,full:document.fullscreenElement===display});

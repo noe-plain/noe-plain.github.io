@@ -20,8 +20,8 @@ const HISTORY_LIMIT = 24, HISTORY_IMAGE_BUDGET = 96 * 1024 * 1024;
 let editGroup = null;
 let project = normalizeProject(), selected = 0, previewPhoto = 0, db, ready = false, busy = false;
 let removed = null, removedPhoto = null, saving = null, saveAgain = false, saveTimer;
-let player = null, photoTimer, cueTimer, controlTimer, openedProject = null;
-let audience=null, outputReady=false, connectionTimer, controlsAnchor=null,lastPointer=null,returnButton=null;
+let player = null, photoTimer, cueTimer, operatorTimer, controlTimer, openedProject = null;
+let audience=null, outputReady=false, outputFull=false, outputCanFullscreen=false, connectionTimer, controlsAnchor=null,lastPointer=null,returnButton=null;
 const current = () => project.slides[selected];
 let operatorNextKey=null;
 const notice = text => { $('notice').textContent = text; };
@@ -433,17 +433,48 @@ $('media-apply').addEventListener('click',()=>{
   notice(added.length===1?'Bild aus der Mediathek eingefügt.':`${added.length} Bilder aus der Mediathek eingefügt.`);
 });
 
+const cueClock=new Intl.DateTimeFormat('de-CH',{hour:'2-digit',minute:'2-digit'});
+const nextCue=()=>player?.cues.find(cue=>cue.index>player.index||player.waiting&&cue.index===0);
 function syncPhotoTimer() {
-  clearInterval(photoTimer);
+  clearTimeout(photoTimer);
   if (!player) return;
   const slide=project.slides[player.index];
+  player.photoDue=null;
   if (!player.waiting && !player.paused && slide.type==='show' && slide.photos.length>1) {
-    photoTimer=setInterval(()=>{ if (!player) return; player.photo=wrapPhoto(player.photo+1,slide.photos.length);renderShow(); },slide.seconds*1000);
+    player.photoDue=Date.now()+slide.seconds*1000;
+    photoTimer=setTimeout(()=>moveShowPhoto(1),slide.seconds*1000);
   }
+  syncOperatorClock();
+}
+function remaining(due,now) {
+  const seconds=Math.max(0,Math.ceil((due-now)/1000));
+  if(seconds<60)return seconds+' s';
+  const minutes=Math.floor(seconds/60), rest=String(seconds%60).padStart(2,'0');
+  return minutes<60?minutes+':'+rest+' min':
+    Math.floor(minutes/60)+':'+String(minutes%60).padStart(2,'0')+':'+rest+' h';
+}
+function operatorTiming(id,text){
+  const field=$(id);
+  if(field.textContent!==text)field.textContent=text;
+  field.hidden=!text;
+}
+function updateOperatorClock(){
+  if(!player||!audienceOpen())return;
+  const now=Date.now(),cue=nextCue(),due=player.photoDue;
+  operatorTiming('operator-photo-timer',player.paused?'Bilder pausiert':due?
+    'Bild noch '+remaining(cue?Math.min(due,cue.due):due,now):'');
+  const slide=cue&&project.slides[cue.index];
+  operatorTiming('operator-cue-timer',slide?
+    'In '+remaining(cue.due,now)+' automatisch: Folie '+(cue.index+1)+' – '+(slide.title.trim()||TYPES[slide.type])+' ('+cueClock.format(cue.due)+')':'');
+}
+function syncOperatorClock(){
+  clearInterval(operatorTimer);
+  updateOperatorClock();
+  if(audienceOpen()&&player&&(player.photoDue||nextCue()))operatorTimer=setInterval(updateOperatorClock,250);
 }
 function renderOperator(){
   if(!audienceOpen()||!player)return;
-  const {waiting,index,photo}=player,slide=project.slides[index];
+  const {waiting,index}=player,slide=project.slides[index];
   const notes=$('operator-notes-text');
   const note=waiting?'Die Notizen erscheinen mit der ersten Folie.':slide.notes||'Keine Notizen für diese Folie.';
   const noteKey=waiting?'waiting':slide.id;
@@ -461,13 +492,12 @@ function renderOperator(){
     type.replaceChildren(...(icon?[icon.cloneNode(true)]:[]),document.createTextNode(TYPES[slide.type]));
     type.dataset.type=slide.type;
   }
-  const nextPhoto=!waiting&&slide.type==='show'&&photo+1<slide.photos.length;
-  const nextIndex=waiting?0:nextPhoto?index:index+1;
-  const next=project.slides[nextIndex], position=nextPhoto?photo+1:0;
+  const nextIndex=waiting?0:index+1;
+  const next=project.slides[nextIndex], position=0;
   const host=$('operator-next-preview'), label=$('operator-next-label');
   host.hidden=!next;
-  if(!next){ label.textContent='Letzte Folie';frames.clear(host);operatorNextKey=null;return; }
-  label.textContent=nextPhoto?`Folie ${index+1} – Bild ${position+1} von ${slide.photos.length}`:`Folie ${nextIndex+1} – ${next.title.trim()||TYPES[next.type]}`;
+  if(!next){label.textContent='Letzte Folie';frames.clear(host);operatorNextKey=null;return;}
+  label.textContent='Folie '+(nextIndex+1)+' – '+(next.title.trim()||TYPES[next.type]);
   const key=next.id+':'+position;
   if(operatorNextKey!==key){renderFace(host,next,position,false);operatorNextKey=key;}
 }
@@ -484,8 +514,8 @@ function renderShow() {
   const slide=project.slides[player.index], multiple=slide.type==='show'&&slide.photos.length>1;
   motion.render(slide.id + ':' + player.photo,player.blackout?'none':project.transition,()=>renderFace($('projection'),slide,player.photo,false));
   $('show-position').textContent=`Folie ${player.index+1} / ${project.slides.length}`+(multiple?` – Bild ${player.photo+1} / ${slide.photos.length}`:'');
-  $('previous').disabled=player.index===0&&player.photo===0;
-  $('next').disabled=player.index===project.slides.length-1&&(!multiple||player.photo===slide.photos.length-1);
+  $('previous').disabled=player.index===0;
+  $('next').disabled=player.index===project.slides.length-1;
   $('pause').hidden=!multiple;
   $('pause').textContent=player.paused?'Bilder fortsetzen':'Bilder pausieren';
   renderOperator();sendFrame();
@@ -493,7 +523,7 @@ function renderShow() {
 function scheduleCue() {
   clearTimeout(cueTimer);
   if (!player) return;
-  const next=player.cues.find(cue=>cue.index>player.index || player.waiting && cue.index===0);
+  const next=nextCue();
   if (!next) return;
   cueTimer=setTimeout(applyCues,Math.max(0,Math.min(86_400_000,next.due-Date.now())));
 }
@@ -510,19 +540,17 @@ function showSlide(index) {
   player.cues=player.cues.filter(cue=>cue.index>index);
   renderShow();syncPhotoTimer();scheduleCue();
 }
-function navigate(delta,photosFirst=true) {
-  if (!player) return;
-  if (player.waiting) {if (delta>0) showSlide(0);return;}
-  const slide=project.slides[player.index], nextPhoto=player.photo+delta;
-  if (photosFirst && slide.type==='show' && nextPhoto>=0 && nextPhoto<slide.photos.length) {
-    player.photo=nextPhoto;renderShow();syncPhotoTimer();return;
-  }
-  const previous=player.index;
+function navigate(delta) {
+  if(!player)return;
+  if(player.waiting){if(delta>0)showSlide(0);return;}
   showSlide(player.index+delta);
-  if (photosFirst && delta<0 && player.index!==previous) {
-    const prior=project.slides[player.index];
-    if (prior.type==='show' && prior.photos.length) { player.photo=prior.photos.length-1;renderShow();syncPhotoTimer(); }
-  }
+}
+function moveShowPhoto(delta){
+  if(!player||player.waiting)return;
+  const slide=project.slides[player.index];
+  if(slide.type!=='show'||slide.photos.length<2)return;
+  player.photo=wrapPhoto(player.photo+delta,slide.photos.length);
+  syncPhotoTimer();renderShow();
 }
 const toolbar=viewer.querySelector('.view-controls');
 function audienceOpen(){return !!audience&&!audience.closed;}
@@ -541,11 +569,18 @@ function setOperator(active){
     $('operator-project').textContent=project.name.trim()||'Unbenannte Präsentation';
     delete $('operator-notes-text').dataset.slide;
   }
-  if(!active){frames.clear($('operator-next-preview'));operatorNextKey=null;fullBody.style.removeProperty('--output-ratio');}
+  if(!active){clearInterval(operatorTimer);frames.clear($('operator-next-preview'));operatorNextKey=null;fullBody.style.removeProperty('--output-ratio');}
   syncBlackout();
-  $('full').hidden=!active&&!document.fullscreenEnabled;
-  $('full').textContent=active?'Beamerfenster zeigen':document.fullscreenElement===fullBody?'Vollbild verlassen':'Vollbild';
+  $('show-output').hidden=!active;
+  updateFullscreenButton();
   if(active){clearTimeout(controlTimer);fullBody.classList.remove('show-controls');}
+}
+function updateFullscreenButton(){
+  const button=$('full'),dual=audienceOpen();
+  button.hidden=dual?outputReady&&!outputCanFullscreen:!document.fullscreenEnabled;
+  button.disabled=dual&&!outputReady;
+  button.textContent=dual?(outputFull?'Beamer: Vollbild verlassen':'Beamer: Vollbild öffnen'):
+    document.fullscreenElement===fullBody?'Vollbild verlassen':'Vollbild öffnen';
 }
 function sendFrame(){
   if(!player||!outputReady||!audienceOpen())return;
@@ -559,13 +594,15 @@ function sendFrame(){
 window.addEventListener('message',({source,origin,data})=>{
   if(origin!==location.origin||source!==audience||!audienceOpen()||!player)return;
   if(data?.type==='presentation-output-ready'){
-    outputReady=true;
-    operatorStatus('Beamerfenster verbunden. Auf den zweiten Bildschirm ziehen und dort «Vollbild öffnen» wählen.');
+    outputReady=true;outputCanFullscreen=data.canFullscreen===true;outputFull=data.full===true;
+    updateFullscreenButton();
+    operatorStatus(outputCanFullscreen?'Beamerfenster verbunden. Auf den zweiten Bildschirm ziehen und «Vollbild öffnen» wählen.':'Beamerfenster verbunden. Dieser Browser bietet hier kein Vollbild an.');
     sendFrame();
   }else if(data?.type==='presentation-output-ratio'&&Number.isFinite(data.ratio)&&data.ratio>=.2&&data.ratio<=7){
     fullBody.style.setProperty('--output-ratio',data.ratio);
   }else if(data?.type==='presentation-output-fullscreen'&&typeof data.full==='boolean'){
-    operatorStatus(data.full?'Beamer läuft im Vollbild.':'Beamer im Fenster. Für Vollbild im Beamerfenster F drücken.');
+    outputFull=data.full;updateFullscreenButton();
+    operatorStatus(data.full?'Beamer läuft im Vollbild.':'Beamer im Fenster.');
   }else if(data?.type==='presentation-output-error')operatorStatus('Das aktuelle Bild konnte auf dem Beamer nicht angezeigt werden.');
 });
 function checkAudience(){
@@ -592,7 +629,7 @@ function start(event,dual=false) {
       displayStatus('Das Beamerfenster wurde blockiert. Erlaube Pop-ups für diese Seite und versuche es erneut.');
       return;
     }
-    outputReady=false;
+    outputReady=false;outputFull=false;outputCanFullscreen=false;
   }
   displayStatus('');
   returnButton=event?.currentTarget;
@@ -620,19 +657,36 @@ function togglePhotoPause() {
   player.paused=!player.paused;renderShow();syncPhotoTimer();
 }
 async function fullscreen() {
-  if(audienceOpen()){audience.focus();return;}
+  if(audienceOpen()){
+    if(!outputReady||!outputCanFullscreen)return;
+    const popup=audience;
+    try{
+      const output=popup.document,stage=output.getElementById('audience');
+      if(output.fullscreenElement){await output.exitFullscreen();return;}
+      // The click's activation may not be available in a separate window.
+      if(stage&&popup.navigator.userActivation?.isActive!==false){
+        await stage.requestFullscreen({navigationUI:'hide'});return;
+      }
+    }catch{}
+    if(popup!==audience||!audienceOpen()||!player)return;
+    popup.focus();
+    popup.postMessage({type:'presentation-confirm-fullscreen'},location.origin);
+    operatorStatus('Im Beamerfenster «Vollbild öffnen» anklicken oder F drücken.');
+    return;
+  }
   try {
     if (document.fullscreenElement===fullBody) await document.exitFullscreen();
     else await fullBody.requestFullscreen({navigationUI:'hide'});
-    fullBody.focus();
-  } catch { $('full').textContent='Vollbild nicht verfügbar'; }
+    $('full').focus({preventScroll:true});
+    peekControls();
+  } catch { $('full').textContent='Vollbild nicht verfügbar';peekControls(); }
 }
 function end() {
   if (document.fullscreenElement===fullBody) document.exitFullscreen().catch(()=>{});
   viewer.close();
 }
 viewer.addEventListener('close',()=>{
-  wakeScreen(false);player=null;clearInterval(photoTimer);clearTimeout(cueTimer);clearTimeout(controlTimer);clearInterval(connectionTimer);
+  wakeScreen(false);player=null;clearTimeout(photoTimer);clearInterval(operatorTimer);clearTimeout(cueTimer);clearTimeout(controlTimer);clearInterval(connectionTimer);
   if(audienceOpen())audience.close();
   audience=null;outputReady=false;
   setOperator(false);operatorStatus('');hideControls();
@@ -647,10 +701,15 @@ viewer.addEventListener('pointermove',event=>{
 viewer.addEventListener('pointerdown',event=>{if(event.pointerType!=='mouse')peekControls();});
 toolbar.addEventListener('pointerenter',()=>{if(fullBody.classList.contains('show-controls'))clearTimeout(controlTimer);});
 toolbar.addEventListener('pointerleave',()=>{if(fullBody.classList.contains('show-controls'))peekControls();});
-viewer.addEventListener('keydown',event=>{
-  if (!player || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+document.addEventListener('keydown',event=>{
+  if (!viewer.open || !player || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
   if (event.target.id==='operator-notes-text'||event.key===' '&&event.target.closest('button')) return;
-  const mapped={ArrowLeft:()=>navigate(-1),ArrowRight:()=>navigate(1),ArrowUp:()=>navigate(-1,false),ArrowDown:()=>navigate(1,false),
+  if(event.shiftKey){
+    const images={ArrowLeft:-1,ArrowRight:1,ArrowUp:-1,ArrowDown:1};
+    if(Object.hasOwn(images,event.key)){event.preventDefault();moveShowPhoto(images[event.key]);}
+    return;
+  }
+  const mapped={ArrowLeft:()=>navigate(-1),ArrowRight:()=>navigate(1),ArrowUp:()=>navigate(-1),ArrowDown:()=>navigate(1),
     ' ':()=>navigate(1),Home:()=>showSlide(0),End:()=>showSlide(project.slides.length-1),f:fullscreen,p:togglePhotoPause};
   const key=Object.hasOwn(mapped,event.key)?event.key:event.key.toLowerCase();
   if (Object.hasOwn(mapped,key)) {
@@ -659,7 +718,7 @@ viewer.addEventListener('keydown',event=>{
 });
 document.addEventListener('fullscreenchange',()=>{
   setOperator(audienceOpen());
-  if(!audienceOpen())hideControls();
+  if(player&&!audienceOpen())peekControls();
 });
 document.addEventListener('visibilitychange',()=>{
   if (document.hidden && ready && (saveTimer||saving)) void flush();
@@ -669,6 +728,7 @@ addEventListener('pagehide',()=>{ if(audienceOpen())audience.close(); if (ready 
 $('present').addEventListener('click',event=>start(event));
 $('present-second').addEventListener('click',event=>start(event,true));
 $('previous').addEventListener('click',()=>navigate(-1));$('next').addEventListener('click',()=>navigate(1));
+$('show-output').addEventListener('click',()=>{if(audienceOpen())audience.focus();});
 $('pause').addEventListener('click',togglePhotoPause);$('full').addEventListener('click',fullscreen);$('stop').addEventListener('click',end);
 document.addEventListener('focusout',()=>{editGroup=null;});
 document.addEventListener('keydown',event=>{
