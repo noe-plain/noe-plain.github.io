@@ -432,6 +432,18 @@ test('operator sees saved speaker notes and the real next step, never the audien
   assert.equal(await id(page,'operator-current-type').locator('path').getAttribute('d'),
     await page.locator('[data-add=text] path').getAttribute('d'));
   assert.equal(await id(page,'operator-current-label').textContent(),'Willkommen');
+  await page.evaluate(()=>document.fonts.ready);
+  const baselines=await page.evaluate(()=>{
+    const baseline=selector=>{
+      const probe=document.createElement('span');
+      probe.style.cssText='display:inline-block;width:0;height:0;vertical-align:baseline';
+      document.querySelector(selector).append(probe);
+      const y=probe.getBoundingClientRect().bottom;probe.remove();return y;
+    };
+    return ['#operator-current-heading h2','#operator-current-label','#operator-current-type',
+      '#operator-next-title','#operator-next-label'].map(baseline);
+  });
+  assert(Math.max(...baselines)-Math.min(...baselines)<1,`Card baselines: ${baselines.join(', ')}`);
   for (const [width,height] of [[1024,600],[390,640]]){
     await page.setViewportSize({width,height});
     assert(await page.locator('.operator-mode').evaluate(el=>el.scrollWidth===el.clientWidth));
