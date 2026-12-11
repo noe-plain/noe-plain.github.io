@@ -547,7 +547,8 @@ $('undo').addEventListener('click',()=>{
   remember();const {index,slide}=removed;removed=null;project.slides.splice(index,0,slide);select(index,true);changed(true);
 });
 const focusDialog=$('focus-dialog');
-let focusDraft=null;
+let focusDraft=null, focusPointer=null;
+const focusTarget=$('focus-target');
 function drawFocusMarker() {
   const point=focusDraft?.point||{x:.5,y:.5};
   $('focus-marker').style.left=point.x*100+'%';$('focus-marker').style.top=point.y*100+'%';
@@ -558,12 +559,27 @@ $('photo-focus').addEventListener('click',()=>{
   focusDraft={slide,id,point:focalPoint(slide.focus?.[id])};
   $('focus-image').src=record.src;drawFocusMarker();focusDialog.showModal();$('focus-target').focus();
 });
-$('focus-target').addEventListener('click',event=>{
-  if(!focusDraft||event.detail===0)return;
+function pointFromPointer(event){
+  if(!focusDraft)return;
   const {left,top,width,height}=$('focus-image').getBoundingClientRect();
   if(!width||!height)return;
   focusDraft.point=focalPoint({x:(event.clientX-left)/width,y:(event.clientY-top)/height});
   drawFocusMarker();
+}
+focusTarget.addEventListener('pointerdown',event=>{
+  if(!focusDraft||!event.isPrimary||event.button!==0||focusPointer!==null)return;
+  focusPointer=event.pointerId;
+  focusTarget.setPointerCapture(event.pointerId);
+  pointFromPointer(event);
+});
+focusTarget.addEventListener('pointermove',event=>{
+  if(event.pointerId===focusPointer)pointFromPointer(event);
+});
+focusTarget.addEventListener('pointerup',event=>{
+  if(event.pointerId===focusPointer)pointFromPointer(event);
+});
+focusTarget.addEventListener('lostpointercapture',event=>{
+  if(event.pointerId===focusPointer)focusPointer=null;
 });
 $('focus-target').addEventListener('keydown',event=>{
   if(!focusDraft)return;
@@ -585,7 +601,7 @@ $('focus-apply').addEventListener('click',()=>{
   }
   focusDialog.close();
 });
-focusDialog.addEventListener('close',()=>{focusDraft=null;$('focus-image').removeAttribute('src');$('photo-focus').focus();});
+focusDialog.addEventListener('close',()=>{focusDraft=null;focusPointer=null;$('focus-image').removeAttribute('src');$('photo-focus').focus();});
 for (const button of $('add-menu').querySelectorAll('[data-add]')) button.addEventListener('click',()=>{
   if (busy||!ready||project.slides.length>=MAX_SLIDES) return;
   remember();project.slides.splice(selected+1,0,newSlide(button.dataset.add));select(selected+1);changed(true);

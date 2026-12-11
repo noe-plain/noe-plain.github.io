@@ -30,16 +30,24 @@ function settingsExtras({ prune = false } = {}) {
   return { sections: prune ? pruneSections(state.sections, state.images, textEditor?.slides || []) : normalizeSections(state.sections),
     focusById: cleanFocus(state.focusById, prune ? state.images : null) };
 }
+function drawFocusDot() {
+  $('focus-dot').style.left = $('focus-x').value+'%';
+  $('focus-dot').style.top = $('focus-y').value+'%';
+}
 function refreshFocusControls() {
   const image = state.images[state.previewIndex], point = image && Object.hasOwn(state.focusById, image.id) && state.focusById[image.id];
   $('image-focus-setting').hidden = !image || !state.previewReady || state.fit !== 'cover';
   $('focus-x').value = point?.x ?? 50; $('focus-y').value = point?.y ?? 50;
+  const source = $('focus-source'), src = $('image-focus-setting').hidden ? null : image.src;
+  if (!src) source.removeAttribute('src');
+  else if(source.getAttribute('src') !== src) source.src = src;
+  drawFocusDot();
 }
 function updateFocus(reset = false) {
   const image = state.images[state.previewIndex]; if (!image) return;
   if (reset) delete state.focusById[image.id];
   else state.focusById = { ...state.focusById, [image.id]: { x: +$('focus-x').value, y: +$('focus-y').value } };
-  if (reset) refreshFocusControls();
+  if (reset) refreshFocusControls(); else drawFocusDot();
   previewView.position(image); textEditor?.setImages(state.images, state.fit, state.collectionId);
   if (reset) scheduleMediaSave();
 }
@@ -870,6 +878,38 @@ for (const [id,timing] of [['missed-start-now','now'],['missed-start-tomorrow','
   $(id).addEventListener('click', event => { $('missed-start-dialog').close(); openPresentation(event, missedMode, false, timing); });
 $('standby-picture').addEventListener('click', () => setMask('standby'));
 $('black-picture').addEventListener('click', () => setMask('black'));
+const focusPhoto = $('focus-photo');
+let focusDrag = null;
+function moveFocusPoint(event) {
+  if (!focusDrag || event.pointerId !== focusDrag.pointer || focusDrag.image !== state.images[state.previewIndex]?.id || state.fit !== 'cover') return;
+  const {left,top,width,height} = $('focus-source').getBoundingClientRect();
+  if (!width || !height) return;
+  const percent = value => Math.round(Math.max(0,Math.min(1,value))*100);
+  $('focus-x').value = percent((event.clientX-left)/width);
+  $('focus-y').value = percent((event.clientY-top)/height);
+  updateFocus();
+}
+focusPhoto.addEventListener('pointerdown', event => {
+  const image = state.images[state.previewIndex];
+  if (!event.isPrimary || event.button !== 0 || !image || galleryBusy() || !state.previewReady || focusDrag) return;
+  focusDrag = {pointer:event.pointerId,image:image.id};
+  focusPhoto.setPointerCapture(event.pointerId);
+  moveFocusPoint(event);
+});
+focusPhoto.addEventListener('pointermove', moveFocusPoint);
+focusPhoto.addEventListener('pointerup', moveFocusPoint);
+focusPhoto.addEventListener('lostpointercapture', event => {
+  if (focusDrag?.pointer !== event.pointerId) return;
+  focusDrag = null; scheduleMediaSave();
+});
+focusPhoto.addEventListener('keydown', event => {
+  const steps = {ArrowLeft:['focus-x',-1],ArrowRight:['focus-x',1],ArrowUp:['focus-y',-1],ArrowDown:['focus-y',1]};
+  if (!Object.hasOwn(steps,event.key) || galleryBusy() || state.fit !== 'cover') return;
+  event.preventDefault();
+  const [id,delta] = steps[event.key], field = $(id);
+  field.value = Math.max(0,Math.min(100,+field.value + delta * (event.shiftKey ? 10 : 2)));
+  updateFocus(); scheduleMediaSave();
+});
 $('focus-x').addEventListener('input', () => updateFocus());
 $('focus-y').addEventListener('input', () => updateFocus());
 for (const id of ['focus-x', 'focus-y']) $(id).addEventListener('change', () => scheduleMediaSave());

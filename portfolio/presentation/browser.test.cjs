@@ -371,3 +371,35 @@ test('screen stays awake only while a presentation window is visible and active'
   await output.waitForFunction(()=>window.lockReleases===1,null,{polling:50});
   await id(page,'stop').click();await id(page,'viewer').waitFor({state:'hidden'});
 });
+
+test('dragging a slideshow focus point pans the crop without changing its scale', {timeout:25_000}, async t=>{
+  const page=await browser.newPage({viewport:{width:1100,height:820}});t.after(()=>page.close());page.setDefaultTimeout(5500);
+  await page.goto(url);await page.waitForFunction(()=>!document.querySelector('#present').disabled);
+  await page.locator('[data-add=show]').click();
+  const portrait=await page.evaluate(()=>{
+    const canvas=document.createElement('canvas');canvas.width=320;canvas.height=880;
+    const ctx=canvas.getContext('2d');ctx.fillStyle='orange';ctx.fillRect(0,0,320,440);ctx.fillStyle='red';ctx.fillRect(0,440,320,440);
+    return canvas.toDataURL().split(',')[1];
+  });
+  await id(page,'files').setInputFiles([{name:'Hochformat.png',mimeType:'image/png',buffer:Buffer.from(portrait,'base64')},asset('Wartebild.png')]);
+  const preview=page.locator('#preview .visual img');
+  await page.waitForFunction(()=>document.querySelector('#preview img')?.naturalHeight>0);
+  const geometry=()=>preview.evaluate(img=>{
+    const image=img.getBoundingClientRect(),frame=img.parentElement.getBoundingClientRect();
+    const style=getComputedStyle(img);
+    return {image:[image.width,image.height],frame:[frame.width,frame.height], fit:style.objectFit,transform:style.transform};
+  });
+  const before=await geometry();assert.deepEqual(before.image,before.frame);assert.equal(before.fit,'cover');assert.equal(before.transform,'none');
+  await id(page,'photo-focus').click();await page.waitForFunction(()=>document.querySelector('#focus-image')?.naturalHeight>0);
+  const b=await id(page,'focus-image').boundingBox();
+  await page.mouse.move(b.x+b.width*.5,b.y+b.height*.5);await page.mouse.down();
+  await page.mouse.move(b.x+b.width*.77,b.y+b.height*.96,{steps:8});
+  assert(await id(page,'focus-marker').evaluate(el=>parseFloat(el.style.top)>90));
+  await page.mouse.up();await id(page,'focus-apply').click();
+  await page.waitForFunction(()=>document.querySelector('#preview img')?.style.objectPosition==='50% 100%');
+  assert.deepEqual(await geometry(),before);
+  await id(page,'photo-list').getByRole('button',{name:'Bild 2 anzeigen'}).click();
+  assert.equal(await preview.evaluate(img=>getComputedStyle(img).objectPosition),'50% 50%');
+  await id(page,'photo-list').getByRole('button',{name:'Bild 1 anzeigen'}).click();
+  await page.waitForFunction(()=>document.querySelector('#preview img')?.style.objectPosition==='50% 100%');
+});

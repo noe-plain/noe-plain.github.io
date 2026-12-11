@@ -7,8 +7,8 @@
 <meta name="description" content="Präsentationen mit Text, Bildern und Diashows erstellen.">
 <title>Presentation – Medien von Noé</title>
 <link rel="icon" type="image/svg+xml" href="portfolio/presentation/favicon.svg?v=20261211-akzent">
-<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261211-akzent">
-<script type="module" src="portfolio/presentation/app.mjs?v=20261211-akzent"></script>
+<link rel="stylesheet" href="portfolio/presentation/presentation.css?v=20261211-fokus">
+<script type="module" src="portfolio/presentation/app.mjs?v=20261211-fokus"></script>
 </head>
 <body>
 <main class="workspace">
@@ -133,10 +133,10 @@
 </main>
 <dialog id="focus-dialog" class="project-dialog focus-dialog" aria-labelledby="focus-title">
   <h2 id="focus-title">Fokuspunkt setzen</h2>
-  <p id="focus-help">Tippe auf das Motiv oder verschiebe den Punkt mit den Pfeiltasten.</p>
+  <p id="focus-help">Klicke oder ziehe auf das Motiv. Mit den Pfeiltasten kannst du den Punkt fein verschieben.</p>
   <div class="focus-preview">
     <button id="focus-target" type="button" aria-labelledby="focus-title" aria-describedby="focus-help">
-      <img id="focus-image" alt="">
+      <img id="focus-image" alt="" draggable="false">
       <span id="focus-marker" aria-hidden="true"></span>
     </button>
   </div>

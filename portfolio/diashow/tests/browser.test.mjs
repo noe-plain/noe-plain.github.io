@@ -155,7 +155,22 @@ test('General rehearsal, separate audience window, and masked playback', { timeo
   await outputIs(audience, 'standby');
 
   await page.locator('#image-focus-setting summary').click();
-  await byId(page, 'focus-x').press('End');
+  await page.waitForFunction(() => document.querySelector('#focus-source')?.naturalWidth > 0);
+  const preview = page.locator('#preview-viewport img.is-current');
+  const measure = () => preview.evaluate(el => {
+    const r=el.getBoundingClientRect(),frame=el.parentElement.getBoundingClientRect();
+    return [r.width,r.height,frame.width,frame.height,getComputedStyle(el).objectFit,getComputedStyle(el).transform];
+  });
+  const before = await measure();
+  await byId(page, 'focus-source').scrollIntoViewIfNeeded();
+  const box = await byId(page, 'focus-source').boundingBox();
+  await page.mouse.move(box.x+box.width*.5,box.y+box.height*.5);await page.mouse.down();
+  await page.mouse.move(box.x+box.width+12,box.y+box.height*.5,{steps:6});
+  assert.equal(await byId(page, 'focus-x').inputValue(),'100');
+  await page.mouse.up();
+  assert.deepEqual(await measure(),before);
+  const focus = '100% '+ await byId(page, 'focus-y').inputValue() +'%';
+  assert.equal(await preview.evaluate(el => el.style.objectPosition),focus);
   await byId(page, 'open-sections').click();
   const phases = page.locator('#section-editor fieldset').first().locator('select');
   await phases.nth(0).selectOption('before');
@@ -166,7 +181,7 @@ test('General rehearsal, separate audience window, and masked playback', { timeo
   await outputIs(audience, 'image');
   const image = audience.locator('#output-image img');
   assert.equal(await image.getAttribute('alt'), 'Rot.png');
-  assert.equal(await image.evaluate(el => el.style.objectPosition), '100% 50%');
+  assert.equal(await image.evaluate(el => el.style.objectPosition), focus);
   assert.equal(await page.locator('#section-switcher button').count(), 3);
   assert.doesNotMatch(await byId(page, 'section-switcher').textContent(), /Pause/);
   for (const [key, mode] of [['k', 'black'], ['w', 'standby']]) {

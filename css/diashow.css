@@ -233,3 +233,8 @@
 #picker-status.is-error { color: var(--accent); }
 .picker-image .picker-filename { padding-top: 0; }
 .operator-options{margin-block:10px}.operator-options>summary,.image-focus-setting summary,#image-focus-setting summary{cursor:pointer;min-height:44px;padding-block:11px;font-weight:600}.operator-options .field-note:empty{display:none}.operator-mode #presentation-mask{pointer-events:none}
+
+.focus-photo{position:relative;display:block;width:fit-content;max-width:100%;margin:8px 0 14px;padding:0;border:0;overflow:hidden;line-height:0;cursor:crosshair;touch-action:none;user-select:none}
+.focus-photo:active{cursor:grabbing}
+#focus-source{display:block;width:auto;height:auto;max-width:100%;max-height:240px}
+#focus-dot{position:absolute;left:50%;top:50%;width:19px;height:19px;transform:translate(-50%,-50%);border:2px solid #fff;border-radius:50%;outline:2px solid #141414;background:#14141455;pointer-events:none}

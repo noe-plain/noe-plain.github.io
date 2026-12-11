@@ -9,10 +9,10 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='7' fill='white'/%3E%3Ctext x='7' y='29' font-family='Georgia' font-weight='bold' font-size='30'%3Ed%3C/text%3E%3Ccircle cx='32' cy='28' r='3' fill='%23D73220'/%3E%3C/svg%3E">
   <link rel="preload" href="fonts/diashow/Zodiak-Bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/diashow/PlusJakartaSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/diashow.css?v=20261210-operator">
+  <link rel="stylesheet" href="css/diashow.css?v=20261211-fokus">
   <link rel="stylesheet" href="css/diashow-sections.css?v=20261210">
   <script src="mkw-studio/studio/static/numeric-expression.js?v=20261208" defer></script>
-  <script type="module" src="portfolio/diashow/app.js?v=20261210-operator"></script>
+  <script type="module" src="portfolio/diashow/app.js?v=20261211-fokus"></script>
 </head>
 <body>
   <main id="setup" class="setup">
@@ -82,6 +82,10 @@
           </div>
           <div id="image-focus-setting" class="setting" hidden>
             <details class="setting-content"><summary>Bildausschnitt anpassen</summary>
+            <p id="focus-photo-help" class="field-note">Klicke oder ziehe den Punkt auf dem ganzen Bild. Die Vorschau oben zeigt den Ausschnitt.</p>
+            <button id="focus-photo" class="focus-photo" type="button" aria-label="Fokuspunkt auf dem Bild setzen" aria-describedby="focus-photo-help">
+              <img id="focus-source" alt="" draggable="false"><span id="focus-dot" aria-hidden="true"></span>
+            </button>
             <div class="image-focus-fields">
               <label for="focus-x">Horizontal</label><input id="focus-x" type="range" min="0" max="100" value="50">
               <label for="focus-y">Vertikal</label><input id="focus-y" type="range" min="0" max="100" value="50">
