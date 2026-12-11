@@ -248,16 +248,20 @@ test('slides and slideshow photos can be reordered and slides removed inline', {
     const select=row.querySelector('button[data-index]'), remove=row.querySelector('.slide-delete');
     const hit=remove.getBoundingClientRect(),card=row.getBoundingClientRect();
     const range=document.createRange();range.selectNodeContents(remove);const glyph=range.getBoundingClientRect();
-    const centre=el=>{const r=el.getBoundingClientRect();return r.top+r.height/2;};
+    const baseline=el=>{
+      const marker=document.createElement('i');
+      marker.style.cssText='display:inline-block;width:0;height:0;padding:0;border:0;margin:0;vertical-align:baseline';
+      el.append(marker);const y=marker.getBoundingClientRect().bottom;marker.remove();return y;
+    };
     return {background:getComputedStyle(remove).backgroundColor,width:hit.width,height:hit.height,cardHeight:card.height,
       glyphOffset:Math.abs(glyph.left+glyph.width/2-hit.left-hit.width/2),
-      numberOffset:Math.abs(centre(select.firstElementChild)-centre(select)),
-      textOffset:Math.abs(centre(select.lastElementChild)-centre(select))};
+      hitVerticalOffset:Math.abs(hit.top+hit.height/2-card.top-card.height/2),
+      baselineOffset:Math.abs(baseline(select.firstElementChild)-baseline(select.querySelector('.slide-label > span')))};
   });
   assert.equal(geometry.background,'rgba(0, 0, 0, 0)');
   assert.equal(geometry.width,38);
   assert.equal(geometry.height,geometry.cardHeight);
-  assert(geometry.glyphOffset<=1&&geometry.numberOffset<=1&&geometry.textOffset<=1,JSON.stringify(geometry));
+  assert(geometry.glyphOffset<=1&&geometry.hitVerticalOffset<=1&&geometry.baselineOffset<=1,JSON.stringify(geometry));
   await remove.click();
   assert.equal(await slide.count(),2);
   await id(page,'undo').click();
@@ -321,4 +325,46 @@ test('editor Undo and Redo preserve images and leave native typing shortcuts alo
   await rows.nth(1).locator('[data-index]').click();
   await image.waitFor();
   assert.equal(await image.getAttribute('alt'),'Wartebild.png');
+});
+
+test('screen stays awake only while a presentation window is visible and active', {timeout:25_000}, async t=>{
+  const context=await browser.newContext({viewport:{width:1050,height:800}});
+  t.after(()=>context.close());
+  context.setDefaultTimeout(5000);
+  await context.addInitScript(()=>{
+    window.mockVisible=true;
+    window.lockRequests=0;window.lockReleases=0;window.denyLock=false;
+    Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>window.mockVisible?'visible':'hidden'});
+    window.setVisible=value=>{window.mockVisible=value;document.dispatchEvent(new Event('visibilitychange'));};
+    Object.defineProperty(navigator,'wakeLock',{configurable:true,value:{async request(type){
+      if(type!=='screen')throw new Error('wrong lock');
+      window.lockRequests++;
+      if(window.denyLock)throw new DOMException('Denied','NotAllowedError');
+      const token=new EventTarget();
+      token.released=false;
+      token.release=async()=>{if(!token.released){token.released=true;window.lockReleases++;token.dispatchEvent(new Event('release'));}};
+      return token;
+    }}});
+  });
+  const page=await context.newPage();await page.goto(url);
+  await page.waitForFunction(()=>!document.querySelector('#present').disabled);
+  assert.equal(await page.evaluate(()=>window.lockRequests),0);
+  await id(page,'present').click();await page.waitForFunction(()=>window.lockRequests===1,null,{polling:50});
+  await page.evaluate(()=>window.setVisible(false));await page.waitForFunction(()=>window.lockReleases===1,null,{polling:50});
+  await page.evaluate(()=>window.setVisible(true));await page.waitForFunction(()=>window.lockRequests===2,null,{polling:50});
+  await page.keyboard.press('Escape');await page.waitForFunction(()=>window.lockReleases===2,null,{polling:50});
+  await page.evaluate(()=>{window.denyLock=true;});
+  await id(page,'present').click();await page.waitForFunction(()=>!document.querySelector('#viewer-wake-note').hidden,null,{polling:50});
+  await page.keyboard.press('Escape');await id(page,'viewer').waitFor({state:'hidden'});
+  await page.waitForFunction(()=>document.querySelector('#viewer-wake-note').hidden);
+  await page.evaluate(()=>{window.denyLock=false;});
+  await id(page,'title').fill('Beamer-Test');
+  const outputWait=page.waitForEvent('popup');
+  await id(page,'present-second').click();
+  const output=await outputWait;
+  await output.waitForFunction(()=>window.lockRequests===1,null,{polling:50});
+  await output.locator('#audience-stage h2').waitFor();
+  await output.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide')));
+  await output.waitForFunction(()=>window.lockReleases===1,null,{polling:50});
+  await id(page,'stop').click();await id(page,'viewer').waitFor({state:'hidden'});
 });

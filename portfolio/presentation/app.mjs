@@ -1,5 +1,6 @@
 import { TYPES, MAX_SLIDES, MAX_PER_SHOW, MAX_PHOTOS, MAX_FILE_BYTES, MAX_PIXELS, uid, colourValue, contrastText, secondsValue, newSlide, normalizeProject, movement, wrapPhoto, validCue, cuesForRun, photoKey, localDay, photoDimensions, PHOTO_QUALITY, pointerTravelled, focalPoint } from './model.mjs?v=20261210-focus';
 import { openStorage, read, save } from './storage.mjs';
+import { keepScreenAwake } from './wake-lock.mjs';
 import { createCalendar } from './calendar.mjs';
 import { createFrameRenderer } from './frame.mjs?v=20261210-focus';
 
@@ -23,6 +24,9 @@ const notice = text => { $('notice').textContent = text; };
 const status = text => { $('save-status').textContent = text; };
 const viewer = $('viewer'), fullBody=viewer.querySelector('.view-body'), openDialog=$('open-dialog');
 fullBody.tabIndex=-1;
+const wakeScreen=keepScreenAwake(text=>{
+  const note=$('viewer-wake-note');note.hidden=!text;note.textContent=text;
+});
 function addAsset(id,record) {
   assets.set(id,{name:typeof record.name==='string'?record.name:'Bild', blob:record.blob,
     thumbBlob:record.thumb, src:URL.createObjectURL(record.blob), thumb:record.thumb instanceof Blob?URL.createObjectURL(record.thumb):null});
@@ -449,7 +453,7 @@ function start(event,dual=false) {
   controlsAnchor=lastPointer;
   player={index:0,photo:0,paused:false,cues:cuesForRun(project.slides)};
   player.waiting=player.cues.some(cue=>cue.index===0);
-  viewer.showModal();viewer.tabIndex=-1;viewer.focus();setOperator(dual);
+  viewer.showModal();wakeScreen(true);viewer.tabIndex=-1;viewer.focus();setOperator(dual);
   if(dual){operatorStatus('Das Beamerfenster wird geöffnet …');connectionTimer=setInterval(checkAudience,700);}
   renderShow();syncPhotoTimer();scheduleCue();
 }
@@ -470,7 +474,7 @@ function end() {
   viewer.close();
 }
 viewer.addEventListener('close',()=>{
-  player=null;clearInterval(photoTimer);clearTimeout(cueTimer);clearTimeout(controlTimer);clearInterval(connectionTimer);
+  wakeScreen(false);player=null;clearInterval(photoTimer);clearTimeout(cueTimer);clearTimeout(controlTimer);clearInterval(connectionTimer);
   if(audienceOpen())audience.close();
   audience=null;outputReady=false;
   setOperator(false);operatorStatus('');hideControls();

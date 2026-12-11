@@ -1,10 +1,15 @@
 import { TYPES, colourValue, contrastText, focalPoint } from './model.mjs?v=20261210-focus';
 import { createFrameRenderer } from './frame.mjs?v=20261210-focus';
 
+import { keepScreenAwake } from './wake-lock.mjs';
+
 const display=document.getElementById('audience'),stage=document.getElementById('audience-stage');
 const fullscreen=document.getElementById('audience-full'), note=document.getElementById('audience-note');
 const renderer=createFrameRenderer(), origin=location.origin, openerWindow=window.opener;
 let revision=0;
+const wakeScreen=keepScreenAwake(text=>{
+  const status=document.getElementById('audience-wake-note');status.hidden=!text;status.textContent=text;
+});
 function reply(state,detail={}) {
   if (openerWindow && !openerWindow.closed) openerWindow.postMessage({type:'presentation-output-'+state,...detail},origin);
 }
@@ -21,13 +26,15 @@ function photo(value) {
 }
 window.addEventListener('message',async ({source,origin:sender,data})=>{
   if(!openerWindow||sender!==origin||source!==openerWindow||data?.type!=='presentation-frame')return;
-  const payload=data.frame, version=++revision;
+  const payload=data.frame;
+  if(!payload?.waiting&&!Object.hasOwn(TYPES,payload?.type))return;
+  wakeScreen(true);
+  const version=++revision;
   stage.style.setProperty('--theme',colourValue(payload?.colour));
   stage.style.setProperty('--on-theme',contrastText(payload?.colour));
   if(payload?.waiting){
     renderer.clear(stage);return;
   }
-  if(!Object.hasOwn(TYPES,payload?.type))return;
   const slide={type:payload.type,title:typeof payload.title==='string'?payload.title.slice(0,80):'',body:typeof payload.body==='string'?payload.body.slice(0,420):'',fit:payload.fit==='contain'?'contain':'cover',side:payload.side==='left'?'left':'right'};
   const image=photo(payload.photo);
   if(image){
