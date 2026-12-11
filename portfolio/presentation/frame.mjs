@@ -1,4 +1,4 @@
-import { cropPosition } from './model.mjs?v=20261210-focus';
+import { cropPosition } from './model.mjs?v=20261211-akzent';
 const make = (tag,text='',className='') => {
   const el=document.createElement(tag);
   if(text)el.textContent=text;

@@ -1,5 +1,5 @@
-import { TYPES, colourValue, contrastText, focalPoint } from './model.mjs?v=20261210-focus';
-import { createFrameRenderer } from './frame.mjs?v=20261210-focus';
+import { TYPES, colourValue, contrastText, focalPoint } from './model.mjs?v=20261211-akzent';
+import { createFrameRenderer } from './frame.mjs?v=20261211-akzent';
 
 import { keepScreenAwake } from './wake-lock.mjs';
 

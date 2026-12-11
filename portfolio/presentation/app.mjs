@@ -1,8 +1,8 @@
-import { TYPES, MAX_SLIDES, MAX_PER_SHOW, MAX_PHOTOS, MAX_FILE_BYTES, MAX_PIXELS, uid, colourValue, contrastText, secondsValue, newSlide, normalizeProject, movement, wrapPhoto, validCue, cuesForRun, photoKey, localDay, photoDimensions, PHOTO_QUALITY, pointerTravelled, focalPoint } from './model.mjs?v=20261210-focus';
+import { TYPES, MAX_SLIDES, MAX_PER_SHOW, MAX_PHOTOS, MAX_FILE_BYTES, MAX_PIXELS, uid, colourValue, contrastText, secondsValue, newSlide, normalizeProject, movement, wrapPhoto, validCue, cuesForRun, photoKey, localDay, photoDimensions, PHOTO_QUALITY, pointerTravelled, focalPoint } from './model.mjs?v=20261211-akzent';
 import { openStorage, read, save } from './storage.mjs';
 import { keepScreenAwake } from './wake-lock.mjs';
 import { createCalendar } from './calendar.mjs';
-import { createFrameRenderer } from './frame.mjs?v=20261210-focus';
+import { createFrameRenderer } from './frame.mjs?v=20261211-akzent';
 
 const $ = id => document.getElementById(id);
 const make = (tag,text = '',className = '') => {
@@ -659,7 +659,7 @@ async function saveToFile() {
   if(busy||!ready)return;
   setBusy(true);notice('Präsentationsdatei wird erstellt …');
   try {
-    const {packPresentation,filename}=await import('./archive.mjs');
+    const {packPresentation,filename}=await import('./archive.mjs?v=20261211-akzent');
     const blob=await packPresentation(structuredClone(project),assets);
     const name=filename(project.name);
     prepareDownload(blob,name);notice(name+' wurde zum Download bereitgestellt.');
@@ -670,7 +670,7 @@ async function inspectFile(file) {
   if(!file||busy||!ready)return;
   setBusy(true);notice('Präsentationsdatei wird geprüft …');
   try {
-    const {loadPresentation}=await import('./archive.mjs');
+    const {loadPresentation}=await import('./archive.mjs?v=20261211-akzent');
     openedProject=await loadPresentation(file);
     const slides=openedProject.project.slides.length, photos=openedProject.photos.size;
     $('open-description').textContent=`«${openedProject.project.name}» – ${slides} ${slides===1?'Folie':'Folien'}, ${photos} ${photos===1?'Bild':'Bilder'}.`;

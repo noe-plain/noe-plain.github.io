@@ -1,5 +1,5 @@
 export const TYPES = Object.freeze({ text:'Text', split:'Text mit Seitenbild', image:'Bild', show:'Diashow' });
-export const DEFAULT_THEME = '#3648e5';
+export const DEFAULT_THEME = '#db5461';
 export const MAX_SLIDES = 50;
 export const MAX_PHOTOS = 100;
 export const MAX_PER_SHOW = 30;

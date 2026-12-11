@@ -16,6 +16,11 @@ test('portable file retains all content and uses a three-letter extension',async
   assert.deepEqual(await result.photos.get(key).blob.arrayBuffer(),await media.get(id).blob.arrayBuffer());
   assert.equal(filename('Konzert/Ost.pre'),'Konzert-Ost.pre');
 });
+test('an explicitly saved accent is not replaced by the new default',async()=>{
+  const deck={name:'Alte Präsentation',colour:'#3648E5',slides:[newSlide('text')]};
+  const {project}=await loadPresentation(await packPresentation(deck,new Map()));
+  assert.equal(project.colour,'#3648e5');
+});
 test('truncated or corrupted bytes do not open',async()=>{
   const blob=await packPresentation(original,media);
   const content=new Uint8Array(await blob.arrayBuffer());

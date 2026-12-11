@@ -40,6 +40,9 @@ test('build four types, persist the deck, navigate photos and bypass or follow a
   assert.equal(await id(page,'cue-fields').isVisible(),false);
   assert.equal(await page.getByRole('group',{name:'Präsentationsdatei (.pre)'}).getByRole('button').count(),2);
   await id(page,'project-name').fill('Konzertabend');
+  assert.equal(await id(page,'theme').inputValue(),'#db5461');
+  assert.equal(await id(page,'theme-code').textContent(),'#DB5461');
+  assert.equal(await page.locator('html').evaluate(el=>getComputedStyle(el).getPropertyValue('--on-theme').trim()),'#000000');
   await id(page,'theme').fill('#1833cc');
   await id(page,'title').fill('Willkommen');
   assert(await id(page,'preview').locator('.slide-rule').isVisible());
@@ -196,11 +199,11 @@ test('controls reveal only after 50px, and dual output follows the operator', {t
   await page.locator('.view-body.show-controls').waitFor();
   await page.keyboard.press('Escape');
   await id(page,'viewer').waitFor({state:'hidden'});
-  assert.equal(await page.locator('link[rel=icon]').getAttribute('href'),'portfolio/presentation/favicon.svg');
+  assert.equal(await page.locator('link[rel=icon]').getAttribute('href'),'portfolio/presentation/favicon.svg?v=20261211-akzent');
   const opened=page.waitForEvent('popup');
   await id(page,'present-second').click();
   const audience=await opened;
-  assert.equal(await audience.locator('link[rel=icon]').getAttribute('href'),'portfolio/presentation/favicon.svg');
+  assert.equal(await audience.locator('link[rel=icon]').getAttribute('href'),'portfolio/presentation/favicon.svg?v=20261211-akzent');
   await audience.locator('#audience-stage h2').waitFor();
   assert.equal(await audience.locator('#audience-stage h2').textContent(),'Erste Folie');
   assert.equal(await page.locator('.operator-mode .view-controls').evaluate(el=>getComputedStyle(el).opacity),'1');
