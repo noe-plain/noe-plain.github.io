@@ -121,23 +121,44 @@ async function buildCarouselPSD(progress = () => {}, sourceProject = p) {
   const [codec] = await Promise.all([loadPSDLibrary(), document.fonts.ready]);
   carouselKeepLogosOnTop(c);
   const composite = makeCanvas(width, height),
-    sponsorTones = new Map();
-  await carouselPaint(
-    exportContext(composite),
-    null,
-    1,
-    false,
-    null,
-    null,
-    () => true,
-    image,
-    project,
-    true,
-    true,
-    true,
-    null,
-    sponsorTones,
-  );
+    compositeContext = exportContext(composite),
+    sponsorTones = new Map(),
+    frames = MKWCarouselPolicy.frames(c);
+  const paintComposite = (context, slide) =>
+    carouselPaint(
+      context,
+      slide,
+      1,
+      false,
+      null,
+      null,
+      () => true,
+      image,
+      project,
+      true,
+      true,
+      true,
+      null,
+      sponsorTones,
+    );
+  if (
+    MKWCarouselPolicy.isFree(c) &&
+    c.objects.some((o) => o.type === "angle")
+  ) {
+    // Rasterise free artboards at the same local origin as PNG/PDF. Firefox
+    // can antialias diagonal masks differently when painted on the PSD pasteboard.
+    const artboard = makeCanvas(1, 1);
+    try {
+      for (const [i, frame] of frames.entries()) {
+        artboard.width = frame.w;
+        artboard.height = frame.h;
+        await paintComposite(exportContext(artboard), i);
+        compositeContext.drawImage(artboard, frame.x, frame.y);
+      }
+    } finally {
+      artboard.width = artboard.height = 1;
+    }
+  } else await paintComposite(compositeContext, null);
   const background = makeCanvas(
       MKWCarouselPolicy.isFree(c) ? 1 : width,
       MKWCarouselPolicy.isFree(c) ? 1 : height,
@@ -456,7 +477,6 @@ async function buildCarouselPSD(progress = () => {}, sourceProject = p) {
     ...ordered,
   );
 
-  const frames = MKWCarouselPolicy.frames(c);
   for (const [i, board] of carouselSponsorBoards(project, frames).entries()) {
     if (!board?.sponsors?.enabled) continue;
     const frame = frames[i];
