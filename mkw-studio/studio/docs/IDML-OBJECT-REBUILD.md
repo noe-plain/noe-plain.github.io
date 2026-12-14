@@ -1,0 +1,19 @@
+# IDML-Neuaufbau – Objektprojektion
+
+Die neue Projektion liest das Designerdokument, bildet zuerst die InDesign-Druckbögen, und übersetzt danach jedes sichtbare Studio-Objekt separat. Sie ruft weder den bisherigen IDML-Renderer noch den Leinwand-/Seitenrenderer auf. Die vorhandene Paketbibliothek übernimmt ausschliesslich die validierte XML-/ZIP-Ausgabe. Bilder können zur PNG-Kompatibilität einzeln umkodiert werden, aber keine Slide, kein Druckbogen und keine Kombination aus Foto und Text wird als Bitmap gerendert.
+
+## Stand des isolierten Prototyps
+
+- Maximal zehn Slides pro Reihe. Jede zusammenhängende Designer-Reihe wird ein Druckbogen in derselben Datei; Seitenanordnung bleibt deaktiviert.
+- Eigenständiger Textrahmen mit Story und Zeichenstilen. Mehrere Schriftgrössen bleiben editierbar. InDesign kann Texte mit seinem Zeilenumbruch neu setzen.
+- Separates eingebettetes Foto mit eigener Bildtransformation, Vektor-Fotorahmen und Ausschnitt. Rahmen und Überstand bleiben zusammen; beim Seitenstoss entsteht kein zweites Objekt.
+- Sechspunkt-Winkel als Polygon mit nativem Leuchten. Solide Formen und Bézierpfade, vollfarbige lineare/radiale Verläufe, normale/multiplizierte/negative multiplizierte Transparenz und kompatible Gruppen.
+- Nicht abbildbare Elemente werden mit Namen gemeldet. Der Prototyp schreibt dann keine unvollständige Datei; bestehende Exporte und Projektdateien bleiben unverändert.
+
+## Vor dem Umschalten des produktiven Buttons
+
+Vollständigen Funktionsvergleich abschliessen. Offen sind u. a. Photoshop-Smartfilter für Bildrauschen/Weichzeichnen inklusive zweier Effekte, Ordner-Smartobjekte, variable Verlaufsopazität und Sonderverläufe, Sponsorendekorationen, FD-Familien- und Alttextlogik, gedrehte nichtvektorielle Rahmen, nicht standardisierte Textlayout-Effekte und User-Fonts. Keine Fähigkeit nur aufgrund der Existenz eines exportierten XML-Elements als InDesign-geprüft deklarieren.
+
+Regression: `node tests/run-browser.mjs idml-object-rebuild`. Der Test liest das ZIP und die XML-Teile wieder ein: zwei Druckbögen, keine vollflächigen Raster-Slides, zwei Bildobjekte aus den zwei Bildrahmen, ein nativer Winkel mit sechs Punkten, gemischte Schriftgrössen in einer Story, Überstand, Stapelreihenfolge, kein mutierter Snapshot und expliziter Abbruch bei nicht übersetzbarem Effekt. Kein InDesign-Rundlauf in der Browserumgebung.
+
+Referenzen: Adobe IDML File Format Specification, insbesondere »Spreads and Master Spreads« und »Stories«; Adobe-Hilfe »Create multi-page spreads in InDesign« (bis zu zehn Seiten pro Druckbogen).

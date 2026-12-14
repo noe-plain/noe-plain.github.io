@@ -1,0 +1,151 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const { execFileSync } = require("node:child_process");
+const { launch, startTestProject, artifact } = require("./browser.cjs");
+
+(async () => {
+  const browser = await launch();
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 1500, height: 900 },
+    });
+    await page.goto(process.env.STUDIO_URL);
+    await startTestProject(page, "carousel", "Originallagen", { slides: 2 });
+    await page.locator("#spreadNewRow").click();
+    const file = await page.evaluate(async () => {
+      const [f, next, secondRow] = MKWCarouselPolicy.frames(p.carousel);
+      for (const old of p.carousel.objects) old.visible = false;
+      const canvas = makeCanvas(150, 100);
+      const ctx = exportContext(canvas);
+      ctx.fillStyle = "#ff8822";
+      ctx.fillRect(0, 0, 150, 100);
+      ctx.fillStyle = "#112244";
+      ctx.fillRect(0, 0, 50, 100);
+      const data = canvas.toDataURL(),
+        imageId = "photo-native-01";
+      p.images.push({
+        id: imageId,
+        name: "Foto.png",
+        width: 150,
+        height: 100,
+        data,
+        original: data,
+      });
+      carouselObject("image", {
+        pageId: f.id,
+        artboardScoped: true,
+        imageId,
+        x: f.x - 30,
+        y: f.y + 40,
+        w: next.x - f.x + 180,
+        h: 330,
+        panX: 22,
+        imageAngle: 4,
+      });
+      carouselObject("angle", {
+        pageId: f.id,
+        artboardScoped: true,
+        imageId,
+        x: next.x - 75,
+        y: f.y + 490,
+        w: 260,
+        h: 230,
+        direction: "left",
+        thickness: 55,
+        glow: 12,
+        glowAlpha: 0.4,
+        glowColor: "#557799",
+      });
+      carouselObject("text", {
+        pageId: f.id,
+        artboardScoped: true,
+        x: next.x - 270,
+        y: f.y + 185,
+        w: 560,
+        h: 260,
+        font: "Replica LL Regular",
+        size: 65,
+        color: "#ffffff",
+        opacity: 0.72,
+        text: "Orchester\nZum Konzert",
+        textStyles: [{ size: 65 }, { size: 33 }],
+      });
+      carouselObject("shape", {
+        pageId: secondRow.id,
+        artboardScoped: true,
+        x: secondRow.x + 48,
+        y: secondRow.y + 75,
+        w: 420,
+        h: 280,
+        shapeKind: "rect",
+        fillEnabled: true,
+        fill: "#9632af",
+        strokeEnabled: false,
+      });
+      const snapshot = MKWProjectAssets.capture(p);
+      const before = JSON.stringify(snapshot);
+      const { prepareObjectIDML } = await import(
+        "./static/studio-idml-objects.mjs"
+      );
+      const plan = await prepareObjectIDML(snapshot, "Originallagen");
+      if (JSON.stringify(snapshot) !== before)
+        throw Error("Snapshot was changed");
+      if (plan.pages.map(({ items }) => items.length).join(",") !== "3,0,1")
+        throw Error(
+          "Expected each source once, no page renderer or per-slide images",
+        );
+      const js = await fetch("./static/idml-package.js").then((r) => r.text());
+      new Function(js)();
+      const binary = MKWIDML.studioDocument(plan);
+      const rejected = structuredClone(snapshot);
+      rejected.carousel.objects.find(
+        (o) => o.type === "text" && o.visible,
+      ).effects = { blur: 10 };
+      try {
+        await prepareObjectIDML(rejected, "Nicht rasterisieren");
+        throw Error("Missing strict rejection");
+      } catch (error) {
+        if (!/Noch nicht ohne Rasterung übertragbar/.test(error.message))
+          throw error;
+      }
+      return Array.from(binary);
+    });
+    const out = artifact("IDML – Originalobjekte.idml");
+    fs.writeFileSync(out, Buffer.from(file));
+    execFileSync("python3", [
+      "-c",
+      `
+import re, sys, zipfile, xml.etree.ElementTree as E
+with zipfile.ZipFile(sys.argv[1]) as z:
+ assert not z.testzip()
+ spreads=[E.fromstring(z.read(n))[0] for n in sorted(z.namelist()) if n.startswith("Spreads/")]
+ assert [s.get("PageCount") for s in spreads]==["2","1"]
+ assert all(s.get("AllowPageShuffle")=="false" for s in spreads)
+ row=spreads[0]
+ assert len(row.findall(".//Image"))==2
+ assert not any("Studio-Seite" in l.get("LinkResourceURI","") for l in row.findall(".//Link"))
+ [photo]=[x for x in row.findall("Rectangle") if x.find("Image") is not None]
+ x=float(photo.get("ItemTransform").split()[4])
+ assert x < float(row.findall("Page")[0].get("ItemTransform").split()[4])
+ [angle]=row.findall("Polygon")
+ assert len(angle.findall(".//PathPointType"))==6 and angle.find("TransparencySetting/OuterGlowSetting") is not None
+ [text]=row.findall("TextFrame")
+ assert list(row).index(photo)<list(row).index(text)
+ assert text.find("TransparencySetting/BlendingSetting").get("Opacity")=="72"
+ story = E.fromstring(z.read("Stories/Story_"+text.get("ParentStory")+".xml"))
+ assert [it.text for it in story.findall(".//Content")]==["Orchester","Zum Konzert"]
+ assert {float(it.get("PointSize")) for it in story.findall(".//CharacterStyleRange")}=={48.75,24.75}
+ assert not spreads[1].findall(".//Image")
+`,
+      out,
+    ]);
+    console.log(
+      "PASS native-only two row spreads, photo overhang, single framed image and angle, native glow, mixed text, geometry order and explicit unsupported flag",
+    );
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

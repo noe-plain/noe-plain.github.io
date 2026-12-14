@@ -102,9 +102,16 @@
     const pair = `${x} ${y}`;
     return `<PathPointType Anchor="${pair}" LeftDirection="${pair}" RightDirection="${pair}"/>`;
   };
-  function frameGlow(glow) {
-    return glow
-      ? `<TransparencySetting><OuterGlowSetting Applied="true" BlendMode="Normal" Opacity="${glow.opacity}" Size="${glow.size}" Spread="0" Noise="0" EffectColor="${fillReference(glow.color)}"/></TransparencySetting>`
+  function transparency(glow, blend) {
+    const layer =
+      blend && (blend.opacity !== 100 || blend.mode !== "Normal")
+        ? `<BlendingSetting BlendMode="${blend.mode}" Opacity="${blend.opacity}"/>`
+        : "";
+    const halo = glow
+      ? `<OuterGlowSetting Applied="true" BlendMode="Normal" Opacity="${glow.opacity}" Size="${glow.size}" Spread="0" Noise="0" EffectColor="${fillReference(glow.color)}"/>`
+      : "";
+    return layer || halo
+      ? `<TransparencySetting>${layer}${halo}</TransparencySetting>`
       : "";
   }
   function graphicFrame(
@@ -123,6 +130,7 @@
       polygon,
       basis,
       glow,
+      blend,
       format,
     },
     suffix,
@@ -137,7 +145,7 @@
         format === "psd"
           ? "$ID/Photoshop"
           : "$ID/Portable Network Graphics (PNG)";
-    return `<${element} Self="u${element}${suffix}" ItemLayer="uLayer" ContentType="GraphicType" ItemTransform="1 0 0 1 ${x} ${y}" FillColor="Swatch/None" StrokeColor="Swatch/None" StrokeWeight="0"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties><Image Self="uImage${suffix}" ImageTypeName="${graphicType}" Space="$ID/#Links_RGB" ActualPpi="72 72" ItemTransform="${basis ? basis.join(" ") : `${scale} 0 0 ${scale}`} ${dx} ${dy}"><Properties><Contents><![CDATA[${base64}]]></Contents><GraphicBounds Left="0" Top="0" Right="${width}" Bottom="${height}"/></Properties><Link Self="uLink${suffix}" LinkResourceURI="file:/${xml(name)}" LinkResourceFormat="${graphicType}" StoredState="Embedded" CanEmbed="true" CanUnembed="true" ImportPolicy="NoAutoImport" ExportPolicy="NoAutoExport"/></Image>${frameGlow(glow)}</${element}>`;
+    return `<${element} Self="u${element}${suffix}" ItemLayer="uLayer" ContentType="GraphicType" ItemTransform="1 0 0 1 ${x} ${y}" FillColor="Swatch/None" StrokeColor="Swatch/None" StrokeWeight="0"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties><Image Self="uImage${suffix}" ImageTypeName="${graphicType}" Space="$ID/#Links_RGB" ActualPpi="72 72" ItemTransform="${basis ? basis.join(" ") : `${scale} 0 0 ${scale}`} ${dx} ${dy}"><Properties><Contents><![CDATA[${base64}]]></Contents><GraphicBounds Left="0" Top="0" Right="${width}" Bottom="${height}"/></Properties><Link Self="uLink${suffix}" LinkResourceURI="file:/${xml(name)}" LinkResourceFormat="${graphicType}" StoredState="Embedded" CanEmbed="true" CanUnembed="true" ImportPolicy="NoAutoImport" ExportPolicy="NoAutoExport"/></Image>${transparency(glow, blend)}</${element}>`;
   }
   function validateGraphic(graphic, size) {
     if (graphic === undefined) return undefined;
@@ -242,11 +250,12 @@
     const placement = gradient
       ? ` GradientFillAngle="${gradient.angle}" GradientFillLength="${gradient.length}" GradientFillStart="${gradient.start.join(" ")}"`
       : "";
-    return `<${element} Self="u${element}${suffix}" ItemLayer="uLayer" ContentType="Unassigned" ItemTransform="1 0 0 1 ${item.x} ${item.y}" FillColor="${fill}"${placement} StrokeColor="Swatch/None" StrokeWeight="0"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties>${
-      gradient && (gradient.opacity !== 100 || gradient.blend !== "Normal")
-        ? `<TransparencySetting><BlendingSetting BlendMode="${gradient.blend}" Opacity="${gradient.opacity}"/></TransparencySetting>`
-        : frameGlow(item.glow)
-    }</${element}>`;
+    return `<${element} Self="u${element}${suffix}" ItemLayer="uLayer" ContentType="Unassigned" ItemTransform="1 0 0 1 ${item.x} ${item.y}" FillColor="${fill}"${placement} StrokeColor="Swatch/None" StrokeWeight="0"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties>${transparency(
+      item.glow,
+      gradient
+        ? { opacity: gradient.opacity, mode: gradient.blend }
+        : item.blend,
+    )}</${element}>`;
   }
   function pathShape(item, suffix) {
     const element = item.contours[0].open ? "GraphicLine" : "Polygon";
@@ -256,7 +265,7 @@
           `<GeometryPathType PathOpen="${open}"><PathPointArray>${points.map(({ anchor, left, right }) => `<PathPointType Anchor="${anchor.join(" ")}" LeftDirection="${left.join(" ")}" RightDirection="${right.join(" ")}"/>`).join("")}</PathPointArray></GeometryPathType>`,
       )
       .join("");
-    return `<${element} Self="uPath${suffix}" ItemLayer="uLayer" ContentType="Unassigned" ItemTransform="1 0 0 1 ${item.x} ${item.y}" FillColor="${item.color ? fillReference(item.color) : "Swatch/None"}" StrokeColor="${item.stroke ? fillReference(item.stroke.color) : "Swatch/None"}" StrokeWeight="${item.stroke?.weight ?? 0}"${item.stroke ? ` EndCap="${item.stroke.cap}" EndJoin="${item.stroke.join}" MiterLimit="4"` : ""}><Properties><PathGeometry>${geometry}</PathGeometry></Properties></${element}>`;
+    return `<${element} Self="uPath${suffix}" ItemLayer="uLayer" ContentType="Unassigned" ItemTransform="1 0 0 1 ${item.x} ${item.y}" FillColor="${item.color ? fillReference(item.color) : "Swatch/None"}" StrokeColor="${item.stroke ? fillReference(item.stroke.color) : "Swatch/None"}" StrokeWeight="${item.stroke?.weight ?? 0}"${item.stroke ? ` EndCap="${item.stroke.cap}" EndJoin="${item.stroke.join}" MiterLimit="4"` : ""}><Properties><PathGeometry>${geometry}</PathGeometry></Properties>${transparency(null, item.blend)}</${element}>`;
   }
   function studioPage(page, index, dx = 0, dy = 0) {
     const { width, height, items } = page,
@@ -299,7 +308,7 @@
           position(item.w, 0),
         ].join("");
       stories.push({ storyId, storyPath, story });
-      return `<TextFrame Self="uFrame${suffix}" ItemLayer="uLayer" ParentStory="${storyId}" PreviousTextFrame="n" NextTextFrame="n" ContentType="TextType" ItemTransform="1 0 0 1 ${item.x} ${item.y}"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties></TextFrame>`;
+      return `<TextFrame Self="uFrame${suffix}" ItemLayer="uLayer" ParentStory="${storyId}" PreviousTextFrame="n" NextTextFrame="n" ContentType="TextType" ItemTransform="1 0 0 1 ${item.x} ${item.y}"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties>${transparency(null, item.blend)}</TextFrame>`;
     });
     const elements = [],
       spreadArtwork = [],
@@ -524,6 +533,16 @@
       const items = Array.from(page.items, (item) => {
         if (!item) throw Error("Ungültiges IDML-Element.");
         const { kind, x, y, w, h } = item;
+        if (
+          item.blend !== undefined &&
+          (!item.blend ||
+            !["Normal", "Multiply", "Screen"].includes(item.blend.mode) ||
+            !Number.isFinite(item.blend.opacity) ||
+            item.blend.opacity <= 0 ||
+            item.blend.opacity > 100)
+        )
+          throw Error("Ungültige IDML-Transparenz.");
+
         const group = item.group;
         if (
           group !== undefined &&
@@ -870,6 +889,7 @@
         ...item,
         group: page.items[index].group,
         spreadRole: page.items[index].spreadRole,
+        blend: page.items[index].blend,
       }));
       const next = {
         ...size,
