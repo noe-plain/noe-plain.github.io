@@ -42,6 +42,7 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
         panX: 22,
         imageAngle: 4,
         angle: 7,
+        effects: { blur: 8, noise: 18 },
       });
       carouselObject("angle", {
         pageId: f.id,
@@ -111,6 +112,25 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
         throw Error(
           "Expected each source once, no page renderer or per-slide images",
         );
+      const [authoredPhoto] = plan.pages[0].items;
+      if (authoredPhoto.format !== "psd") throw Error("Missing photo PSD");
+      const codec = await loadPSDLibrary();
+      const psd = codec.readPsd(
+        Uint8Array.from(atob(authoredPhoto.base64), (c) => c.charCodeAt(0)),
+        { useImageData: true, skipThumbnail: true },
+      );
+      const [smart] = psd.children;
+      const filters = smart.placedLayer.filter.list.map((f) => f.type);
+      if (
+        psd.children.length !== 1 ||
+        filters.join() !== "gaussian blur,add noise" ||
+        !psd.linkedFiles.some(
+          (f) => f.id === smart.placedLayer.id && f.data.length > 0,
+        ) ||
+        psd.width !== 150 ||
+        psd.height !== 100
+      )
+        throw Error("Missing editable source or both filters");
       const js = await fetch("./static/idml-package.js").then((r) => r.text());
       new Function(js)();
       const binary = MKWIDML.studioDocument(plan);
@@ -154,6 +174,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  assert not any("Studio-Seite" in l.get("LinkResourceURI","") for l in row.findall(".//Link"))
  [photo]=[x for x in row.findall("Rectangle") if x.find("Image") is not None]
  frame_transform = list(map(float,photo.get("ItemTransform").split()))
+ assert photo.find("Image").find("Link").get("LinkResourceURI").endswith(".psd")
  x=frame_transform[4]
  assert abs(math.degrees(math.atan2(frame_transform[1],frame_transform[0]))-7)<1e-6
  photo_transform = list(map(float,photo.find("Image").get("ItemTransform").split()))

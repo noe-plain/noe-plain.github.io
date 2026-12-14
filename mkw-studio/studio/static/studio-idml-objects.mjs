@@ -235,8 +235,79 @@ function editableGradient(o, origin) {
   };
 }
 
+// Photoshop's merged preview is per source image, never per slide.
+async function photoSmartObject(o, source, bitmap, png, photo, signal) {
+  const { width, height } = png;
+  const fit = photo.width / width;
+  if (!Number.isFinite(fit) || fit <= 0) return null;
+  const blur = carouselEffectValue(o, "blur") / fit;
+  const noise = carouselEffectValue(o, "noise");
+  if (
+    !Number.isFinite(blur) ||
+    blur > 1000 ||
+    !Number.isFinite(noise) ||
+    noise > 100
+  )
+    return null;
+  const codec = await loadPSDLibrary();
+  signal?.throwIfAborted();
+  const canvas = makeCanvas(width, height);
+  try {
+    const ctx = exportContext(canvas);
+    if (blur) ctx.filter = `blur(${blur}px)`;
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    ctx.filter = "none";
+    if (noise) {
+      const pixels = ctx.getImageData(0, 0, width, height);
+      let seed = o.effectSeed ?? 2166136261;
+      if (o.effectSeed === undefined)
+        for (const char of o.id)
+          seed = Math.imul(seed ^ char.charCodeAt(0), 16777619);
+      for (let i = 0; i < pixels.data.length; i += 4) {
+        if (!pixels.data[i + 3]) continue;
+        seed ^= seed << 13;
+        seed ^= seed >>> 17;
+        seed ^= seed << 5;
+        const offset = (((seed >>> 0) / 4294967295) * 2 - 1) * noise * 1.27;
+        for (let c = 0; c < 3; c++) pixels.data[i + c] += offset;
+      }
+      ctx.putImageData(pixels, 0, 0);
+    }
+    const registry = MKWPSD.sources();
+    const layer = await MKWPSD.placed(
+      { name: o.name || "Foto", left: 0, top: 0, canvas },
+      registry,
+      { ...source, width, height, data: "data:image/png;base64," + png.base64 },
+      [0, 0, width, 0, width, height, 0, height],
+    );
+    layer.placedLayer.filter = MKWPSD.filters(o, fit);
+    signal?.throwIfAborted();
+    const bytes = codec.writePsd({
+      width,
+      height,
+      children: [layer],
+      linkedFiles: registry.files,
+      canvas,
+    });
+    if (bytes.byteLength > 11000000) return null;
+    return {
+      width,
+      height,
+      format: "psd",
+      base64: (await dataURL(new Blob([bytes]))).split(",")[1],
+    };
+  } finally {
+    canvas.width = canvas.height = 1;
+  }
+}
+
 async function editableItem(o, origin, context) {
-  if (carouselHasEffects(o)) return null;
+  const effects = carouselHasEffects(o);
+  if (
+    effects &&
+    (!["image", "angle"].includes(o.type) || MKWAnglePolicy.solid(o))
+  )
+    return null;
   if (o.type === "text")
     return o.text?.trim() ? editableText(o, origin) : undefined;
   if (o.type === "gradient")
@@ -271,8 +342,13 @@ async function editableItem(o, origin, context) {
   if (!["image", "angle"].includes(o.type)) return null;
   const source = context.images.get(o.imageId);
   if (!source) return o.type === "image" && !o.imageId ? undefined : null;
-  const asset = await context.encode(await image(source.data));
+  const bitmap = await image(source.data);
+  const png = await context.encode(bitmap);
   const photo = MKWPhotoTransform.geometry(o, source);
+  const asset = effects
+    ? await photoSmartObject(o, source, bitmap, png, photo, context.signal)
+    : png;
+  if (!asset) return null;
   const rotation = (photo.angle * Math.PI) / 180;
   const cos = Math.cos(rotation),
     sin = Math.sin(rotation);
@@ -282,7 +358,8 @@ async function editableItem(o, origin, context) {
   return {
     kind: "image",
     ...box(o, origin, o.angle),
-    name: "Bild-" + context.index + ".png",
+    name: "Bild-" + context.index + "." + (asset.format || "png"),
+    format: asset.format,
     base64: asset.base64,
     basis,
     scale: Math.abs(sx),
@@ -438,6 +515,7 @@ export async function prepareObjectIDML(project, name, options = {}) {
   const context = {
     project,
     images,
+    signal,
     get index() {
       return index;
     },
