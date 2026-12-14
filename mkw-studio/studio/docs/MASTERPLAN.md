@@ -1,8 +1,13 @@
 # MKW Studio – verbindlicher Masterplan
 
-Stand: **4. Dezember 2026**. Dies ist die einzige aktive Aufgaben- und Prioritätenliste. Sie vereinigt die lokalen Pläne, die bestätigten Präzisierungen dieses Chats und die Planungsdateien des aktuellen öffentlichen GitHub-Stands. Bisherige Plandateien dienen nur noch als Verweise oder gekennzeichnete historische Nachweise.
+Stand: **14. Dezember 2026**. Dies ist die einzige aktive Aufgaben- und Prioritätenliste. Sie vereinigt die lokalen Pläne, die bestätigten Präzisierungen dieses Chats und die Planungsdateien des aktuellen öffentlichen GitHub-Stands. Bisherige Plandateien dienen nur noch als Verweise oder gekennzeichnete historische Nachweise.
 
 **Historischer Konsolidierungsauftrag vom 17. November:** nur planen. **Ausdrücklicher Umsetzungsauftrag vom 18. November:** Bildkommentare abschliessen, Winkel-Plan umsetzen und bei verfügbarem Guthaben die durchgehenden Artboards prüfen/herstellen. Die tatsächlichen Ergebnisse stehen unter D29–D31; offene Aufgaben bleiben davon getrennt.
+
+## Arbeitsstand vom 14. Dezember · Native IDML-Abnahme
+
+- **F03, Designer im Testzweig:** InDesign 21.6.0.57 hat die Einseiten-Sicherung sowie den Mehrseiten- und den Einzelreihen-Export tatsächlich geöffnet. Zwei Textänderungen und die verschobene, neu gefärbte Rechteckform blieben in der erneut geöffneten INDD erhalten. Die gerundete Form blieb im eingebetteten Raster. Ein FD-Test öffnete mit 810 × 1440 pt und 810 × 810 pt als zwei eingebettete Seitenbilder. [Prüfumfang, Dateihashes und sechs Personas](IDML-STUDIO-NATIVE-REVIEW-2026-12-14.md).
+- **Nutzervorgabe vom 10. Dezember:** Text und Formatierung, Bild und Rahmen, einfache Formen, Pfade, Konturen, Verläufe, Logos und Reihenstruktur soweit zuverlässig möglich nativ editierbar übernehmen. Raster-Fallbacks bei nicht zuverlässig abbildbaren Eigenschaften und Kompositionen im Export benennen. Der Testkandidat unterstützt einfache Texte, Bilder und einfarbige, nicht gerundete Rechtecke. Der nächste Ausbauschritt betrifft nativ bearbeitbare FD-Objekte und die Aktualisierung des Kandidaten auf den aktuellen Hauptzweig. F04 wartet auf die separate Freigabe.
 
 ## Arbeitsstand vom 4. Dezember · Live, Abschluss und Freigaben
 
@@ -311,7 +316,7 @@ Zentrale neue Defaults **200 px / 50 px / 0,8**, bestehende Werte bleiben erhalt
 | Vor F01 / C03 | Umgesetzt | Hinweise zu Browser und Fenstergrösse | Chromium und Firefox auf Desktop; vollflächiger MKW-Hinweis bei nicht unterstütztem Browser oder zu kleiner Arbeitsfläche. «Auf eigenes Risiko fortfahren» gilt bis zum Neuladen; keine Geräte- oder Exportgarantie für mobile Browser. |
 | 12 / F01 | Technisch und manuell abgenommen | IDML: erster bearbeitbarer Textrahmen | Eine Seite, ein einfacher Arial-Text. In InDesign geöffnet und bearbeitet; die Änderung bleibt nach dem Speichern als INDD erhalten. Leere Referenz bleibt byteidentisch. Kein Exportknopf. [Abnahme und Grenzen](IDML-F01-PROTOTYPE.md) |
 | 13 / F02 | Veröffentlicht und live geprüft | SVG als reguläres Bild | Einfache SVGs lassen sich in Designer und FD verwenden und im Designer ersetzen. Sie werden lokal in PNG mit Transparenz umgewandelt; keine bearbeitbaren Pfade. MKW-Rundlauf und PNG-Export geprüft. Externe Inhalte und nicht unterstützte Merkmale werden abgewiesen. |
-| 14 / F03 | Nur Testzweig; native Abnahme offen | Weiterer IDML-Inhaltsausbau | Mehrseitiger Studio-Export mit editierbaren einfachen Texten/Bildern; nicht nativ abbildbare Gestaltung kann gerastert sein. Einfache frühere Beispieldatei nativ geprüft. Der aktuelle Ersatzexport ist technisch grün; die Prüfung der aktuellen Testdatei in InDesign bleibt offen. |
+| 14 / F03 | Testzweig; nativer Designer-Rundlauf geprüft | Weiterer IDML-Inhaltsausbau | Mehrseitiger Studio-Export mit editierbaren einfachen Texten/Bildern; nicht nativ abbildbare Gestaltung kann gerastert sein. Einfache frühere Beispieldatei nativ geprüft. Der Designer-Testkandidat ist technisch grün und für zwei Reihen, Einzelreihen-Ausgabe, einfache Rechtecke und den INDD-Rundlauf nativ geprüft. Die FD-Formate öffnen im nativen Test als Seitenbilder. Bearbeitbare FD-Objekte, Integration und Freigabe sind offen. |
 | 15 / F04 | Wartet auf InDesign-Abnahme und Live-Freigabe | PSD-Export durch InDesign-IDML ersetzen | Der [Ersatz im Testzweig](https://github.com/noe-plain/noe-plain.github.io/actions/runs/47365498987) hat alle vier automatischen Prüfungen bestanden. Im normalen Studio bleibt PSD verfügbar. Keine separate native Photoshop-Prüfung oder PSD-Neuentwicklung. |
 
 F01 bleibt ein begrenzter Exportmeilenstein und überholt die bestätigte Folge bestehender Editoraufgaben nicht. Der leere Test und der einzelne Textrahmen sind kein vollständiger Studio-Projektexport.
