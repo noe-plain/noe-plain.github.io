@@ -5,7 +5,7 @@ const { launch, artifact, waitForProjectReady } = require("./browser.cjs");
   try {
     for (const viewport of [
       { width: 1500, height: 1100 },
-      { width: 500, height: 950 },
+      { width: 500, height: 720 },
     ]) {
       const page = await browser.newPage({ viewport }),
         errors = [];
@@ -111,7 +111,7 @@ const { launch, artifact, waitForProjectReady } = require("./browser.cjs");
                 dialog = document
                   .querySelector("#templateGallery")
                   .getBoundingClientRect();
-              return image.bottom < dialog.top || image.top < dialog.top;
+              return image.bottom <= dialog.top || image.top >= dialog.bottom;
             }),
           "The narrow-window test starts after scrolling to a text field, away from the preview",
         );
@@ -248,7 +248,7 @@ const { launch, artifact, waitForProjectReady } = require("./browser.cjs");
       await page.screenshot({
         path: artifact("template-placeholders-filled.png"),
       });
-      await page.setViewportSize({ width: 500, height: 950 });
+      await page.setViewportSize({ width: 500, height: 720 });
       await page.evaluate(() => studioSetTheme("dark"));
       assert(
         await page
