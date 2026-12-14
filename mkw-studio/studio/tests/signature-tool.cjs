@@ -107,6 +107,16 @@ const assert = require("node:assert/strict"),
     }
     for (const c of contract.cases) await checkContract(c);
     await checkContract(contract.cases[0]);
+    assert(
+      await preview
+        .locator("#signature")
+        .evaluate((target) =>
+          [...target.querySelectorAll("td, a, strong")].every(
+            (element) => getComputedStyle(element).fontSize === "12px",
+          ),
+        ),
+      "All exported signature text, including the greeting, is 12 px",
+    );
     assert.deepEqual(
       await preview.locator("#signature tr").evaluateAll((rows) =>
         rows.map((row) => ({
