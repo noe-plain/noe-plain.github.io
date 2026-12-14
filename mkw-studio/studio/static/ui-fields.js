@@ -345,6 +345,7 @@ const MKWFields = (() => {
     if (
       !field.isConnected ||
       prepared.has(field) ||
+      field.closest(".studio-zoom-value") ||
       field.closest(floatingExclusions) ||
       field.matches("[hidden], select[multiple], select[size]:not([size='1'])")
     )

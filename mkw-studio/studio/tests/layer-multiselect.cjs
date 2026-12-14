@@ -85,7 +85,7 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     assert.deepEqual(await selection(), [order[0], order[1], order[6]]);
     await row(order[1]).press("Control+Space");
     assert.deepEqual(await selection(), [order[0], order[6]]);
-    await click(order[3], ["Control", "Shift"]);
+    await click(order[3], [process.platform === "darwin" ? "Meta" : "Control", "Shift"]);
     assert.deepEqual(await selection(), [...order.slice(0, 4), order[6]]);
 
     // An outside selection establishes the next starting point.

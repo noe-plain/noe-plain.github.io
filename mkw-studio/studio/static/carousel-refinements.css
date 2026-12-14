@@ -477,7 +477,6 @@
   margin: 8px 0 4px;
   padding: 4px 0;
   border: 1px solid transparent;
-  border-left: 3px solid var(--folder-colour);
   border-radius: var(--studio-shape-medium);
   background: color-mix(in srgb, var(--folder-colour) 8%, var(--studio-panel));
 }

@@ -233,7 +233,7 @@ footer .studio-zoom-controls .studio-zoom-value {
 }
 footer .studio-zoom-value input {
   appearance: textfield;
-  width: 3ch;
+  width: 4ch;
   min-width: 0;
   height: 100%;
   padding: 0;
