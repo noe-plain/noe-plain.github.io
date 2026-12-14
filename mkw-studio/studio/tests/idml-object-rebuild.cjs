@@ -84,6 +84,21 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
         fill: "#9632af",
         strokeEnabled: false,
       });
+      const logo = {
+        id: "sponsor-native-01",
+        data,
+        width: 150,
+        height: 100,
+        density: 0.5,
+        mode: "original",
+      };
+      p.logos.push(logo);
+      p.boards[2].sponsors = {
+        enabled: true,
+        edge: "right",
+        colour: "#f4eac9",
+        groups: [{ id: "group-01", name: "Partner", logos: [logo] }],
+      };
       const snapshot = MKWProjectAssets.capture(p);
       const before = JSON.stringify(snapshot);
       const { prepareObjectIDML } = await import(
@@ -92,7 +107,7 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
       const plan = await prepareObjectIDML(snapshot, "Originallagen");
       if (JSON.stringify(snapshot) !== before)
         throw Error("Snapshot was changed");
-      if (plan.pages.map(({ items }) => items.length).join(",") !== "3,0,1")
+      if (plan.pages.map(({ items }) => items.length).join(",") !== "3,0,4")
         throw Error(
           "Expected each source once, no page renderer or per-slide images",
         );
@@ -109,6 +124,17 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
       } catch (error) {
         if (!/Noch nicht ohne Rasterung übertragbar/.test(error.message))
           throw error;
+      }
+      const automatic = structuredClone(snapshot);
+      automatic.boards[2].sponsors.transparent = true;
+      await assertUnsupported(automatic);
+      async function assertUnsupported(doc) {
+        try {
+          await prepareObjectIDML(doc, "Unbekannter Hintergrund");
+          throw Error("Missing sponsor tone rejection");
+        } catch (error) {
+          if (!/Sponsorenleiste auf Slide 3/.test(error.message)) throw error;
+        }
       }
       return Array.from(binary);
     });
@@ -143,7 +169,14 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  story = E.fromstring(z.read("Stories/Story_"+text.get("ParentStory")+".xml"))
  assert [it.text for it in story.findall(".//Content")]==["Orchester","Zum Konzert"]
  assert {float(it.get("PointSize")) for it in story.findall(".//CharacterStyleRange")}=={48.75,24.75}
- assert not spreads[1].findall(".//Image")
+ [sponsor]=spreads[1].findall(".//Image")
+ assert "Sponsorlogo-3-" in sponsor.find("Link").get("LinkResourceURI")
+ [label]=spreads[1].findall("TextFrame")
+ assert list(map(float,label.get("ItemTransform").split()[:4]))==[0,-1,1,0]
+ label_xml=E.fromstring(z.read("Stories/Story_"+label.get("ParentStory")+".xml"))
+ assert label_xml.find(".//Content").text=="Partner"
+ assert len(spreads[1].findall("Rectangle"))==2
+ assert list(spreads[1]).index(label)>next(i for i,node in enumerate(spreads[1]) if node.tag=="Polygon")
 `,
       out,
     ]);

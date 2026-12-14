@@ -293,6 +293,114 @@ async function editableItem(o, origin, context) {
   };
 }
 
+async function sponsorItems(board, frame, context, objects, signal, pageIndex) {
+  const r = MKWSponsors.layout({ ...board, w: frame.w, h: frame.h });
+  if (!r) return [];
+  const world = (x, y) =>
+    r.vertical
+      ? { x: frame.x + r.x + y, y: frame.y + frame.h - x }
+      : { x: frame.x + r.x + x, y: frame.y + r.y + y };
+  const rotation = r.vertical ? -90 : 0;
+  const at = (x, y, w, h) => box({ ...world(x, y), w, h }, frame, rotation);
+  // This path never paints an entire slide just to infer an automatic tone.
+  // Without a known background, fail explicitly rather than guess the ink.
+  if (
+    r.transparent &&
+    r.logoMode === "auto" &&
+    objects.some((o) => overlaps(frame, carouselPaintBounds(o, true)))
+  )
+    return null;
+  const ink = r.transparent ? frame.bg || r.colour : r.colour;
+  const color = MKWSponsors.labelColour(r, ink);
+  const items = [];
+  const band = { x: 0, y: 0, w: r.width, h: r.height };
+  if (!r.transparent)
+    items.push({
+      kind: "rect",
+      ...at(0, 0, r.width, r.height),
+      color: r.colour,
+    });
+  const assets = new Map(context.project.logos.map((a) => [a.id, a]));
+  for (const group of r.groups) {
+    signal?.throwIfAborted();
+    const size = 24 * r.unit;
+    if (group.name.trim()) {
+      const ctx = carouselMeasureContext;
+      ctx.save();
+      ctx.font = `${size}px ${fontFamily("Replica LL")}`;
+      const measured = ctx.measureText(group.name);
+      ctx.restore();
+      const label = {
+        x: group.x + (measured.actualBoundingBoxLeft || 0),
+        y: group.y,
+        w: Math.min(
+          r.width - group.x,
+          Math.max(group.w, measured.width + size),
+        ),
+        h: size * 1.5,
+      };
+      if (measured.width > group.w + 0.001 || !contains(band, label))
+        return null;
+      items.push({
+        kind: "text",
+        ...at(label.x, label.y, label.w, label.h),
+        size: pt(size),
+        color,
+        paragraphs: [
+          {
+            justification: "LeftAlign",
+            spaceBefore: 0,
+            spaceAfter: 0,
+            runs: [
+              {
+                text: group.name,
+                fontFamily: "Replica LL",
+                fontStyle: "Bold",
+                size: pt(size),
+                color,
+                leading: pt(size * 1.2),
+                tracking: 0,
+                baselineShift: 0,
+                underline: false,
+                strike: false,
+              },
+            ],
+          },
+        ],
+      });
+    }
+    for (const logo of group.logos) {
+      signal?.throwIfAborted();
+      const asset = assets.get(logo.id);
+      if (!asset) return null;
+      const x = Math.max(logo.x, 0),
+        y = Math.max(logo.y, 0);
+      const w = Math.min(r.width, logo.x + logo.w) - x,
+        h = Math.min(r.height, logo.y + logo.h) - y;
+      if (w <= 0 || h <= 0) return null;
+      const mode = MKWSponsors.mode(logo, ink, r);
+      const bitmap = await context.encode(
+        await sponsorBitmap(asset, mode, ink, r),
+      );
+      const composite = MKWSponsors.composite(mode, ink, r);
+      const blend = { multiply: "Multiply", screen: "Screen" }[composite];
+      items.push({
+        kind: "image",
+        ...at(x, y, w, h),
+        name:
+          "Sponsorlogo-" + (pageIndex + 1) + "-" + (items.length + 1) + ".png",
+        base64: bitmap.base64,
+        scale: 1,
+        basis: [pt(logo.w) / bitmap.width, 0, 0, pt(logo.h) / bitmap.height],
+        dx: pt(logo.x - x),
+        dy: pt(logo.y - y),
+        ...(blend && { blend: { opacity: 100, mode: blend } }),
+      });
+    }
+  }
+  return items.map((item) => ({ ...item, spreadRole: "decoration" }));
+}
+
 // Deliberately fail closed on unimplemented object types/effects: these are
 // listed by original layer name and never written as flattened slides.
 export async function prepareObjectIDML(project, name, options = {}) {
@@ -338,19 +446,33 @@ export async function prepareObjectIDML(project, name, options = {}) {
       return assets.get(bitmap);
     },
   };
+  const sponsorBoards = carouselSponsorBoards(project, frames);
   for (const page of pages) {
+    signal?.throwIfAborted();
     const f = page.frame;
     if (hex(f.bg) && f.bg.toLowerCase() !== "#ffffff")
       page.items.push({ kind: "rect", ...box(f, f), color: f.bg });
-    const board = project.boards?.find(
-      (b) => b.campaignPage === f.id || b.carouselSlide === page.index,
-    );
-    if (
-      board?.sponsors?.enabled ||
-      board?.family?.enabled ||
-      board?.campaignLegacyTexts
-    )
-      unsupported.add("Seitengebundene Sponsor- oder Kampagnenelemente");
+    const board = sponsorBoards[page.index];
+    if (board?.family?.enabled || board?.campaignLegacyTexts)
+      unsupported.add("Seitengebundene Kampagnenelemente");
+    if (board?.sponsors?.enabled) {
+      const decoration = await sponsorItems(
+        board,
+        f,
+        context,
+        objects,
+        signal,
+        page.index,
+      );
+      if (!decoration)
+        unsupported.add("Sponsorenleiste auf Slide " + (page.index + 1));
+      else {
+        for (const item of decoration) total += item.base64?.length ?? 0;
+        if (total > 45000000)
+          throw Error("IDML-Datei zu gross. Bitte weniger Seiten auswählen.");
+        page.items.push(...decoration);
+      }
+    }
   }
   for (const spread of spreads) {
     const entries = spread.pages.map(({ page }) => page);
