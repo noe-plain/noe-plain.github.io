@@ -114,6 +114,13 @@
       ? `<TransparencySetting>${layer}${halo}</TransparencySetting>`
       : "";
   }
+  function pageItemTransform(x, y, rotation = 0) {
+    if (!rotation) return `1 0 0 1 ${x} ${y}`;
+    const angle = (rotation * Math.PI) / 180,
+      cos = Number(Math.cos(angle).toFixed(10)),
+      sin = Number(Math.sin(angle).toFixed(10));
+    return `${cos} ${sin} ${-sin} ${cos} ${x} ${y}`;
+  }
   function graphicFrame(
     {
       base64,
@@ -128,6 +135,7 @@
       dy,
       name = "MKW-IDML-Pruefgrafik.png",
       polygon,
+      rotation,
       basis,
       glow,
       blend,
@@ -145,7 +153,7 @@
         format === "psd"
           ? "$ID/Photoshop"
           : "$ID/Portable Network Graphics (PNG)";
-    return `<${element} Self="u${element}${suffix}" ItemLayer="uLayer" ContentType="GraphicType" ItemTransform="1 0 0 1 ${x} ${y}" FillColor="Swatch/None" StrokeColor="Swatch/None" StrokeWeight="0"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties><Image Self="uImage${suffix}" ImageTypeName="${graphicType}" Space="$ID/#Links_RGB" ActualPpi="72 72" ItemTransform="${basis ? basis.join(" ") : `${scale} 0 0 ${scale}`} ${dx} ${dy}"><Properties><Contents><![CDATA[${base64}]]></Contents><GraphicBounds Left="0" Top="0" Right="${width}" Bottom="${height}"/></Properties><Link Self="uLink${suffix}" LinkResourceURI="file:/${xml(name)}" LinkResourceFormat="${graphicType}" StoredState="Embedded" CanEmbed="true" CanUnembed="true" ImportPolicy="NoAutoImport" ExportPolicy="NoAutoExport"/></Image>${transparency(glow, blend)}</${element}>`;
+    return `<${element} Self="u${element}${suffix}" ItemLayer="uLayer" ContentType="GraphicType" ItemTransform="${pageItemTransform(x, y, rotation)}" FillColor="Swatch/None" StrokeColor="Swatch/None" StrokeWeight="0"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties><Image Self="uImage${suffix}" ImageTypeName="${graphicType}" Space="$ID/#Links_RGB" ActualPpi="72 72" ItemTransform="${basis ? basis.join(" ") : `${scale} 0 0 ${scale}`} ${dx} ${dy}"><Properties><Contents><![CDATA[${base64}]]></Contents><GraphicBounds Left="0" Top="0" Right="${width}" Bottom="${height}"/></Properties><Link Self="uLink${suffix}" LinkResourceURI="file:/${xml(name)}" LinkResourceFormat="${graphicType}" StoredState="Embedded" CanEmbed="true" CanUnembed="true" ImportPolicy="NoAutoImport" ExportPolicy="NoAutoExport"/></Image>${transparency(glow, blend)}</${element}>`;
   }
   function validateGraphic(graphic, size) {
     if (graphic === undefined) return undefined;
@@ -250,7 +258,7 @@
     const placement = gradient
       ? ` GradientFillAngle="${gradient.angle}" GradientFillLength="${gradient.length}" GradientFillStart="${gradient.start.join(" ")}"`
       : "";
-    return `<${element} Self="u${element}${suffix}" ItemLayer="uLayer" ContentType="Unassigned" ItemTransform="1 0 0 1 ${item.x} ${item.y}" FillColor="${fill}"${placement} StrokeColor="Swatch/None" StrokeWeight="0"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties>${transparency(
+    return `<${element} Self="u${element}${suffix}" ItemLayer="uLayer" ContentType="Unassigned" ItemTransform="${pageItemTransform(item.x, item.y, item.rotation)}" FillColor="${fill}"${placement} StrokeColor="Swatch/None" StrokeWeight="0"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties>${transparency(
       item.glow,
       gradient
         ? { opacity: gradient.opacity, mode: gradient.blend }
@@ -308,7 +316,7 @@
           position(item.w, 0),
         ].join("");
       stories.push({ storyId, storyPath, story });
-      return `<TextFrame Self="uFrame${suffix}" ItemLayer="uLayer" ParentStory="${storyId}" PreviousTextFrame="n" NextTextFrame="n" ContentType="TextType" ItemTransform="1 0 0 1 ${item.x} ${item.y}"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties>${transparency(null, item.blend)}</TextFrame>`;
+      return `<TextFrame Self="uFrame${suffix}" ItemLayer="uLayer" ParentStory="${storyId}" PreviousTextFrame="n" NextTextFrame="n" ContentType="TextType" ItemTransform="${pageItemTransform(item.x, item.y, item.rotation)}"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties>${transparency(null, item.blend)}</TextFrame>`;
     });
     const elements = [],
       spreadArtwork = [],
@@ -574,19 +582,36 @@
               item.glow
             ? 3000
             : 0;
+        const rotation = item.rotation ?? 0;
+        if (
+          !Number.isFinite(rotation) ||
+          Math.abs(rotation) > 360 ||
+          (rotation &&
+            (!["rect", "image", "text"].includes(kind) || item.gradient))
+        )
+          throw Error("Ungültige IDML-Rahmendrehung.");
+        const radians = (rotation * Math.PI) / 180,
+          xs = [0, w * Math.cos(radians)],
+          ys = [0, w * Math.sin(radians)],
+          offsetX = -h * Math.sin(radians),
+          offsetY = h * Math.cos(radians),
+          left = x + Math.min(...xs) + Math.min(0, offsetX),
+          right = x + Math.max(...xs) + Math.max(0, offsetX),
+          top = y + Math.min(...ys) + Math.min(0, offsetY),
+          bottom = y + Math.max(...ys) + Math.max(0, offsetY);
         if (
           ![x, y, w, h].every(Number.isFinite) ||
-          x < -bleed ||
-          y < -bleed ||
+          left < -(bleed + (rotation ? 0.001 : 0)) ||
+          top < -(bleed + (rotation ? 0.001 : 0)) ||
           w <= 0 ||
           h <= 0 ||
           (bleed &&
-            (x >= allowedWidth ||
-              y >= size.height ||
-              x + w <= 0 ||
-              y + h <= 0)) ||
-          x + w > allowedWidth + bleed + 0.001 ||
-          y + h > size.height + bleed + 0.001
+            (left >= allowedWidth ||
+              top >= size.height ||
+              right <= 0 ||
+              bottom <= 0)) ||
+          right > allowedWidth + bleed + 0.001 ||
+          bottom > size.height + bleed + 0.001
         )
           throw Error("Ein IDML-Rahmen liegt ausserhalb der Seite.");
         if (kind === "text") {
@@ -890,6 +915,7 @@
         group: page.items[index].group,
         spreadRole: page.items[index].spreadRole,
         blend: page.items[index].blend,
+        rotation: page.items[index].rotation,
       }));
       const next = {
         ...size,

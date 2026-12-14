@@ -6,11 +6,12 @@ const overlaps = (a, b) =>
   a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const contains = (a, b) =>
   b.x >= a.x && b.y >= a.y && b.x + b.w <= a.x + a.w && b.y + b.h <= a.y + a.h;
-const box = (o, origin) => ({
+const box = (o, origin, rotation = 0) => ({
   x: pt(o.x - origin.x),
   y: pt(o.y - origin.y),
   w: Math.max(0.001, pt(o.w)),
   h: Math.max(0.001, pt(o.h)),
+  ...(rotation && { rotation: ((rotation % 360) + 360) % 360 }),
 });
 
 function authoredRows(project, pageIds, join) {
@@ -171,7 +172,7 @@ function editableText(o, origin) {
   // into a graphic. Paragraphs remain free to reflow in InDesign.
   const textBox = {
     ...o,
-    y: o.y + offset,
+    ...carouselToWorld(o, { x: 0, y: offset }),
     h: Math.max(o.h - offset, layout.height),
   };
   const paragraphs = MKWIDMLTextModel.map(
@@ -184,7 +185,7 @@ function editableText(o, origin) {
   const first = paragraphs[0].runs[0];
   return {
     kind: "text",
-    ...box(textBox, origin),
+    ...box(textBox, origin, o.angle),
     size: first.size,
     color: first.color,
     paragraphs,
@@ -235,16 +236,17 @@ function editableGradient(o, origin) {
 }
 
 async function editableItem(o, origin, context) {
-  if (carouselHasEffects(o) || (o.angle && !carouselIsVector(o))) return null;
+  if (carouselHasEffects(o)) return null;
   if (o.type === "text")
     return o.text?.trim() ? editableText(o, origin) : undefined;
-  if (o.type === "gradient") return editableGradient(o, origin);
+  if (o.type === "gradient")
+    return o.angle ? null : editableGradient(o, origin);
   if (carouselIsVector(o)) return editablePath(o, origin);
   if (o.type === "angle" && MKWAnglePolicy.solid(o)) {
     return hex(o.angleColour)
       ? {
           kind: "rect",
-          ...box(o, origin),
+          ...box(o, origin, o.angle),
           color: o.angleColour,
           polygon: mask(o),
           glow: glow(o),
@@ -257,7 +259,7 @@ async function editableItem(o, origin, context) {
     );
     return {
       kind: "image",
-      ...box(o, origin),
+      ...box(o, origin, o.angle),
       name: "Logo-" + context.index + ".png",
       base64: asset.base64,
       dx: 0,
@@ -279,7 +281,7 @@ async function editableItem(o, origin, context) {
   const basis = [cos * sx, sin * sx, -sin * sy, cos * sy];
   return {
     kind: "image",
-    ...box(o, origin),
+    ...box(o, origin, o.angle),
     name: "Bild-" + context.index + ".png",
     base64: asset.base64,
     basis,

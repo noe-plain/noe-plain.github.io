@@ -41,6 +41,7 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
         h: 330,
         panX: 22,
         imageAngle: 4,
+        angle: 7,
       });
       carouselObject("angle", {
         pageId: f.id,
@@ -67,6 +68,7 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
         size: 65,
         color: "#ffffff",
         opacity: 0.72,
+        angle: -5,
         text: "Orchester\nZum Konzert",
         textStyles: [{ size: 65 }, { size: 33 }],
       });
@@ -115,7 +117,7 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
     execFileSync("python3", [
       "-c",
       `
-import re, sys, zipfile, xml.etree.ElementTree as E
+import math, re, sys, zipfile, xml.etree.ElementTree as E
 with zipfile.ZipFile(sys.argv[1]) as z:
  assert not z.testzip()
  spreads=[E.fromstring(z.read(n))[0] for n in sorted(z.namelist()) if n.startswith("Spreads/")]
@@ -125,11 +127,17 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  assert len(row.findall(".//Image"))==2
  assert not any("Studio-Seite" in l.get("LinkResourceURI","") for l in row.findall(".//Link"))
  [photo]=[x for x in row.findall("Rectangle") if x.find("Image") is not None]
- x=float(photo.get("ItemTransform").split()[4])
+ frame_transform = list(map(float,photo.get("ItemTransform").split()))
+ x=frame_transform[4]
+ assert abs(math.degrees(math.atan2(frame_transform[1],frame_transform[0]))-7)<1e-6
+ photo_transform = list(map(float,photo.find("Image").get("ItemTransform").split()))
+ assert abs(math.degrees(math.atan2(photo_transform[1],photo_transform[0]))-4)<1e-6
  assert x < float(row.findall("Page")[0].get("ItemTransform").split()[4])
  [angle]=row.findall("Polygon")
  assert len(angle.findall(".//PathPointType"))==6 and angle.find("TransparencySetting/OuterGlowSetting") is not None
  [text]=row.findall("TextFrame")
+ text_transform = list(map(float,text.get("ItemTransform").split()))
+ assert abs(math.degrees(math.atan2(text_transform[1],text_transform[0]))+5)<1e-6
  assert list(row).index(photo)<list(row).index(text)
  assert text.find("TransparencySetting/BlendingSetting").get("Opacity")=="72"
  story = E.fromstring(z.read("Stories/Story_"+text.get("ParentStory")+".xml"))
