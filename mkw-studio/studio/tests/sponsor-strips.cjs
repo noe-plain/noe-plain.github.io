@@ -10,6 +10,11 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(process.env.STUDIO_URL);
+    // The standard setup can replace the sponsor library during startup.
+    await page.waitForFunction(() => {
+      const designer = document.getElementById("startDesigner");
+      return designer && !designer.disabled;
+    });
     const fixture = await page.evaluate(async () => {
       const c = makeCanvas(100, 60);
       const ctx = exportContext(c);
