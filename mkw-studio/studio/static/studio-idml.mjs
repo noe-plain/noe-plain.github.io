@@ -772,15 +772,13 @@ function idmlNativeObject(o, frame, project, leavePageEdge) {
   }
   if (o.type !== "text") return null;
   const layout = carouselTextLayout(o);
-  const paragraphs = MKWIDMLTextModel.map(o, layout);
-  if (
-    paragraphs &&
-    (o.font !== "Arial" ||
-      paragraphs.length > 1 ||
-      paragraphs[0].runs.length > 1 ||
-      o.textStyles?.length ||
-      o.characterStyles?.length)
-  ) {
+  const paragraphs = MKWIDMLTextModel.map(
+    o,
+    layout,
+    (text, start, size) =>
+      carouselTypeRuns(o, text, start, size, carouselMeasureContext).runs,
+  );
+  if (paragraphs) {
     const first = paragraphs[0].runs[0];
     return async () => ({
       kind: "text",
