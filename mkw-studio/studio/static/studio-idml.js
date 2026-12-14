@@ -8,19 +8,125 @@ function idmlPNG(canvas) {
 function idmlOverlaps(a, b) {
   return MKWCarouselPolicy.intersects(a, b);
 }
+function idmlGraphic(o, source, rect, offsetX = 0, offsetY = 0) {
+  const geometry = MKWPhotoTransform.geometry(o, source);
+  if (![geometry.width, geometry.height].every(Number.isFinite)) return null;
+  return async (name) => {
+    const bitmap = await image(source.data);
+    const reduction = Math.min(1, 2400 / Math.max(source.width, source.height)),
+      canvas = makeCanvas(
+        Math.max(1, Math.round(source.width * reduction)),
+        Math.max(1, Math.round(source.height * reduction)),
+      );
+    try {
+      exportContext(canvas).drawImage(
+        bitmap,
+        0,
+        0,
+        canvas.width,
+        canvas.height,
+      );
+      return {
+        kind: "image",
+        ...rect,
+        name,
+        scale: (geometry.width * 0.75) / canvas.width,
+        dx: idmlPt(geometry.x - geometry.width / 2 + offsetX),
+        dy: idmlPt(geometry.y - geometry.height / 2 + offsetY),
+        base64: idmlPNG(canvas),
+      };
+    } finally {
+      canvas.width = canvas.height = 1;
+    }
+  };
+}
+
+function idmlAngle(o, frame, project) {
+  const local = MKWAnglePolicy.points(o);
+  const mask = local.map(({ x, y }) => ({ x: o.x + x, y: o.y + y }));
+  const owner = MKWCarouselPolicy.contentFrame(project.carousel, o);
+  const same = (a, b) =>
+    Math.abs(a.x - b.x) < 0.0001 && Math.abs(a.y - b.y) < 0.0001;
+  const clip = MKWPolygonClip.rectangle(
+    owner ? MKWPolygonClip.rectangle(mask, owner) : mask,
+    frame,
+  );
+  const points = clip.filter(
+    (point, i) => !same(point, clip[(i + clip.length - 1) % clip.length]),
+  );
+  if (points.length < 3 || MKWPolygonClip.area(points) < 1) return null;
+  // A concave shape clipped into disconnected pieces has overlapping edges
+  // on the crop line. Don't write those as a single editable frame.
+  const side = (a, b, c) =>
+    (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i],
+      b = points[(i + 1) % points.length];
+    for (let j = i + 2; j < points.length; j++) {
+      if (i === 0 && j === points.length - 1) continue;
+      const c = points[j],
+        d = points[(j + 1) % points.length];
+      const separated = (axis) =>
+        Math.max(a[axis], b[axis]) < Math.min(c[axis], d[axis]) - 0.0001 ||
+        Math.max(c[axis], d[axis]) < Math.min(a[axis], b[axis]) - 0.0001;
+      if (
+        !separated("x") &&
+        !separated("y") &&
+        side(a, b, c) * side(a, b, d) <= 0.0001 &&
+        side(c, d, a) * side(c, d, b) <= 0.0001
+      )
+        return null;
+    }
+  }
+  const left = Math.min(...points.map(({ x }) => x));
+  const top = Math.min(...points.map(({ y }) => y));
+  const rect = {
+    x: idmlPt(left - frame.x),
+    y: idmlPt(top - frame.y),
+    w: idmlPt(Math.max(...points.map(({ x }) => x)) - left),
+    h: idmlPt(Math.max(...points.map(({ y }) => y)) - top),
+    polygon: points.map(({ x, y }) => ({
+      x: idmlPt(x - left),
+      y: idmlPt(y - top),
+    })),
+  };
+  if (MKWAnglePolicy.solid(o))
+    return async () => ({
+      kind: "rect",
+      ...rect,
+      color: MKWAnglePolicy.fill(o).colour,
+    });
+  const source = project.images.find((item) => item.id === o.imageId);
+  if (
+    !source ||
+    o.imageAngle ||
+    o.flipX === -1 ||
+    o.flipY === -1 ||
+    !points.every(({ x, y }) =>
+      MKWPhotoTransform.contains(o, source, { x: x - o.x, y: y - o.y }),
+    )
+  )
+    return null;
+  return idmlGraphic(o, source, rect, o.x - left, o.y - top);
+}
+
 function idmlNativeObject(o, frame, project) {
   const { x, y, w, h } = o;
   if (
-    x < frame.x ||
-    y < frame.y ||
-    x + w > frame.x + frame.w ||
-    y + h > frame.y + frame.h ||
     o.angle ||
     o.pageFragment ||
     (o.opacity ?? 1) !== 1 ||
     (o.blend && o.blend !== "source-over") ||
     carouselHasEffects(o) ||
     o.folderId
+  )
+    return null;
+  if (o.type === "angle") return idmlAngle(o, frame, project);
+  if (
+    x < frame.x ||
+    y < frame.y ||
+    x + w > frame.x + frame.w ||
+    y + h > frame.y + frame.h
   )
     return null;
   const rect = {
@@ -59,39 +165,7 @@ function idmlNativeObject(o, frame, project) {
       o.roundFrame
     )
       return null;
-    const geometry = MKWPhotoTransform.geometry(o, source);
-    if (![geometry.width, geometry.height].every(Number.isFinite)) return null;
-    return async (name) => {
-      const bitmap = await image(source.data);
-      const reduction = Math.min(
-          1,
-          2400 / Math.max(source.width, source.height),
-        ),
-        canvas = makeCanvas(
-          Math.max(1, Math.round(source.width * reduction)),
-          Math.max(1, Math.round(source.height * reduction)),
-        );
-      try {
-        exportContext(canvas).drawImage(
-          bitmap,
-          0,
-          0,
-          canvas.width,
-          canvas.height,
-        );
-        return {
-          kind: "image",
-          ...rect,
-          name,
-          scale: (geometry.width * 0.75) / canvas.width,
-          dx: idmlPt(geometry.x - geometry.width / 2),
-          dy: idmlPt(geometry.y - geometry.height / 2),
-          base64: idmlPNG(canvas),
-        };
-      } finally {
-        canvas.width = canvas.height = 1;
-      }
-    };
+    return idmlGraphic(o, source, rect);
   }
   if (
     o.type !== "text" ||
@@ -178,7 +252,8 @@ async function buildStudioIDML(project, title, progress, pageIds = null) {
         idmlOverlaps(carouselPaintBounds(o, !!project.campaign), frame)
       );
     });
-    const separated = [];
+    const separated = [],
+      halos = new Map();
     // Sponsor graphics are rendered above the artwork. Keep the whole page
     // together when we cannot guarantee the native items stay behind them.
     if (!project.campaign && !sponsorBoards[index]?.sponsors?.enabled) {
@@ -194,11 +269,26 @@ async function buildStudioIDML(project, title, progress, pageIds = null) {
           rasterAbove.some((raster) => idmlOverlaps(raster, bounds))
         ) {
           rasterAbove.push(bounds);
-        } else separated.unshift({ o, native });
+        } else {
+          separated.unshift({ o, native });
+          if (o.type === "angle" && o.glow > 0 && o.glowAlpha > 0) {
+            // The Studio solid-angle path draws its shadow outside its mask.
+            // A transparent fill keeps just that halo behind the native path.
+            halos.set(o, {
+              ...o,
+              angleFillMode: "solid",
+              angleColour: "transparent",
+            });
+            // A flattened top halo must not end up behind another editable
+            // object that the Studio draws below it.
+            rasterAbove.push(bounds);
+          }
+        }
       }
     }
-    const remaining = c.objects.filter(
-        (o) => !separated.some((entry) => entry.o === o),
+    const nativeObjects = new Set(separated.map(({ o }) => o));
+    const remaining = c.objects.flatMap((o) =>
+        halos.has(o) ? [halos.get(o)] : nativeObjects.has(o) ? [] : [o],
       ),
       canvas = makeCanvas(frame.w, frame.h);
     const items = [];
@@ -253,7 +343,7 @@ function studioIDMLButton() {
   button.id = "saveIDML";
   button.type = "button";
   button.className = "save-choice";
-  button.innerHTML = `<span>${studioIcon("layers")}</span><div><strong>InDesign-Datei – IDML (Beta)</strong><small>Einfache Designer-Elemente bleiben bearbeitbar. Winkel und komplexe Inhalte werden als Seitenbild eingebettet. Seiten öffnen einzeln.</small></div><span aria-hidden="true">${studioIcon("export")}</span>`;
+  button.innerHTML = `<span>${studioIcon("layers")}</span><div><strong>InDesign-Datei – IDML (Beta)</strong><small>Einfache Designer-Elemente und geeignete Winkel bleiben separat. Nicht abbildbare Effekte werden eingebettet. Seiten öffnen einzeln.</small></div><span aria-hidden="true">${studioIcon("export")}</span>`;
   button.hidden = true;
   button.onclick = async () => {
     if (busy || !p.carousel) return;

@@ -115,17 +115,18 @@
       dx,
       dy,
       name = "MKW-IDML-Pruefgrafik.png",
+      polygon,
     },
     suffix,
   ) {
-    const corners = [
-        position(0, 0),
-        position(0, h),
-        position(w, h),
-        position(w, 0),
-      ].join(""),
+    const element = polygon ? "Polygon" : "Rectangle",
+      corners = polygon
+        ? polygon.map(({ x, y }) => position(x, y)).join("")
+        : [position(0, 0), position(0, h), position(w, h), position(w, 0)].join(
+            "",
+          ),
       png = "$ID/Portable Network Graphics (PNG)";
-    return `<Rectangle Self="uRectangle${suffix}" ItemLayer="uLayer" ContentType="GraphicType" ItemTransform="1 0 0 1 ${x} ${y}" FillColor="Swatch/None" StrokeColor="Swatch/None" StrokeWeight="0"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties><Image Self="uImage${suffix}" ImageTypeName="${png}" Space="$ID/#Links_RGB" ActualPpi="72 72" ItemTransform="${scale} 0 0 ${scale} ${dx} ${dy}"><Properties><Contents><![CDATA[${base64}]]></Contents><GraphicBounds Left="0" Top="0" Right="${width}" Bottom="${height}"/></Properties><Link Self="uLink${suffix}" LinkResourceURI="file:/${xml(name)}" LinkResourceFormat="${png}" StoredState="Embedded" CanEmbed="true" CanUnembed="true" ImportPolicy="NoAutoImport" ExportPolicy="NoAutoExport"/></Image></Rectangle>`;
+    return `<${element} Self="u${element}${suffix}" ItemLayer="uLayer" ContentType="GraphicType" ItemTransform="1 0 0 1 ${x} ${y}" FillColor="Swatch/None" StrokeColor="Swatch/None" StrokeWeight="0"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties><Image Self="uImage${suffix}" ImageTypeName="${png}" Space="$ID/#Links_RGB" ActualPpi="72 72" ItemTransform="${scale} 0 0 ${scale} ${dx} ${dy}"><Properties><Contents><![CDATA[${base64}]]></Contents><GraphicBounds Left="0" Top="0" Right="${width}" Bottom="${height}"/></Properties><Link Self="uLink${suffix}" LinkResourceURI="file:/${xml(name)}" LinkResourceFormat="${png}" StoredState="Embedded" CanEmbed="true" CanUnembed="true" ImportPolicy="NoAutoImport" ExportPolicy="NoAutoExport"/></Image></${element}>`;
   }
   function validateGraphic(graphic, size) {
     if (graphic === undefined) return undefined;
@@ -213,14 +214,17 @@
   // Plain shapes are real page items, not pictures of vectors.
   const fillReference = (color) =>
     color === "#000000" ? "Color/Black" : "Color/RGB" + color.slice(1);
-  function solidRectangle(item, suffix) {
-    const corners = [
-      position(0, 0),
-      position(0, item.h),
-      position(item.w, item.h),
-      position(item.w, 0),
-    ].join("");
-    return `<Rectangle Self="uRectangle${suffix}" ItemLayer="uLayer" ContentType="Unassigned" ItemTransform="1 0 0 1 ${item.x} ${item.y}" FillColor="${fillReference(item.color)}" StrokeColor="Swatch/None" StrokeWeight="0"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties></Rectangle>`;
+  function solidShape(item, suffix) {
+    const element = item.polygon ? "Polygon" : "Rectangle",
+      corners = item.polygon
+        ? item.polygon.map(({ x, y }) => position(x, y)).join("")
+        : [
+            position(0, 0),
+            position(0, item.h),
+            position(item.w, item.h),
+            position(item.w, 0),
+          ].join("");
+    return `<${element} Self="u${element}${suffix}" ItemLayer="uLayer" ContentType="Unassigned" ItemTransform="1 0 0 1 ${item.x} ${item.y}" FillColor="${fillReference(item.color)}" StrokeColor="Swatch/None" StrokeWeight="0"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties></${element}>`;
   }
   function studioParts(page, index) {
     const { width, height, items, y } = page,
@@ -232,7 +236,7 @@
       .map((item, i) => {
         const suffix = "Studio" + number + "Item" + i;
         if (item.kind === "image") return graphicFrame(item, suffix);
-        if (item.kind === "rect") return solidRectangle(item, suffix);
+        if (item.kind === "rect") return solidShape(item, suffix);
         const storyId = "uStory" + suffix,
           storyPath = "Stories/Story_" + storyId + ".xml",
           fill = fillReference(item.color),
@@ -395,10 +399,39 @@
             throw Error("Ungültiges IDML-Textformat.");
           return { ...item, color: item.color.toLowerCase() };
         }
+        let polygon;
+        if (item.polygon !== undefined) {
+          if (
+            !["rect", "image"].includes(kind) ||
+            !Array.isArray(item.polygon) ||
+            item.polygon.length < 3 ||
+            item.polygon.length > 16
+          )
+            throw Error("Ungültiger IDML-Polygonrahmen.");
+          polygon = Array.from(item.polygon, (point) => {
+            if (
+              !point ||
+              !Number.isFinite(point.x) ||
+              !Number.isFinite(point.y) ||
+              point.x < 0 ||
+              point.y < 0 ||
+              point.x > w + 0.001 ||
+              point.y > h + 0.001
+            )
+              throw Error("Ein IDML-Pfadpunkt liegt ausserhalb des Rahmens.");
+            return { x: point.x, y: point.y };
+          });
+          const area = polygon.reduce((sum, point, i) => {
+            const next = polygon[(i + 1) % polygon.length];
+            return sum + point.x * next.y - point.y * next.x;
+          }, 0);
+          if (Math.abs(area) < 0.001)
+            throw Error("Der IDML-Polygonrahmen hat keine Fläche.");
+        }
         if (kind === "rect") {
           if (!/^#[0-9a-f]{6}$/i.test(item.color))
             throw Error("Ungültige IDML-Formfarbe.");
-          return { kind, x, y, w, h, color: item.color.toLowerCase() };
+          return { kind, x, y, w, h, color: item.color.toLowerCase(), polygon };
         }
         if (kind !== "image") throw Error("Unbekanntes IDML-Element.");
         const { base64, scale, dx, dy, name } = item;
@@ -432,7 +465,21 @@
         base64Total += base64.length;
         if (base64Total > 45000000)
           throw Error("IDML-Datei zu gross. Bitte weniger Seiten exportieren.");
-        return { kind, base64, x, y, w, h, scale, dx, dy, name, width, height };
+        return {
+          kind,
+          base64,
+          x,
+          y,
+          w,
+          h,
+          scale,
+          dx,
+          dy,
+          name,
+          width,
+          height,
+          polygon,
+        };
       });
       const next = { ...size, y, items };
       y += size.height + 72;
