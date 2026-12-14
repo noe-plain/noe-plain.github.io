@@ -14,6 +14,32 @@ const { launch, artifact } = require("./browser.cjs");
     await page.locator("#startDesigner:enabled").waitFor({ state: "visible" });
     await page.locator("#startSettings").click();
     await page.addScriptTag({ content: require("axe-core").source });
+    const dialog = page.locator("#settingsDialog");
+    await dialog
+      .getByRole("heading", { name: "Einstellungen", exact: true })
+      .waitFor();
+    const fixed = async () =>
+      Promise.all(
+        ["#settingsSearch", "#settingsDone", "#settings-tab-general"].map(
+          (selector) => page.locator(selector).boundingBox(),
+        ),
+      );
+    const positions = await fixed();
+    const offset = await dialog
+      .locator(".settings-content")
+      .evaluate((panel) => {
+        panel.scrollTop = panel.scrollHeight;
+        return panel.scrollTop;
+      });
+    assert(offset > 0, "the content must scroll independently");
+    assert.deepEqual(
+      await fixed(),
+      positions,
+      "search, navigation and close action remain available",
+    );
+    await dialog
+      .locator(".settings-content")
+      .evaluate((panel) => (panel.scrollTop = 0));
     const before = await page.evaluate(() => JSON.stringify(p));
     const categories = [
       "general",
