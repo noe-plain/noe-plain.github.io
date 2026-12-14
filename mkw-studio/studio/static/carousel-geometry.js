@@ -152,7 +152,7 @@ function carouselAngleTip(o) {
   });
 }
 
-function carouselInitialAngle(o, c = p.carousel, automaticLeft = false) {
+function carouselInitialAngle(o, c = p.carousel, automatic = false) {
   if (MKWCarouselPolicy.isFree(c)) {
     const index = MKWCarouselPolicy.nearest(c, carouselObjectBounds(o)),
       a = MKWCarouselPolicy.frame(c, Math.max(0, index)),
@@ -167,7 +167,7 @@ function carouselInitialAngle(o, c = p.carousel, automaticLeft = false) {
         h: a.h,
         n: 1,
       },
-      automaticLeft,
+      automatic,
     );
     Object.assign(o, {
       x: local.x + a.x,
@@ -178,12 +178,13 @@ function carouselInitialAngle(o, c = p.carousel, automaticLeft = false) {
     return;
   }
   if (o.angle) return carouselRotatedAngleAlign(o, c);
-  if (automaticLeft && o.direction === "left") {
+  if (automatic) {
     const slide = Math.max(0, Math.min(c.n - 1, Math.floor(o.x / c.w)));
-    const frame = MKWAnglePolicy.leftFrame({
+    const frame = MKWAnglePolicy.frame({
       w: c.w,
       h: c.h,
       thickness: o.thickness,
+      direction: o.direction,
     });
     Object.assign(o, frame, { x: frame.x + slide * c.w });
     return;

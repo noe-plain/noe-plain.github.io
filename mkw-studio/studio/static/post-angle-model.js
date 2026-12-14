@@ -16,7 +16,15 @@
     direction: source.direction || "left",
     tip: source.tip
       ? { ...source.tip }
-      : { x: source.direction === "right" ? 0.72 : 0.28, y: 0.5 },
+      : {
+          x: source.direction === "right" ? 0.72 : 0.28,
+          y:
+            source.direction === "down"
+              ? 0.72
+              : source.direction === "up"
+                ? 0.28
+                : 0.5,
+        },
     thickness: source.thickness ?? policy.defaults.thickness,
     glow: source.glow ?? policy.defaults.glow,
     glowColor: source.glowColor || "#ffffff",
@@ -29,53 +37,40 @@
     },
   });
   function geometry(b, content = b) {
-    const a = b.angle,
-      w = content.w,
-      h = content.h,
-      t = Math.min(a.thickness * Math.SQRT2, w * 0.45, h * 0.45),
-      clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)),
-      x = clamp(
-        (policy.horizontal(a.direction) ? a.tip.x : 0.5) * w,
-        a.direction === "right" ? t + 1 : 1,
-        a.direction === "left" ? w - t - 1 : w - 1,
-      ),
-      y = clamp(
-        (policy.horizontal(a.direction) ? 0.5 : a.tip.y) * h,
-        a.direction === "down" ? t + 1 : 1,
-        a.direction === "up" ? h - t - 1 : h - 1,
-      ),
-      length = Math.max(w, h) * 2 + t + 4,
-      o = {
-        ...policy.paintFields(a),
-        type: "angle",
+    const a = b.angle;
+    const tip = {
+      left: a.tip.x,
+      right: 1 - a.tip.x,
+      up: a.tip.y,
+      down: 1 - a.tip.y,
+    }[a.direction];
+    const o = {
+      ...policy.paintFields(a),
+      ...policy.frame({
+        w: content.w,
+        h: content.h,
+        thickness: a.thickness,
         direction: a.direction,
-        thickness: t / Math.SQRT2,
-        glow: a.glow,
-        glowColor: a.glowColor,
-        glowAlpha: a.glowAlpha,
-        ...(a.direction === "right"
-          ? { x: x - length, y: y - length, w: length, h: 2 * length }
-          : a.direction === "left"
-            ? { x, y: y - length, w: length, h: 2 * length }
-            : a.direction === "up"
-              ? { x: x - length, y, w: 2 * length, h: length }
-              : { x: x - length, y: y - length, w: 2 * length, h: length }),
-      };
-    if (a.direction === "left")
-      Object.assign(
-        o,
-        policy.leftFrame({ w, h, thickness: a.thickness, tip: a.tip.x }),
-        { thickness: a.thickness },
-      );
+        tip,
+      }),
+      type: "angle",
+      direction: a.direction,
+      thickness: a.thickness,
+      glow: a.glow,
+      glowColor: a.glowColor,
+      glowAlpha: a.glowAlpha,
+    };
+    const onEdge = (value, max) =>
+      Math.abs(value) < 1e-9 ? 0 : Math.abs(value - max) < 1e-9 ? max : value;
     const points = policy.points(o).map((point) => ({
-      x: o.x + point.x,
-      y: o.y + point.y,
+      x: onEdge(o.x + point.x, content.w),
+      y: onEdge(o.y + point.y, content.h),
     }));
     return {
       o,
       points,
-      tip: a.direction === "left" ? points[0] : { x, y },
-      inner: a.direction === "left" ? points[3] : points[4],
+      tip: points[0],
+      inner: points[3],
     };
   }
   function visiblePoints(b, content = b) {

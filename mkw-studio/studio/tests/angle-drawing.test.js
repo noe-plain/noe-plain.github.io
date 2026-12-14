@@ -25,7 +25,7 @@ test("left, up and down each have six corners and two perpendicular pairs of edg
     ]) {
       const points = angle.points({ w, h, direction, thickness: 250 });
       assert.equal(new Set(points.map(({ x, y }) => x + ":" + y)).size, 6);
-      for (const i of direction === "left" ? [0, 3] : [1, 4]) {
+      for (const i of [0, 3]) {
         const peak = points[i],
           a = points[(i + 5) % 6],
           b = points[(i + 1) % 6];
@@ -33,17 +33,13 @@ test("left, up and down each have six corners and two perpendicular pairs of edg
           (a.x - peak.x) * (b.x - peak.x) + (a.y - peak.y) * (b.y - peak.y);
         assert(Math.abs(dot) < 1e-7);
       }
-      const caps =
-        direction === "left"
-          ? [
-              [1, 2],
-              [4, 5],
-            ]
-          : [
-              [2, 3],
-              [5, 0],
-            ];
-      assert(caps.every(([a, b]) => points[a].y === points[b].y));
+      const axis = angle.horizontal(direction) ? "y" : "x";
+      assert(
+        [
+          [1, 2],
+          [4, 5],
+        ].every(([a, b]) => points[a][axis] === points[b][axis]),
+      );
     }
 });
 
@@ -63,5 +59,37 @@ test("left angle keeps its default or manually set stroke in different artwork s
       assert(p[5].y + frame.y > h);
       assert(frame.x + h / 2 < w);
     }
+  }
+});
+
+test("all directions are exact rigid rotations of the left reference", () => {
+  const w = 390,
+    h = 780,
+    thickness = 220;
+  const l = angle.points({ w, h, direction: "left", thickness });
+  assert.deepEqual(
+    angle.points({ w: h, h: w, direction: "up", thickness }),
+    l.map(({ x, y }) => ({ x: h - y, y: x })),
+  );
+  assert.deepEqual(
+    angle.points({ w: h, h: w, direction: "down", thickness }),
+    l.map(({ x, y }) => ({ x: y, y: w - x })),
+  );
+  assert.deepEqual(
+    angle.points({ w, h, direction: "right", thickness }),
+    l.map(({ x, y }) => ({ x: w - x, y: h - y })),
+  );
+  for (const direction of ["left", "up", "down", "right"]) {
+    const box = angle.frame({ w: 1080, h: 1350, thickness, direction });
+    const p = angle.points({ ...box, direction, thickness });
+    const axis = angle.horizontal(direction) ? "x" : "y";
+    assert(
+      Math.abs(Math.abs(p[3][axis] - p[0][axis]) / Math.SQRT2 - thickness) <
+        1e-7,
+    );
+    const transverse = angle.horizontal(direction) ? "y" : "x";
+    const extent = transverse === "x" ? 1080 : 1350;
+    assert(Math.min(...p.map((q) => q[transverse] + box[transverse])) < 0);
+    assert(Math.max(...p.map((q) => q[transverse] + box[transverse])) > extent);
   }
 });

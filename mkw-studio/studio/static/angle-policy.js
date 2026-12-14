@@ -15,49 +15,33 @@
   });
   const drawingDirection = (w, h) =>
     Math.abs(w) > Math.abs(h) ? "down" : "left";
-  // In artwork pixels, perpendicular to either 45° leg.
+  // Work in the left-facing reference frame; quarter turns never change
+  // the length, perpendicular stroke width or cut of the two ends.
+  function turn(direction, w, h, points) {
+    switch (direction) {
+      case "up":
+        return points.map(({ x, y }) => ({ x: w - y, y: x }));
+      case "down":
+        return points.map(({ x, y }) => ({ x: y, y: h - x }));
+      case "right":
+        return points.map(({ x, y }) => ({ x: w - x, y: h - y }));
+      default:
+        return points;
+    }
+  }
   function points({ w, h, thickness, direction }) {
-    const stroke = thickness * Math.SQRT2;
-    if (direction === "left") {
-      const inset = Math.min(stroke, w * 0.9);
-      const rise = Math.min(h / 2, w - inset);
-      const mid = h / 2;
-      // Close the arms horizontally. Placement against the artwork edges
-      // and clipping are separate from this six-vertex shape.
-      return [
-        { x: 0, y: mid },
-        { x: rise, y: mid - rise },
-        { x: rise + inset, y: mid - rise },
-        { x: inset, y: mid },
-        { x: rise + inset, y: mid + rise },
-        { x: rise, y: mid + rise },
-      ];
-    }
-    if (direction === "right") {
-      // Preserve the path of legacy right-facing objects.
-      const t = Math.min(stroke, w * 0.9, h * 0.44);
-      return [
-        { x: 0, y: 0 },
-        { x: w, y: h / 2 },
-        { x: 0, y: h },
-        { x: 0, y: h - t },
-        { x: w - t, y: h / 2 },
-        { x: 0, y: t },
-      ];
-    }
-    const mid = w / 2;
-    const run = Math.min(mid, h);
-    const t = Math.min(stroke, run * 0.9, w * 0.44);
-    // Same terminal-cut orientation as the previous up/down shape.
-    const y = (distance) => (direction === "up" ? distance : h - distance);
-    return [
-      { x: mid - run, y: y(run) },
-      { x: mid, y: y(0) },
-      { x: mid + run, y: y(run) },
-      { x: mid + run - t, y: y(run) },
-      { x: mid, y: y(t) },
-      { x: mid - run + t, y: y(run) },
-    ];
+    const [depth, span] = horizontal(direction) ? [w, h] : [h, w];
+    const inset = Math.min(thickness * Math.SQRT2, depth * 0.9);
+    const rise = Math.min(span / 2, depth - inset);
+    const middle = span / 2;
+    return turn(direction, w, h, [
+      { x: 0, y: middle },
+      { x: rise, y: middle - rise },
+      { x: rise + inset, y: middle - rise },
+      { x: inset, y: middle },
+      { x: rise + inset, y: middle + rise },
+      { x: rise, y: middle + rise },
+    ]);
   }
   function bounds(o) {
     const vertices = points(o),
@@ -86,6 +70,29 @@
       y: -bleed,
       w: Math.max(rise + stroke, stroke / 0.9),
       h: 2 * rise,
+    };
+  }
+  function frame({
+    w,
+    h,
+    thickness,
+    tip = 0.28,
+    bleed = 1,
+    direction = "left",
+  }) {
+    if (direction === "left") return leftFrame({ w, h, thickness, tip, bleed });
+    const [width, height] = horizontal(direction) ? [w, h] : [h, w];
+    const f = leftFrame({ w: width, h: height, thickness, tip, bleed });
+    const corners = turn(direction, w, h, [
+      { x: f.x, y: f.y },
+      { x: f.x + f.w, y: f.y + f.h },
+    ]);
+    const [a, b] = corners;
+    return {
+      x: Math.min(a.x, b.x),
+      y: Math.min(a.y, b.y),
+      w: Math.abs(a.x - b.x),
+      h: Math.abs(a.y - b.y),
     };
   }
   const solid = (o) => o?.angleFillMode === "solid";
@@ -120,6 +127,7 @@
     points,
     bounds,
     leftFrame,
+    frame,
     solid,
     fill,
     paintFields,

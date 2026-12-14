@@ -344,7 +344,8 @@ function carouselPanel() {
           carouselUI.propertyUndo = true;
         }
         const oldRatio = o.h / o.w,
-          oldSource = o.source;
+          oldSource = o.source,
+          oldDirection = o.direction;
         if (o.type === "text" && input.dataset.prop === "text") {
           o.textStyles = carouselTextStylesForInput(o, value);
           o.characterStyles = carouselCharacterStylesForInput(o, value);
@@ -357,9 +358,16 @@ function carouselPanel() {
         else o[input.dataset.prop] = value;
         if (o.type === "angle") {
           if (input.dataset.prop === "direction") {
-            const tall = o.h > o.w;
-            if (MKWAnglePolicy.horizontal(value) !== tall)
+            if (
+              MKWAnglePolicy.horizontal(value) !==
+              MKWAnglePolicy.horizontal(oldDirection)
+            ) {
+              const centerX = o.x + o.w / 2;
+              const centerY = o.y + o.h / 2;
               [o.w, o.h] = [o.h, o.w];
+              o.x = centerX - o.w / 2;
+              o.y = centerY - o.h / 2;
+            }
           } else if (input.dataset.prop === "w")
             o.h = MKWAnglePolicy.horizontal(o.direction) ? o.w * 2 : o.w / 2;
           else if (input.dataset.prop === "h")

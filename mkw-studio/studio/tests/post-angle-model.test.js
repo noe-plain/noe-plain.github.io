@@ -29,18 +29,17 @@ test("angle artwork clips its outer ends, including extreme tip positions and sp
                 p.x >= 0 && p.x <= area.w && p.y >= 0 && p.y <= area.h;
             assert.equal(
               points.filter(inside).length,
-              direction === "left" && !inside(inner) ? 1 : 2,
+              inside(inner) ? 2 : 1,
               JSON.stringify({ w, h, direction, x, y, points }),
             );
             assert(inside(tip));
-            if (direction !== "left") assert(inside(inner));
             assert(A.visiblePoints(b, area).every(inside));
             assert(
               A.contains(
                 b,
                 {
-                  x: (tip.x + Math.min(inner.x, area.w)) / 2,
-                  y: (tip.y + inner.y) / 2,
+                  x: (tip.x + Math.max(0, Math.min(inner.x, area.w))) / 2,
+                  y: (tip.y + Math.max(0, Math.min(inner.y, area.h))) / 2,
                 },
                 area,
               ),
