@@ -130,7 +130,7 @@ const assert = require("node:assert/strict"),
         throw Error(
           JSON.stringify(
             await page.evaluate(() => ({
-              status: $("#psdStatus").textContent,
+              status: $("#idmlBetaStatus").textContent,
               open: $("#saveDialog").open,
               hidden: $("#saveIDML").hidden,
               busy,
@@ -160,12 +160,14 @@ const assert = require("node:assert/strict"),
     );
     assert(
       await page
-        .getByRole("button", { name: /InDesign-Datei.*Beta/ })
+        .getByRole("button", {
+          name: /IDML – für Designer Apps exportieren.*Beta/,
+        })
         .isVisible(),
     );
     const idml = await save("#saveIDML", "Nachklang-Studio.idml");
     assert.match(
-      await page.locator("#psdStatus").textContent(),
+      await page.locator("#idmlBetaStatus").textContent(),
       /1 Seite.*4 separate Texte.*1 separate Bilder.*3 separate Formen/,
     );
     assert.deepEqual(
@@ -253,7 +255,10 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     const scope = page.locator("#psdRowScope");
     assert.equal(await scope.inputValue(), "all");
     const all = await save("#saveIDML", "Nachklang-Studio-Alle.idml");
-    assert.match(await page.locator("#psdStatus").textContent(), /2 Seite/);
+    assert.match(
+      await page.locator("#idmlBetaStatus").textContent(),
+      /2 Seite/,
+    );
     await scope.selectOption("row");
     const download = page.waitForEvent("download");
     await page.locator("#saveIDML").click();
@@ -262,7 +267,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     const row = artifact("Nachklang-Studio-R02.idml");
     await rowFile.saveAs(row);
     assert.match(
-      await page.locator("#psdStatus").textContent(),
+      await page.locator("#idmlBetaStatus").textContent(),
       /1 Seite.*1 separate Texte.*1 separate Formen/,
     );
     assert.equal(

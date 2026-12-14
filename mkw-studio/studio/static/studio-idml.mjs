@@ -2,8 +2,12 @@
 // Beta export: the editable topmost objects stay separate; the rest keeps its
 // rendered appearance as a placed background. Never change the source project.
 const idmlPt = (px) => Math.round(px * 750) / 1000;
-function idmlPNG(canvas) {
-  return canvas.toDataURL("image/png").split(",")[1];
+async function idmlPNG(canvas) {
+  const blob = await new Promise((resolve) =>
+    canvas.toBlob(resolve, "image/png"),
+  );
+  if (!blob) throw Error("Ein Bild konnte nicht erstellt werden.");
+  return (await dataURL(blob)).split(",")[1];
 }
 function idmlOverlaps(a, b) {
   return MKWCarouselPolicy.intersects(a, b);
@@ -51,7 +55,7 @@ function idmlGraphic(o, source, rect, origin = o) {
         dy: idmlPt(
           centre.y - origin.y - (b * canvas.width + d * canvas.height) / 1.5,
         ),
-        base64: idmlPNG(canvas),
+        base64: await idmlPNG(canvas),
       };
     } finally {
       canvas.width = canvas.height = 1;
@@ -374,7 +378,7 @@ async function idmlRasterLayer(frame, bounds, name, paint) {
       dx: 0,
       dy: 0,
       name,
-      base64: idmlPNG(canvas),
+      base64: await idmlPNG(canvas),
     };
   } finally {
     canvas.width = canvas.height = 1;
@@ -675,14 +679,17 @@ async function idmlSponsors(project, frame, index, board, page) {
   }
   return items;
 }
-async function buildStudioIDML(
+export async function prepareStudioIDML(
   project,
   title,
   progress,
   pageIds = null,
   join = false,
+  signal,
 ) {
+  signal?.throwIfAborted();
   await document.fonts.ready;
+  signal?.throwIfAborted();
   const c = project.carousel,
     frames = MKWCarouselPolicy.frames(c)
       .map((frame, index) => ({ frame, index }))
@@ -719,9 +726,25 @@ async function buildStudioIDML(
   const pages = [];
   let texts = 0,
     images = 0,
-    shapes = 0;
+    shapes = 0,
+    rasterCount = 0,
+    totalBase64 = 0;
+  const rasterReasons = new Set();
+  const countBytes = (items) => {
+    totalBase64 += items.reduce(
+      (sum, item) => sum + (item.base64?.length ?? 0),
+      0,
+    );
+    if (totalBase64 > 45000000)
+      throw Error(
+        "IDML-Datei zu gross. Bitte weniger Seiten oder nur die aktive Reihe wählen.",
+      );
+  };
   for (const [i, { frame, index }] of frames.entries()) {
+    signal?.throwIfAborted();
     progress(`IDML: Seite ${i + 1} von ${frames.length} …`);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    signal?.throwIfAborted();
     const visible = c.objects.filter((o) => {
       const clip = MKWCarouselPolicy.contentFrame(c, o);
       return (
@@ -778,6 +801,22 @@ async function buildStudioIDML(
       }
     }
     const nativeObjects = new Set(separated.map(({ o }) => o));
+    for (const o of visible)
+      if (!nativeObjects.has(o)) {
+        rasterCount++;
+        rasterReasons.add(
+          o.type === "text"
+            ? "Text und Typografie"
+            : carouselHasEffects(o) || o.folderId
+              ? "Effekte oder Ordner"
+              : o.type === "image" || o.type === "angle"
+                ? "Bildausschnitt oder Form"
+                : o.type === "logo"
+                  ? "Logo"
+                  : "Formen oder Verläufe",
+        );
+      }
+    if (halos.size) rasterReasons.add("Leuchten am Beschnitt");
     const remaining = c.objects.flatMap((o) =>
         halos.has(o) ? [halos.get(o)] : nativeObjects.has(o) ? [] : [o],
       ),
@@ -791,7 +830,7 @@ async function buildStudioIDML(
         false,
         null,
         remaining,
-        () => true,
+        () => !signal?.aborted,
         image,
         project,
         true, // Clip to the original slide.
@@ -807,22 +846,40 @@ async function buildStudioIDML(
         dx: 0,
         dy: 0,
         name: `Studio-Seite-${i + 1}.png`,
-        base64: idmlPNG(canvas),
+        base64: await idmlPNG(canvas),
       });
     } finally {
       canvas.width = canvas.height = 1;
     }
+    signal?.throwIfAborted();
     for (const [j, entry] of separated.entries()) {
+      signal?.throwIfAborted();
       const native = await entry.native(`Studio-Bild-${i + 1}-${j + 1}.png`);
       for (const item of Array.isArray(native) ? native : [native]) {
         if (!item) continue;
         if (item.kind === "text") texts++;
         else if (["rect", "path"].includes(item.kind)) shapes++;
-        else images++;
+        else {
+          images++;
+          if (entry.o.type === "gradient")
+            rasterReasons.add("Verlauf als separate Bildebene");
+        }
         items.push(item);
       }
     }
-    items.push(...(await idmlSponsors(project, frame, index, board, i + 1)));
+    const sponsorItems = await idmlSponsors(
+      project,
+      frame,
+      index,
+      board,
+      i + 1,
+    );
+    if (sponsorItems.some((item) => /^Sponsoren-/.test(item.name ?? "")))
+      rasterReasons.add("Sponsorenleiste mit Mischmodus");
+    if (sponsorItems.some((item) => /^Sponsorentitel-/.test(item.name ?? "")))
+      rasterReasons.add("einzelne Sponsorentitel");
+    items.push(...sponsorItems);
+    countBytes(items);
     pages.push({
       w: frame.w,
       h: frame.h,
@@ -834,81 +891,12 @@ async function buildStudioIDML(
     });
   }
   return {
-    bytes: MKWIDML.studioDocument({ name: title.slice(0, 80), pages, join }),
+    document: { name: title.slice(0, 80), pages, join },
     texts,
     images,
     shapes,
     pages: pages.length,
+    rasterCount,
+    rasterReasons: [...rasterReasons],
   };
-}
-function studioIDMLButton() {
-  const button = document.createElement("button");
-  button.id = "saveIDML";
-  button.type = "button";
-  button.className = "save-choice";
-  button.innerHTML = `<span>${studioIcon("layers")}</span><div><strong>InDesign-Datei – IDML (Beta)</strong><small>Einfache Designer-Elemente und geeignete Winkel bleiben separat. Nicht abbildbare Effekte werden eingebettet. Druckbögen sind optional.</small></div><span aria-hidden="true">${studioIcon("export")}</span>`;
-  button.hidden = true;
-  button.onclick = async () => {
-    if (busy || !p.carousel) return;
-    const notice = $("#psdStatus"),
-      scope = $("#psdRowScope"),
-      join = $("#idmlJoinSpreads")?.checked === true,
-      row =
-        scope?.value === "row" && p.carousel.pageStructure
-          ? carouselRow()
-          : null,
-      rowIndex = row
-        ? p.carousel.pageStructure.artboardInfo.findIndex(
-            ({ id }) => id === row.info.id,
-          ) + 1
-        : 0,
-      name = rowIndex
-        ? saveFileName("idml").replace(
-            /\.idml$/i,
-            `_R${String(rowIndex).padStart(2, "0")}.idml`,
-          )
-        : saveFileName("idml");
-    setSaveBusy(true);
-    if (scope) scope.disabled = true;
-    MKWFields.notice(notice, "IDML wird vorbereitet …");
-    try {
-      const snapshot = {
-        ...p,
-        carousel: clone(p.carousel),
-        boards: clone(p.boards),
-        images: p.images.slice(),
-      };
-      const handle = await chooseSaveTarget(name, "idml");
-      const file = await buildStudioIDML(
-        snapshot,
-        name.slice(0, -5),
-        (message) => MKWFields.notice(notice, message),
-        row?.ids,
-        join,
-      );
-      await writeSaveFile(
-        handle,
-        new Blob([file.bytes], {
-          type: "application/vnd.adobe.indesign-idml-package",
-        }),
-        name,
-      );
-      MKWFields.notice(
-        notice,
-        `IDML ${handle ? "gespeichert" : "heruntergeladen"}: ${file.pages} Seite(n), ${file.texts} separate Texte, ${file.images} separate Bilder, ${file.shapes} separate Formen. Übriges als Seitenbild.`,
-      );
-    } catch (error) {
-      MKWFields.notice(
-        notice,
-        error.name === "AbortError"
-          ? "Speichern abgebrochen."
-          : "IDML konnte nicht gespeichert werden: " + error.message,
-        error.name !== "AbortError",
-      );
-    } finally {
-      if (scope) scope.disabled = false;
-      setSaveBusy(false);
-    }
-  };
-  return button;
 }

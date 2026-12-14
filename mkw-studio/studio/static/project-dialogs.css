@@ -657,3 +657,28 @@
 #legacyConversionHelp [role="status"]:empty {
   display: none;
 }
+
+#idmlBetaControls .save-choice {
+  width: 100%;
+}
+#idmlBetaHint,
+#idmlBetaStatus {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+#idmlBetaStatus:empty {
+  display: none;
+}
+.idml-beta-tag {
+  display: inline-block;
+  margin-top: 3px;
+  padding-inline: 7px;
+  border-radius: var(--studio-shape-full);
+  color: var(--md-sys-color-on-secondary-container);
+  background: var(--md-sys-color-secondary-container);
+  font-size: 11px;
+}
+#idmlBetaStatus.save-error {
+  color: var(--md-sys-color-error);
+}

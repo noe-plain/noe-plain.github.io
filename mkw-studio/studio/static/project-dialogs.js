@@ -223,7 +223,7 @@ const MKWProjectDialogs = (() => {
     const exportCard = document.createElement("section");
     exportCard.className = "save-export-entry";
     exportCard.innerHTML = `<button type="button" id="saveOpenExport">${studioIcon("export")}<span>Bilder & PDF exportieren</span></button>`;
-    const idml = studioIDMLButton();
+    const idml = studioIDMLControls(dialog);
     const idmlSpreads = document.createElement("label");
     idmlSpreads.hidden = true;
     idmlSpreads.innerHTML =

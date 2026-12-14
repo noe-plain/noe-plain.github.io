@@ -72,6 +72,44 @@ for (const [file, code] of zipGraph) {
   if (versioned !== code) await writeFile(file, versioned);
 }
 
+// The on-demand IDML exporter and packer use content-addressed assets.
+const idmlSources = ["idml-spread-layout.js", "idml-package.js"];
+const idmlWorker = new URL("static/idml-pack-worker.js", root);
+let idmlWorkerCode = await readFile(idmlWorker, "utf8");
+const originalIdmlWorker = idmlWorkerCode;
+for (const path of idmlSources) {
+  const hash = createHash("sha256")
+    .update(await readFile(new URL("static/" + path, root)))
+    .digest("hex")
+    .slice(0, 12);
+  idmlWorkerCode = idmlWorkerCode.replaceAll(
+    new RegExp(
+      '"\\./' + path.replaceAll(".", "\\.") + '(?:\\?v=[a-f0-9]+)?"',
+      "g",
+    ),
+    '"./' + path + "?v=" + hash + '"',
+  );
+}
+if (idmlWorkerCode !== originalIdmlWorker)
+  await writeFile(idmlWorker, idmlWorkerCode);
+const idmlUI = new URL("static/idml-beta-ui.js", root);
+let idmlUICode = await readFile(idmlUI, "utf8");
+const originalIdmlUI = idmlUICode;
+for (const file of ["studio-idml.mjs", "idml-pack-worker.js"]) {
+  const hash = createHash("sha256")
+    .update(await readFile(new URL("static/" + file, root)))
+    .digest("hex")
+    .slice(0, 12);
+  idmlUICode = idmlUICode.replaceAll(
+    new RegExp(
+      '"static/' + file.replaceAll(".", "\\.") + '(?:\\?v=[a-f0-9]+)?"',
+      "g",
+    ),
+    '"static/' + file + "?v=" + hash + '"',
+  );
+}
+if (idmlUICode !== originalIdmlUI) await writeFile(idmlUI, idmlUICode);
+
 // Recognition remains lazy; version the worker and its local models together.
 const workerFile = new URL("static/subject-worker.js", root),
   workerSource = await readFile(workerFile, "utf8");

@@ -1,6 +1,8 @@
 # Studio – InDesign-Datei (Beta)
 
-**Nur Prüfzweig.** Im geöffneten Designer- oder FD-Projekt unter «Projekt speichern → Weitere Formate → InDesign-Datei – IDML (Beta)». Die Seitenauswahl gilt für PSD und IDML. MKW bleibt das Studio-Original; PSD wird nicht ersetzt.
+**Prüfzweig vor der Veröffentlichung.** Im geöffneten Designer- oder FD-Projekt unter «Projekt speichern → Weitere Formate → IDML – für Designer Apps exportieren», gekennzeichnet als Beta. Die Seitenauswahl gilt für PSD und IDML. MKW bleibt das Studio-Original; PSD wird nicht ersetzt.
+
+Der Beta-Button startet einen eigenen Browser-Download. Exporter und Paket-Worker werden erst nach dem Klick geladen; die laufende Projektdatei wird nicht verändert. Das Schliessen des Dialogs bricht nur diesen Export ab. Ein Fehler steht direkt bei IDML; MKW, PSD, PDF und die aktiven Editor-Funktionen behalten ihren normalen Zustand. Wo Inhalte als Bilder erhalten bleiben, nennt der Export die betroffenen Kategorien.
 
 - **Designer-Seiten:** Einzelne Seiten sind der Standard. «Verbundene Slides als Druckbögen (Beta)» gruppiert unmittelbar benachbarte Slides derselben Reihe und Grösse (max. zehn je Druckbogen). FD-Formate und eigenständige Artboards bleiben getrennt.
 - **Text:** Einfache Textrahmen sowie kompatible Absätze und Zeichenstile in Arial, Replica LL und Harriet bleiben native Textobjekte. Die Schriften müssen in InDesign installiert sein; sie werden nicht eingebettet. FD-Titelzeilen aus dem üblichen Vorlagen-Stack werden einzeln an ihrer berechneten Position als Textrahmen exportiert. Spezifischer Randausgleich, komplexe Umbrüche und nicht unterstützte Stile brauchen weitere Arbeit.
