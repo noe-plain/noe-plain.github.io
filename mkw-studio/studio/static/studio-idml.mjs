@@ -394,6 +394,242 @@ function idmlSmartPhoto(o, frame, project, signal) {
   };
 }
 
+// Folder effects are applied once to a layered, embedded Photoshop document.
+function idmlSmartFolder(folder, members, frame, project, signal) {
+  if (project.campaign || members.length > 12 || members.length < 1)
+    return null;
+  const pad = Math.ceil(carouselEffectValue(folder, "blur") * 4) + 2;
+  const boxes = members.map((o) => carouselPaintBounds(o));
+  const left = Math.floor(Math.min(...boxes.map((b) => b.x)) - pad);
+  const top = Math.floor(Math.min(...boxes.map((b) => b.y)) - pad);
+  const right = Math.ceil(Math.max(...boxes.map((b) => b.x + b.w)) + pad);
+  const bottom = Math.ceil(Math.max(...boxes.map((b) => b.y + b.h)) + pad);
+  const w = right - left,
+    h = bottom - top;
+  const inside = (a, b) =>
+    a.x >= b.x &&
+    a.y >= b.y &&
+    a.x + a.w <= b.x + b.w &&
+    a.y + a.h <= b.y + b.h;
+  const bounds = { x: left, y: top, w, h };
+  if (!inside(bounds, frame) || w < 1 || h < 1 || w * h > 2000000) return null;
+  if (
+    boxes.reduce((sum, b) => sum + Math.ceil(b.w + 1) * Math.ceil(b.h + 1), 0) >
+    5000000
+  )
+    return null;
+  if (
+    members.some((o, i) => {
+      const member = { ...o, folderId: undefined };
+      return (
+        o.pageFragment ||
+        (o.opacity ?? 1) !== 1 ||
+        (o.blend && o.blend !== "source-over") ||
+        !inside(
+          boxes[i],
+          MKWCarouselPolicy.contentFrame(project.carousel, o) ?? frame,
+        ) ||
+        !["text", "image", "shape"].includes(o.type) ||
+        (o.type === "shape" &&
+          (o.shapeKind !== "rect" ||
+            o.angle ||
+            o.radius ||
+            !o.fillEnabled ||
+            (o.strokeEnabled !== false && o.strokeWidth > 0))) ||
+        !idmlNativeObject(member, frame, project, false)
+      );
+    })
+  )
+    return null;
+
+  return {
+    bounds,
+    native: async (name) => {
+      const composite = makeCanvas(w, h),
+        raw = makeCanvas(w, h),
+        allocated = [];
+      const current = () => !signal?.aborted;
+      const location = {
+        kind: "image",
+        x: idmlPt(left - frame.x),
+        y: idmlPt(top - frame.y),
+        w: idmlPt(w),
+        h: idmlPt(h),
+        scale: 0.75,
+        dx: 0,
+        dy: 0,
+      };
+      const paint = (ctx, objects) =>
+        carouselPaint(
+          ctx,
+          null,
+          1,
+          true,
+          null,
+          objects,
+          current,
+          image,
+          project,
+          true,
+          false,
+          false,
+        );
+      try {
+        const out = exportContext(composite);
+        out.translate(-left, -top);
+        await carouselPaintFolderEffect(
+          out,
+          folder,
+          members,
+          1,
+          current,
+          image,
+          project,
+          true,
+          frame,
+        );
+        signal?.throwIfAborted();
+        try {
+          const codec = await loadPSDLibrary();
+          signal?.throwIfAborted();
+          const rawContext = exportContext(raw);
+          rawContext.translate(-left, -top);
+          await paint(rawContext, members);
+          const registry = MKWPSD.sources(),
+            children = [];
+          for (const [i, o] of members.entries()) {
+            signal?.throwIfAborted();
+            const box = boxes[i],
+              x = Math.floor(box.x),
+              y = Math.floor(box.y);
+            const bitmap = makeCanvas(
+              Math.ceil(box.x + box.w) - x,
+              Math.ceil(box.y + box.h) - y,
+            );
+            allocated.push(bitmap);
+            const context = exportContext(bitmap);
+            context.translate(-x, -y);
+            await paint(context, [o]);
+            const layer = {
+              name: o.name || "Ebene",
+              left: x - left,
+              top: y - top,
+              canvas: bitmap,
+            };
+            if (o.type === "text")
+              layer.text = MKWPSD.text(o, carouselTextLayout(o), -left, -top);
+            else if (o.type === "shape") {
+              MKWPSD.fill(
+                layer,
+                studioPaintRead(o, "fill").colour,
+                MKWPSD.rectangle(o.x - left, o.y - top, o.w, o.h),
+              );
+            } else {
+              const source = project.images.find(
+                (item) => item.id === o.imageId,
+              );
+              const original = await image(source.data, project);
+              signal?.throwIfAborted();
+              const ratio = Math.min(
+                1,
+                2400 / Math.max(source.width, source.height),
+              );
+              const pixels = makeCanvas(
+                Math.max(1, Math.round(source.width * ratio)),
+                Math.max(1, Math.round(source.height * ratio)),
+              );
+              try {
+                exportContext(pixels).drawImage(
+                  original,
+                  0,
+                  0,
+                  pixels.width,
+                  pixels.height,
+                );
+                const local = { ...o, x: o.x - left, y: o.y - top };
+                await MKWPSD.placed(
+                  layer,
+                  registry,
+                  {
+                    ...source,
+                    data: "data:image/png;base64," + (await idmlPNG(pixels)),
+                    width: pixels.width,
+                    height: pixels.height,
+                  },
+                  MKWPSD.designerTransform(local, source),
+                  MKWPSD.imageMask(local),
+                );
+              } finally {
+                pixels.width = pixels.height = 1;
+              }
+            }
+            children.push(layer);
+            await new Promise((resolve) => setTimeout(resolve, 0));
+          }
+          signal?.throwIfAborted();
+          const data = new Uint8Array(
+            codec.writePsd({
+              width: w,
+              height: h,
+              canvas: raw,
+              children,
+              linkedFiles: registry.files,
+            }),
+          );
+          const id = uid();
+          const layer = {
+            name: folder.name || "Ordner",
+            left: 0,
+            top: 0,
+            canvas: composite,
+            placedLayer: {
+              id,
+              placed: uid(),
+              type: "raster",
+              width: w,
+              height: h,
+              transform: [0, 0, w, 0, w, h, 0, h],
+              resolution: { value: 72, units: "Density" },
+              filter: MKWPSD.filters(folder),
+            },
+          };
+          const bytes = codec.writePsd({
+            width: w,
+            height: h,
+            canvas: composite,
+            children: [layer],
+            linkedFiles: [
+              { id, name: "Ordner-Ebenen.psd", type: "8BPS", data },
+            ],
+          });
+          if (bytes.byteLength <= 11000000)
+            return {
+              ...location,
+              name: name.replace(/\.png$/, ".psd"),
+              format: "psd",
+              base64: (
+                await dataURL(
+                  new Blob([bytes], { type: "image/vnd.adobe.photoshop" }),
+                )
+              ).split(",")[1],
+            };
+        } catch (error) {
+          if (signal?.aborted) throw error;
+        }
+        return {
+          ...location,
+          name,
+          base64: await idmlPNG(composite),
+          effectFallback: true,
+        };
+      } finally {
+        for (const canvas of [...allocated, raw, composite])
+          canvas.width = canvas.height = 1;
+      }
+    },
+  };
+}
+
 function idmlNativeObject(o, frame, project, leavePageEdge) {
   const { x, y, w, h } = o;
   if (
@@ -938,6 +1174,29 @@ export async function prepareStudioIDML(
     for (const [id, indexes] of folderRanges)
       if (indexes.at(-1) - indexes[0] + 1 !== indexes.length)
         folders.delete(id);
+    const effects = new Map();
+    const used = new Set();
+    for (const folder of c.folders ?? []) {
+      if (!carouselHasEffects(folder)) continue;
+      const members = c.objects.filter(
+        (o) => o.folderId === folder.id && carouselObjectVisible(o, c),
+      );
+      if (!members.length || members.some((o) => !visible.includes(o)))
+        continue;
+      const first = c.objects.indexOf(members[0]);
+      const last = c.objects.indexOf(members.at(-1));
+      if (
+        c.objects
+          .slice(first, last + 1)
+          .some((o) => o.folderId !== folder.id && carouselObjectVisible(o, c))
+      )
+        continue;
+      const smart = idmlSmartFolder(folder, members, frame, project, signal);
+      if (smart) {
+        effects.set(members[0], { ...smart, members });
+        for (const member of members.slice(1)) used.add(member);
+      }
+    }
     const separated = [],
       halos = new Map();
     const board = sponsorBoards[index];
@@ -949,10 +1208,13 @@ export async function prepareStudioIDML(
       // object in front of it. Disjoint objects can safely stay editable.
       const rasterAbove = [];
       for (const o of [...visible].reverse()) {
-        const bounds = carouselPaintBounds(o);
+        if (used.has(o)) continue;
+        const effect = effects.get(o);
+        const bounds = effect?.bounds ?? carouselPaintBounds(o);
         const group = folders.get(o.folderId);
         const ungrouped = group ? { ...o, folderId: undefined } : o;
         const native =
+          effect?.native ??
           idmlSmartPhoto(ungrouped, frame, project, signal) ??
           idmlNativeObject(ungrouped, frame, project, frames.length === 1) ??
           (project.campaign
@@ -966,7 +1228,7 @@ export async function prepareStudioIDML(
         ) {
           rasterAbove.push(bounds);
         } else {
-          separated.unshift({ o, native, group });
+          separated.unshift({ o, native, group, members: effect?.members });
           if (
             o.type === "angle" &&
             o.glow > 0 &&
@@ -987,7 +1249,9 @@ export async function prepareStudioIDML(
         }
       }
     }
-    const nativeObjects = new Set(separated.map(({ o }) => o));
+    const nativeObjects = new Set(
+      separated.flatMap(({ o, members }) => members ?? [o]),
+    );
     for (const o of visible)
       if (!nativeObjects.has(o)) {
         rasterCount++;
@@ -1051,8 +1315,7 @@ export async function prepareStudioIDML(
           if (entry.o.type === "gradient")
             rasterReasons.add("Verlauf als separate Bildebene");
         }
-        if (item.effectFallback)
-          rasterReasons.add("Fotoeffekte ohne Smartfilter");
+        if (item.effectFallback) rasterReasons.add("Effekte ohne Smartfilter");
         items.push(entry.group ? { ...item, group: entry.group } : item);
       }
     }

@@ -86,6 +86,26 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
           { x: 0, y: 1 },
         ],
       });
+      p.carousel.folders.push({
+        id: "filtered-group",
+        name: "Verwaschener Ordner",
+        visible: true,
+        effects: { blur: 4, noise: 12 },
+      });
+      for (const offset of [0, 35])
+        carouselObject("shape", {
+          x: a.x + 770 + offset,
+          y: a.y + 275 + offset,
+          w: 100,
+          h: 80,
+          name: "Form " + offset,
+          shapeKind: "rect",
+          fillEnabled: true,
+          fillColour: "#18745e",
+          strokeEnabled: false,
+          opacity: 1,
+          folderId: "filtered-group",
+        });
       carouselRefresh();
     });
     await page.locator("#save").click();
@@ -93,10 +113,11 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
     await page.locator("#saveIDML").click();
     const pkg = artifact("Smartfilter-und-Aussenschein.idml");
     await (await event).saveAs(pkg);
-    const raw = execFileSync("python3", [
-      "-c",
-      `
-import sys, zipfile, base64, xml.etree.ElementTree as E
+    const raw = JSON.parse(
+      execFileSync("python3", [
+        "-c",
+        `
+import sys, zipfile, json, xml.etree.ElementTree as E
 with zipfile.ZipFile(sys.argv[1]) as z:
   assert not z.testzip()
   root=E.fromstring(z.read('Spreads/Spread_uSpreadStudio1.xml'))
@@ -110,36 +131,57 @@ with zipfile.ZipFile(sys.argv[1]) as z:
   (group,)=root.findall('.//Group')
   assert group.get('Name')=="Sujets & Titel"
   assert len(group.findall('Rectangle'))==2
-  (image,)=[i for i in root.findall('.//Image') if i.find('Link').get('LinkResourceFormat')=='$ID/Photoshop']
-  assert image.find('Link').get('StoredState')=='Embedded'
-  sys.stdout.buffer.write(base64.b64decode(image.findtext('Properties/Contents')))
+  images=[i for i in root.findall('.//Image') if i.find('Link').get('LinkResourceFormat')=='$ID/Photoshop']
+  assert len(images)==2
+  assert all(i.find('Link').get('StoredState')=='Embedded' for i in images)
+  print(json.dumps([i.findtext('Properties/Contents') for i in images]))
 `,
-      pkg,
-    ]);
-    const result = await page.evaluate(async (bytes) => {
+        pkg,
+      ]).toString(),
+    );
+    const result = await page.evaluate(async (psds) => {
       const codec = await loadPSDLibrary();
-      const value = codec.readPsd(Uint8Array.from(bytes), {
-        useImageData: true,
-        skipThumbnail: true,
+      return psds.map((base64) => {
+        const value = codec.readPsd(
+          Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)),
+          {
+            useImageData: true,
+            skipThumbnail: true,
+          },
+        );
+        const [layer] = value.children;
+        const linked = value.linkedFiles?.find(
+          (f) => f.id === layer.placedLayer?.id,
+        );
+        const forms = linked.name.endsWith(".psd")
+          ? codec
+              .readPsd(linked.data, { skipLayerImageData: true })
+              .children.filter((child) => child.vectorFill)
+              .map((child) => child.name)
+          : null;
+        return {
+          forms,
+          filters: layer.placedLayer?.filter?.list.map((f) => f.type),
+          count: value.children.length,
+          visible: !layer.hidden,
+          source: value.linkedFiles?.some(
+            (f) => f.id === layer.placedLayer.id && f.data.length > 0,
+          ),
+        };
       });
-      const [layer] = value.children;
-      return {
-        filters: layer.placedLayer?.filter?.list.map((f) => f.type),
-        count: value.children.length,
-        visible: !layer.hidden,
-        source: value.linkedFiles?.some(
-          (f) => f.id === layer.placedLayer.id && f.data.length > 0,
-        ),
-      };
-    }, Array.from(raw));
-    assert.deepEqual(result, {
-      filters: ["gaussian blur", "add noise"],
-      count: 1,
-      visible: true,
-      source: true,
-    });
+    }, raw);
+    assert.deepEqual(
+      result,
+      [null, ["Form 0", "Form 35"]].map((forms) => ({
+        forms,
+        filters: ["gaussian blur", "add noise"],
+        count: 1,
+        visible: true,
+        source: true,
+      })),
+    );
     console.log(
-      "PASS one placed PSD with two Smart Filters; single-page angle stays intact with an editable outer glow",
+      "PASS two Smart Filters per PSD; nested vector layers, separate crop and original angle with editable outer glow",
     );
   } finally {
     await browser.close();
