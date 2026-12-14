@@ -391,14 +391,19 @@ const { launch, artifact } = require("./browser.cjs");
       "true",
     );
     const setupHelp = page.getByRole("link", { name: "Hilfe zum MKW-Setup" });
-    await setupHelp.focus();
-    await page.keyboard.press("Enter");
+    // Keep the keyboard action scoped to the actual link. The previous
+    // dialog reports close and restores its old trigger asynchronously.
+    await setupHelp.press("Enter");
+    await wikiDialog.waitFor({ state: "visible" });
     await page.waitForFunction(() => {
       const frame = document.querySelector("#studioHelpFrame");
+      const section = frame?.contentDocument
+        ?.getElementById("mkw-setup")
+        ?.closest("section");
       return (
+        section &&
         frame.contentWindow.location.hash === "#mkw-setup" &&
-        !frame.contentDocument.getElementById("mkw-setup").closest("section")
-          .hidden
+        !section.hidden
       );
     });
     assert.equal(
