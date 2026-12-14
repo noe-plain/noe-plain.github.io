@@ -188,7 +188,14 @@ const assert = require("node:assert/strict"),
       });
       await page.locator("#closeSettings").click();
       await page.locator("#help").click();
-      sameSize(await contained("#studioHelpDialog"), size);
+      const helpSize = await contained("#studioHelpDialog");
+      if (viewport.width <= 600) {
+        assert.equal(size.width, viewport.width);
+        assert.equal(size.height, viewport.height);
+        assert(helpSize.width < size.width && helpSize.height < size.height);
+      } else {
+        sameSize(helpSize, size);
+      }
       assert(
         await page
           .frameLocator("#studioHelpFrame")
