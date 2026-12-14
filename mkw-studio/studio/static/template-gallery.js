@@ -612,23 +612,34 @@ const MKWTemplateGallery = (() => {
           : "smooth",
       });
     // Native focus scrolling can leave controls underneath the sticky chrome.
-    $("#templateFill").addEventListener("focusin", ({ target }) => {
-      requestAnimationFrame(() => {
-        if (!dialog.open || document.activeElement !== target) return;
-        const bounds = target.getBoundingClientRect();
-        const top =
-          dialog.querySelector(".dialog-heading").getBoundingClientRect()
-            .bottom + 6;
-        const bottom =
-          dialog.querySelector(".template-footer").getBoundingClientRect().top -
-          6;
-        const offset =
-          bounds.top < top
-            ? bounds.top - top
-            : Math.min(bounds.bottom - bottom, bounds.top - top);
-        if (bounds.top < top || offset > 0) dialog.scrollTop += offset;
-      });
-    });
+    const revealFillFocus = () => {
+      const target = document.activeElement;
+      if (!dialog.open || !fillFields.contains(target)) return;
+      const bounds = target.getBoundingClientRect();
+      if (matchMedia("(min-width: 761px)").matches) {
+        const area = fillFields.getBoundingClientRect();
+        if (bounds.top < area.top + 8)
+          fillFields.scrollTop += bounds.top - area.top - 8;
+        else if (bounds.bottom > area.bottom - 8)
+          fillFields.scrollTop += bounds.bottom - area.bottom + 8;
+        return;
+      }
+      const top =
+        dialog.querySelector(".dialog-heading").getBoundingClientRect().bottom +
+        6;
+      const bottom =
+        dialog.querySelector(".template-footer").getBoundingClientRect().top -
+        6;
+      const offset =
+        bounds.top < top
+          ? bounds.top - top
+          : Math.min(bounds.bottom - bottom, bounds.top - top);
+      if (bounds.top < top || offset > 0) dialog.scrollTop += offset;
+    };
+    $("#templateFill").addEventListener("focusin", () =>
+      requestAnimationFrame(revealFillFocus),
+    );
+    new ResizeObserver(revealFillFocus).observe(fillFields);
     $("#templateFill").onsubmit = (e) => {
       e.preventDefault();
       create();

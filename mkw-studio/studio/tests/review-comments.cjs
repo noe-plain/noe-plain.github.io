@@ -77,8 +77,12 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
     await page.waitForFunction(() => {
       const field = document.getElementById("reviewCommentInput");
       const css = getComputedStyle(field);
+      const error = document.getElementById("reviewCommentError");
+      const errorStyle = getComputedStyle(error);
       return document.activeElement !== field &&
-        css.borderTopColor === getComputedStyle(document.getElementById("reviewCommentError")).borderInlineStartColor;
+        css.borderTopColor === css.caretColor &&
+        errorStyle.borderInlineStartWidth === "0px" &&
+        errorStyle.backgroundColor !== "rgba(0, 0, 0, 0)";
     });
     assert.match(await input.getAttribute("aria-describedby"), /reviewCommentError/);
     await input.fill("Nicht speichern");
