@@ -9,7 +9,10 @@ const { launch, artifact } = require("./browser.cjs");
       errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(process.env.STUDIO_URL);
-    await require("./browser.cjs").openLegacyFD(page, "Material Projektverwaltung");
+    await require("./browser.cjs").openLegacyFD(
+      page,
+      "Material Projektverwaltung",
+    );
     await page.waitForFunction(() => !busy);
     await page.evaluate(async () => {
       const c = makeCanvas(800, 1000),
@@ -293,6 +296,103 @@ const { launch, artifact } = require("./browser.cjs");
       doc,
       "Toolbar layout and viewport changes preserve artwork/history",
     );
+    const touch = await browser.newPage({
+      viewport: { width: 1024, height: 768 },
+      hasTouch: true,
+      reducedMotion: "reduce",
+    });
+    try {
+      await touch.goto(process.env.STUDIO_URL);
+      await touch.locator("#startDesigner").click();
+      await touch.locator("[data-project-mode=carousel]").click();
+      await touch.locator("#setupName").fill("Tablet Werkzeuge");
+      await touch.locator("#cn").fill("1");
+      await touch.locator("#createProject").click();
+      await touch.locator("#carouselCanvas").waitFor();
+
+      const overflow = touch.locator(
+        ".carousel-contextbar .studio-tool-overflow",
+      );
+      const surface = touch.locator("#designerToolSurface");
+      await overflow.waitFor({ state: "visible" });
+      assert.equal(
+        await overflow.getAttribute("aria-controls"),
+        "designerToolSurface",
+      );
+      for (const selector of [
+        "#save",
+        ".carousel-toolrail [data-tool=text]",
+        ".studio-tool-overflow",
+      ]) {
+        const box = await touch.locator(selector).last().boundingBox();
+        assert(
+          box.width >= 48 && box.height >= 48,
+          selector + " has a usable touch target",
+        );
+      }
+      await overflow.tap();
+      await touch.waitForFunction(
+        () => document.querySelector("#designerToolSurface").scrollLeft > 0,
+      );
+      // The button steps through the rail, so no group is skipped on a narrow viewport.
+      for (let step = 0; step < 3; step++) {
+        if ((await overflow.getAttribute("data-at-end")) === "true") break;
+        await overflow.tap();
+      }
+      await touch.waitForFunction(
+        () =>
+          document.querySelector(".carousel-contextbar .studio-tool-overflow")
+            .dataset.atEnd === "true",
+      );
+      assert.equal(
+        await overflow.getAttribute("aria-label"),
+        "Erste Werkzeuge anzeigen",
+      );
+      const paint = touch.locator("#toolPaintPicker");
+      assert(
+        await paint.evaluate((button) => {
+          const rect = button.getBoundingClientRect();
+          return button.contains(
+            document.elementFromPoint(
+              rect.x + rect.width / 2,
+              rect.y + rect.height / 2,
+            ),
+          );
+        }),
+        "Paint is reachable without a hidden swipe",
+      );
+      await paint.tap();
+      await touch.locator("#studioPaintPicker").waitFor({ state: "visible" });
+      await touch.locator("#paintClose").tap();
+      await touch.locator("#studioPaintPicker").waitFor({ state: "hidden" });
+      await overflow.tap();
+      await touch.waitForFunction(
+        () => document.querySelector("#designerToolSurface").scrollLeft === 0,
+      );
+      await overflow.focus();
+      await touch.keyboard.press("Enter");
+      assert(
+        await surface.evaluate((e) => e.contains(document.activeElement)),
+        "Keyboard enters the revealed tools",
+      );
+
+      await touch.setViewportSize({ width: 1500, height: 1000 });
+      await overflow.waitFor({ state: "hidden" });
+      assert.equal(
+        await touch
+          .locator(".carousel-contextbar")
+          .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+        true,
+      );
+      assert.equal(
+        await touch
+          .locator("#status")
+          .evaluate((el) => getComputedStyle(el).fontSize),
+        "12px",
+      );
+    } finally {
+      await touch.close();
+    }
     assert.deepEqual(errors, []);
     console.log(
       "PASS grouped header, external floating export in both editors/Advanced, palette retained inside pill, save choices/fields, metadata-only library/current protection, theme contrast, native focus, responsive export/visible progress/download and document isolation",

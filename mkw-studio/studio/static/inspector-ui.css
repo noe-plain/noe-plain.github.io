@@ -233,6 +233,11 @@
   }
 }
 
+.unified-inspector .inspector-subtitle {
+  font-size: var(--studio-label-size);
+  line-height: var(--studio-label-line);
+  color: var(--md-sys-color-on-surface-variant);
+}
 .unified-inspector .inspector-labels h2,
 .unified-inspector .inspector-subtitle {
   display: -webkit-box;

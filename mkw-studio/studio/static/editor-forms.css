@@ -23,7 +23,8 @@ html[data-theme="light"] #carouselProperties {
 }
 #carouselProperties.is-text-inspector h4 {
   margin: 0 0 12px;
-  font-size: 13px;
+  font-size: var(--studio-body-size);
+  line-height: var(--studio-body-line);
   color: var(--type-text);
 }
 #carouselProperties .type-section-heading {
@@ -52,8 +53,8 @@ html[data-theme="light"] #carouselProperties {
 #carouselProperties p.type-hint {
   margin: 8px 0 0;
   font-family: "MKW UI", sans-serif;
-  font-size: 10px;
-  line-height: 1.5;
+  font-size: var(--studio-label-size);
+  line-height: var(--studio-label-line);
   color: var(--type-muted);
 }
 #carouselProperties .type-unit {

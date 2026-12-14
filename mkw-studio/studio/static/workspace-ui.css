@@ -391,11 +391,13 @@ footer #carouselCoordinates {
     gap: 0;
     padding: 0;
   }
-  body.carousel-mode header .header-action-group .icon-button {
-    width: 32px;
-    min-width: 32px;
-    height: 36px;
-    padding: 6px;
+  @media (pointer: fine) {
+    body.carousel-mode header .header-action-group .icon-button {
+      width: 32px;
+      min-width: 32px;
+      height: 36px;
+      padding: 6px;
+    }
   }
 }
 .carousel-contextbar.studio-commandbar {
@@ -869,12 +871,6 @@ footer #carouselCoordinates {
 .studio-commandbar.studio-icons-only .studio-action#carouselExport > span {
   display: none;
 }
-.studio-commandbar.studio-icons-only .studio-tool-group > button {
-  width: 40px;
-  min-width: 40px;
-  padding: 9px;
-  gap: 0;
-}
 .studio-commandbar.studio-icons-only .studio-action {
   min-width: 38px;
   padding: 8px;
@@ -900,7 +896,7 @@ footer #carouselCoordinates {
     var(--md-sys-color-primary-container) 18%,
     var(--md-sys-color-surface-container-low)
   );
-  box-shadow: 0 2px 8px #11182714;
+  box-shadow: var(--studio-shadow-control);
 }
 .studio-commandbar .studio-action:is(#export, #carouselExport) {
   display: inline-flex;
@@ -927,7 +923,7 @@ footer #carouselCoordinates {
   color: var(--md-sys-color-on-primary);
   font-size: 14px;
   line-height: 20px;
-  box-shadow: 0 2px 8px #11182714;
+  box-shadow: var(--studio-shadow-control);
 }
 .studio-commandbar .studio-action:is(#export, #carouselExport):hover {
   background: var(--md-sys-color-primary-hover);
@@ -949,22 +945,38 @@ footer #carouselCoordinates {
   :root {
     --studio-bar-height: 66px;
   }
-  .studio-commandbar .studio-tool-group > button {
-    height: 48px;
-    min-width: 48px;
-  }
 }
 
-/* Keep every tool and paint action reachable when the floating pill is short. */
-.carousel-contextbar .studio-tool-surface {
+/* One explicit way to reveal overflow; the original tools stay in the rail. */
+.studio-commandbar .studio-tool-overflow {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--studio-space-1);
+  inline-size: 88px;
+  min-block-size: 40px;
+  padding: var(--studio-space-1) var(--studio-space-2);
+  font-size: var(--studio-label-size);
+  line-height: var(--studio-label-line);
+  white-space: nowrap;
+  background: var(--md-sys-color-surface-container-low);
+}
+.studio-commandbar .studio-tool-overflow[hidden] {
+  display: none;
+}
+.studio-commandbar .studio-tool-overflow:hover {
+  background: var(--md-sys-color-surface-container-high);
+}
+.studio-commandbar .studio-tool-surface {
   overflow-x: auto;
   scrollbar-width: none;
   overscroll-behavior: contain;
 }
-.carousel-contextbar .studio-tool-surface::-webkit-scrollbar {
+.studio-commandbar .studio-tool-surface::-webkit-scrollbar {
   display: none;
 }
-.carousel-contextbar .carousel-toolrail {
+.studio-tool-surface > .studio-tool-group {
   flex: none;
   overflow: visible;
 }
@@ -980,9 +992,13 @@ footer #carouselCoordinates {
   gap: 0;
 }
 @media (pointer: coarse) {
+  .studio-commandbar .studio-tool-overflow {
+    min-block-size: var(--studio-touch-target);
+  }
   .studio-commandbar .studio-tool-group > button {
-    width: 48px;
-    min-width: 48px;
+    width: var(--studio-touch-target);
+    min-width: var(--studio-touch-target);
+    height: var(--studio-touch-target);
   }
 }
 

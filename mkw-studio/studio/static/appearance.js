@@ -14,6 +14,7 @@ function studioApplyPreferences() {
       studioPersistPreferences();
     },
     () => {
+      studioQueueCommandbarFit();
       if (carouselActive()) carouselRefresh();
       else draw();
     },

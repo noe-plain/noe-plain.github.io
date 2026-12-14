@@ -207,7 +207,7 @@
   padding: 20px;
   border: 1px solid var(--picker-border);
   border-radius: var(--studio-shape-dialog);
-  box-shadow: 0 8px 24px #0003;
+  box-shadow: var(--studio-shadow-popover);
   background: var(--picker-surface);
   color: var(--picker-text);
   font:

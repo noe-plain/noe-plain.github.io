@@ -119,6 +119,90 @@ function studioSyncFooter() {
     carousel ? "carouselSidebar" : "toolsSidebar",
   );
 }
+const studioToolOverflow = new WeakMap();
+function studioFitToolOverflow(bar, surface) {
+  if (!surface) return;
+  let control = studioToolOverflow.get(surface);
+  if (!control) {
+    const button = document.createElement("button");
+    const caption = document.createElement("span");
+    button.type = "button";
+    button.className = "studio-tool-overflow";
+    surface.id ||= bar.classList.contains("carousel-contextbar")
+      ? "designerToolSurface"
+      : "campaignToolSurface";
+    button.setAttribute("aria-controls", surface.id);
+    button.innerHTML = studioIcon("more");
+    button.append(caption);
+    button.hidden = true;
+    surface.after(button);
+    const atEnd = () =>
+      surface.scrollLeft + surface.clientWidth >= surface.scrollWidth - 2;
+    const update = () => {
+      if (button.hidden) return;
+      const end = atEnd();
+      if (button.dataset.atEnd === String(end)) return;
+      button.dataset.atEnd = String(end);
+      const label = end
+        ? "Erste Werkzeuge anzeigen"
+        : "Weitere Werkzeuge anzeigen";
+      button.setAttribute("aria-label", label);
+      button.title = label;
+      caption.textContent = end ? "Anfang" : "Mehr";
+    };
+    surface.addEventListener("scroll", update, { passive: true });
+    button.addEventListener("click", (event) => {
+      const previous = surface.scrollLeft,
+        width = surface.clientWidth;
+      const back = atEnd();
+      surface.scrollLeft = back ? 0 : previous + Math.max(48, width - 48);
+      update();
+      // Keyboard activation enters the newly revealed part of the real toolbar.
+      if (event.detail === 0) {
+        const viewport = surface.getBoundingClientRect();
+        const after = previous + width;
+        const firstVisible = [
+          ...surface.querySelectorAll("button:not(:disabled)"),
+        ].find((item) => {
+          const r = item.getBoundingClientRect();
+          const x = r.left - viewport.left + surface.scrollLeft;
+          return (
+            r.width > 0 &&
+            r.left >= viewport.left - 1 &&
+            r.right <= viewport.right + 1 &&
+            (back || x + r.width > after + 1)
+          );
+        });
+        firstVisible?.focus({ preventScroll: true });
+      }
+    });
+    control = { button, update };
+    studioToolOverflow.set(surface, control);
+  }
+  // Check without the control so it can disappear again when there is room.
+  const { button, update } = control,
+    offset = surface.scrollLeft,
+    focused = document.activeElement === button;
+  if (focused) {
+    const { width } = button.getBoundingClientRect();
+    const gap = parseFloat(getComputedStyle(bar).columnGap) || 0;
+    if (surface.scrollWidth > surface.clientWidth + width + gap + 1) {
+      update();
+      return;
+    }
+  }
+  button.hidden = true;
+  const needed = surface.scrollWidth > surface.clientWidth + 1;
+  button.hidden = !needed;
+  if (needed) {
+    surface.scrollLeft = offset;
+    update();
+  } else if (focused) {
+    surface
+      .querySelector("button:not(:disabled)")
+      ?.focus({ preventScroll: true });
+  }
+}
 function studioFitCommandbars() {
   studioCommandbarFrame = 0;
   for (const bar of document.querySelectorAll(".studio-commandbar")) {
@@ -140,6 +224,7 @@ function studioFitCommandbars() {
         (surface && surface.scrollWidth > surface.clientWidth + 1) ||
         bar.scrollWidth > bar.clientWidth + 1,
     );
+    studioFitToolOverflow(bar, surface);
   }
 }
 function studioQueueCommandbarFit() {
