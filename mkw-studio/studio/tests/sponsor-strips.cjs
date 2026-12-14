@@ -53,6 +53,8 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
         ],
         [logo],
       );
+      // The standard setup also primes the in-memory sponsor catalogue.
+      await sponsorLoadGroups(true);
       ctx.fillStyle = "#345678";
       ctx.fillRect(0, 0, c.width, c.height);
       return c.toDataURL().split(",")[1];
