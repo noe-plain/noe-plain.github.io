@@ -106,6 +106,25 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
           opacity: 1,
           folderId: "filtered-group",
         });
+      for (const [i, kind] of ["linear", "radial", "angular"].entries())
+        carouselObject("gradient", {
+          x: a.x + 40 + i * 230,
+          y: a.y + 690,
+          w: 210,
+          h: 155,
+          kind,
+          gradientFillMode: kind,
+          rotation: 90,
+          opacity: kind === "linear" ? 0.6 : 1,
+          blend: kind === "linear" ? "multiply" : "source-over",
+          gradientStart: { x: 0.25, y: 0.1 },
+          gradientEnd: { x: 0.25, y: 0.9 },
+          gradientStops: [
+            { at: 0, colour: "#1267aa", alpha: 1, mid: 0.5 },
+            { at: 0.3, colour: "#ff1144", alpha: 1, mid: 0.5 },
+            { at: 1, colour: "#ffcf09", alpha: 1, mid: 0.5 },
+          ],
+        });
       carouselRefresh();
     });
     await page.locator("#save").click();
@@ -128,6 +147,20 @@ with zipfile.ZipFile(sys.argv[1]) as z:
   assert len(angle.findall('.//PathPointType'))==6
   assert angle.find('.//OuterGlowSetting') is not None
   assert float(angle.get('ItemTransform').split()[-2]) < 0
+  graphic=E.fromstring(z.read('Resources/Graphic.xml'))
+  gradients=graphic.findall('Gradient')
+  assert [g.get('Type') for g in gradients]==['Linear','Radial']
+  for gradient in gradients:
+    stops=gradient.findall('GradientStop')
+    assert [s.get('Location') for s in stops]==['0','30','100']
+    assert [s.get('StopColor') for s in stops]==['Color/RGB1267aa','Color/RGBff1144','Color/RGBffcf09']
+    (item,)=[x for x in root.findall('.//Rectangle') if x.get('FillColor')==gradient.get('Self')]
+    assert item.get('GradientFillStart')=='39.375 11.625'
+    assert item.get('GradientFillLength')=='93'
+    assert item.get('GradientFillAngle')=='-90'
+    if gradient.get('Type')=='Linear':
+      assert item.find('TransparencySetting/BlendingSetting').attrib=={'BlendMode':'Multiply','Opacity':'60'}
+  assert len([r for r in root.findall('.//Rectangle') if r.find('Image/Link') is not None and r.find('Image/Link').get('LinkResourceURI', '').endswith('.png')])==2
   (group,)=root.findall('.//Group')
   assert group.get('Name')=="Sujets & Titel"
   assert len(group.findall('Rectangle'))==2
@@ -181,7 +214,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
       })),
     );
     console.log(
-      "PASS two Smart Filters per PSD; nested vector layers, separate crop and original angle with editable outer glow",
+      "PASS two Smart Filters per PSD; nested vector layers, native gradients, separate crop and original angle with editable outer glow",
     );
   } finally {
     await browser.close();

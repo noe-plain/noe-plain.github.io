@@ -435,6 +435,7 @@ function idmlSmartFolder(folder, members, frame, project, signal) {
             o.angle ||
             o.radius ||
             !o.fillEnabled ||
+            studioPaintRead(o, "fill").kind !== "solid" ||
             (o.strokeEnabled !== false && o.strokeWidth > 0))) ||
         !idmlNativeObject(member, frame, project, false)
       );
@@ -630,13 +631,83 @@ function idmlSmartFolder(folder, members, frame, project, signal) {
   };
 }
 
+function idmlNativeGradient(o, rect, paint) {
+  const alpha = paint.stops[0]?.alpha;
+  const blend = {
+    "source-over": "Normal",
+    multiply: "Multiply",
+    screen: "Screen",
+  }[o.blend || "source-over"];
+  if (
+    !blend ||
+    !(alpha > 0 && alpha <= 1) ||
+    !paint.enabled ||
+    !["linear", "radial"].includes(paint.kind) ||
+    paint.stops.length < 2 ||
+    paint.stops.length > 32 ||
+    paint.stops.some(
+      (stop, i) =>
+        stop.alpha !== alpha ||
+        (stop.mid ?? 0.5) !== 0.5 ||
+        !/^#[0-9a-f]{6}$/i.test(stop.colour) ||
+        !Number.isFinite(stop.at) ||
+        stop.at < 0 ||
+        stop.at > 1 ||
+        (i && stop.at <= paint.stops[i - 1].at),
+    )
+  )
+    return null;
+  let start, end;
+  if (o.type === "gradient") ({ start, end } = carouselGradientPoints(o));
+  else {
+    const a = (paint.angle * Math.PI) / 180;
+    const dx = (Math.cos(a) * o.w) / 2,
+      dy = (Math.sin(a) * o.h) / 2;
+    start =
+      paint.kind === "radial"
+        ? { x: o.w / 2, y: o.h / 2 }
+        : { x: o.w / 2 - dx, y: o.h / 2 - dy };
+    end = { x: o.w / 2 + dx, y: o.h / 2 + dy };
+  }
+  const vx = end.x - start.x,
+    vy = end.y - start.y;
+  const len = Math.hypot(vx, vy);
+  if (!Number.isFinite(len) || len < 0.01 || len > 16000) return null;
+  if (paint.kind === "radial" && o.type !== "gradient" && paint.centre)
+    start = { x: o.w * paint.centre.x, y: o.h * paint.centre.y };
+  if (o.framePoints) {
+    const points = o.framePoints.map(({ x, y }) => ({
+      x: idmlPt(x * o.w),
+      y: idmlPt(y * o.h),
+    }));
+    if (!idmlSimplePolygon(points)) return null;
+    rect.polygon = points;
+  }
+  return async () => ({
+    kind: "rect",
+    ...rect,
+    gradient: {
+      type: paint.kind === "linear" ? "Linear" : "Radial",
+      blend,
+      opacity: alpha * (o.opacity ?? 1) * 100,
+      angle: (-Math.atan2(vy, vx) * 180) / Math.PI,
+      length: idmlPt(paint.kind === "radial" ? Math.max(1, len) : len),
+      start: [idmlPt(start.x), idmlPt(start.y)],
+      stops: paint.stops.map(({ at, colour }) => ({
+        at: at * 100,
+        color: colour,
+      })),
+    },
+  });
+}
+
 function idmlNativeObject(o, frame, project, leavePageEdge) {
   const { x, y, w, h } = o;
   if (
     (o.angle && o.type !== "angle" && !carouselIsVector(o)) ||
     o.pageFragment ||
-    (o.opacity ?? 1) !== 1 ||
-    (o.blend && o.blend !== "source-over") ||
+    (o.type !== "gradient" &&
+      ((o.opacity ?? 1) !== 1 || (o.blend && o.blend !== "source-over"))) ||
     carouselHasEffects(o) ||
     o.folderId
   )
@@ -665,8 +736,16 @@ function idmlNativeObject(o, frame, project, leavePageEdge) {
     w: idmlPt(w),
     h: idmlPt(h),
   };
+  if (o.type === "gradient" && o.campaignRole !== "legacy-gradient")
+    return idmlNativeGradient(o, rect, studioPaintRead(o, "fill"));
   if (o.type === "shape" && o.shapeKind === "rect") {
     const paint = studioPaintRead(o, "fill");
+    if (
+      !o.radius &&
+      (o.strokeEnabled === false || !(o.strokeWidth > 0)) &&
+      ["linear", "radial"].includes(paint.kind)
+    )
+      return idmlNativeGradient(o, rect, paint);
     if (
       o.radius ||
       !o.fillEnabled ||
@@ -1217,9 +1296,9 @@ export async function prepareStudioIDML(
           effect?.native ??
           idmlSmartPhoto(ungrouped, frame, project, signal) ??
           idmlNativeObject(ungrouped, frame, project, frames.length === 1) ??
-          (project.campaign
-            ? (idmlFDText(o, frame) ??
-              idmlSimpleOverlay(o, frame, index, project, board))
+          (project.campaign ? idmlFDText(o, frame) : null) ??
+          (project.campaign || o.type === "gradient"
+            ? idmlSimpleOverlay(o, frame, index, project, board)
             : null);
         if (
           !native ||

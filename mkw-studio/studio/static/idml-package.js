@@ -235,7 +235,18 @@
             position(item.w, item.h),
             position(item.w, 0),
           ].join("");
-    return `<${element} Self="u${element}${suffix}" ItemLayer="uLayer" ContentType="Unassigned" ItemTransform="1 0 0 1 ${item.x} ${item.y}" FillColor="${fillReference(item.color)}" StrokeColor="Swatch/None" StrokeWeight="0"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties>${frameGlow(item.glow)}</${element}>`;
+    const gradient = item.gradient;
+    const fill = gradient
+      ? `Gradient/MKW${gradient.id}`
+      : fillReference(item.color);
+    const placement = gradient
+      ? ` GradientFillAngle="${gradient.angle}" GradientFillLength="${gradient.length}" GradientFillStart="${gradient.start.join(" ")}"`
+      : "";
+    return `<${element} Self="u${element}${suffix}" ItemLayer="uLayer" ContentType="Unassigned" ItemTransform="1 0 0 1 ${item.x} ${item.y}" FillColor="${fill}"${placement} StrokeColor="Swatch/None" StrokeWeight="0"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties>${
+      gradient && (gradient.opacity !== 100 || gradient.blend !== "Normal")
+        ? `<TransparencySetting><BlendingSetting BlendMode="${gradient.blend}" Opacity="${gradient.opacity}"/></TransparencySetting>`
+        : frameGlow(item.glow)
+    }</${element}>`;
   }
   function pathShape(item, suffix) {
     const element = item.contours[0].open ? "GraphicLine" : "Polygon";
@@ -356,7 +367,8 @@
                 ({ kind, glow }) =>
                   ["text", "rect", "path"].includes(kind) || glow,
               )
-              .flatMap(({ color, glow, paragraphs, stroke }) => [
+              .flatMap(({ color, glow, paragraphs, stroke, gradient }) => [
+                ...(gradient?.stops.map(({ color }) => color) ?? []),
                 glow?.color,
                 stroke?.color,
                 color,
@@ -378,6 +390,22 @@
         return `<Color Self="Color/RGB${color}" Name="RGB ${color}" Model="Process" Space="RGB" ColorValue="${rgb}"/>`;
       })
       .join("");
+    const gradientXML = pages
+      .flatMap(({ items = [] }) =>
+        items.flatMap(({ gradient: g }) =>
+          g
+            ? [
+                `<Gradient Self="Gradient/MKW${g.id}" Name="MKW Verlauf ${g.id}" Type="${g.type}">${g.stops
+                  .map(
+                    (stop) =>
+                      `<GradientStop StopColor="${fillReference(stop.color)}" Location="${stop.at}" Midpoint="50"/>`,
+                  )
+                  .join("")}</Gradient>`,
+              ]
+            : [],
+        ),
+      )
+      .join("");
     return zip([
       ["mimetype", mime],
       [
@@ -388,7 +416,7 @@
         "designmap.xml",
         `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><?aid style="50" type="document" readerVersion="6.0" featureSet="257"?><Document xmlns:idPkg="${namespace}" DOMVersion="21.5" Self="d" StoryList="${stories.map(({ storyId }) => storyId).join(" ")}" Name="${xml(name)}" ActiveLayer="uLayer"><idPkg:Graphic src="Resources/Graphic.xml"/><idPkg:Fonts src="Resources/Fonts.xml"/><idPkg:Styles src="Resources/Styles.xml"/><idPkg:Preferences src="Resources/Preferences.xml"/><Layer Self="uLayer" Name="MKW" Visible="true" Locked="false" Printable="true"/>${parts.map(({ spreadPath }) => `<idPkg:Spread src="${spreadPath}"/>`).join("")}${stories.map(({ storyPath }) => `<idPkg:Story src="${storyPath}"/>`).join("")}</Document>`,
       ],
-      ["Resources/Graphic.xml", part("Graphic", colorXML)],
+      ["Resources/Graphic.xml", part("Graphic", colorXML + gradientXML)],
       ["Resources/Fonts.xml", part("Fonts", "")],
       ["Resources/Styles.xml", part("Styles", "")],
       [
@@ -453,7 +481,8 @@
     if (!Array.isArray(pages) || !pages.length || pages.length > 20)
       throw Error("Für IDML sind 1 bis 20 Seiten pro Datei möglich.");
     let y = 0,
-      base64Total = 0;
+      base64Total = 0,
+      gradientId = 0;
     const prepared = Array.from(pages, (page) => {
       const size = pageSize(page.w, page.h);
       if (!Array.isArray(page.items) || page.items.length > 120)
@@ -666,7 +695,50 @@
           };
         }
         if (kind === "rect") {
-          if (!/^#[0-9a-f]{6}$/i.test(item.color))
+          const g = item.gradient;
+          let gradient;
+          if (g !== undefined) {
+            if (
+              !g ||
+              !["Linear", "Radial"].includes(g.type) ||
+              !["Normal", "Multiply", "Screen"].includes(g.blend) ||
+              !Number.isFinite(g.opacity) ||
+              g.opacity <= 0 ||
+              g.opacity > 100 ||
+              !Array.isArray(g.start) ||
+              g.start.length !== 2 ||
+              !g.start.every(
+                (n) => Number.isFinite(n) && Math.abs(n) <= 16000,
+              ) ||
+              !Number.isFinite(g.length) ||
+              g.length < 0.001 ||
+              g.length > 16000 ||
+              !Number.isFinite(g.angle) ||
+              Math.abs(g.angle) > 180 ||
+              !Array.isArray(g.stops) ||
+              g.stops.length < 2 ||
+              g.stops.length > 32 ||
+              g.stops.some(
+                (stop, index) =>
+                  !stop ||
+                  !/^#[0-9a-f]{6}$/i.test(stop.color) ||
+                  !Number.isFinite(stop.at) ||
+                  stop.at < 0 ||
+                  stop.at > 100 ||
+                  (index && stop.at <= g.stops[index - 1].at),
+              )
+            )
+              throw Error("Ungültiger IDML-Verlauf.");
+            gradient = {
+              ...g,
+              id: ++gradientId,
+              stops: g.stops.map(({ color, at }) => ({
+                color: color.toLowerCase(),
+                at,
+              })),
+            };
+          }
+          if (!gradient && !/^#[0-9a-f]{6}$/i.test(item.color))
             throw Error("Ungültige IDML-Formfarbe.");
           return {
             kind,
@@ -674,7 +746,8 @@
             y,
             w,
             h,
-            color: item.color.toLowerCase(),
+            color: item.color?.toLowerCase(),
+            gradient,
             polygon,
             glow,
           };
