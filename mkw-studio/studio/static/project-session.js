@@ -8,6 +8,8 @@ const MKWProjects = (() => {
     dismissedNotice = null,
     openingProject = false,
     libraryGeneration = 0,
+    reloadRequested = false,
+    reloadNavigating = false,
     zipCache;
   const stamp = (file) => ({ size: file.size, modified: file.lastModified });
   function notice(message, error = false) {
@@ -228,6 +230,124 @@ const MKWProjects = (() => {
       status("Projekt nicht gesichert. Bitte „Projekt speichern“ verwenden.");
     });
     return task;
+  }
+  const reloadKey = "mkw-studio-reload";
+  const reloadHash = "#mkw-studio-reload:";
+  const validReloadId = (id) =>
+    typeof id === "string" && /^[-a-zA-Z0-9_]{1,80}$/.test(id);
+
+  function rememberReload(id, state) {
+    try {
+      sessionStorage.setItem(
+        reloadKey,
+        JSON.stringify({ id, state, time: Date.now() }),
+      );
+      return;
+    } catch {
+      // A fragment stays in the browser (not in HTTP requests). It is used
+      // only when the tab cannot write session storage.
+      const fragment = reloadHash + id + ":" + state + ":" + Date.now();
+      try {
+        window.history.replaceState(window.history.state, "", fragment);
+      } catch {
+        location.hash = fragment;
+      }
+    }
+  }
+  function takeReload() {
+    let record;
+    try {
+      const value = sessionStorage.getItem(reloadKey);
+      sessionStorage.removeItem(reloadKey);
+      if (value) {
+        const parsed = JSON.parse(value);
+        if (Math.abs(Date.now() - parsed.time) <= 60000) record = parsed;
+      }
+    } catch {}
+    if (location.hash.startsWith(reloadHash)) {
+      const [id, state, time] = location.hash
+        .slice(reloadHash.length)
+        .split(":");
+      try {
+        window.history.replaceState(
+          window.history.state,
+          "",
+          location.pathname + location.search,
+        );
+      } catch {}
+      if (Math.abs(Date.now() - Number(time)) <= 60000) record = { id, state };
+    }
+    // Never let a normal visit or a shared link trigger automatic opening.
+    if (performance.getEntriesByType("navigation")[0]?.type !== "reload")
+      return null;
+    if (
+      !record ||
+      !validReloadId(record.id) ||
+      !["ok", "unsaved", "conflict"].includes(record.state)
+    )
+      return null;
+    return record;
+  }
+  async function reloadCurrent() {
+    if (reloadRequested) return;
+    reloadRequested = true;
+    $("#reloadProject").disabled = true;
+    document.activeElement?.blur();
+    const initialId = p.projectId;
+    let id = initialId,
+      state = "unsaved",
+      timeout;
+    try {
+      if (savedRevision === revision && versions.get(id) > 0) state = "ok";
+      else {
+        const deadline = new Promise((resolve) => {
+          timeout = setTimeout(() => resolve(null), 6000);
+        });
+        const outcome = await Promise.race([
+          autosave({ writeFile: false, lossless: true }),
+          deadline,
+        ]);
+        if (outcome?.id && validReloadId(outcome.id)) {
+          id = outcome.id;
+          if (p.projectId === id && savedRevision === revision)
+            state = outcome.conflict ? "conflict" : "ok";
+        }
+      }
+    } catch {
+      // The user's explicit reload still proceeds when saving fails.
+    } finally {
+      clearTimeout(timeout);
+      try {
+        if (validReloadId(id)) rememberReload(id, state);
+      } finally {
+        reloadNavigating = true;
+        location.reload();
+      }
+    }
+  }
+  async function resumeReload() {
+    const request = takeReload();
+    if (!request) return;
+    try {
+      await open(MKWProjectStore.open(request.id));
+      if (request.state === "unsaved") {
+        const warning =
+          "Die letzten Änderungen konnten vor dem Neuladen nicht sicher gespeichert werden. Der verfügbare Browserstand wurde geöffnet.";
+        notice(warning, true);
+        MKWFeedback.snackbar(warning);
+      } else if (request.state === "conflict") {
+        const message =
+          "Ein anderer Tab hat dieses Projekt geändert. Deine separat gesicherte Kopie wurde geöffnet.";
+        notice(message);
+        MKWFeedback.snackbar(message);
+      }
+    } catch {
+      MKWFields.notice(
+        $("#startStatus"),
+        "Studio wurde neu geladen. Das letzte Projekt konnte nicht automatisch geöffnet werden. Versuche es über «Projekt öffnen» oder öffne deine MKW-Datei.",
+        true,
+      );
+    }
   }
   function beginOpen() {
     if (openingProject) return null;
@@ -664,6 +784,7 @@ const MKWProjects = (() => {
     });
   }
   function setup() {
+    $("#reloadProject").onclick = reloadCurrent;
     const banner = document.createElement("div");
     banner.id = "projectStorageNotice";
     banner.className = "project-storage-notice";
@@ -786,6 +907,8 @@ const MKWProjects = (() => {
   }
   return {
     autosave,
+    resumeReload,
+    isReloadNavigating: () => reloadNavigating,
     startDocument,
     attach,
     open,
