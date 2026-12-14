@@ -25,6 +25,17 @@ const MKWFeedback = (() => {
     container.append(snackbarNode);
     snackbarTimer = setTimeout(hideSnackbar, 4500);
   }
+  function fileSaved(message) {
+    const button = document.querySelector("#save");
+    if (!button) return;
+    if (message) {
+      button.dataset.fileSaved = message;
+      button.setAttribute("aria-description", message);
+    } else if (button.hasAttribute("data-file-saved")) {
+      delete button.dataset.fileSaved;
+      button.removeAttribute("aria-description");
+    }
+  }
   function ask({
     title,
     message,
@@ -84,5 +95,5 @@ const MKWFeedback = (() => {
       dialog.showModal();
     });
   }
-  return Object.freeze({ ask, snackbar, hideSnackbar });
+  return Object.freeze({ ask, snackbar, hideSnackbar, fileSaved });
 })();

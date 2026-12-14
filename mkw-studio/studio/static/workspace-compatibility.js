@@ -21,6 +21,7 @@
     const overlay = document.querySelector("#workspaceCompatibility"),
       title = overlay.querySelector("h1"),
       proceed = overlay.querySelector("button");
+    const compactNote = document.querySelector("#compactWorkspaceNote");
     let dismissed = false,
       started = false,
       previousFocus = null,
@@ -66,6 +67,13 @@
     }
     function check() {
       const issue = dismissed ? null : current();
+      // Keep the initial compatibility choice, but never interrupt an open
+      // workspace or steal focus when someone resizes or zooms their browser.
+      if (compactNote) compactNote.hidden = !(started && issue === "size");
+      if (started && issue === "size") {
+        hide();
+        return;
+      }
       if (!issue) {
         hide();
         begin();

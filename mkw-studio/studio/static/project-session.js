@@ -444,6 +444,7 @@ const MKWProjects = (() => {
   async function saveFile(asNew = false) {
     if (busy) return;
     MKWFeedback.hideSnackbar();
+    MKWFeedback.fileSaved("");
     const previous = fileLink(),
       linked = !asNew && previous?.stamp?.zip ? previous : null,
       name = saveFileName("mkw"),
@@ -517,7 +518,7 @@ const MKWProjects = (() => {
       } else {
         download(await MKWProjectFile.encodeZip(project), name);
         completion =
-          "MKW-Datei heruntergeladen · Browsersicherung bleibt aktiv.";
+          "MKW-Datei heruntergeladen – Browsersicherung bleibt aktiv.";
       }
       notice(
         backupError
@@ -525,6 +526,9 @@ const MKWProjects = (() => {
               backupError.message
           : "",
         !!backupError,
+      );
+      MKWFeedback.fileSaved(
+        backupError ? "MKW-Datei gespeichert." : completion,
       );
       $("#saveDialog").close();
       if (backupError) status("MKW-Datei gespeichert.");

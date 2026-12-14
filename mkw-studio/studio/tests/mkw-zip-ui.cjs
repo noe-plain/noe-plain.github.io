@@ -110,6 +110,7 @@ async function openMkw(page, file) {
     await saveError.waitFor();
     assert.match(await saveError.textContent(), /Speicherort.*nicht verfügbar/);
     assert.equal(await snackbar.count(), 0);
+    assert.equal(await save.getAttribute("data-file-saved"), null);
     await page.locator("#closeSave").click();
     const storageNotice = page.locator("#projectStorageNotice");
     assert.match(
@@ -117,6 +118,17 @@ async function openMkw(page, file) {
       /Speichern nicht abgeschlossen/,
     );
     assert.equal(await storageNotice.getAttribute("role"), "alert");
+    await save.click();
+    await page.evaluate(() => {
+      window.showSaveFilePicker = async () => {
+        throw new DOMException("Abgebrochen", "AbortError");
+      };
+    });
+    await page.locator("#saveProject").click();
+    await page.getByText("Speichern abgebrochen.", { exact: true }).waitFor();
+    assert.equal(await save.getAttribute("data-file-saved"), null);
+    assert.equal(await snackbar.count(), 0);
+    await page.locator("#closeSave").click();
     await page.emulateMedia({ reducedMotion: "reduce" });
     await save.click();
     const downloadZip = page.waitForEvent("download");
@@ -159,6 +171,10 @@ async function openMkw(page, file) {
       "The snackbar stays clear of the footer and command bars in a short window",
     );
     await snackbar.waitFor({ state: "detached", timeout: 7000 });
+    const saveMessage = await save.getAttribute("data-file-saved");
+    assert.match(saveMessage, /MKW-Datei heruntergeladen – Browsersicherung/);
+    assert.equal(await save.getAttribute("aria-description"), saveMessage);
+    assert.equal(await save.evaluate((button) => getComputedStyle(button, "::after").content), '"✓"');
     assert.match(
       await page.locator("#status").textContent(),
       /MKW-Datei heruntergeladen/,
@@ -170,6 +186,7 @@ async function openMkw(page, file) {
       "504b0304",
     );
     await openMkw(page, file);
+    assert.equal(await save.getAttribute("data-file-saved"), null);
     assert.equal(await page.evaluate(() => p.meta.title), title);
     assert.equal(
       await page.evaluate(() => p.boards[1].elements.title.text),

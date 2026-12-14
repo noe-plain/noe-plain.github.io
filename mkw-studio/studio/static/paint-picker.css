@@ -1143,3 +1143,32 @@
     }
   }
 }
+
+/* Keep the painted rails slim; the full control receives coarse pointer input. */
+@media (pointer: coarse) {
+  #paintHue,
+  .picker-opacity,
+  .studio-paint-picker #paintAlphaSlider {
+    width: 48px;
+    min-width: 48px;
+  }
+  #paintHue {
+    background-size: 19px 100%;
+    background-repeat: no-repeat;
+    background-position: center;
+  }
+  #paintHue > span {
+    inset-inline: 11px;
+  }
+  .studio-paint-picker #paintAlphaSlider {
+    touch-action: none;
+  }
+  .studio-paint-picker.is-image #paintAlphaSlider {
+    width: 100%;
+    min-height: 48px;
+    height: 48px;
+  }
+  .picker-samplers button {
+    min-height: 48px;
+  }
+}

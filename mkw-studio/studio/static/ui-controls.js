@@ -97,6 +97,7 @@ const MKWUIControls = (function () {
   };
   const focusDelay = 250;
   let tooltip, target, trigger, showTimer, hideTimer, savedTitle;
+  let touchPress, suppressTouchClick;
   const targetObserver = new MutationObserver(() => {
     if (
       !target?.isConnected ||
@@ -180,7 +181,10 @@ const MKWUIControls = (function () {
     )
       return;
     const label =
-      hint || button.getAttribute("aria-label") || button.getAttribute("title");
+      hint ||
+      button.dataset.fileSaved ||
+      button.getAttribute("aria-label") ||
+      button.getAttribute("title");
     if (!label) return;
     target = button;
     trigger = origin;
@@ -242,6 +246,8 @@ const MKWUIControls = (function () {
         tooltip.style.left = "0px";
         tooltip.style.top = "0px";
         tooltip.hidden = false;
+        if (origin === "touch" && touchPress?.button === button)
+          touchPress.shown = true;
         const rect = button.getBoundingClientRect(),
           // A translated command bar is the containing block for this fixed
           // tooltip. Measure its origin instead of assuming the viewport.
@@ -277,15 +283,88 @@ const MKWUIControls = (function () {
           ),
     );
   }
+  function cancelTouchPress() {
+    if (!touchPress) return;
+    touchPress = null;
+    if (trigger === "touch") hideTooltip();
+  }
   document.addEventListener(
     "pointerdown",
     (event) => {
       hideTooltip();
+      touchPress = suppressTouchClick = null;
       const button = event.target.closest?.("button");
       if (button && event.button === 0) ripple(button, event);
+      if (
+        event.pointerType !== "touch" ||
+        !event.isPrimary ||
+        !button?.dataset.toolHint ||
+        unavailable(button)
+      )
+        return;
+      touchPress = {
+        button,
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        shown: false,
+      };
+      scheduleTooltip(button, "touch");
     },
     true,
   );
+  document.addEventListener(
+    "pointermove",
+    (event) => {
+      if (touchPress?.id !== event.pointerId) return;
+      if (
+        Math.hypot(event.clientX - touchPress.x, event.clientY - touchPress.y) >
+        10
+      )
+        cancelTouchPress();
+    },
+    { passive: true },
+  );
+  document.addEventListener("pointercancel", cancelTouchPress);
+  document.addEventListener(
+    "pointerup",
+    (event) => {
+      if (touchPress?.id !== event.pointerId) return;
+      const { button, shown } = touchPress;
+      touchPress = null;
+      if (!shown) {
+        if (trigger === "touch") hideTooltip();
+        return;
+      }
+      // A held hint must not activate its tool when the finger is released.
+      // A subsequent deliberate tap starts at pointerdown and works normally.
+      suppressTouchClick = button;
+      hideTimer = setTimeout(hideTooltip, 4000);
+    },
+    { passive: true },
+  );
+  document.addEventListener(
+    "click",
+    (event) => {
+      if (
+        !suppressTouchClick ||
+        !event.detail ||
+        !suppressTouchClick.contains(event.target)
+      )
+        return;
+      suppressTouchClick = null;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    },
+    true,
+  );
+  document.addEventListener("contextmenu", (event) => {
+    if (
+      touchPress?.button.contains(event.target) ||
+      suppressTouchClick?.contains(event.target)
+    )
+      event.preventDefault();
+  });
   document.addEventListener(
     "keydown",
     (event) => {

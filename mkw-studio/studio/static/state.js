@@ -84,6 +84,7 @@ function checkpoint() {
   future = [];
 }
 function changed(full = true) {
+  MKWFeedback.fileSaved("");
   Object.assign(p, MKWReviewCommentsModel.adopt(p));
   if (typeof MKWCampaignUI !== "undefined") MKWCampaignUI.sync();
   $("#undo").disabled = !history.length;
@@ -644,6 +645,7 @@ async function restore(q, { beforeCommit } = {}) {
     throw error;
   }
   clearExportCache();
+  MKWFeedback.fileSaved("");
   p = q;
   pruneImageCache();
   pruneCarouselEffects();

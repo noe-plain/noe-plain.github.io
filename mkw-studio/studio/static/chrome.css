@@ -815,3 +815,31 @@ footer .footer-view-controls::-webkit-scrollbar {
 footer .footer-view-controls button {
   flex: none;
 }
+
+#compactWorkspaceNote {
+  flex: none;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 12px;
+  white-space: nowrap;
+}
+@media (max-width: 520px) {
+  #compactWorkspaceNote {
+    display: none;
+  }
+}
+#save[data-file-saved]::after {
+  content: "✓";
+  position: absolute;
+  inset: 1px 1px auto auto;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  font: 700 11px/16px sans-serif;
+  text-align: center;
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  pointer-events: none;
+}
+#save[data-file-saved] {
+  position: relative;
+}
