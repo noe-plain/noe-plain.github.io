@@ -77,7 +77,7 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
     assert(await page.locator("#idmlJoinSpreads").isChecked());
     assert.match(
       await page.locator("#saveIDML #idmlBetaHint").innerText(),
-      /10 Slides je Reihe/,
+      /Pro Reihe ein Druckbogen mit bis zu 10 Slides/,
     );
     const pending = page.waitForEvent("download", { timeout: 15000 });
     await page.locator("#saveIDML").click();

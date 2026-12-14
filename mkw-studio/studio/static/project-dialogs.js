@@ -169,26 +169,23 @@ const MKWProjectDialogs = (() => {
       save = $("#saveProject"),
       saveAs = $("#saveProjectAs"),
       psd = $("#savePSD"),
-      psdHint = dialog.lastElementChild,
       status = $("#psdStatus");
     dialog.classList.add("project-task-dialog", "save-focused-dialog");
     $("#closeSave").setAttribute("aria-label", "Speicherdialog schliessen");
     const body = document.createElement("div"),
-      grid = document.createElement("div"),
       main = document.createElement("div"),
       file = document.createElement("section"),
       metadata = document.createElement("details"),
       summary = document.createElement("summary"),
-      alternative = document.createElement("aside"),
+      alternative = document.createElement("section"),
       footer = document.createElement("div"),
       actions = document.createElement("div"),
       statusArea = document.createElement("div");
     body.className = "project-dialog-body";
-    grid.className = "project-dialog-grid";
     main.className = "save-dialog-main";
     file.className = "save-file-naming";
     file.setAttribute("aria-labelledby", "saveFileTitle");
-    file.innerHTML = `<div class="save-file-heading">${studioIcon("save")}<h3 id="saveFileTitle">MKW-Projekt</h3><span id="saveBrowserState" role="status"></span></div>`;
+    file.innerHTML = `<div class="save-file-heading">${studioIcon("save")}<h3 id="saveFileTitle">Studio-Projekt (.mkw)</h3><span id="saveBrowserState" role="status"></span></div>`;
     const preview = document.createElement("output");
     preview.id = "saveFilePreview";
     preview.className = "save-file-preview";
@@ -218,8 +215,7 @@ const MKWProjectDialogs = (() => {
     psdScope.id = "psdRowScopeLabel";
     psdScope.hidden = true;
     psdScope.innerHTML =
-      'Seitenauswahl<select id="psdRowScope"><option value="all">Gesamtes Projekt</option><option value="row">Aktive Reihe</option></select>';
-    psdHint.textContent = "MKW zum Weiterarbeiten im Studio behalten.";
+      'Seiten für PSD und IDML<select id="psdRowScope"><option value="all">Gesamtes Projekt</option><option value="row">Aktive Reihe</option></select>';
     const exportCard = document.createElement("section");
     exportCard.className = "save-export-entry";
     exportCard.innerHTML = `<button type="button" id="saveOpenExport">${studioIcon("export")}<span>Bilder & PDF exportieren</span></button>`;
@@ -227,18 +223,24 @@ const MKWProjectDialogs = (() => {
     const idmlSpreads = document.createElement("label");
     idmlSpreads.hidden = true;
     idmlSpreads.innerHTML =
-      '<input type="checkbox" id="idmlJoinSpreads"> IDML: Jede Designer-Reihe als Druckbogen (max. 10 Slides)';
+      '<input type="checkbox" id="idmlJoinSpreads"> <span>Reihen als Druckbögen</span>';
     const idmlSpreadToggle = idmlSpreads.querySelector("input");
     const syncIDMLHint = () => {
       idml.querySelector("#idmlBetaHint").textContent =
         !idmlSpreads.hidden && idmlSpreadToggle.checked
-          ? "Eine Reihe pro Druckbogen, max. 10 Slides je Reihe. Bearbeitbare Objekte bleiben über Slides hinweg zusammen."
+          ? "Pro Reihe ein Druckbogen mit bis zu 10 Slides. Bearbeitbare Objekte bleiben zusammen."
           : "Für InDesign und IDML-kompatible Apps.";
     };
     idmlSpreadToggle.addEventListener("change", syncIDMLHint);
-    alternative.append(psdScope, psd, idmlSpreads, idml, psdHint, exportCard);
-    grid.append(main, alternative);
-    body.append(grid);
+    const idmlGroup = document.createElement("div");
+    idmlGroup.className = "save-idml-group";
+    idmlGroup.append(idml, idmlSpreads);
+    const formats = document.createElement("div");
+    formats.className = "save-format-grid";
+    formats.append(idmlGroup, psd, exportCard);
+    alternative.append(psdScope, formats);
+    main.append(alternative);
+    body.append(main);
     footer.className = "save-dialog-footer";
     statusArea.className = "project-dialog-status";
     statusArea.append(status);
@@ -264,9 +266,6 @@ const MKWProjectDialogs = (() => {
         ? "Bilder & PDF exportieren"
         : "Bilder exportieren";
       saveAs.hidden = !link;
-      nameField.firstChild.textContent = link
-        ? "Name für neue Kopie / PSD"
-        : "Dateiname";
       $("#saveBrowserState").textContent =
         savedRevision >= revision
           ? "Browser: gesichert"
@@ -281,7 +280,7 @@ const MKWProjectDialogs = (() => {
           : window.showSaveFilePicker
             ? "Ordner beim Speichern wählen"
             : "Download · Speicherort gemäss Browser-Einstellung";
-      idml.hidden = !p.carousel;
+      idmlGroup.hidden = idml.hidden = !p.carousel;
       idmlSpreads.hidden =
         !p.carousel ||
         !!p.campaign ||

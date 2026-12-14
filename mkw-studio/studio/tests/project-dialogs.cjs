@@ -272,6 +272,14 @@ const { launch, artifact } = require("./browser.cjs");
     await page.locator("#carouselCanvas").waitFor();
     await page.locator("#save").click();
     assert(await page.locator("#saveTemplate").isVisible());
+    const [primary, alternatives] = await Promise.all([
+      page.locator("#saveFileTitle").boundingBox(),
+      page.locator("#saveAlternativesTitle").boundingBox(),
+    ]);
+    assert(primary.y < alternatives.y, "MKW comes before exports");
+    assert(await page.locator("#saveIDML").isVisible());
+    assert(await page.locator("#savePSD").isVisible());
+    assert(await page.locator("#saveOpenExport").isVisible());
     await audit("#saveDialog");
     await page.screenshot({ path: artifact("project-save-new-designer.png") });
     await page.locator("#saveTemplate").click();

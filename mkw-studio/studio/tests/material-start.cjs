@@ -336,6 +336,45 @@ const { launch, artifact } = require("./browser.cjs");
       imageURL,
       "opening/closing settings reuses the decoded start image",
     );
+    for (const [trigger, popup] of [
+      ["#startDesigner", "#projectSetup"],
+      ["#startOpen", "#projectLibrary"],
+      ["#startTemplates", "#templateGallery"],
+      ["#startHelp", "#studioHelpDialog"],
+      ["#startSettings", "#settingsDialog"],
+    ]) {
+      await page.locator(trigger).click();
+      const open = page.locator(popup + ":modal");
+      await open.waitFor({ state: "visible" });
+      const scrim = await open.evaluate(
+        (el) => getComputedStyle(el, "::backdrop").backgroundColor,
+      );
+      assert.equal(scrim, "rgba(12, 19, 34, 0.45)");
+      assert(await brand.isVisible());
+      assert(await page.locator(".start-home-image").isVisible());
+      assert(await page.locator(".start-home-content").isVisible());
+      assert(
+        await open.evaluate((el) => {
+          document.getElementById("startDesigner").focus();
+          return el.contains(document.activeElement);
+        }),
+        "A modal blocks keyboard focus on the visible start page",
+      );
+      if (trigger === "#startDesigner") {
+        await page.screenshot({
+          path: artifact("start-popup-with-background.png"),
+          animations: "disabled",
+        });
+        await page.locator("#cancelSetup").click();
+      } else {
+        await page.keyboard.press("Escape");
+      }
+      await open.waitFor({ state: "hidden" });
+      await page.waitForFunction(
+        (sel) => document.activeElement.matches(sel),
+        trigger,
+      );
+    }
     const testLayout = async (width, height, stacked) => {
       await page.setViewportSize({ width, height });
       const layout = await page.evaluate(() => {

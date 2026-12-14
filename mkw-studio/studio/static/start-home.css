@@ -392,27 +392,10 @@
     margin-top: 4px;
   }
 }
-body:has(
-    #projectSetup[open],
-    #templateGallery[open],
-    #projectLibrary[open],
-    #settingsDialog[open],
-    #studioHelpDialog[open]
-  )
-  #startDialog[open] {
-  background: transparent;
-  box-shadow: none;
-}
-body:has(
-    #projectSetup[open],
-    #templateGallery[open],
-    #projectLibrary[open],
-    #settingsDialog[open],
-    #studioHelpDialog[open]
-  )
-  #startDialog[open]
-  > * {
-  visibility: hidden;
+/* Native modal dialogs keep the start page painted, but block input behind them. */
+body:has(#startDialog:modal) dialog:modal:not(#startDialog)::backdrop {
+  background: rgb(12 19 34 / 45%);
+  backdrop-filter: none;
 }
 
 /* The default preview shows the centred crop used on the start page. */
