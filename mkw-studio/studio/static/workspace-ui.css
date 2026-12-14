@@ -401,6 +401,8 @@ footer #carouselCoordinates {
   }
 }
 .carousel-contextbar.studio-commandbar {
+  /* Scroll the rail before wrapping; a second row covers the workspace scrollbar. */
+  flex-wrap: nowrap;
   gap: 12px;
   padding: 0;
 }

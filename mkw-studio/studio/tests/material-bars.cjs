@@ -286,6 +286,32 @@ const { launch, artifact } = require("./browser.cjs");
         ),
       );
     }
+    // When space runs out the bar scrolls, not wraps across the artwork scrollbar.
+    await page.locator(".carousel-contextbar .studio-tool-overflow").waitFor();
+    assert(
+      await page.locator(".carousel-contextbar").evaluate((bar) => {
+        const surface = bar
+          .querySelector(".studio-tool-surface")
+          .getBoundingClientRect();
+        const more = bar.querySelector(".studio-tool-overflow");
+        const actions = bar
+          .querySelector(".studio-bar-actions")
+          .getBoundingClientRect();
+        const grip = [
+          ...document.querySelectorAll(
+            '[role="scrollbar"][aria-controls="carouselViewport"][aria-orientation="horizontal"]',
+          ),
+        ]
+          .find((e) => e.getClientRects().length)
+          ?.getBoundingClientRect();
+        return (
+          !more.hidden &&
+          actions.bottom <= surface.bottom + 1 &&
+          (!grip || actions.bottom <= grip.top + 1) &&
+          more.getAttribute("aria-label").startsWith(more.textContent.trim())
+        );
+      }),
+    );
     await page.setViewportSize({ width: 1500, height: 1100 });
     await page.screenshot({
       animations: "disabled",
@@ -346,7 +372,7 @@ const { launch, artifact } = require("./browser.cjs");
       );
       assert.equal(
         await overflow.getAttribute("aria-label"),
-        "Erste Werkzeuge anzeigen",
+        "Anfang der Werkzeugleiste anzeigen",
       );
       const paint = touch.locator("#toolPaintPicker");
       assert(

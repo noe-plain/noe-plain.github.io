@@ -144,8 +144,8 @@ function studioFitToolOverflow(bar, surface) {
       if (button.dataset.atEnd === String(end)) return;
       button.dataset.atEnd = String(end);
       const label = end
-        ? "Erste Werkzeuge anzeigen"
-        : "Weitere Werkzeuge anzeigen";
+        ? "Anfang der Werkzeugleiste anzeigen"
+        : "Mehr Werkzeuge anzeigen";
       button.setAttribute("aria-label", label);
       button.title = label;
       caption.textContent = end ? "Anfang" : "Mehr";
