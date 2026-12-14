@@ -251,49 +251,60 @@
     const { width, height, items } = page,
       number = index + 1,
       stories = [];
-    const elements = items
-      .map((element, i) => {
-        const item = { ...element, x: element.x + dx, y: element.y + dy };
-        const suffix = "Studio" + number + "Item" + i;
-        if (item.kind === "image") return graphicFrame(item, suffix);
-        if (item.kind === "rect") return solidShape(item, suffix);
-        if (item.kind === "path") return pathShape(item, suffix);
-        const storyId = "uStory" + suffix,
-          storyPath = "Stories/Story_" + storyId + ".xml",
-          fill = fillReference(item.color),
-          formatted = item.paragraphs
-            ?.map((paragraph, j) => {
-              const runs = paragraph.runs
-                .map((run, k) => {
-                  const end =
-                    j < item.paragraphs.length - 1 &&
-                    k === paragraph.runs.length - 1
-                      ? "<Br/>"
-                      : "";
-                  return `<CharacterStyleRange FontStyle="${xml(run.fontStyle)}" PointSize="${run.size}" Tracking="${run.tracking}" BaselineShift="${run.baselineShift}" Underline="${run.underline}" StrikeThru="${run.strike}" FillColor="${fillReference(run.color)}"><Properties><AppliedFont type="string">${xml(run.fontFamily)}</AppliedFont><Leading type="unit">${run.leading}</Leading></Properties><Content>${xml(run.text)}</Content>${end}</CharacterStyleRange>`;
-                })
-                .join("");
-              return `<ParagraphStyleRange Justification="${paragraph.justification}" SpaceBefore="${paragraph.spaceBefore}" SpaceAfter="${paragraph.spaceAfter}">${runs}</ParagraphStyleRange>`;
-            })
-            .join(""),
-          story = part(
-            "Story",
-            formatted
-              ? `<Story Self="${storyId}">${formatted}</Story>`
-              : `<Story Self="${storyId}"><ParagraphStyleRange Justification="LeftAlign"><CharacterStyleRange FontStyle="Regular" PointSize="${item.size}" FillColor="${fill}"><Properties><AppliedFont type="string">Arial</AppliedFont></Properties><Content>${xml(item.text)}</Content></CharacterStyleRange></ParagraphStyleRange></Story>`,
-          ),
-          corners = [
-            position(0, 0),
-            position(0, item.h),
-            position(item.w, item.h),
-            position(item.w, 0),
-          ].join("");
-        stories.push({ storyId, storyPath, story });
-        return `<TextFrame Self="uFrame${suffix}" ItemLayer="uLayer" ParentStory="${storyId}" PreviousTextFrame="n" NextTextFrame="n" ContentType="TextType" ItemTransform="1 0 0 1 ${item.x} ${item.y}"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties></TextFrame>`;
-      })
-      .join("");
+    const markup = items.map((element, i) => {
+      const item = { ...element, x: element.x + dx, y: element.y + dy };
+      const suffix = "Studio" + number + "Item" + i;
+      if (item.kind === "image") return graphicFrame(item, suffix);
+      if (item.kind === "rect") return solidShape(item, suffix);
+      if (item.kind === "path") return pathShape(item, suffix);
+      const storyId = "uStory" + suffix,
+        storyPath = "Stories/Story_" + storyId + ".xml",
+        fill = fillReference(item.color),
+        formatted = item.paragraphs
+          ?.map((paragraph, j) => {
+            const runs = paragraph.runs
+              .map((run, k) => {
+                const end =
+                  j < item.paragraphs.length - 1 &&
+                  k === paragraph.runs.length - 1
+                    ? "<Br/>"
+                    : "";
+                return `<CharacterStyleRange FontStyle="${xml(run.fontStyle)}" PointSize="${run.size}" Tracking="${run.tracking}" BaselineShift="${run.baselineShift}" Underline="${run.underline}" StrikeThru="${run.strike}" FillColor="${fillReference(run.color)}"><Properties><AppliedFont type="string">${xml(run.fontFamily)}</AppliedFont><Leading type="unit">${run.leading}</Leading></Properties><Content>${xml(run.text)}</Content>${end}</CharacterStyleRange>`;
+              })
+              .join("");
+            return `<ParagraphStyleRange Justification="${paragraph.justification}" SpaceBefore="${paragraph.spaceBefore}" SpaceAfter="${paragraph.spaceAfter}">${runs}</ParagraphStyleRange>`;
+          })
+          .join(""),
+        story = part(
+          "Story",
+          formatted
+            ? `<Story Self="${storyId}">${formatted}</Story>`
+            : `<Story Self="${storyId}"><ParagraphStyleRange Justification="LeftAlign"><CharacterStyleRange FontStyle="Regular" PointSize="${item.size}" FillColor="${fill}"><Properties><AppliedFont type="string">Arial</AppliedFont></Properties><Content>${xml(item.text)}</Content></CharacterStyleRange></ParagraphStyleRange></Story>`,
+        ),
+        corners = [
+          position(0, 0),
+          position(0, item.h),
+          position(item.w, item.h),
+          position(item.w, 0),
+        ].join("");
+      stories.push({ storyId, storyPath, story });
+      return `<TextFrame Self="uFrame${suffix}" ItemLayer="uLayer" ParentStory="${storyId}" PreviousTextFrame="n" NextTextFrame="n" ContentType="TextType" ItemTransform="1 0 0 1 ${item.x} ${item.y}"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties></TextFrame>`;
+    });
+    const elements = [];
+    for (let i = 0; i < items.length; ) {
+      let end = i + 1;
+      const group = items[i].group;
+      while (group && end < items.length && items[end].group?.id === group.id)
+        end++;
+      if (group && end - i > 1) {
+        elements.push(
+          `<Group Self="uGroupStudio${number}Item${i}" Name="${xml(group.name)}" Locked="${group.locked}" ItemLayer="uLayer" ItemTransform="1 0 0 1 0 0">${markup.slice(i, end).join("")}</Group>`,
+        );
+      } else elements.push(markup[i]);
+      i = end;
+    }
     const xmlPage = `<Page Self="uPageStudio${number}" Name="${number}" AppliedMaster="n" GeometricBounds="0 0 ${height} ${width}" ItemTransform="1 0 0 1 ${dx} ${dy}"><MarginPreference ColumnCount="1" ColumnGutter="0" Top="0" Bottom="0" Left="0" Right="0" ColumnsPositions="0 ${width}"/></Page>`;
-    return { xmlPage, elements, stories };
+    return { xmlPage, elements: elements.join(""), stories };
   }
   function studioSpread(group) {
     const [first] = group.pages,
@@ -450,14 +461,40 @@
       const items = Array.from(page.items, (item) => {
         if (!item) throw Error("Ungültiges IDML-Element.");
         const { kind, x, y, w, h } = item;
+        const group = item.group;
+        if (
+          group !== undefined &&
+          (!group ||
+            !Number.isInteger(group.id) ||
+            group.id < 0 ||
+            typeof group.name !== "string" ||
+            group.name.length > 160 ||
+            /[\x00-\x1f\x7f]/.test(group.name) ||
+            typeof group.locked !== "boolean")
+        )
+          throw Error("Ungültige IDML-Gruppe.");
+        // An unclipped glowing angle on a single page can extend onto the
+        // pasteboard. The page edge, not a newly cut path, clips the output.
+        const bleed =
+          pages.length === 1 &&
+          item.allowPageEdge === true &&
+          item.polygon?.length === 6 &&
+          item.glow
+            ? 3000
+            : 0;
         if (
           ![x, y, w, h].every(Number.isFinite) ||
-          x < 0 ||
-          y < 0 ||
+          x < -bleed ||
+          y < -bleed ||
           w <= 0 ||
           h <= 0 ||
-          x + w > size.width + 0.001 ||
-          y + h > size.height + 0.001
+          (bleed &&
+            (x >= size.width ||
+              y >= size.height ||
+              x + w <= 0 ||
+              y + h <= 0)) ||
+          x + w > size.width + bleed + 0.001 ||
+          y + h > size.height + bleed + 0.001
         )
           throw Error("Ein IDML-Rahmen liegt ausserhalb der Seite.");
         if (kind === "text") {
@@ -712,10 +749,14 @@
           format,
         };
       });
+      const grouped = items.map((item, index) => ({
+        ...item,
+        group: page.items[index].group,
+      }));
       const next = {
         ...size,
         y,
-        items,
+        items: grouped,
         rowId: page.rowId,
         rowIndex: page.rowIndex,
       };

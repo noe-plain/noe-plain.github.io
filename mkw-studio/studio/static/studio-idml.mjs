@@ -63,13 +63,23 @@ function idmlGraphic(o, source, rect, origin = o) {
   };
 }
 
-function idmlGlow(o, frame, project) {
+function idmlGlow(o, frame, project, leavePageEdge = false) {
   if (
     !(o.glow > 0) ||
     !(o.glowAlpha > 0) ||
     !/^#[0-9a-f]{6}$/i.test(o.glowColor)
   )
     return null;
+  leavePageEdge &&=
+    MKWAnglePolicy.points(o).every((point) => {
+      const { x, y } = carouselToWorld(o, point);
+      return (
+        x >= frame.x - 3999 &&
+        x <= frame.x + frame.w + 3999 &&
+        y >= frame.y - 3999 &&
+        y <= frame.y + frame.h + 3999
+      );
+    }) && MKWAnglePolicy.points(o).length === 6;
   const bounds = carouselPaintBounds(o);
   const clip = MKWCarouselPolicy.contentFrame(project.carousel, o) ?? frame;
   const inside = (f) =>
@@ -79,29 +89,20 @@ function idmlGlow(o, frame, project) {
     bounds.y + bounds.h < f.y + f.h;
   // At a seam, InDesign would illuminate the newly clipped edge. Keep the
   // Studio-rendered halo for that case instead.
-  if (!inside(frame) || !inside(clip)) return null;
+  const samePage = ["x", "y", "w", "h"].every(
+    (key) => clip[key] === frame[key],
+  );
+  if (!(leavePageEdge && samePage) && (!inside(frame) || !inside(clip)))
+    return null;
   return {
     size: Math.min(600, idmlPt(o.glow)),
     opacity: o.glowAlpha * 100,
     color: o.glowColor,
+    preserveBoundary: leavePageEdge && samePage,
   };
 }
-function idmlAngle(o, frame, project) {
-  const local = MKWAnglePolicy.points(o);
-  const mask = local.map((point) => carouselToWorld(o, point));
-  const owner = MKWCarouselPolicy.contentFrame(project.carousel, o);
-  const same = (a, b) =>
-    Math.abs(a.x - b.x) < 0.0001 && Math.abs(a.y - b.y) < 0.0001;
-  const clip = MKWPolygonClip.rectangle(
-    owner ? MKWPolygonClip.rectangle(mask, owner) : mask,
-    frame,
-  );
-  const points = clip.filter(
-    (point, i) => !same(point, clip[(i + clip.length - 1) % clip.length]),
-  );
-  if (points.length < 3 || MKWPolygonClip.area(points) < 1) return null;
-  // A concave shape clipped into disconnected pieces has overlapping edges
-  // on the crop line. Don't write those as a single editable frame.
+function idmlSimplePolygon(points) {
+  if (points.length < 3 || MKWPolygonClip.area(points) < 0.001) return false;
   const side = (a, b, c) =>
     (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
   for (let i = 0; i < points.length; i++) {
@@ -120,9 +121,32 @@ function idmlAngle(o, frame, project) {
         side(a, b, c) * side(a, b, d) <= 0.0001 &&
         side(c, d, a) * side(c, d, b) <= 0.0001
       )
-        return null;
+        return false;
     }
   }
+  return true;
+}
+
+function idmlAngle(o, frame, project, leavePageEdge) {
+  const local = MKWAnglePolicy.points(o);
+  const mask = local.map((point) => carouselToWorld(o, point));
+  const owner = MKWCarouselPolicy.contentFrame(project.carousel, o);
+  const same = (a, b) =>
+    Math.abs(a.x - b.x) < 0.0001 && Math.abs(a.y - b.y) < 0.0001;
+  const glow = idmlGlow(o, frame, project, leavePageEdge);
+  const clip = glow?.preserveBoundary
+    ? mask
+    : MKWPolygonClip.rectangle(
+        owner ? MKWPolygonClip.rectangle(mask, owner) : mask,
+        frame,
+      );
+  const points = clip.filter(
+    (point, i) => !same(point, clip[(i + clip.length - 1) % clip.length]),
+  );
+  if (points.length < 3 || MKWPolygonClip.area(points) < 1) return null;
+  // A concave shape clipped into disconnected pieces has overlapping edges
+  // on the crop line. Don't write those as a single editable frame.
+  if (!idmlSimplePolygon(points)) return null;
   const left = Math.min(...points.map(({ x }) => x));
   const top = Math.min(...points.map(({ y }) => y));
   const rect = {
@@ -135,8 +159,10 @@ function idmlAngle(o, frame, project) {
       y: idmlPt(y - top),
     })),
   };
-  const glow = idmlGlow(o, frame, project);
-  if (glow) rect.glow = glow;
+  if (glow) {
+    rect.glow = glow;
+    if (glow.preserveBoundary) rect.allowPageEdge = true;
+  }
   if (MKWAnglePolicy.solid(o))
     return async () => ({
       kind: "rect",
@@ -227,7 +253,148 @@ function idmlVector(o, frame, project) {
     item.remove();
   }
 }
-function idmlNativeObject(o, frame, project) {
+function idmlPhotoHasCustomFrame(o, allowPolygon = false) {
+  return (
+    (!allowPolygon && o.framePoints?.length) ||
+    o.framePath?.length ||
+    o.path?.length ||
+    (o.shape && o.shape !== "rectangle") ||
+    o.cornerRadius ||
+    o.radius ||
+    o.mask ||
+    o.roundFrame
+  );
+}
+
+// Keep the Studio appearance as the PSD composite and the complete source
+// photo (including pixels outside the visible rectangle) in one Smart Object.
+function idmlSmartPhoto(o, frame, project, signal) {
+  const { x, y, w, h } = o;
+  if (
+    o.type !== "image" ||
+    !carouselHasEffects(o) ||
+    o.angle ||
+    o.pageFragment ||
+    o.folderId ||
+    (o.opacity ?? 1) !== 1 ||
+    (o.blend && o.blend !== "source-over") ||
+    idmlPhotoHasCustomFrame(o) ||
+    ![x, y, w, h].every(Number.isInteger) ||
+    w < 1 ||
+    h < 1 ||
+    w * h > 3000000
+  )
+    return null;
+  const owner = MKWCarouselPolicy.contentFrame(project.carousel, o) ?? frame;
+  if (
+    [frame, owner].some(
+      (b) => x < b.x || y < b.y || x + w > b.x + b.w || y + h > b.y + b.h,
+    )
+  )
+    return null;
+  const source = project.images.find((item) => item.id === o.imageId);
+  if (!source || !(source.width > 0 && source.height > 0)) return null;
+  const geometry = MKWPhotoTransform.geometry(o, source);
+  if (!Number.isFinite(geometry.scale) || geometry.scale <= 0) return null;
+  return async (name) => {
+    const canvas = makeCanvas(w, h);
+    const location = {
+      kind: "image",
+      x: idmlPt(x - frame.x),
+      y: idmlPt(y - frame.y),
+      w: idmlPt(w),
+      h: idmlPt(h),
+      scale: 0.75,
+      dx: 0,
+      dy: 0,
+    };
+    try {
+      const local = { ...o, x: 0, y: 0 };
+      await carouselPaintEffect(
+        exportContext(canvas),
+        local,
+        1,
+        image,
+        project,
+      );
+      signal?.throwIfAborted();
+      try {
+        const codec = await loadPSDLibrary();
+        signal?.throwIfAborted();
+        const bitmap = await image(source.data, project);
+        signal?.throwIfAborted();
+        const reduction = Math.min(
+          1,
+          2400 / Math.max(source.width, source.height),
+        );
+        const original = makeCanvas(
+          Math.max(1, Math.round(source.width * reduction)),
+          Math.max(1, Math.round(source.height * reduction)),
+        );
+        try {
+          exportContext(original).drawImage(
+            bitmap,
+            0,
+            0,
+            original.width,
+            original.height,
+          );
+          const registry = MKWPSD.sources();
+          const layer = await MKWPSD.placed(
+            { name: o.name || "Foto", left: 0, top: 0, canvas },
+            registry,
+            {
+              ...source,
+              data: "data:image/png;base64," + (await idmlPNG(original)),
+              width: original.width,
+              height: original.height,
+            },
+            MKWPSD.designerTransform(local, source),
+            MKWPSD.rectangle(0, 0, w, h),
+          );
+          layer.placedLayer.filter = MKWPSD.filters(
+            o,
+            geometry.scale / reduction,
+          );
+          signal?.throwIfAborted();
+          const bytes = codec.writePsd({
+            width: w,
+            height: h,
+            canvas,
+            children: [layer],
+            linkedFiles: registry.files,
+          });
+          if (bytes.byteLength <= 11000000)
+            return {
+              ...location,
+              name: name.replace(/\.png$/, ".psd"),
+              format: "psd",
+              base64: (
+                await dataURL(
+                  new Blob([bytes], { type: "image/vnd.adobe.photoshop" }),
+                )
+              ).split(",")[1],
+            };
+        } finally {
+          original.width = original.height = 1;
+        }
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        // Export the appearance separately if the optional PSD codec fails.
+      }
+      return {
+        ...location,
+        name,
+        base64: await idmlPNG(canvas),
+        effectFallback: true,
+      };
+    } finally {
+      canvas.width = canvas.height = 1;
+    }
+  };
+}
+
+function idmlNativeObject(o, frame, project, leavePageEdge) {
   const { x, y, w, h } = o;
   if (
     (o.angle && o.type !== "angle" && !carouselIsVector(o)) ||
@@ -238,7 +405,7 @@ function idmlNativeObject(o, frame, project) {
     o.folderId
   )
     return null;
-  if (o.type === "angle") return idmlAngle(o, frame, project);
+  if (o.type === "angle") return idmlAngle(o, frame, project, leavePageEdge);
   if (
     carouselIsVector(o) &&
     (o.type !== "shape" ||
@@ -277,21 +444,15 @@ function idmlNativeObject(o, frame, project) {
   }
   if (o.type === "image") {
     const source = project.images.find((item) => item.id === o.imageId);
-    if (
-      !source ||
-      o.imageAngle ||
-      o.flipX === -1 ||
-      o.flipY === -1 ||
-      o.framePoints?.length ||
-      o.framePath?.length ||
-      o.path?.length ||
-      (o.shape && o.shape !== "rectangle") ||
-      o.cornerRadius ||
-      o.radius ||
-      o.mask ||
-      o.roundFrame
-    )
-      return null;
+    if (!source || idmlPhotoHasCustomFrame(o, true)) return null;
+    if (o.framePoints) {
+      const points = o.framePoints.map(({ x, y }) => ({
+        x: idmlPt(x * w),
+        y: idmlPt(y * h),
+      }));
+      if (!idmlSimplePolygon(points)) return null;
+      rect.polygon = points;
+    }
     return idmlGraphic(o, source, rect);
   }
   if (o.type !== "text") return null;
@@ -754,6 +915,29 @@ export async function prepareStudioIDML(
         idmlOverlaps(carouselPaintBounds(o, !!project.campaign), frame)
       );
     });
+    const folders = new Map(
+      (c.folders ?? [])
+        .filter((folder) => !carouselHasEffects(folder))
+        .map((folder, id) => [
+          folder.id,
+          {
+            id,
+            name: String(folder.name || "Ordner")
+              .replace(/[\x00-\x1f\x7f]/g, " ")
+              .slice(0, 160),
+            locked: folder.locked === true,
+          },
+        ]),
+    );
+    const folderRanges = new Map();
+    visible.forEach((o, index) => {
+      if (!folders.has(o.folderId)) return;
+      if (!folderRanges.has(o.folderId)) folderRanges.set(o.folderId, []);
+      folderRanges.get(o.folderId).push(index);
+    });
+    for (const [id, indexes] of folderRanges)
+      if (indexes.at(-1) - indexes[0] + 1 !== indexes.length)
+        folders.delete(id);
     const separated = [],
       halos = new Map();
     const board = sponsorBoards[index];
@@ -766,8 +950,11 @@ export async function prepareStudioIDML(
       const rasterAbove = [];
       for (const o of [...visible].reverse()) {
         const bounds = carouselPaintBounds(o);
+        const group = folders.get(o.folderId);
+        const ungrouped = group ? { ...o, folderId: undefined } : o;
         const native =
-          idmlNativeObject(o, frame, project) ??
+          idmlSmartPhoto(ungrouped, frame, project, signal) ??
+          idmlNativeObject(ungrouped, frame, project, frames.length === 1) ??
           (project.campaign
             ? (idmlFDText(o, frame) ??
               idmlSimpleOverlay(o, frame, index, project, board))
@@ -779,12 +966,12 @@ export async function prepareStudioIDML(
         ) {
           rasterAbove.push(bounds);
         } else {
-          separated.unshift({ o, native });
+          separated.unshift({ o, native, group });
           if (
             o.type === "angle" &&
             o.glow > 0 &&
             o.glowAlpha > 0 &&
-            !idmlGlow(o, frame, project)
+            !idmlGlow(o, frame, project, frames.length === 1)
           ) {
             // The Studio solid-angle path draws its shadow outside its mask.
             // A transparent fill keeps just that halo behind the native path.
@@ -864,7 +1051,9 @@ export async function prepareStudioIDML(
           if (entry.o.type === "gradient")
             rasterReasons.add("Verlauf als separate Bildebene");
         }
-        items.push(item);
+        if (item.effectFallback)
+          rasterReasons.add("Fotoeffekte ohne Smartfilter");
+        items.push(entry.group ? { ...item, group: entry.group } : item);
       }
     }
     const sponsorItems = await idmlSponsors(
