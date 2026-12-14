@@ -263,7 +263,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     await rowFile.saveAs(row);
     assert.match(
       await page.locator("#psdStatus").textContent(),
-      /1 Seite.*1 separate Texte.*0 separate Formen/,
+      /1 Seite.*1 separate Texte.*1 separate Formen/,
     );
     assert.equal(
       execFileSync("python3", [
@@ -280,6 +280,10 @@ with zipfile.ZipFile(sys.argv[2]) as z:
  assert len(spreads) == len(stories) == 1
  r=E.fromstring(z.read(spreads[0]))[0]
  assert not any(el.get("ContentType")=="Unassigned" for el in r.findall("Rectangle"))
+ shape=r.find("Polygon")
+ assert shape is not None
+ anchors=shape.findall(".//PathPointType")
+ assert any(point.get("Anchor")!=point.get("RightDirection") for point in anchors)
  assert len(r.findall("Rectangle/Image"))==1
  print(E.fromstring(z.read(stories[0])).findtext(".//Content"))
 `,

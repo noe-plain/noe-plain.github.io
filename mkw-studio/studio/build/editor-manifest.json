@@ -9,6 +9,8 @@
     "static/date-fields.js",
     "static/ui-feedback.js",
     "static/family.js",
+    "static/idml-spread-layout.js",
+    "static/idml-text-model.js",
     "static/idml-package.js",
     "static/project-assets.js",
     "static/project-blocks.js",

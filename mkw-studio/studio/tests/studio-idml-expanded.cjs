@@ -1,0 +1,262 @@
+const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
+const {
+  launch,
+  startTestProject,
+  waitForProjectReady,
+  artifact,
+} = require("./browser.cjs");
+
+function readPackage(path) {
+  return JSON.parse(
+    execFileSync("python3", [
+      "-c",
+      `
+import sys, zipfile, xml.etree.ElementTree as e, json
+with zipfile.ZipFile(sys.argv[1]) as z:
+ assert not z.testzip()
+ ns={'p':'http://ns.adobe.com/AdobeInDesign/idml/1.0/packaging'}
+ m=e.fromstring(z.read('designmap.xml'))
+ spreads=[e.fromstring(z.read(n.get('src')))[0] for n in m.findall('p:Spread',ns)]
+ stories=[e.fromstring(z.read(n.get('src')))[0] for n in m.findall('p:Story',ns)]
+ print(json.dumps({
+  'spreads':[[s.get('PageCount'),[p.get('ItemTransform') for p in s.findall('Page')]] for s in spreads],
+  'fonts':[[f.text for f in s.findall('.//AppliedFont')] for s in stories],
+  'texts':[[''.join(v.itertext()) for v in s.findall('.//Content')] for s in stories],
+  'images':[[n.get('LinkResourceURI') for n in s.findall('.//Link')] for s in spreads],
+  'glow':sum(len(s.findall('.//OuterGlowSetting')) for s in spreads),
+  'photoTransforms':[[im.get('ItemTransform') for im in s.findall('.//Polygon/Image')] for s in spreads],
+  'positions':[[p.get('ItemTransform') for p in s.findall('TextFrame')] for s in spreads]
+ }))
+`,
+      path,
+    ]).toString(),
+  );
+}
+
+async function save(page, name, join = false) {
+  await page.locator("#save").click();
+  if (join) await page.locator("#idmlJoinSpreads").check();
+  const event = page.waitForEvent("download", { timeout: 14000 });
+  await page.locator("#saveIDML").click();
+  const path = artifact(name);
+  await (await event).saveAs(path);
+  await page.waitForFunction(() => !busy);
+  assert(await page.locator("#savePSD").isVisible());
+  return readPackage(path);
+}
+
+(async () => {
+  const browser = await launch();
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 1500, height: 1000 },
+    });
+    await page.addInitScript(() => {
+      window.showSaveFilePicker = undefined;
+    });
+    await page.goto(process.env.STUDIO_URL);
+    await startTestProject(page, "carousel", "Druckbogen", { slides: 2 });
+    await page.evaluate(() => {
+      carouselSlideSelect(0);
+      const [a, b] = MKWCarouselPolicy.frames(p.carousel);
+      for (const logo of p.carousel.objects.filter((o) => o.type === "logo"))
+        logo.visible = false;
+      carouselObject("text", {
+        x: a.x + 70,
+        y: a.y + 95,
+        w: 500,
+        h: 150,
+        text: "Konzert\nBericht",
+        font: "Replica LL",
+        size: 37,
+        opticalAlign: false,
+        textAnchor: "top",
+        characterStyles: [
+          { start: 8, end: 15, font: "Harriet Regular", color: "#254853" },
+        ],
+      });
+      carouselObject("text", {
+        x: b.x + 70,
+        y: b.y + 95,
+        w: 520,
+        h: 150,
+        text: "Zweite Seite",
+        font: "Arial",
+        size: 28,
+        opticalAlign: false,
+      });
+      const c = makeCanvas(240, 160),
+        ctx = exportContext(c);
+      ctx.fillStyle = "#213f66";
+      ctx.fillRect(0, 0, 240, 160);
+      ctx.fillStyle = "#dc6577";
+      ctx.fillRect(51, 30, 137, 90);
+      const asset = {
+        id: "idml-photo",
+        name: "Foto",
+        width: 240,
+        height: 160,
+        data: c.toDataURL(),
+      };
+      p.images.push(asset);
+      carouselObject("angle", {
+        x: a.x + 230,
+        y: a.y + 390,
+        w: 320,
+        h: 260,
+        direction: "left",
+        thickness: 91,
+        imageId: asset.id,
+        imageAngle: 11,
+        flipX: -1,
+        scale: 1.5,
+        glow: 12,
+        glowAlpha: 0.5,
+        glowColor: "#eeeeff",
+      });
+      const logo = {
+        ...asset,
+        id: "idml-logo",
+        name: "Prüflogo",
+        purpose: "sponsor",
+      };
+      p.logos.push(logo);
+      const board = p.boards[0];
+      board.sponsors = {
+        enabled: true,
+        edge: "bottom",
+        logoMode: "black",
+        colour: "#ffffff",
+        height: 100,
+        groups: [
+          {
+            id: "group",
+            name: "Kultur",
+            enabled: true,
+            logos: [
+              {
+                id: logo.id,
+                name: logo.name,
+                width: 240,
+                height: 160,
+                density: 1,
+                enabled: true,
+                mode: "auto",
+                scale: 1,
+                monochrome: false,
+              },
+            ],
+          },
+        ],
+      };
+    });
+    const designers = await save(page, "IDML-Druckbogen-Test.idml", true);
+    assert.equal(designers.spreads.length, 1);
+    assert.equal(designers.spreads[0][0], "2");
+    const offsets = designers.spreads[0][1].map((s) =>
+      s.split(" ").slice(-2).map(Number),
+    );
+    assert(
+      offsets[0][0] < 0 &&
+        offsets[1][0] === 0 &&
+        offsets[0][1] === offsets[1][1],
+    );
+    assert(
+      designers.texts.some((x) => x.join("") === "KonzertBericht"),
+      JSON.stringify(designers),
+    );
+    assert(
+      designers.fonts.some(
+        (x) => x.includes("Harriet v2 Text") && x.includes("Replica LL"),
+      ),
+    );
+    assert(designers.images[0].some((x) => x.includes("Sponsorenlogo")));
+    assert.equal(designers.glow, 1);
+    const matrix = designers.photoTransforms[0][0].split(" ").map(Number);
+    assert(
+      matrix[0] * matrix[3] - matrix[1] * matrix[2] < 0 &&
+        Math.abs(matrix[1]) > 0.01,
+    );
+    const separate = await browser.newPage({
+      viewport: { width: 1500, height: 1000 },
+    });
+    await separate.addInitScript(() => {
+      window.showSaveFilePicker = undefined;
+    });
+    await separate.goto(process.env.STUDIO_URL);
+    await separate.locator("#startTemplates").click();
+    await separate.locator("#templateSearch").fill("FD-Kampagne");
+    await separate.locator('[data-template-id="mkw-fd-kampagne"]').click();
+    await separate.locator("#templateCampaignName").fill("FD Probe");
+    await separate.locator("#templateCampaignDate").fill("MUSIK");
+    await separate.locator("#templateCampaignTitle").fill("Konzert");
+    await separate.locator("#templateCampaignSubtitle").fill("Abends");
+    const sample = await separate.evaluate(() => {
+      const c = makeCanvas(200, 150),
+        ctx = exportContext(c);
+      ctx.fillStyle = "#133456";
+      ctx.fillRect(0, 0, 200, 150);
+      return c.toDataURL().split(",")[1];
+    });
+    const chooser = separate.waitForEvent("filechooser");
+    await separate.locator("#templateCampaignPick").press("Enter");
+    await (
+      await chooser
+    ).setFiles({
+      name: "Test.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(sample, "base64"),
+    });
+    await separate.locator("#templateCampaign button[type=submit]").click();
+    await waitForProjectReady(separate);
+    const fdLayout = await separate.evaluate(() =>
+      p.carousel.objects
+        .filter((o) => o.type === "text")
+        .map((o) => {
+          const l = carouselTextLayout(o);
+          return {
+            text: o.text,
+            name: o.name,
+            font: o.font,
+            anchor: o.textAnchor,
+            w: o.w,
+            h: o.h,
+            height: l.height,
+            angle: o.angle,
+            role: o.campaignRole,
+            styles: o.textStyles,
+            sizes: l.lines.map((l) => [
+              l.raw,
+              l.align,
+              l.opticalAlign,
+              l.runs.map((r) => [r.raw, r.font, r.rise, r.start, r.end]),
+            ]),
+            mapped: !!MKWIDMLTextModel.map(o, l),
+            legacy: p.boards.map((b) => b.campaignLegacyTexts),
+            family: p.boards.map((b) => b.family?.enabled),
+          };
+        }),
+    );
+
+    const fd = await save(separate, "IDML-FD-Test.idml");
+    assert.equal(fd.spreads.length, 2);
+    assert(await separate.locator("#idmlJoinSpreads").isHidden());
+    assert(
+      fd.texts.some((text) => text.join("").includes("Konzert")),
+      JSON.stringify(fd),
+    );
+    assert(
+      fd.images.every((files) => files.length >= 2),
+      JSON.stringify(fd),
+    );
+    console.log(
+      "PASS optional island spread, MKW font runs, named sponsor items, native glow/mirror matrix and FD template export",
+    );
+  } finally {
+    await browser.close();
+  }
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

@@ -102,6 +102,11 @@
     const pair = `${x} ${y}`;
     return `<PathPointType Anchor="${pair}" LeftDirection="${pair}" RightDirection="${pair}"/>`;
   };
+  function frameGlow(glow) {
+    return glow
+      ? `<TransparencySetting><OuterGlowSetting Applied="true" BlendMode="Normal" Opacity="${glow.opacity}" Size="${glow.size}" Spread="0" Noise="0" EffectColor="${fillReference(glow.color)}"/></TransparencySetting>`
+      : "";
+  }
   function graphicFrame(
     {
       base64,
@@ -116,6 +121,9 @@
       dy,
       name = "MKW-IDML-Pruefgrafik.png",
       polygon,
+      basis,
+      glow,
+      format,
     },
     suffix,
   ) {
@@ -125,8 +133,11 @@
         : [position(0, 0), position(0, h), position(w, h), position(w, 0)].join(
             "",
           ),
-      png = "$ID/Portable Network Graphics (PNG)";
-    return `<${element} Self="u${element}${suffix}" ItemLayer="uLayer" ContentType="GraphicType" ItemTransform="1 0 0 1 ${x} ${y}" FillColor="Swatch/None" StrokeColor="Swatch/None" StrokeWeight="0"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties><Image Self="uImage${suffix}" ImageTypeName="${png}" Space="$ID/#Links_RGB" ActualPpi="72 72" ItemTransform="${scale} 0 0 ${scale} ${dx} ${dy}"><Properties><Contents><![CDATA[${base64}]]></Contents><GraphicBounds Left="0" Top="0" Right="${width}" Bottom="${height}"/></Properties><Link Self="uLink${suffix}" LinkResourceURI="file:/${xml(name)}" LinkResourceFormat="${png}" StoredState="Embedded" CanEmbed="true" CanUnembed="true" ImportPolicy="NoAutoImport" ExportPolicy="NoAutoExport"/></Image></${element}>`;
+      graphicType =
+        format === "psd"
+          ? "$ID/Photoshop"
+          : "$ID/Portable Network Graphics (PNG)";
+    return `<${element} Self="u${element}${suffix}" ItemLayer="uLayer" ContentType="GraphicType" ItemTransform="1 0 0 1 ${x} ${y}" FillColor="Swatch/None" StrokeColor="Swatch/None" StrokeWeight="0"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties><Image Self="uImage${suffix}" ImageTypeName="${graphicType}" Space="$ID/#Links_RGB" ActualPpi="72 72" ItemTransform="${basis ? basis.join(" ") : `${scale} 0 0 ${scale}`} ${dx} ${dy}"><Properties><Contents><![CDATA[${base64}]]></Contents><GraphicBounds Left="0" Top="0" Right="${width}" Bottom="${height}"/></Properties><Link Self="uLink${suffix}" LinkResourceURI="file:/${xml(name)}" LinkResourceFormat="${graphicType}" StoredState="Embedded" CanEmbed="true" CanUnembed="true" ImportPolicy="NoAutoImport" ExportPolicy="NoAutoExport"/></Image>${frameGlow(glow)}</${element}>`;
   }
   function validateGraphic(graphic, size) {
     if (graphic === undefined) return undefined;
@@ -224,25 +235,52 @@
             position(item.w, item.h),
             position(item.w, 0),
           ].join("");
-    return `<${element} Self="u${element}${suffix}" ItemLayer="uLayer" ContentType="Unassigned" ItemTransform="1 0 0 1 ${item.x} ${item.y}" FillColor="${fillReference(item.color)}" StrokeColor="Swatch/None" StrokeWeight="0"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties></${element}>`;
+    return `<${element} Self="u${element}${suffix}" ItemLayer="uLayer" ContentType="Unassigned" ItemTransform="1 0 0 1 ${item.x} ${item.y}" FillColor="${fillReference(item.color)}" StrokeColor="Swatch/None" StrokeWeight="0"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties>${frameGlow(item.glow)}</${element}>`;
   }
-  function studioParts(page, index) {
-    const { width, height, items, y } = page,
+  function pathShape(item, suffix) {
+    const element = item.contours[0].open ? "GraphicLine" : "Polygon";
+    const geometry = item.contours
+      .map(
+        ({ open, points }) =>
+          `<GeometryPathType PathOpen="${open}"><PathPointArray>${points.map(({ anchor, left, right }) => `<PathPointType Anchor="${anchor.join(" ")}" LeftDirection="${left.join(" ")}" RightDirection="${right.join(" ")}"/>`).join("")}</PathPointArray></GeometryPathType>`,
+      )
+      .join("");
+    return `<${element} Self="uPath${suffix}" ItemLayer="uLayer" ContentType="Unassigned" ItemTransform="1 0 0 1 ${item.x} ${item.y}" FillColor="${item.color ? fillReference(item.color) : "Swatch/None"}" StrokeColor="${item.stroke ? fillReference(item.stroke.color) : "Swatch/None"}" StrokeWeight="${item.stroke?.weight ?? 0}"${item.stroke ? ` EndCap="${item.stroke.cap}" EndJoin="${item.stroke.join}" MiterLimit="4"` : ""}><Properties><PathGeometry>${geometry}</PathGeometry></Properties></${element}>`;
+  }
+  function studioPage(page, index, dx = 0, dy = 0) {
+    const { width, height, items } = page,
       number = index + 1,
-      spreadId = "uSpreadStudio" + number,
-      spreadPath = "Spreads/Spread_" + spreadId + ".xml",
       stories = [];
     const elements = items
-      .map((item, i) => {
+      .map((element, i) => {
+        const item = { ...element, x: element.x + dx, y: element.y + dy };
         const suffix = "Studio" + number + "Item" + i;
         if (item.kind === "image") return graphicFrame(item, suffix);
         if (item.kind === "rect") return solidShape(item, suffix);
+        if (item.kind === "path") return pathShape(item, suffix);
         const storyId = "uStory" + suffix,
           storyPath = "Stories/Story_" + storyId + ".xml",
           fill = fillReference(item.color),
+          formatted = item.paragraphs
+            ?.map((paragraph, j) => {
+              const runs = paragraph.runs
+                .map((run, k) => {
+                  const end =
+                    j < item.paragraphs.length - 1 &&
+                    k === paragraph.runs.length - 1
+                      ? "<Br/>"
+                      : "";
+                  return `<CharacterStyleRange FontStyle="${xml(run.fontStyle)}" PointSize="${run.size}" Tracking="${run.tracking}" BaselineShift="${run.baselineShift}" Underline="${run.underline}" StrikeThru="${run.strike}" FillColor="${fillReference(run.color)}"><Properties><AppliedFont type="string">${xml(run.fontFamily)}</AppliedFont><Leading type="unit">${run.leading}</Leading></Properties><Content>${xml(run.text)}</Content>${end}</CharacterStyleRange>`;
+                })
+                .join("");
+              return `<ParagraphStyleRange Justification="${paragraph.justification}" SpaceBefore="${paragraph.spaceBefore}" SpaceAfter="${paragraph.spaceAfter}">${runs}</ParagraphStyleRange>`;
+            })
+            .join(""),
           story = part(
             "Story",
-            `<Story Self="${storyId}"><ParagraphStyleRange Justification="LeftAlign"><CharacterStyleRange FontStyle="Regular" PointSize="${item.size}" FillColor="${fill}"><Properties><AppliedFont type="string">Arial</AppliedFont></Properties><Content>${xml(item.text)}</Content></CharacterStyleRange></ParagraphStyleRange></Story>`,
+            formatted
+              ? `<Story Self="${storyId}">${formatted}</Story>`
+              : `<Story Self="${storyId}"><ParagraphStyleRange Justification="LeftAlign"><CharacterStyleRange FontStyle="Regular" PointSize="${item.size}" FillColor="${fill}"><Properties><AppliedFont type="string">Arial</AppliedFont></Properties><Content>${xml(item.text)}</Content></CharacterStyleRange></ParagraphStyleRange></Story>`,
           ),
           corners = [
             position(0, 0),
@@ -254,23 +292,48 @@
         return `<TextFrame Self="uFrame${suffix}" ItemLayer="uLayer" ParentStory="${storyId}" PreviousTextFrame="n" NextTextFrame="n" ContentType="TextType" ItemTransform="1 0 0 1 ${item.x} ${item.y}"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties></TextFrame>`;
       })
       .join("");
+    const xmlPage = `<Page Self="uPageStudio${number}" Name="${number}" AppliedMaster="n" GeometricBounds="0 0 ${height} ${width}" ItemTransform="1 0 0 1 ${dx} ${dy}"><MarginPreference ColumnCount="1" ColumnGutter="0" Top="0" Bottom="0" Left="0" Right="0" ColumnsPositions="0 ${width}"/></Page>`;
+    return { xmlPage, elements, stories };
+  }
+  function studioSpread(group) {
+    const [first] = group.pages,
+      joined = group.pages.length > 1;
+    const binding = joined ? 1 : 0;
+    const spreadId = "uSpreadStudio" + (first.index + 1);
+    const spreadPath = "Spreads/Spread_" + spreadId + ".xml";
+    // Joined spreads use the binding as the origin, per Adobe's IDML cookbook.
+    const pages = group.pages.map(({ page, index, x, y }) =>
+      studioPage(
+        page,
+        index,
+        x - (joined ? first.page.width : 0),
+        y - (joined ? group.height / 2 : 0),
+      ),
+    );
     const spread = part(
       "Spread",
-      `<Spread Self="${spreadId}" PageCount="1" BindingLocation="0" AllowPageShuffle="false" ItemTransform="1 0 0 1 0 ${y}"><Page Self="uPageStudio${number}" Name="${number}" AppliedMaster="n" GeometricBounds="0 0 ${height} ${width}" ItemTransform="1 0 0 1 0 0"><MarginPreference ColumnCount="1" ColumnGutter="0" Top="0" Bottom="0" Left="0" Right="0" ColumnsPositions="0 ${width}"/></Page>${elements}</Spread>`,
+      `<Spread Self="${spreadId}" PageCount="${pages.length}" BindingLocation="${binding}" AllowPageShuffle="false" ItemTransform="1 0 0 1 0 ${group.y + (joined ? group.height / 2 : 0)}">${pages.map((p) => p.xmlPage).join("")}${pages.map((p) => p.elements).join("")}</Spread>`,
     );
-    return { spread, spreadPath, stories };
+    return { spread, spreadPath, stories: pages.flatMap((p) => p.stories) };
   }
-  function documentPackage(name, pages) {
+  function documentPackage(name, pages, join = false) {
     validateName(name);
     // InDesign seeds a blank document from this preference before reading
     // the declared spreads. A value above 1 can prepend surplus blank pages.
     const { width, height } = pages[0],
       count = pages.length,
-      parts = pages.map((page, index) =>
-        page.items
-          ? studioParts(page, index)
-          : spreadParts(page, index, count > 1),
-      ),
+      parts = pages[0].items
+        ? (join
+            ? (typeof module === "object"
+                ? require("./idml-spread-layout.js")
+                : root.MKWIDMLSpreadLayout
+              ).plan(pages, { join })
+            : pages.map((page, index) => ({
+                y: page.y,
+                pages: [{ page, index, x: 0, y: 0 }],
+              }))
+          ).map(studioSpread)
+        : pages.map((page, index) => spreadParts(page, index, count > 1)),
       stories = parts.flatMap(
         (entry) => entry.stories ?? (entry.story === null ? [] : [entry]),
       ),
@@ -279,10 +342,19 @@
           pages.flatMap((page) =>
             (page.items ?? [])
               .filter(
-                ({ kind, color }) =>
-                  ["text", "rect"].includes(kind) && color !== "#000000",
+                ({ kind, glow }) =>
+                  ["text", "rect", "path"].includes(kind) || glow,
               )
-              .map(({ color }) => color.slice(1)),
+              .flatMap(({ color, glow, paragraphs, stroke }) => [
+                glow?.color,
+                stroke?.color,
+                color,
+                ...(paragraphs ?? []).flatMap((p) =>
+                  p.runs.map((r) => r.color),
+                ),
+              ])
+              .filter((color) => color && color !== "#000000")
+              .map((color) => color.slice(1)),
           ),
         ),
       ];
@@ -366,7 +438,7 @@
     return documentPackage(name, layout);
   }
   // Separate from the native-validated reference constructors: keep their bytes stable.
-  function studioDocument({ name, pages }) {
+  function studioDocument({ name, pages, join = false }) {
     if (!Array.isArray(pages) || !pages.length || pages.length > 20)
       throw Error("Für IDML sind 1 bis 20 Seiten pro Datei möglich.");
     let y = 0,
@@ -389,7 +461,60 @@
         )
           throw Error("Ein IDML-Rahmen liegt ausserhalb der Seite.");
         if (kind === "text") {
-          validateText(item.text);
+          if (!item.paragraphs) validateText(item.text);
+          else {
+            if (
+              !Array.isArray(item.paragraphs) ||
+              !item.paragraphs.length ||
+              item.paragraphs.length > 100
+            )
+              throw Error("Ungültige IDML-Absätze.");
+            for (const paragraph of item.paragraphs) {
+              if (
+                !paragraph ||
+                !["LeftAlign", "CenterAlign", "RightAlign"].includes(
+                  paragraph.justification,
+                ) ||
+                ![paragraph.spaceBefore, paragraph.spaceAfter].every(
+                  (v) => Number.isFinite(v) && v >= 0 && v <= 3000,
+                ) ||
+                !Array.isArray(paragraph.runs) ||
+                !paragraph.runs.length ||
+                paragraph.runs.length > 100
+              )
+                throw Error("Ungültiger IDML-Absatz.");
+              for (const run of paragraph.runs) {
+                if (
+                  !run ||
+                  typeof run.text !== "string" ||
+                  !run.text ||
+                  run.text.length > 10000 ||
+                  /[\x00-\x1f\x7f]/.test(run.text) ||
+                  ![run.fontFamily, run.fontStyle].every(
+                    (v) =>
+                      typeof v === "string" && /^[A-Za-z0-9 ]{1,64}$/.test(v),
+                  ) ||
+                  !/^#[a-f0-9]{6}$/.test(run.color) ||
+                  ![
+                    run.size,
+                    run.leading,
+                    run.tracking,
+                    run.baselineShift,
+                  ].every(Number.isFinite) ||
+                  run.size < 4 ||
+                  run.size > 400 ||
+                  run.leading < 0.5 ||
+                  run.leading > 3000 ||
+                  Math.abs(run.tracking) > 1000 ||
+                  Math.abs(run.baselineShift) > 300 ||
+                  ![run.underline, run.strike].every(
+                    (v) => typeof v === "boolean",
+                  )
+                )
+                  throw Error("Ungültiger IDML-Zeichenstil.");
+              }
+            }
+          }
           if (
             !/^#[0-9a-f]{6}$/i.test(item.color) ||
             !Number.isFinite(item.size) ||
@@ -398,6 +523,60 @@
           )
             throw Error("Ungültiges IDML-Textformat.");
           return { ...item, color: item.color.toLowerCase() };
+        }
+        if (kind === "path") {
+          const contours = item.contours,
+            stroke = item.stroke;
+          if (
+            !Array.isArray(contours) ||
+            !contours.length ||
+            contours.length > 32 ||
+            contours.some(
+              (c) =>
+                !c ||
+                typeof c.open !== "boolean" ||
+                (c.open && contours.length !== 1) ||
+                !Array.isArray(c.points) ||
+                c.points.length < (c.open ? 2 : 3) ||
+                c.points.length > 1024 ||
+                Array.from(c.points).some(
+                  (p) =>
+                    !p ||
+                    [p.anchor, p.left, p.right].some(
+                      (v) =>
+                        !Array.isArray(v) ||
+                        v.length !== 2 ||
+                        Array.from(v).some(
+                          (n) => !Number.isFinite(n) || Math.abs(n) > 16000,
+                        ),
+                    ),
+                ),
+            ) ||
+            (item.color && !/^#[0-9a-f]{6}$/i.test(item.color)) ||
+            (stroke &&
+              (!/^#[0-9a-f]{6}$/i.test(stroke.color) ||
+                !Number.isFinite(stroke.weight) ||
+                stroke.weight <= 0 ||
+                stroke.weight > 225 ||
+                !["ButtEndCap", "RoundEndCap", "ProjectingEndCap"].includes(
+                  stroke.cap,
+                ) ||
+                !["MiterEndJoin", "RoundEndJoin", "BevelEndJoin"].includes(
+                  stroke.join,
+                ))) ||
+            (!item.color && !stroke)
+          )
+            throw Error("Ungültiger IDML-Formpfad.");
+          return {
+            kind,
+            x,
+            y,
+            w,
+            h,
+            contours,
+            color: item.color?.toLowerCase(),
+            stroke,
+          };
         }
         let polygon;
         if (item.polygon !== undefined) {
@@ -428,13 +607,55 @@
           if (Math.abs(area) < 0.001)
             throw Error("Der IDML-Polygonrahmen hat keine Fläche.");
         }
+        let glow;
+        if (item.glow !== undefined) {
+          const g = item.glow;
+          if (
+            !polygon ||
+            !g ||
+            !/^#[a-f0-9]{6}$/i.test(g.color) ||
+            !Number.isFinite(g.size) ||
+            g.size <= 0 ||
+            g.size > 600 ||
+            !Number.isFinite(g.opacity) ||
+            g.opacity <= 0 ||
+            g.opacity > 100
+          )
+            throw Error("Ungültiges IDML-Leuchten.");
+          glow = {
+            size: g.size,
+            opacity: g.opacity,
+            color: g.color.toLowerCase(),
+          };
+        }
         if (kind === "rect") {
           if (!/^#[0-9a-f]{6}$/i.test(item.color))
             throw Error("Ungültige IDML-Formfarbe.");
-          return { kind, x, y, w, h, color: item.color.toLowerCase(), polygon };
+          return {
+            kind,
+            x,
+            y,
+            w,
+            h,
+            color: item.color.toLowerCase(),
+            polygon,
+            glow,
+          };
         }
         if (kind !== "image") throw Error("Unbekanntes IDML-Element.");
-        const { base64, scale, dx, dy, name } = item;
+        const { base64, scale, dx, dy, name, basis, format = "png" } = item;
+        const goodName =
+          format === "psd"
+            ? /^[A-Za-z0-9._-]+\.psd$/.test(name)
+            : format === "png" && /^[A-Za-z0-9._-]+\.png$/.test(name);
+        const invalidBasis =
+          basis !== undefined &&
+          (!Array.isArray(basis) ||
+            basis.length !== 4 ||
+            Array.from(basis).some(
+              (v) => !Number.isFinite(v) || Math.abs(v) > 32,
+            ) ||
+            Math.abs(basis[0] * basis[3] - basis[1] * basis[2]) < 1e-8);
         if (
           typeof base64 !== "string" ||
           base64.length > 15000000 ||
@@ -442,13 +663,20 @@
           base64.length % 4 ||
           !/^[A-Za-z0-9+/]+={0,2}$/.test(base64) ||
           ![scale, dx, dy].every(Number.isFinite) ||
-          scale <= 0 ||
-          scale > 32 ||
-          !/^[A-Za-z0-9._-]+\.png$/.test(name)
+          invalidBasis ||
+          (!basis && (scale <= 0 || scale > 32)) ||
+          !goodName
         )
           throw Error("Ungültiges eingebettetes IDML-Bild.");
-        const header = atob(base64.slice(0, 32));
-        if (
+        const header = atob(base64.slice(0, 36));
+        if (format === "psd") {
+          if (
+            header.slice(0, 6) !== "8BPS\0\x01" ||
+            header.charCodeAt(23) !== 8 ||
+            header.charCodeAt(25) !== 3
+          )
+            throw Error("Eingebettetes IDML-PSD muss RGB mit 8 Bit sein.");
+        } else if (
           header.slice(0, 8) !== "\x89PNG\r\n\x1a\n" ||
           header.slice(12, 16) !== "IHDR"
         )
@@ -458,8 +686,8 @@
             (v, b) => v * 256 + b.charCodeAt(0),
             0,
           );
-        const width = dimension(16),
-          height = dimension(20);
+        const width = dimension(format === "psd" ? 18 : 16),
+          height = dimension(format === "psd" ? 14 : 20);
         if (!width || !height || width > 4000 || height > 4000)
           throw Error("Das eingebettete IDML-Bild ist zu gross.");
         base64Total += base64.length;
@@ -479,13 +707,22 @@
           width,
           height,
           polygon,
+          basis,
+          glow,
+          format,
         };
       });
-      const next = { ...size, y, items };
+      const next = {
+        ...size,
+        y,
+        items,
+        rowId: page.rowId,
+        rowIndex: page.rowIndex,
+      };
       y += size.height + 72;
       return next;
     });
-    return documentPackage(name, prepared);
+    return documentPackage(name, prepared, join === true);
   }
   const api = Object.freeze({
     emptyPage,

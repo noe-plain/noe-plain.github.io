@@ -52,6 +52,7 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
         panX: 8,
         panY: 10,
         imageAngle: 2,
+        opacity: 0.98,
         glow: 24,
         glowAlpha: 0.45,
       });
@@ -66,12 +67,12 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
         let photoPixels = 0;
         for (let j = 0; j < pixels.length; j += 4) {
           if (
-            (pixels[j] === 17 &&
-              pixels[j + 1] === 82 &&
-              pixels[j + 2] === 67) ||
-            (pixels[j] === 255 &&
-              pixels[j + 1] === 204 &&
-              pixels[j + 2] === 102)
+            (Math.abs(pixels[j] - 17) <= 6 &&
+              Math.abs(pixels[j + 1] - 82) <= 6 &&
+              Math.abs(pixels[j + 2] - 67) <= 6) ||
+            (Math.abs(pixels[j] - 255) <= 6 &&
+              Math.abs(pixels[j + 1] - 204) <= 6 &&
+              Math.abs(pixels[j + 2] - 102) <= 6)
           )
             photoPixels++;
         }
@@ -128,6 +129,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     const expected = await page.evaluate(() => {
       const angle = p.carousel.objects.find((o) => o.id === "beta-angle");
       angle.imageAngle = 0;
+      angle.opacity = 1;
       const frames = MKWCarouselPolicy.frames(p.carousel);
       return frames.map((frame) => {
         const path = MKWAnglePolicy.points(angle).map((point) => ({

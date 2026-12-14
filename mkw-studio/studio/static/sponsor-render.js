@@ -150,9 +150,11 @@ async function paintSponsors(ctx, b, opts = {}) {
     ctx.translate(r.x, b.h);
     ctx.rotate(-Math.PI / 2);
   } else ctx.translate(r.x, r.y);
-  const background = opts.only
-    ? b.bg || r.colour
-    : sponsorBackgroundTone(ctx, r, b.bg || r.colour);
+  const background =
+    opts.tone ??
+    (opts.only
+      ? b.bg || r.colour
+      : sponsorBackgroundTone(ctx, r, b.bg || r.colour));
   opts.sponsorTones?.set(b.id, background);
   ctx.beginPath();
   ctx.rect(0, 0, r.width, r.height);

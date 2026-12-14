@@ -224,7 +224,11 @@ const MKWProjectDialogs = (() => {
     exportCard.className = "save-export-entry";
     exportCard.innerHTML = `<button type="button" id="saveOpenExport">${studioIcon("export")}<span>Bilder & PDF exportieren</span></button>`;
     const idml = studioIDMLButton();
-    alternative.append(psdScope, psd, idml, psdHint, exportCard);
+    const idmlSpreads = document.createElement("label");
+    idmlSpreads.hidden = true;
+    idmlSpreads.innerHTML =
+      '<input type="checkbox" id="idmlJoinSpreads"> IDML: Verbundene Slides als Druckbögen (Beta)';
+    alternative.append(psdScope, psd, idmlSpreads, idml, psdHint, exportCard);
     grid.append(main, alternative);
     body.append(grid);
     footer.className = "save-dialog-footer";
@@ -270,6 +274,11 @@ const MKWProjectDialogs = (() => {
             ? "Ordner beim Speichern wählen"
             : "Download · Speicherort gemäss Browser-Einstellung";
       idml.hidden = !p.carousel;
+      idmlSpreads.hidden =
+        !p.carousel ||
+        !!p.campaign ||
+        (!p.carousel.pageStructure && MKWCarouselPolicy.isFree(p.carousel));
+      idmlSpreads.querySelector("input").checked = false;
       psdScope.hidden = !p.carousel?.pageStructure;
       psdScope.querySelector("select").value = "all";
       const row = p.carousel?.pageStructure ? carouselRow() : null;
