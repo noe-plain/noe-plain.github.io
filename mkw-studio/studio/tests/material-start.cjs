@@ -128,7 +128,9 @@ const { launch, artifact } = require("./browser.cjs");
     );
     const shortcut = page.locator("#startBackgroundShortcut"),
       frame = page.locator(".settings-start-background-preview"),
-      full = page.locator("#startBackgroundFull"),
+      wide = page.locator('[data-start-preview="wide"]'),
+      narrow = page.locator('[data-start-preview="narrow"]'),
+      current = page.locator('[data-start-preview="current"]'),
       preview = page.locator("#startBackgroundPreview");
     assert.equal(await shortcut.textContent(), "Startbild wählen");
     await shortcut.focus();
@@ -175,14 +177,14 @@ const { launch, artifact } = require("./browser.cjs");
         .evaluate((el) => el.naturalHeight),
       1280,
     );
-    assert.equal(await frame.getAttribute("data-preview-mode"), "layout");
+    assert.equal(await frame.getAttribute("data-preview-mode"), "current");
     assert.equal(
       await preview.evaluate((el) => getComputedStyle(el).objectFit),
       "cover",
     );
     assert.match(
       await page.locator("#startBackgroundCaption").textContent(),
-      /Ausschnitt auf der Startseite.*2560 × 1280 px/,
+      /Ausschnitt des Startbilds.*2560 × 1280 px/,
     );
     const checkPreviewSize = async () => {
       await page.waitForFunction(() => {
@@ -202,18 +204,16 @@ const { launch, artifact } = require("./browser.cjs");
       });
     };
     await checkPreviewSize();
-    await full.focus();
+    await wide.focus();
     await page.keyboard.press("Space");
-    assert.equal(await frame.getAttribute("data-preview-mode"), "full");
+    assert.equal(await frame.getAttribute("data-preview-mode"), "wide");
+    assert.equal(await wide.getAttribute("aria-pressed"), "true");
+    assert(await page.locator("#startFocusImage").isVisible());
     assert.equal(
-      await preview.evaluate((el) => getComputedStyle(el).objectFit),
-      "contain",
+      await page.locator("#startFocus details, #startFocus summary").count(),
+      0,
     );
-    assert.match(
-      await page.locator("#startBackgroundCaption").textContent(),
-      /Gespeichertes Bild/,
-    );
-    await page.keyboard.press("Space");
+    await current.click();
     await page.setViewportSize({ width: 360, height: 760 });
     await checkPreviewSize();
     assert(
@@ -228,7 +228,7 @@ const { launch, artifact } = require("./browser.cjs");
     await page.setViewportSize({ width: 1450, height: 1000 });
     await checkPreviewSize();
     const focus = page.locator("#startFocus");
-    await focus.locator("summary").click();
+    assert(await focus.isVisible());
     const map = page.locator("#startFocusImage");
     await map.scrollIntoViewIfNeeded();
     const mapBounds = await map.boundingBox();
@@ -255,12 +255,19 @@ const { launch, artifact } = require("./browser.cjs");
       (await node.evaluate((el) => getComputedStyle(el).objectPosition))
         .split(" ")
         .map(parseFloat);
-    const widePosition = await focusPosition(page.locator("#startFocusWide"));
-    const narrowPosition = await focusPosition(
-      page.locator("#startFocusNarrow"),
-    );
+    await wide.click();
+    const widePosition = await focusPosition(preview);
+    await narrow.click();
+    const narrowPosition = await focusPosition(preview);
     assert(widePosition[0] > 80 && widePosition[1] === 50);
     assert(narrowPosition[0] === 50 && narrowPosition[1] < 25);
+    await current.click();
+    await page
+      .locator(".settings-start-background")
+      .screenshot({
+        path: artifact("settings-start-focus-open.png"),
+        animations: "disabled",
+      });
     await page.addScriptTag({ content: require("axe-core").source });
     assert.deepEqual(
       await page.evaluate(async () =>
@@ -305,7 +312,6 @@ const { launch, artifact } = require("./browser.cjs");
       "100% 50%",
     );
     await page.locator("#startSettings").click();
-    await page.locator("#startFocus summary").click();
     await page.locator("#startFocusReset").click();
     await page.evaluate(() => MKWStartScreen.settled());
     assert(

@@ -6,43 +6,47 @@ const MKWStartScreen = (() => {
     card = document.createElement("section"),
     notice = document.createElement("p");
   card.className = "settings-start-background";
-  card.innerHTML = `<h3>Startbild</h3><p>Das Bild füllt die Fläche neben dem Startmenü oder bei schmalen Fenstern darüber. Lege bei Bedarf fest, welches Motiv beim Zuschneiden sichtbar bleibt. Deine Designs bleiben unverändert.</p>
-    <figure class="start-image-figure">
-      <div class="settings-start-background-preview" data-preview-mode="layout">
-        <span id="startBackgroundDefault">Standardhintergrund aus deiner Hauptfarbe</span>
-        <img id="startBackgroundPreview" alt="" hidden decoding="async">
-      </div>
-      <figcaption id="startBackgroundCaption">Mittiger Ausschnitt auf der Startseite.</figcaption>
-    </figure>
-    <div id="startBackgroundView" hidden>
-      <label><input id="startBackgroundFull" type="checkbox"> Ganzes Bild anzeigen</label>
-      <details id="startFocus">
-        <summary>Fokuspunkt setzen</summary>
-        <div class="start-focus-controls">
-          <p>Klicke auf das Motiv oder ziehe das Fadenkreuz. Mit den Reglern kannst du die Position genau einstellen.</p>
-          <div class="start-focus-map">
-            <img id="startFocusImage" alt="" draggable="false">
-            <span aria-hidden="true"></span>
-          </div>
-          <div class="start-focus-ranges">
-            <label>Horizontal <input id="startFocusX" type="range" min="0" max="100" value="50"></label>
-            <label>Vertikal <input id="startFocusY" type="range" min="0" max="100" value="50"></label>
-          </div>
-          <button id="startFocusReset" type="button">Auf Mitte zurücksetzen</button>
-          <div class="start-focus-examples">
-            <figure><img id="startFocusWide" alt=""><figcaption>Breites Fenster</figcaption></figure>
-            <figure><img id="startFocusNarrow" alt=""><figcaption>Schmales Fenster</figcaption></figure>
-          </div>
-        </div>
-      </details>
-    </div>
+  card.innerHTML = `<h3>Startbild</h3>
+    <p>Lege fest, welches Motiv auf dem Startscreen sichtbar bleibt.</p>
     <div class="settings-start-background-actions">
       <button id="chooseStartBackground" type="button" aria-describedby="startBackgroundHelp">Bild auswählen</button>
       <button id="removeStartBackground" type="button" disabled>Entfernen</button>
     </div>
     <small id="startBackgroundHelp">JPG, PNG oder WebP bis 32 MB.</small>
     <input id="startBackgroundFile" type="file" accept="image/jpeg,image/png,image/webp" hidden>
-    <p id="startBackgroundStatus" role="status"></p>`;
+    <p id="startBackgroundStatus" role="status"></p>
+    <div class="start-image-workspace">
+      <section id="startFocus" aria-labelledby="startFocusTitle" hidden>
+        <h4 id="startFocusTitle">Fokuspunkt</h4>
+        <p>Klicke aufs Motiv oder ziehe das Fadenkreuz.</p>
+        <div class="start-focus-map">
+          <img id="startFocusImage" alt="" draggable="false">
+          <span aria-hidden="true"></span>
+        </div>
+        <div class="start-focus-ranges">
+          <label>Horizontal <input id="startFocusX" type="range" min="0" max="100" value="50"></label>
+          <label>Vertikal <input id="startFocusY" type="range" min="0" max="100" value="50"></label>
+        </div>
+        <button id="startFocusReset" type="button">Auf Mitte zurücksetzen</button>
+      </section>
+      <section class="start-image-result" aria-labelledby="startPreviewTitle">
+        <h4 id="startPreviewTitle">Vorschau</h4>
+        <div id="startBackgroundView" role="group" aria-label="Fenstergrösse für die Vorschau" hidden>
+          <button type="button" data-start-preview="current" aria-pressed="true">Aktuell</button>
+          <button type="button" data-start-preview="wide" aria-label="Breites Fenster" aria-pressed="false">Breit</button>
+          <button type="button" data-start-preview="narrow" aria-label="Schmales Fenster" aria-pressed="false">Schmal</button>
+        </div>
+        <figure class="start-image-figure">
+          <div class="start-crop-stage">
+            <div class="settings-start-background-preview" data-preview-mode="current">
+              <span id="startBackgroundDefault">Standardhintergrund aus deiner Hauptfarbe</span>
+              <img id="startBackgroundPreview" alt="" hidden decoding="async">
+            </div>
+          </div>
+          <figcaption id="startBackgroundCaption">Kein eigenes Startbild gewählt.</figcaption>
+        </figure>
+      </section>
+    </div>`;
   document.querySelector("#settings-panel-general").append(card);
   MKWSettings.register(
     "background",
@@ -64,17 +68,13 @@ const MKWStartScreen = (() => {
     empty = card.querySelector("#startBackgroundDefault"),
     caption = card.querySelector("#startBackgroundCaption"),
     view = card.querySelector("#startBackgroundView"),
-    full = card.querySelector("#startBackgroundFull"),
+    previewButtons = [...view.querySelectorAll("button")],
     focusPanel = card.querySelector("#startFocus"),
     focusImage = card.querySelector("#startFocusImage"),
     map = focusImage.parentElement,
     focusX = card.querySelector("#startFocusX"),
     focusY = card.querySelector("#startFocusY"),
     focusReset = card.querySelector("#startFocusReset"),
-    examples = [
-      card.querySelector("#startFocusWide"),
-      card.querySelector("#startFocusNarrow"),
-    ],
     shortcut = document.createElement("button"),
     status = card.querySelector("#startBackgroundStatus");
   shortcut.id = "startBackgroundShortcut";
@@ -95,7 +95,8 @@ const MKWStartScreen = (() => {
     mutation = Promise.resolve();
   const midpoint = Object.freeze({ x: 50, y: 50 });
   let focal = midpoint,
-    focusPointer = null;
+    focusPointer = null,
+    previewMode = "current";
   const maxBytes = 2 * 1024 * 1024;
   function controls() {
     choose.disabled = working || locks > 0;
@@ -108,20 +109,15 @@ const MKWStartScreen = (() => {
   }
   function showPreview() {
     if (!settings.open) return;
-    const showFull = !!currentImage && full.checked,
-      displayed = frame.querySelector("img"),
+    const displayed = frame.querySelector("img"),
       next = currentImage || placeholder;
     if (displayed !== next) displayed.replaceWith(next);
-    frame.dataset.previewMode = showFull ? "full" : "layout";
     empty.hidden = !!currentImage;
     view.hidden = !currentImage;
-    const dimensions = currentImage
-      ? ` · ${currentImage.naturalWidth} × ${currentImage.naturalHeight} px`
-      : "";
-    caption.textContent =
-      (showFull ? "Gespeichertes Bild" : "Ausschnitt auf der Startseite") +
-      dimensions +
-      ".";
+    focusPanel.hidden = !currentImage;
+    caption.textContent = currentImage
+      ? `Ausschnitt des Startbilds · ${currentImage.naturalWidth} × ${currentImage.naturalHeight} px`
+      : "Kein eigenes Startbild gewählt.";
     renderFocus();
   }
   function positionFor(ratio) {
@@ -144,22 +140,34 @@ const MKWStartScreen = (() => {
           ? window.innerWidth /
             Math.max(132, Math.min(window.innerHeight * 0.26, 245))
           : window.innerWidth / 2.12 / window.innerHeight;
-    const position = positionFor(ratio);
+    const position = positionFor(ratio),
+      previewRatio = { current: ratio, wide: 0.95, narrow: 3.2 }[previewMode];
     dialog.style.setProperty("--studio-start-position", position);
-    frame.style.setProperty("--studio-start-position", position);
-    frame.style.setProperty("--start-preview-ratio", String(ratio));
-    frame.style.setProperty("--start-preview-window-width", `${ratio * 172}px`);
+    frame.dataset.previewMode = previewMode;
+    frame.style.setProperty(
+      "--studio-start-position",
+      positionFor(previewRatio),
+    );
+    frame.style.setProperty("--start-preview-ratio", String(previewRatio));
+    frame.style.setProperty(
+      "--start-preview-window-width",
+      `${previewRatio * 164}px`,
+    );
+    for (const button of previewButtons)
+      button.setAttribute(
+        "aria-pressed",
+        String(button.dataset.startPreview === previewMode),
+      );
     map.style.setProperty("--focus-x", `${focal.x}%`);
     map.style.setProperty("--focus-y", `${focal.y}%`);
     focusX.value = focal.x;
     focusY.value = focal.y;
-    [focusImage, ...examples].forEach((img) => {
-      if (currentImage && img.getAttribute("src") !== currentImage.src)
-        img.src = currentImage.src;
-      if (!currentImage) img.removeAttribute("src");
-    });
-    examples[0].style.objectPosition = positionFor(0.95); // picture on the right
-    examples[1].style.objectPosition = positionFor(3.2); // picture above the tools
+    if (settings.open && currentImage) {
+      if (focusImage.getAttribute("src") !== currentImage.src)
+        focusImage.src = currentImage.src;
+    } else {
+      focusImage.removeAttribute("src");
+    }
   }
   function resizePreview() {
     if (dialog.open || settings.open) renderFocus();
@@ -382,8 +390,7 @@ const MKWStartScreen = (() => {
     mutation = (async () => {
       const blob = input ? await optimise(input) : null;
       await MKWSetupStore.setBackground(blob);
-      full.checked = false;
-      focusPanel.open = false;
+      previewMode = "current";
       available = !!blob;
       message(
         input
@@ -408,7 +415,11 @@ const MKWStartScreen = (() => {
       });
     await mutation;
   }
-  full.onchange = showPreview;
+  for (const button of previewButtons)
+    button.onclick = () => {
+      previewMode = button.dataset.startPreview;
+      renderFocus();
+    };
   window.addEventListener("resize", resizePreview, { passive: true });
   choose.onclick = () => file.click();
   remove.onclick = () => edit(null);
