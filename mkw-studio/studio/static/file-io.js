@@ -6,7 +6,7 @@ function saveFileName(extension) {
       ($("#saveDialog").open
         ? $("#saveName").value.trim() || MKW.projectName(p.meta)
         : MKW.projectName(p.meta)
-      ).replace(/\.(mkw|psd)$/i, ""),
+      ).replace(/\.(mkw|psd|idml)$/i, ""),
     ) +
     "." +
     extension
@@ -14,19 +14,16 @@ function saveFileName(extension) {
 }
 function chooseSaveTarget(name, extension) {
   if (!window.showSaveFilePicker) return Promise.resolve(null);
+  const [description, mime] =
+    extension === "idml"
+      ? ["InDesign-Datei", "application/vnd.adobe.indesign-idml-package"]
+      : extension === "mkw"
+        ? ["Studio-Projekt", "application/zip"]
+        : ["Photoshop-Datei", "image/vnd.adobe.photoshop"];
   return window.showSaveFilePicker({
     id: "mkw-" + extension,
     suggestedName: name,
-    types: [
-      {
-        description: extension === "mkw" ? "Studio-Projekt" : "Photoshop-Datei",
-        accept: {
-          [extension === "mkw"
-            ? "application/zip"
-            : "image/vnd.adobe.photoshop"]: ["." + extension],
-        },
-      },
-    ],
+    types: [{ description, accept: { [mime]: ["." + extension] } }],
   });
 }
 async function writeSaveFile(handle, blob, name) {

@@ -218,12 +218,13 @@ const MKWProjectDialogs = (() => {
     psdScope.id = "psdRowScopeLabel";
     psdScope.hidden = true;
     psdScope.innerHTML =
-      'PSD-Auswahl<select id="psdRowScope"><option value="all">Gesamtes Projekt</option><option value="row">Aktive Reihe</option></select>';
+      'Seitenauswahl<select id="psdRowScope"><option value="all">Gesamtes Projekt</option><option value="row">Aktive Reihe</option></select>';
     psdHint.textContent = "MKW zum Weiterarbeiten im Studio behalten.";
     const exportCard = document.createElement("section");
     exportCard.className = "save-export-entry";
     exportCard.innerHTML = `<button type="button" id="saveOpenExport">${studioIcon("export")}<span>Bilder & PDF exportieren</span></button>`;
-    alternative.append(psdScope, psd, psdHint, exportCard);
+    const idml = studioIDMLButton();
+    alternative.append(psdScope, psd, idml, psdHint, exportCard);
     grid.append(main, alternative);
     body.append(grid);
     footer.className = "save-dialog-footer";
@@ -268,6 +269,7 @@ const MKWProjectDialogs = (() => {
           : window.showSaveFilePicker
             ? "Ordner beim Speichern wählen"
             : "Download · Speicherort gemäss Browser-Einstellung";
+      idml.hidden = !p.carousel;
       psdScope.hidden = !p.carousel?.pageStructure;
       psdScope.querySelector("select").value = "all";
       const row = p.carousel?.pageStructure ? carouselRow() : null;
