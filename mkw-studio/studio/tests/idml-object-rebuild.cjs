@@ -70,8 +70,9 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
         color: "#ffffff",
         opacity: 0.72,
         angle: -5,
-        text: "Orchester\nZum Konzert",
-        textStyles: [{ size: 65 }, { size: 33 }],
+        text: "Orchester\n\nZum Konzert2",
+        characterStyles: [{ start: 22, end: 23, script: "superscript" }],
+        textStyles: [{ size: 65 }, { size: 28 }, { size: 33 }],
       });
       carouselObject("shape", {
         pageId: secondRow.id,
@@ -188,8 +189,10 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  assert list(row).index(photo)<list(row).index(text)
  assert text.find("TransparencySetting/BlendingSetting").get("Opacity")=="72"
  story = E.fromstring(z.read("Stories/Story_"+text.get("ParentStory")+".xml"))
- assert [it.text for it in story.findall(".//Content")]==["Orchester","Zum Konzert"]
- assert {float(it.get("PointSize")) for it in story.findall(".//CharacterStyleRange")}=={48.75,24.75}
+ assert [it.text for it in story.findall(".//Content")]==["Orchester",None,"Zum Konzert","2"]
+ assert {float(it.get("PointSize")) for it in story.findall(".//CharacterStyleRange")}=={48.75,21,24.75,16.087} or {float(it.get("PointSize")) for it in story.findall(".//CharacterStyleRange")}=={48.75,21,24.75,16.088}
+ assert len(story.findall(".//Br"))==2
+ assert list(story.findall(".//CharacterStyleRange"))[-1].get("BaselineShift")=="7.425"
  [sponsor]=spreads[1].findall(".//Image")
  assert "Sponsorlogo-3-" in sponsor.find("Link").get("LinkResourceURI")
  [label]=spreads[1].findall("TextFrame")

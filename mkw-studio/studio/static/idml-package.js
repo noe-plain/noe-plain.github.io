@@ -637,11 +637,18 @@
                 paragraph.runs.length > 100
               )
                 throw Error("Ungültiger IDML-Absatz.");
+              const blank = paragraph.blank === true;
+              if (
+                (paragraph.blank !== undefined &&
+                  typeof paragraph.blank !== "boolean") ||
+                (blank && paragraph.runs.length !== 1)
+              )
+                throw Error("Ungültiger leerer IDML-Absatz.");
               for (const run of paragraph.runs) {
                 if (
                   !run ||
                   typeof run.text !== "string" ||
-                  !run.text ||
+                  (blank ? run.text !== "" : !run.text) ||
                   run.text.length > 10000 ||
                   /[\x00-\x1f\x7f]/.test(run.text) ||
                   ![run.fontFamily, run.fontStyle].every(
