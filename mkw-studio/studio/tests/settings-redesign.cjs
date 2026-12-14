@@ -350,6 +350,13 @@ const { launch, artifact } = require("./browser.cjs");
         if (viewport.width === 390) await audit();
       }
       if (viewport.width === 390) {
+        const r = await dialog.boundingBox();
+        assert.equal(r.x, 0);
+        assert.equal(r.y, 0);
+        assert.equal(r.width, viewport.width);
+        assert.equal(r.height, viewport.height);
+      }
+      if (viewport.width === 390) {
         await page.locator("#settings-tab-fonts").click();
         const [left, right] = await Promise.all([
           replica.boundingBox(),

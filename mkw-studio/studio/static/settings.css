@@ -64,12 +64,12 @@
 }
 #settingsDialog #settingsSearchClear {
   position: absolute;
-  right: 4px;
-  top: 4px;
-  width: 40px;
-  min-width: 40px;
-  height: 40px;
-  min-height: 40px;
+  inset-inline-end: 0;
+  top: 0;
+  width: 48px;
+  min-width: 48px;
+  height: 48px;
+  min-height: 48px;
 }
 .settings-layout {
   flex: 1;
@@ -123,6 +123,31 @@
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
   font-weight: 600;
+}
+#settingsDialog
+  :is(
+    .settings-tabs button,
+    #settingsSearch,
+    #settingsSearchClear,
+    #closeSettings,
+    #settingsDone
+  ):focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: -2px;
+}
+#settingsDialog .settings-tabs button:active {
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-on-surface) 12%,
+    var(--md-sys-color-surface-container-low)
+  );
+}
+#settingsDialog .settings-tabs button[aria-selected="true"]:active {
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-on-secondary-container) 10%,
+    var(--md-sys-color-secondary-container)
+  );
 }
 .settings-content {
   container: settings / inline-size;
@@ -629,6 +654,15 @@
   }
   .settings-footer {
     padding: 12px 16px;
+  }
+}
+@media (max-width: 600px) {
+  #settingsDialog[open] {
+    --studio-dialog-width: 100vw;
+    --studio-dialog-height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
   }
 }
 @media (forced-colors: active) {
