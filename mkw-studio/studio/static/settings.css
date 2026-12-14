@@ -484,14 +484,6 @@
   ):empty {
   display: none;
 }
-#settingsDialog .settings-start-background-preview {
-  margin: 0 0 16px;
-  height: 140px;
-  max-width: none;
-  border: 0;
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
-}
 #settingsDialog .settings-start-background-actions {
   margin: 0;
   gap: 8px;
