@@ -1,5 +1,5 @@
 {
-  "source": "User-provided MKW-Signaturgenerator-v3.html, original output before UI redesign",
+  "source": "Classic MKW mail layout rebuilt from the supplied reference (14 December 2026); updated intentional output hashes",
   "cases": [
     {
       "name": "default",
@@ -24,7 +24,7 @@
         "s3": "https://www.youtube.com/channel/UCRopbvsfTrS5iDAdm_oYh9A",
         "s4": "https://open.spotify.com/search/Musikkollegium%20Winterthur"
       },
-      "htmlSha256": "48075dce8989b8a4fea48cc2e81f260750c0dd812ac6b89e86a131db2f7f2627"
+      "htmlSha256": "a09b12f7ec17c18ead59ec953a1dd25d4d319ef074ccd485ee34b21ff375adac"
     },
     {
       "name": "three-phones",
@@ -49,7 +49,7 @@
         "s3": "https://www.youtube.com/channel/UCRopbvsfTrS5iDAdm_oYh9A",
         "s4": "https://open.spotify.com/search/Musikkollegium%20Winterthur"
       },
-      "htmlSha256": "61b31f96bec2d790d2414b8b2b0e543af311c04939b13fee5c597538b3a87632"
+      "htmlSha256": "75d87efc7fadcd47442facb56efce075a1e5cb9c77134117260972664124897a"
     },
     {
       "name": "escaped-and-hosted",
@@ -74,7 +74,7 @@
         "s3": "https://example.org/youtube",
         "s4": "https://example.org/spotify"
       },
-      "htmlSha256": "79b4872459422244aeac652cbc7555296c931fdee6da2613117a40690a961ee8"
+      "htmlSha256": "e2dc968e9a03ad0a70f198cf9ab45603e314a7c982b1fa752f3e5bdbfadb9bf4"
     }
   ]
 }

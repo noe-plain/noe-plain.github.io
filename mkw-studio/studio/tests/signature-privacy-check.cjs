@@ -79,7 +79,11 @@ module.exports = async function checkPrivacy(browser, base) {
     );
     assert(exported.includes('src="https://example.invalid/banner.png"'));
     assert(exported.includes('src="https://example.invalid/logo.png"'));
-    assert(exported.includes('href="https://instagram.com"'));
+    assert(
+      exported.includes(
+        'href="https://www.instagram.com/musikkollegiumwinterthur/"',
+      ),
+    );
     await page.evaluate(async () => {
       window.signatureViolations = [];
       document.addEventListener("securitypolicyviolation", (e) =>

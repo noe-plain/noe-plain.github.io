@@ -67,13 +67,13 @@ const assert = require("node:assert/strict"),
     await preview.locator("#signature > table").waitFor();
     assert.equal(
       await page.locator("#s1").inputValue(),
-      "https://instagram.com",
+      "https://www.instagram.com/musikkollegiumwinterthur/",
     );
     assert.equal(
       await preview
         .getByRole("link", { name: "Instagram", exact: true })
         .getAttribute("href"),
-      "https://instagram.com",
+      "https://www.instagram.com/musikkollegiumwinterthur/",
     );
     assert.equal(await page.locator("#personName").inputValue(), "");
     async function html() {
@@ -98,7 +98,7 @@ const assert = require("node:assert/strict"),
       assert.equal(
         crypto.createHash("sha256").update(bytes).digest("hex"),
         c.htmlSha256,
-        c.name + ": exact original signature HTML",
+        c.name + ": exact classic signature HTML",
       );
       assert.equal(
         await preview.locator("table").first().getAttribute("width"),
@@ -107,6 +107,66 @@ const assert = require("node:assert/strict"),
     }
     for (const c of contract.cases) await checkContract(c);
     await checkContract(contract.cases[0]);
+    assert.deepEqual(
+      await preview.locator("#signature tr").evaluateAll((rows) =>
+        rows.map((row) => ({
+          logo: Boolean(row.querySelector('img[width="160"]')),
+          banner: Boolean(row.querySelector('img[width="420"]')),
+          text: row.textContent.trim().replace(/\s+/g, " "),
+        })),
+      ),
+      [
+        { logo: false, banner: false, text: "Liebe GrüsseNoé" },
+        { logo: true, banner: false, text: "" },
+        {
+          logo: false,
+          banner: false,
+          text: "Noé Plain | Marketing & Kommunikation (Saison 2026/27)Rychenbergstrasse 94 | CH-8400 WinterthurOffice +41 52 268 15 63www.musikkollegium.ch",
+        },
+        { logo: false, banner: true, text: "" },
+        {
+          logo: false,
+          banner: false,
+          text: "Bleiben Sie informiert mit unserem Newsletter und folgen Sie uns auf Facebook, Instagram, YouTube und Spotify.",
+        },
+      ],
+    );
+    assert(
+      await preview.locator("#signature table").evaluate((table) => {
+        const banner = table.querySelector('img[width="420"]');
+        const rect = banner.getBoundingClientRect();
+        const footer = table.rows[table.rows.length - 1].cells[0];
+        return (
+          rect.width === table.getBoundingClientRect().width &&
+          [...table.querySelectorAll("td")].every(
+            (cell) => cell.scrollWidth <= rect.width + 1,
+          ) &&
+          [...footer.querySelectorAll("a")].every(
+            (link) => link.getBoundingClientRect().right <= rect.right + 1,
+          ) &&
+          footer.getBoundingClientRect().height >= 30
+        );
+      }),
+      "The legacy footer wraps within the banner width",
+    );
+    await page.locator("#linkSettings > summary").click();
+    const newsletter = page.locator("#s0");
+    const oldNewsletter = await newsletter.inputValue();
+    await newsletter.fill("mailto:info@musikkollegium.ch?subject=Newsletter");
+    assert(await page.locator("#copy").isEnabled());
+    assert.match(
+      await preview
+        .getByRole("link", { name: "Newsletter", exact: true })
+        .getAttribute("href"),
+      /^mailto:/,
+    );
+    await newsletter.fill(
+      "mailto:info@musikkollegium.ch?subject=Test%0ABcc%3Afalse%40example.com",
+    );
+    assert(await page.locator("#copy").isDisabled());
+    await newsletter.fill(oldNewsletter);
+    await page.locator("#linkSettings > summary").click();
+
     await preview
       .locator("#signature > table")
       .screenshot({ path: artifact("signature-original-design.png") });
@@ -422,7 +482,7 @@ const assert = require("node:assert/strict"),
     );
     assert.deepEqual(errors, []);
     console.log(
-      "PASS signature hub integration, exact original HTML contracts, theme-isolated 420px preview, phones/privacy/deletion/CSP/XSS/Instagram, validation, image uploads/failure, HTML download, clipboard/manual fallback, help focus, axe and responsive layout",
+      "PASS signature hub integration, exact classic HTML contracts, theme-isolated 420px preview, phones/privacy/deletion/CSP/XSS/Instagram, validation, image uploads/failure, HTML download, clipboard/manual fallback, help focus, axe and responsive layout",
     );
   } finally {
     await browser.close();
