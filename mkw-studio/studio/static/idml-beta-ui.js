@@ -1,8 +1,8 @@
 "use strict";
 // Only this controller is in the regular editor. IDML drawing and packaging
 // load on demand and do not use the editor's global save/busy state.
-const idmlRendererURL = "static/studio-idml.mjs?v=65a5a061840c";
-const idmlWorkerURL = "static/idml-pack-worker.js?v=65a5b5296c57";
+const idmlRendererURL = "static/studio-idml.mjs?v=e180ac470acd";
+const idmlWorkerURL = "static/idml-pack-worker.js?v=da010815a391";
 function idmlPack(document, signal) {
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {
@@ -52,8 +52,7 @@ function studioIDMLControls(dialog) {
   const host = document.createElement("section");
   host.id = "idmlBetaControls";
   host.hidden = true;
-  host.innerHTML = `<button id="saveIDML" type="button" class="save-choice" aria-describedby="idmlBetaHint"><span aria-hidden="true">${studioIcon("layers")}</span><div><strong>IDML – für Designer Apps exportieren</strong><span class="idml-beta-tag">Beta</span></div><span aria-hidden="true">${studioIcon("export")}</span></button>
-    <p id="idmlBetaHint">Für InDesign und IDML-kompatible Apps. Nicht übertragbare Inhalte werden im Ergebnis genannt. Dein MKW-Projekt bleibt unverändert.</p>
+  host.innerHTML = `<button id="saveIDML" type="button" class="save-choice" aria-labelledby="idmlBetaTitle idmlBetaTag" aria-describedby="idmlBetaHint"><span aria-hidden="true">${studioIcon("layers")}</span><div><strong id="idmlBetaTitle">IDML – für Designer Apps exportieren</strong><span id="idmlBetaTag" class="idml-beta-tag">Beta</span><small id="idmlBetaHint">Für InDesign und IDML-kompatible Apps.</small></div><span aria-hidden="true">${studioIcon("export")}</span></button>
     <button type="button" id="idmlCancel" hidden>Nur IDML abbrechen</button>
     <p id="idmlBetaStatus" role="status" aria-live="polite"></p>`;
   const button = host.querySelector("#saveIDML"),

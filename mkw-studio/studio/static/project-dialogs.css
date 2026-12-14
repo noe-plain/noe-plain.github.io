@@ -661,6 +661,11 @@
 #idmlBetaControls .save-choice {
   width: 100%;
 }
+#idmlBetaHint {
+  display: block;
+  color: var(--md-sys-color-on-surface-variant);
+  font-weight: 400;
+}
 #idmlBetaHint,
 #idmlBetaStatus {
   margin: 6px 0 0;

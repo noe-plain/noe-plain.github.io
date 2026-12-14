@@ -85,9 +85,17 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
     const snapshot = () =>
       page.evaluate(() => JSON.stringify([p, revision, history.length]));
     await page.locator("#save").click();
+    await page.locator("#idmlJoinSpreads").uncheck();
     await page.locator("#saveName").fill("Winkel.idml");
     const before = await snapshot();
-    const pending = page.waitForEvent("download");
+    const pending = page
+      .waitForEvent("download", { timeout: 10000 })
+      .catch(async (error) => {
+        throw Error(
+          (await page.locator("#idmlBetaStatus").textContent()) ||
+            error.message,
+        );
+      });
     await page.locator("#saveIDML").click();
     const download = await pending;
     assert.match(download.suggestedFilename(), /^Winkel\.idml$/);
@@ -157,6 +165,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
       });
     });
     await page.locator("#save").click();
+    await page.locator("#idmlJoinSpreads").uncheck();
     const nativeSnapshot = await snapshot();
     const nativePending = page.waitForEvent("download");
     await page.locator("#saveIDML").click();

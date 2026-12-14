@@ -128,7 +128,14 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
       carouselRefresh();
     });
     await page.locator("#save").click();
-    const event = page.waitForEvent("download", { timeout: 14000 });
+    const event = page
+      .waitForEvent("download", { timeout: 14000 })
+      .catch(async (error) => {
+        throw Error(
+          (await page.locator("#idmlBetaStatus").textContent()) ||
+            error.message,
+        );
+      });
     await page.locator("#saveIDML").click();
     const pkg = artifact("Smartfilter-und-Aussenschein.idml");
     await (await event).saveAs(pkg);
@@ -204,7 +211,9 @@ with zipfile.ZipFile(sys.argv[1]) as z:
       });
     }, raw);
     assert.deepEqual(
-      result,
+      // The two PSDs are on disjoint areas. Their backing identities, not
+      // the page/spread serialization tier, determine the comparison order.
+      result.sort((a, b) => Number(!!a.forms) - Number(!!b.forms)),
       [null, ["Form 0", "Form 35"]].map((forms) => ({
         forms,
         filters: ["gaussian blur", "add noise"],

@@ -247,3 +247,55 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as z:
       }),
     );
 });
+
+test("an IDML can contain more than 10 slides in separate Designer rows", () => {
+  const input = {
+    name: "Zwei Carousel-Reihen",
+    join: true,
+    pages: Array.from({ length: 12 }, (_, i) => ({
+      w: 300,
+      h: 400,
+      rowId: String(Math.floor(i / 6)),
+      rowIndex: i % 6,
+      items:
+        i % 6 === 0
+          ? [
+              {
+                kind: "rect",
+                x: -12,
+                y: 72,
+                w: 385,
+                h: 24,
+                color: "#294153",
+                spreadRole: "artwork",
+              },
+            ]
+          : [],
+    })),
+  };
+  const data = idml.studioDocument(input);
+  assert.throws(
+    () => idml.studioDocument({ ...input, join: false }),
+    /Druckbogenposition/,
+  );
+  const output = execFileSync(
+    "python3",
+    [
+      "-c",
+      `
+import io, sys, zipfile, xml.etree.ElementTree as E
+with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as z:
+ assert not z.testzip()
+ spreads=[E.fromstring(z.read(n))[0] for n in sorted(z.namelist()) if n.startswith('Spreads/')]
+ assert [s.get('PageCount') for s in spreads]==['6', '6']
+ assert all(len(s.findall('Rectangle'))==1 for s in spreads)
+ assert all(float(s.find('Rectangle').get('ItemTransform').split()[-2])==-237 for s in spreads)
+ print("2 separate rows")
+`,
+    ],
+    { input: data },
+  )
+    .toString()
+    .trim();
+  assert.equal(output, "2 separate rows");
+});

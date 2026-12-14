@@ -301,21 +301,40 @@
       stories.push({ storyId, storyPath, story });
       return `<TextFrame Self="uFrame${suffix}" ItemLayer="uLayer" ParentStory="${storyId}" PreviousTextFrame="n" NextTextFrame="n" ContentType="TextType" ItemTransform="1 0 0 1 ${item.x} ${item.y}"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties></TextFrame>`;
     });
-    const elements = [];
+    const elements = [],
+      spreadArtwork = [],
+      decorations = [];
     for (let i = 0; i < items.length; ) {
+      const destination =
+        items[i].spreadRole === "artwork"
+          ? spreadArtwork
+          : items[i].spreadRole === "decoration"
+            ? decorations
+            : elements;
       let end = i + 1;
       const group = items[i].group;
-      while (group && end < items.length && items[end].group?.id === group.id)
+      while (
+        group &&
+        end < items.length &&
+        items[end].group?.id === group.id &&
+        items[end].spreadRole === items[i].spreadRole
+      )
         end++;
       if (group && end - i > 1) {
-        elements.push(
+        destination.push(
           `<Group Self="uGroupStudio${number}Item${i}" Name="${xml(group.name)}" Locked="${group.locked}" ItemLayer="uLayer" ItemTransform="1 0 0 1 0 0">${markup.slice(i, end).join("")}</Group>`,
         );
-      } else elements.push(markup[i]);
+      } else destination.push(markup[i]);
       i = end;
     }
     const xmlPage = `<Page Self="uPageStudio${number}" Name="${number}" AppliedMaster="n" GeometricBounds="0 0 ${height} ${width}" ItemTransform="1 0 0 1 ${dx} ${dy}"><MarginPreference ColumnCount="1" ColumnGutter="0" Top="0" Bottom="0" Left="0" Right="0" ColumnsPositions="0 ${width}"/></Page>`;
-    return { xmlPage, elements: elements.join(""), stories };
+    return {
+      xmlPage,
+      elements: elements.join(""),
+      spreadArtwork: spreadArtwork.join(""),
+      decorations: decorations.join(""),
+      stories,
+    };
   }
   function studioSpread(group) {
     const [first] = group.pages,
@@ -334,7 +353,7 @@
     );
     const spread = part(
       "Spread",
-      `<Spread Self="${spreadId}" PageCount="${pages.length}" BindingLocation="${binding}" AllowPageShuffle="false" ItemTransform="1 0 0 1 0 ${group.y + (joined ? group.height / 2 : 0)}">${pages.map((p) => p.xmlPage).join("")}${pages.map((p) => p.elements).join("")}</Spread>`,
+      `<Spread Self="${spreadId}" PageCount="${pages.length}" BindingLocation="${binding}" AllowPageShuffle="false" ItemTransform="1 0 0 1 0 ${group.y + (joined ? group.height / 2 : 0)}">${pages.map((p) => p.xmlPage).join("")}${pages.map((p) => p.elements).join("")}${pages.map((p) => p.spreadArtwork).join("")}${pages.map((p) => p.decorations).join("")}</Spread>`,
     );
     return { spread, spreadPath, stories: pages.flatMap((p) => p.stories) };
   }
@@ -478,13 +497,28 @@
   }
   // Separate from the native-validated reference constructors: keep their bytes stable.
   function studioDocument({ name, pages, join = false }) {
-    if (!Array.isArray(pages) || !pages.length || pages.length > 20)
-      throw Error("Für IDML sind 1 bis 20 Seiten pro Datei möglich.");
+    if (!Array.isArray(pages) || !pages.length || pages.length > 100)
+      throw Error("Für IDML sind 1 bis 100 Seiten pro Datei möglich.");
+    const sizes = pages.map((page) => ({
+      ...pageSize(page.w, page.h),
+      rowId: page.rowId,
+      rowIndex: page.rowIndex,
+    }));
+    const spreadWidths = new Map();
+    if (join) {
+      const layout =
+        typeof module === "object"
+          ? require("./idml-spread-layout.js")
+          : root.MKWIDMLSpreadLayout;
+      for (const spread of layout.plan(sizes, { join: true }))
+        if (spread.pages[0].page.rowId)
+          spreadWidths.set(spread.pages[0].index, spread.width);
+    }
     let y = 0,
       base64Total = 0,
       gradientId = 0;
-    const prepared = Array.from(pages, (page) => {
-      const size = pageSize(page.w, page.h);
+    const prepared = Array.from(pages, (page, pageIndex) => {
+      const size = sizes[pageIndex];
       if (!Array.isArray(page.items) || page.items.length > 120)
         throw Error("Zu viele Inhalte auf einer IDML-Seite.");
       const items = Array.from(page.items, (item) => {
@@ -502,13 +536,23 @@
             typeof group.locked !== "boolean")
         )
           throw Error("Ungültige IDML-Gruppe.");
+        const role = item.spreadRole;
+        const spreadWidth =
+          role === "artwork" ? spreadWidths.get(pageIndex) : undefined;
+        if (
+          (role !== undefined && !["artwork", "decoration"].includes(role)) ||
+          (role === "artwork" && !spreadWidth)
+        )
+          throw Error("Ungültige IDML-Druckbogenposition.");
+        const allowedWidth = spreadWidth ?? size.width;
         // An unclipped glowing angle on a single page can extend onto the
         // pasteboard. The page edge, not a newly cut path, clips the output.
-        const bleed =
-          pages.length === 1 &&
-          item.allowPageEdge === true &&
-          item.polygon?.length === 6 &&
-          item.glow
+        const bleed = spreadWidth
+          ? 3000
+          : pages.length === 1 &&
+              item.allowPageEdge === true &&
+              item.polygon?.length === 6 &&
+              item.glow
             ? 3000
             : 0;
         if (
@@ -518,11 +562,11 @@
           w <= 0 ||
           h <= 0 ||
           (bleed &&
-            (x >= size.width ||
+            (x >= allowedWidth ||
               y >= size.height ||
               x + w <= 0 ||
               y + h <= 0)) ||
-          x + w > size.width + bleed + 0.001 ||
+          x + w > allowedWidth + bleed + 0.001 ||
           y + h > size.height + bleed + 0.001
         )
           throw Error("Ein IDML-Rahmen liegt ausserhalb der Seite.");
@@ -825,6 +869,7 @@
       const grouped = items.map((item, index) => ({
         ...item,
         group: page.items[index].group,
+        spreadRole: page.items[index].spreadRole,
       }));
       const next = {
         ...size,

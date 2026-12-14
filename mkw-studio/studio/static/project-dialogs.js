@@ -227,7 +227,15 @@ const MKWProjectDialogs = (() => {
     const idmlSpreads = document.createElement("label");
     idmlSpreads.hidden = true;
     idmlSpreads.innerHTML =
-      '<input type="checkbox" id="idmlJoinSpreads"> IDML: Verbundene Slides als Druckbögen (Beta)';
+      '<input type="checkbox" id="idmlJoinSpreads"> IDML: Jede Designer-Reihe als Druckbogen (max. 10 Slides)';
+    const idmlSpreadToggle = idmlSpreads.querySelector("input");
+    const syncIDMLHint = () => {
+      idml.querySelector("#idmlBetaHint").textContent =
+        !idmlSpreads.hidden && idmlSpreadToggle.checked
+          ? "Eine Reihe pro Druckbogen, max. 10 Slides je Reihe. Bearbeitbare Objekte bleiben über Slides hinweg zusammen."
+          : "Für InDesign und IDML-kompatible Apps.";
+    };
+    idmlSpreadToggle.addEventListener("change", syncIDMLHint);
     alternative.append(psdScope, psd, idmlSpreads, idml, psdHint, exportCard);
     grid.append(main, alternative);
     body.append(grid);
@@ -278,7 +286,8 @@ const MKWProjectDialogs = (() => {
         !p.carousel ||
         !!p.campaign ||
         (!p.carousel.pageStructure && MKWCarouselPolicy.isFree(p.carousel));
-      idmlSpreads.querySelector("input").checked = false;
+      idmlSpreadToggle.checked = !idmlSpreads.hidden;
+      syncIDMLHint();
       psdScope.hidden = !p.carousel?.pageStructure;
       psdScope.querySelector("select").value = "all";
       const row = p.carousel?.pageStructure ? carouselRow() : null;

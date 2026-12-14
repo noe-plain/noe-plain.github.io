@@ -1155,6 +1155,119 @@ async function idmlSponsors(project, frame, index, board, page) {
   }
   return items;
 }
+function idmlGroupForJoinedRow(frames, metadata) {
+  const leaves = frames.map(({ frame }, index) => ({
+    ...metadata[index],
+    width: frame.w,
+    height: frame.h,
+  }));
+  const result = new Map();
+  for (const spread of MKWIDMLSpreadLayout.plan(leaves, { join: true })) {
+    if (!spread.pages[0].page.rowId) continue;
+    const members = spread.pages.map(({ index }) => frames[index].frame);
+    const first = members[0];
+    if (
+      members.some(
+        (item, i) => item.y !== first.y || item.x !== first.x + i * first.w,
+      )
+    )
+      continue;
+    const row = { x: first.x, y: first.y, w: spread.width, h: first.h };
+    const group = {
+      row,
+      members,
+      leader: first,
+      items: [],
+      moved: new Set(),
+    };
+    for (const member of members) result.set(member, group);
+  }
+  return result;
+}
+
+async function idmlPlanRowArtwork(group, project, signal) {
+  const { row, members } = group;
+  const c = project.carousel;
+  const pad = 3999;
+  const domain = {
+    x: row.x - pad,
+    y: row.y - pad,
+    w: row.w + pad * 2,
+    h: row.h + pad * 2,
+  };
+  const items = [];
+  const unsupportedAbove = [];
+  const hasFolderEffects = new Set(
+    (c.folders ?? []).filter(carouselHasEffects).map((f) => f.id),
+  );
+  const within = (a, b) =>
+    a.x >= b.x &&
+    a.y >= b.y &&
+    a.x + a.w <= b.x + b.w &&
+    a.y + a.h <= b.y + b.h;
+  for (const o of [...c.objects].reverse()) {
+    const clip = MKWCarouselPolicy.contentFrame(c, o);
+    const bounds = carouselPaintBounds(o);
+    if (
+      !carouselObjectVisible(o, c) ||
+      (o.opacity ?? 1) <= 0 ||
+      (clip && !idmlOverlaps(clip, row)) ||
+      !idmlOverlaps(bounds, row)
+    )
+      continue;
+    const clippedElsewhere = clip && !within(row, clip);
+    // Rows have a single coordinate space. Remove the Studio edge clip only
+    // for an ordinary row object, never a fragment meant for one page.
+    const uncut = { ...o, artboardScoped: false };
+    const native =
+      !o.pageFragment && !clippedElsewhere && within(bounds, domain)
+        ? (idmlSmartPhoto(uncut, domain, project, signal) ??
+          idmlNativeObject(uncut, domain, project, true))
+        : null;
+    if (
+      !native ||
+      unsupportedAbove.some((b) => idmlOverlaps(b, bounds)) ||
+      items.length >= 30
+    ) {
+      unsupportedAbove.push(
+        hasFolderEffects.has(o.folderId)
+          ? carouselPadEffectBounds(
+              bounds,
+              4 *
+                carouselEffectValue(
+                  c.folders.find(({ id }) => id === o.folderId),
+                  "blur",
+                ),
+            )
+          : bounds,
+      );
+    } else {
+      items.unshift({
+        o,
+        native,
+        touchesEdge: !members.some((f) => within(carouselObjectBounds(o), f)),
+      });
+    }
+  }
+  if (!items.some(({ touchesEdge }) => touchesEdge)) return;
+  for (const [j, { o, native }] of items.entries()) {
+    signal?.throwIfAborted();
+    const item = await native(
+      `Studio-Druckbogen-${String(members[0].id ?? "Reihe").replace(/[^A-Za-z0-9_-]/g, "")}-${j + 1}.png`,
+    );
+    if (!item || Array.isArray(item)) continue;
+    // The domain is padded only to select full objects; exported positions are
+    // relative to the first real page, not to the padded area.
+    group.items.push({
+      ...item,
+      x: Math.round((item.x - idmlPt(pad)) * 1000) / 1000,
+      y: Math.round((item.y - idmlPt(pad)) * 1000) / 1000,
+      spreadRole: "artwork",
+    });
+    group.moved.add(o);
+  }
+}
+
 export async function prepareStudioIDML(
   project,
   title,
@@ -1172,14 +1285,14 @@ export async function prepareStudioIDML(
       .filter(({ frame }) => !pageIds || pageIds.includes(frame.id));
   if (
     !frames.length ||
-    frames.length > 20 ||
+    frames.length > (project.campaign ? 20 : 100) ||
     frames.some(
       ({ frame: { w, h } }) =>
         ![w, h].every((v) => Number.isInteger(v) && v >= 240 && v <= 4000),
     )
   )
     throw Error(
-      "Der IDML-Beta-Export unterstützt 1 bis 20 Seiten mit je 240 bis 4000 px Breite und Höhe.",
+      "Die IDML-Seiten müssen je 240 bis 4000 px breit und hoch sein. Bitte die Seitenauswahl prüfen.",
     );
   if (
     frames.reduce((pixels, { frame }) => pixels + frame.w * frame.h, 0) >
@@ -1192,13 +1305,34 @@ export async function prepareStudioIDML(
     MKWCarouselPolicy.frames(c),
   );
   const rowFor = new Map();
-  if (join && !project.campaign) {
+  if (!project.campaign) {
     for (const [row, group] of (c.pageStructure?.groups ?? []).entries()) {
       const rowId = c.pageStructure.artboardInfo[row]?.id ?? String(row);
       for (const [rowIndex, id] of group.entries())
         rowFor.set(id, { rowId, rowIndex });
     }
   }
+  const metadata = frames.map(
+    ({ frame, index }) =>
+      rowFor.get(frame.id) ??
+      (!project.campaign && !MKWCarouselPolicy.isFree(c)
+        ? { rowId: "continuous", rowIndex: index }
+        : {}),
+  );
+  const rowCounts = new Map();
+  for (const { rowId } of metadata)
+    if (rowId) {
+      const count = (rowCounts.get(rowId) ?? 0) + 1;
+      if (count > MKWIDMLSpreadLayout.maxSpreadPages)
+        throw Error(
+          "Für IDML sind höchstens 10 Slides pro Reihe möglich. Teile die Reihe im Designer auf oder exportiere eine andere Reihe.",
+        );
+      rowCounts.set(rowId, count);
+    }
+  const joined =
+    join && !project.campaign
+      ? idmlGroupForJoinedRow(frames, metadata)
+      : new Map();
   const pages = [];
   let texts = 0,
     images = 0,
@@ -1221,7 +1355,12 @@ export async function prepareStudioIDML(
     progress(`IDML: Seite ${i + 1} von ${frames.length} …`);
     await new Promise((resolve) => setTimeout(resolve, 0));
     signal?.throwIfAborted();
+    const joinedRow = joined.get(frame);
+    if (joinedRow?.leader === frame)
+      await idmlPlanRowArtwork(joinedRow, project, signal);
+    const moved = joinedRow?.moved;
     const visible = c.objects.filter((o) => {
+      if (moved?.has(o)) return false;
       const clip = MKWCarouselPolicy.contentFrame(c, o);
       return (
         carouselObjectVisible(o, c) &&
@@ -1348,7 +1487,11 @@ export async function prepareStudioIDML(
       }
     if (halos.size) rasterReasons.add("Leuchten am Beschnitt");
     const remaining = c.objects.flatMap((o) =>
-        halos.has(o) ? [halos.get(o)] : nativeObjects.has(o) ? [] : [o],
+        halos.has(o)
+          ? [halos.get(o)]
+          : nativeObjects.has(o) || moved?.has(o)
+            ? []
+            : [o],
       ),
       canvas = makeCanvas(frame.w, frame.h);
     const items = [];
@@ -1409,16 +1552,26 @@ export async function prepareStudioIDML(
       rasterReasons.add("Sponsorenleiste mit Mischmodus");
     if (sponsorItems.some((item) => /^Sponsorentitel-/.test(item.name ?? "")))
       rasterReasons.add("einzelne Sponsorentitel");
-    items.push(...sponsorItems);
+    if (joinedRow?.leader === frame) {
+      for (const item of joinedRow.items) {
+        if (item.kind === "text") texts++;
+        else if (["rect", "path"].includes(item.kind)) shapes++;
+        else images++;
+        if (item.effectFallback) rasterReasons.add("Effekte ohne Smartfilter");
+        items.push(item);
+      }
+    }
+    items.push(
+      ...(joinedRow
+        ? sponsorItems.map((item) => ({ ...item, spreadRole: "decoration" }))
+        : sponsorItems),
+    );
     countBytes(items);
     pages.push({
       w: frame.w,
       h: frame.h,
       items,
-      ...(rowFor.get(frame.id) ??
-        (join && !project.campaign && !MKWCarouselPolicy.isFree(c)
-          ? { rowId: "continuous", rowIndex: index }
-          : {})),
+      ...metadata[i],
     });
   }
   return {
