@@ -59,6 +59,36 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
         pageId: first.id,
         artboardScoped: true,
       });
+      carouselObject("image", {
+        x: second.x - 375,
+        y: first.y + 730,
+        w: 700,
+        h: 500,
+        imageId: "row-hero",
+        pageId: first.id,
+        artboardScoped: true,
+      });
+      const words = "Konzert mit langen Worten und vielen Tönen";
+      const rich = carouselObject("text", {
+        x: second.x - 165,
+        y: first.y + 800,
+        w: 300,
+        h: 400,
+        font: "Replica LL Regular",
+        size: 36,
+        text: words,
+        color: "#ffffff",
+        characterStyles: [{ start: 0, end: 7, size: 68 }],
+        pageId: first.id,
+        artboardScoped: true,
+      });
+      const layout = carouselTextLayout(rich);
+      if (layout.lines.length < 2 || !layout.lines[0].opticalAlign)
+        throw Error("Fixture: expected normal optical text with wrapping");
+      if (
+        !layout.lines.some((line) => line.runs.some((run) => run.size === 68))
+      )
+        throw Error("Fixture: character size override missing");
       carouselObject("text", {
         x: third.x + 75,
         y: third.y + 110,
@@ -102,7 +132,15 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  assert x<0 and x+max(float(p.get("Anchor").split()[0]) for p in angle.findall('.//PathPointType'))>0
  (shape,)=[r for r in sp[0].findall('Rectangle') if r.find('Image') is None]
  assert float(shape.get('ItemTransform').split()[-2]) < float(first.get('ItemTransform').split()[-2])
- assert list(sp[0]).index(angle)>max(i for i,item in enumerate(sp[0]) if item.find('Image') is not None and item.tag=='Rectangle')
+ photo = next(r for r in sp[0].findall('Rectangle') if r.find('Image') is not None and float(r.get('ItemTransform').split()[4]) != float(first.get('ItemTransform').split()[4]) and float(r.get('ItemTransform').split()[4]) != float(second.get('ItemTransform').split()[4]))
+ (rich,)=sp[0].findall('TextFrame')
+ assert list(sp[0]).index(photo)<list(sp[0]).index(rich)
+ assert float(photo.get('ItemTransform').split()[4])<0
+ story=e.fromstring(z.read('Stories/Story_'+rich.get('ParentStory')+'.xml'))
+ assert ''.join(x.text or '' for x in story.findall('.//Content'))=='Konzert mit langen Worten und vielen Tönen'
+ assert len(story.findall('.//ParagraphStyleRange'))==1
+ assert {float(r.get('PointSize')) for r in story.findall('.//CharacterStyleRange')}=={51,27}
+ assert len(sp[0].findall('Rectangle'))==4
  assert sp[1].find('TextFrame') is not None
 `,
       path,

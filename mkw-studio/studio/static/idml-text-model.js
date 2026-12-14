@@ -19,7 +19,7 @@
   const finite = (n, min, max) => Number.isFinite(n) && n >= min && n <= max;
   const invalidText =
     /[\u0000-\u001f\u007f\u0085\u2028\u2029\ud800-\udfff\ufffe\uffff]/u;
-  function map(o, layout) {
+  function map(o, layout, sourceRuns) {
     if (
       typeof o?.text !== "string" ||
       !o.text.trim() ||
@@ -32,38 +32,54 @@
     )
       return null;
     const source = o.text.split("\n");
-    if (source.length > 100 || layout.lines?.length !== source.length)
+    if (
+      source.length > 100 ||
+      !Array.isArray(layout.lines) ||
+      layout.lines.length < source.length ||
+      layout.lines.length > 250
+    )
       return null;
     const paragraphs = [];
+    let lineIndex = 0;
     let offset = 0;
     for (const [i, text] of source.entries()) {
-      const line = layout.lines[i];
+      const lines = [];
+      while (layout.lines[lineIndex]?.paragraph === i)
+        lines.push(layout.lines[lineIndex++]);
+      const line = lines[0];
       const paragraph = o.textStyles?.[i];
-      // Let InDesign compose these paragraphs, but require headroom against
-      // unintended wrap. Explicit blank paragraphs and Canvas-only shaping
-      // must not silently disappear or change.
+      // Preserve authored paragraphs. InDesign can compose wraps using the
+      // original characters and ranges instead of baked-in Canvas line breaks.
       if (
         !text ||
-        text !== text.trim() ||
         invalidText.test(text) ||
-        line.paragraph !== i ||
-        line.index !== 0 ||
-        line.raw !== text ||
-        line.opticalAlign ||
-        line.hyphen ||
+        !line ||
         !Object.hasOwn(align, line.align) ||
-        !finite(line.leading, 1, 4000) ||
-        !finite(line.width, 0, o.w) ||
-        !Array.isArray(line.runs) ||
-        !line.runs.length ||
-        line.runs.length > 100 ||
-        line.runs.map((r) => r.raw).join("") !== text ||
-        line.width + Math.max(...line.runs.map((r) => r.size)) * 0.4 > o.w
+        lines.some(
+          (row, n) =>
+            row.index !== n ||
+            row.align !== line.align ||
+            row.hyphen ||
+            !finite(row.leading, 1, 4000) ||
+            !finite(row.width, 0, o.w) ||
+            !Array.isArray(row.runs) ||
+            !row.runs.length ||
+            row.runs.length > 100,
+        ) ||
+        lines.map((row) => row.raw).join("") !== text
       )
         return null;
+      const exactLine =
+        lines.length === 1 && line.runs.map((r) => r.raw).join("") === text;
+      const styles = exactLine
+        ? line.runs
+        : sourceRuns?.(text, offset, line.size);
+      if (!styles?.length || styles.length > 100) return null;
       const runs = [];
       let cursor = offset;
-      for (const run of line.runs) {
+      let visualLine = 0;
+      let lineEnd = offset + line.raw.length;
+      for (const run of styles) {
         const face = fonts.get(run.font);
         if (
           !face ||
@@ -74,6 +90,7 @@
           run.virtualHyphen ||
           run.start !== cursor ||
           run.end !== cursor + run.raw.length ||
+          run.raw !== o.text.slice(run.start, run.end) ||
           (run.script && run.script !== "normal") ||
           !finite(run.size, 6, 400) ||
           !finite(run.tracking ?? 0, -1000, 1000) ||
@@ -81,20 +98,32 @@
           !/^#[0-9a-f]{6}$/i.test(run.color)
         )
           return null;
-        runs.push({
-          text: run.raw,
-          fontFamily: face[0],
-          fontStyle: face[1],
-          size: pt(run.size),
-          color: run.color.toLowerCase(),
-          leading: pt(line.leading),
-          tracking: run.tracking ?? 0,
-          baselineShift: pt(run.rise ?? 0),
-          underline: !!run.underline,
-          strike: !!run.strike,
-        });
+        let start = run.start;
+        while (start < run.end) {
+          while (start >= lineEnd) {
+            visualLine++;
+            if (!lines[visualLine]) return null;
+            lineEnd += lines[visualLine].raw.length;
+          }
+          const end = Math.min(run.end, lineEnd);
+          if (runs.length >= 100) return null;
+          runs.push({
+            text: o.text.slice(start, end),
+            fontFamily: face[0],
+            fontStyle: face[1],
+            size: pt(run.size),
+            color: run.color.toLowerCase(),
+            leading: pt(lines[visualLine].leading),
+            tracking: run.tracking ?? 0,
+            baselineShift: pt(run.rise ?? 0),
+            underline: !!run.underline,
+            strike: !!run.strike,
+          });
+          start = end;
+        }
         cursor = run.end;
       }
+      if (cursor !== offset + text.length) return null;
       const spaceBefore = paragraph?.spaceBefore ?? 0;
       const spaceAfter = paragraph?.spaceAfter ?? 0;
       if (!finite(spaceBefore, 0, 4000) || !finite(spaceAfter, 0, 4000))
@@ -107,7 +136,7 @@
       });
       offset += text.length + 1;
     }
-    return paragraphs;
+    return lineIndex === layout.lines.length ? paragraphs : null;
   }
   const api = Object.freeze({ map });
   if (typeof module !== "undefined") module.exports = api;

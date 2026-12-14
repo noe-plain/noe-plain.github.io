@@ -72,7 +72,7 @@ test("preserves explicit paragraphs, font families, character ranges and point u
   assert.equal(second.runs[0].fontFamily, "Harriet v2 Text");
   assert.deepEqual({ object, layout }, before);
 });
-test("declines unknown fonts, automatic wraps, optical shaping and tight boxes", () => {
+test("declines unknown fonts, inconsistent ranges and unsupported custom styles", () => {
   for (const change of [
     (_, l) => {
       l.lines[0].runs[0].font = "Custom";
@@ -81,16 +81,13 @@ test("declines unknown fonts, automatic wraps, optical shaping and tight boxes",
       l.lines.push(l.lines[0]);
     },
     (_, l) => {
-      l.lines[0].opticalAlign = true;
-    },
-    (_, l) => {
       l.lines[0].runs[0].text = "KLANG ";
     },
     (o) => {
       o.h = 20;
     },
     (o) => {
-      o.w = 134;
+      o.w = 120;
     },
     (_, l) => {
       l.lines[0].hyphen = true;
@@ -103,4 +100,60 @@ test("declines unknown fonts, automatic wraps, optical shaping and tight boxes",
     change(object, layout);
     assert.equal(idml.map(object, layout), null);
   }
+});
+
+test("keeps multiple sizes and authored spaces through optical alignment and auto-wrap", () => {
+  const text = "Klang und Raum";
+  const [first, second] = [
+    run("Klang ", 0, "Replica LL", { size: 72 }),
+    run("und Raum", 6, "Replica LL Regular", { size: 30 }),
+  ];
+  const object = { text, w: 200, h: 170 };
+  const layout = {
+    height: 132,
+    lines: [
+      {
+        paragraph: 0,
+        index: 0,
+        align: "left",
+        raw: "Klang ",
+        size: 72,
+        leading: 70,
+        width: 190,
+        opticalAlign: true,
+        runs: [run("Klang", 0, "Replica LL", { size: 72 })],
+      },
+      {
+        paragraph: 0,
+        index: 1,
+        align: "left",
+        raw: "und Raum",
+        size: 72,
+        leading: 50,
+        width: 144,
+        opticalAlign: true,
+        runs: [second],
+      },
+    ],
+  };
+  const [paragraph] = idml.map(object, layout, (raw, start) => {
+    assert.equal(raw, text);
+    assert.equal(start, 0);
+    return [first, second];
+  });
+  assert.deepEqual(
+    paragraph.runs.map(({ text, size }) => [text, size]),
+    [
+      ["Klang ", 54],
+      ["und Raum", 22.5],
+    ],
+  );
+  assert.deepEqual(
+    paragraph.runs.map((item) => item.leading),
+    [52.5, 37.5],
+  );
+  assert.equal(
+    idml.map(object, layout, () => [{ ...first, end: 5 }, second]),
+    null,
+  );
 });
