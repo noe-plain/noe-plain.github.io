@@ -194,21 +194,34 @@ function studioSettingsUI() {
   content.className = "settings-content";
   pageHeading.className = "settings-page-heading";
   pageHeading.innerHTML =
-    '<h3 id="settingsContentTitle"></h3><p id="settingsContentDescription"></p>';
+    '<span class="settings-category-icon" aria-hidden="true"></span><div><h3 id="settingsContentTitle"></h3><p id="settingsContentDescription"></p></div>';
   search.className = "settings-search";
-  search.innerHTML = `<label for="settingsSearch" class="sr-only">Einstellungen durchsuchen</label><input id="settingsSearch" type="search" placeholder="Einstellung suchen …" autocomplete="off" spellcheck="false" aria-controls="settingsSearchResults"><button id="settingsSearchClear" type="button" class="icon-button" aria-label="Suche leeren" hidden>${studioIcon("close")}</button>`;
+  search.innerHTML = `<label for="settingsSearch">Einstellungen durchsuchen</label><input id="settingsSearch" type="search" placeholder=" " autocomplete="off" spellcheck="false" aria-controls="settingsSearchResults"><span class="settings-search-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg></span><button id="settingsSearchClear" type="button" class="icon-button" aria-label="Suche leeren" hidden>${studioIcon("close")}</button>`;
   const heading = dialog.querySelector(".dialog-heading");
-  heading
-    .querySelector("h2")
-    .insertAdjacentHTML("afterend", "<p>Dein Studio, so wie du arbeitest.</p>");
-  heading.querySelector("#closeSettings").before(search);
+  const headingText = heading.querySelector("h2"),
+    title = document.createElement("div"),
+    titleIcon = document.createElement("span"),
+    subhead = document.createElement("span"),
+    close = heading.querySelector("#closeSettings");
+  title.className = "settings-window-title";
+  titleIcon.className = "settings-window-icon";
+  titleIcon.setAttribute("aria-hidden", "true");
+  titleIcon.innerHTML = studioIcon("settings");
+  subhead.className = "settings-window-context";
+  subhead.textContent = "MKW Studio";
+  headingText.before(title);
+  const titleText = document.createElement("div");
+  titleText.append(subhead, headingText);
+  title.append(titleIcon, titleText);
+  close.before(search);
+  close.setAttribute("aria-label", "Einstellungen schliessen");
   results.id = "settingsSearchResults";
   results.className = "settings-search-results";
   results.hidden = true;
   results.innerHTML =
     '<h3>Suchergebnisse</h3><p id="settingsSearchStatus" role="status" aria-live="polite"></p><div class="settings-result-list"></div>';
   footer.className = "settings-footer";
-  footer.innerHTML = `<p id="settingsPreferenceStatus" role="status">Änderungen werden direkt übernommen.</p><button id="settingsDone" type="button" class="primary">Fertig</button>`;
+  footer.innerHTML = `<p id="settingsPreferenceStatus" role="status"><span aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="m6 12 4 4 8-8"/></svg></span> Änderungen werden direkt übernommen.</p><button id="settingsDone" type="button" class="primary">Fertig</button>`;
   footer.querySelector("button").onclick = () => dialog.close();
   content.append(pageHeading, ...Object.values(panels), results);
   layout.append(tabs, content);
@@ -236,6 +249,9 @@ function studioSettingsUI() {
     results.hidden = true;
     pageHeading.hidden = false;
     const definition = definitions.find(([key]) => key === id);
+    pageHeading.querySelector(".settings-category-icon").innerHTML = studioIcon(
+      definition[2],
+    );
     pageHeading.querySelector("h3").textContent = definition[1];
     pageHeading.querySelector("p").textContent = definition[3];
     for (const button of buttons) {

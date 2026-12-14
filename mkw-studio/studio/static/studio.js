@@ -790,7 +790,7 @@ $("#exportDialog").addEventListener("cancel", (ev) => {
   if (busy) ev.preventDefault();
 });
 window.addEventListener("beforeunload", (ev) => {
-  if (savedRevision < revision) {
+  if (!MKWProjects.isReloadNavigating() && savedRevision < revision) {
     ev.preventDefault();
     ev.returnValue = "";
   }

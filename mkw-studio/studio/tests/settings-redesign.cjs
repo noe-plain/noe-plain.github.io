@@ -14,6 +14,32 @@ const { launch, artifact } = require("./browser.cjs");
     await page.locator("#startDesigner:enabled").waitFor({ state: "visible" });
     await page.locator("#startSettings").click();
     await page.addScriptTag({ content: require("axe-core").source });
+    const dialog = page.locator("#settingsDialog");
+    await dialog
+      .getByRole("heading", { name: "Einstellungen", exact: true })
+      .waitFor();
+    const fixed = async () =>
+      Promise.all(
+        ["#settingsSearch", "#settingsDone", "#settings-tab-general"].map(
+          (selector) => page.locator(selector).boundingBox(),
+        ),
+      );
+    const positions = await fixed();
+    const offset = await dialog
+      .locator(".settings-content")
+      .evaluate((panel) => {
+        panel.scrollTop = panel.scrollHeight;
+        return panel.scrollTop;
+      });
+    assert(offset > 0, "the content must scroll independently");
+    assert.deepEqual(
+      await fixed(),
+      positions,
+      "search, navigation and close action remain available",
+    );
+    await dialog
+      .locator(".settings-content")
+      .evaluate((panel) => (panel.scrollTop = 0));
     const before = await page.evaluate(() => JSON.stringify(p));
     const categories = [
       "general",
@@ -322,6 +348,13 @@ const { launch, artifact } = require("./browser.cjs");
         await contained();
         assert(await page.locator(`#settings-tab-${id} span`).isVisible());
         if (viewport.width === 390) await audit();
+      }
+      if (viewport.width === 390) {
+        const r = await dialog.boundingBox();
+        assert.equal(r.x, 0);
+        assert.equal(r.y, 0);
+        assert.equal(r.width, viewport.width);
+        assert.equal(r.height, viewport.height);
       }
       if (viewport.width === 390) {
         await page.locator("#settings-tab-fonts").click();
