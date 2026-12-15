@@ -52,10 +52,21 @@ module.exports = async (browser, base) => {
       () => p.carousel.objects.find(({ type }) => type === "text").font,
     );
     assert.equal(titleFont, "Replica LL Regular");
+    const logo = await designer.evaluate(() => {
+      const logo = p.carousel.objects.find(({ type }) => type === "logo");
+      return (
+        logo && [logo.name, logo.source, logo.x, logo.y, logo.artboardScoped]
+      );
+    });
+    assert.deepEqual(logo, ["MKW-Logo", "white", 34, 24, true]);
     await designer.locator("#carouselExport").click();
     const downloadEvent = designer.waitForEvent("download");
     await designer.locator("#signatureBannerDownload").click();
     const download = await downloadEvent;
+    if (process.env.MKW_TEST_OUTPUT)
+      await download.saveAs(
+        require("./browser.cjs").artifact("Konzertbanner.jpg"),
+      );
     assert.match(download.suggestedFilename(), /-Konzertbanner\.jpg$/);
     assert.equal(
       await banner.getAttribute("src"),
@@ -75,6 +86,24 @@ module.exports = async (browser, base) => {
     assert.notEqual(await banner.getAttribute("src"), previous);
     assert.match(await banner.getAttribute("src"), /^data:image\/jpeg/);
     assert.equal(await banner.evaluate((img) => img.naturalWidth), 840);
+    const whiteLogoPixels = await banner.evaluate(async (img) => {
+      await img.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0);
+      const pixels = ctx.getImageData(34, 24, 232, 44).data;
+      let white = 0;
+      for (let i = 0; i < pixels.length; i += 4)
+        if (pixels[i] > 235 && pixels[i + 1] > 235 && pixels[i + 2] > 235)
+          white++;
+      return white;
+    });
+    assert(
+      whiteLogoPixels > 40,
+      "the transferred JPEG contains the white logo",
+    );
     await signature
       .locator("#url")
       .fill("https://www.musikkollegium.ch/programm");
