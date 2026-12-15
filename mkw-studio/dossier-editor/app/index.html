@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="de-CH">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Dossier-Editor</title>
+    <link rel="stylesheet" href="editor.css" />
+    <script type="module" src="editor.mjs"></script>
+  </head>
+  <body>
+    <header class="bar">
+      <h1>Dossier-Editor</h1>
+      <div class="actions">
+        <button id="new" type="button">Neu</button>
+        <button id="open" type="button">Datei öffnen</button>
+        <button id="save" class="primary" type="button" disabled>
+          Projekt herunterladen
+        </button>
+        <input id="file" type="file" accept=".dossier" hidden />
+      </div>
+    </header>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <main>
+      <section id="start" aria-labelledby="welcome">
+        <h2 id="welcome">Ein Dossier beginnen</h2>
+        <p>
+          Die Vorschläge geben dir eine Struktur. Du kannst alle Abschnitte
+          ändern.
+        </p>
+        <div class="recipes">
+          <button type="button" data-recipe="short">
+            <strong>Kurzdossier</strong
+            ><span>Titelseite, Kurzbeschrieb, Anliegen und Kontakt</span>
+          </button>
+          <button type="button" data-recipe="full">
+            <strong>Vollständiges Dossier</strong
+            ><span>Zusätzlich Projekt, Team, Budget und Partner</span>
+          </button>
+          <button type="button" data-recipe="blank">
+            <strong>Leeres Dossier</strong><span>Abschnitte selbst wählen</span>
+          </button>
+        </div>
+      </section>
+      <div id="workspace" class="workspace" hidden>
+        <section aria-labelledby="content-heading">
+          <h2 id="content-heading">Inhalt</h2>
+          <label for="title">Dossiertitel</label>
+          <input
+            id="title"
+            maxlength="250"
+            type="text"
+            placeholder="Noch ohne Titel"
+          />
+          <div class="actions tools">
+            <button id="undo" type="button" disabled>Rückgängig</button>
+            <button id="redo" type="button" disabled>Wiederholen</button>
+          </div>
+          <ol id="blocks" class="blocks"></ol>
+          <div class="add">
+            <label for="block-type">Neuer Abschnitt</label>
+            <select id="block-type"></select>
+            <button type="button" id="add">Hinzufügen</button>
+          </div>
+        </section>
+        <aside class="outline" aria-labelledby="outline-heading">
+          <h2 id="outline-heading">Dokumentübersicht</h2>
+          <p class="hint">
+            Die Reihenfolge deiner Abschnitte. Noch keine PDF-Vorschau.
+          </p>
+          <ol id="outline"></ol>
+        </aside>
+      </div>
+    </main>
+    <dialog id="new-dialog" aria-labelledby="new-title">
+      <h2 id="new-title">Neues Dossier</h2>
+      <p>
+        Der neue Entwurf ersetzt den aktuellen im Browser. Lade das aktuelle
+        Projekt vorher herunter, wenn du es behalten möchtest.
+      </p>
+      <form method="dialog" class="actions">
+        <button value="cancel" autofocus>Abbrechen</button>
+        <button value="confirm" id="confirm-new">Neues Dossier wählen</button>
+      </form>
+    </dialog>
+  </body>
+</html>
