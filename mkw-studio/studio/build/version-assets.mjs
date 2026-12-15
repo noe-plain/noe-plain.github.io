@@ -95,7 +95,11 @@ if (idmlWorkerCode !== originalIdmlWorker)
 const idmlUI = new URL("static/idml-beta-ui.js", root);
 let idmlUICode = await readFile(idmlUI, "utf8");
 const originalIdmlUI = idmlUICode;
-for (const file of ["studio-idml.mjs", "idml-pack-worker.js"]) {
+for (const file of [
+  "studio-idml.mjs",
+  "studio-idml-objects.mjs",
+  "idml-pack-worker.js",
+]) {
   const hash = createHash("sha256")
     .update(await readFile(new URL("static/" + file, root)))
     .digest("hex")

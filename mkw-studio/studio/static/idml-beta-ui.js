@@ -2,6 +2,7 @@
 // Only this controller is in the regular editor. IDML drawing and packaging
 // load on demand and do not use the editor's global save/busy state.
 const idmlRendererURL = "static/studio-idml.mjs?v=5c2480a56d73";
+const idmlObjectRendererURL = "static/studio-idml-objects.mjs?v=eb79cdfbe97a";
 const idmlWorkerURL = "static/idml-pack-worker.js?v=9a9b8995c3ff";
 function idmlPack(document, signal) {
   signal.throwIfAborted();
@@ -58,6 +59,34 @@ function studioIDMLControls(dialog) {
   const button = host.querySelector("#saveIDML"),
     cancel = host.querySelector("#idmlCancel"),
     status = host.querySelector("#idmlBetaStatus");
+  // The test route keeps the current Beta in place; the object export must
+  // never silently reroute a normal download to an incomplete implementation.
+  const objectPreview =
+    new URLSearchParams(location.search).get("idml-preview") === "objects";
+  const preview = objectPreview ? button.cloneNode(true) : null;
+  if (preview) {
+    preview.id = "saveIDMLObjects";
+    preview.setAttribute("aria-labelledby", "idmlObjectsTitle idmlObjectsTag");
+    preview.setAttribute("aria-describedby", "idmlObjectsHint");
+    const title = preview.querySelector("strong");
+    title.id = "idmlObjectsTitle";
+    title.textContent = "IDML – Objekt-Export";
+    const tag = preview.querySelector(".idml-beta-tag");
+    tag.id = "idmlObjectsTag";
+    tag.textContent = "Test";
+    const hint = preview.querySelector("small");
+    hint.id = "idmlObjectsHint";
+    hint.textContent =
+      "Keine gerasterten Slides. Nicht unterstützte Ebenen werden gemeldet.";
+    button.after(preview);
+  }
+  const controls = preview ? [button, preview] : [button];
+  const setRunning = (running) => {
+    for (const control of controls)
+      if (running) control.setAttribute("aria-disabled", "true");
+      else control.removeAttribute("aria-disabled");
+    cancel.hidden = !running;
+  };
   let job;
   const notice = (message, error = false) => {
     status.textContent = message;
@@ -67,8 +96,7 @@ function studioIDMLControls(dialog) {
     const previous = job;
     job = null;
     previous?.abort();
-    button.removeAttribute("aria-disabled");
-    cancel.hidden = true;
+    setRunning(false);
     notice(message);
   }
   cancel.onclick = () =>
@@ -76,7 +104,7 @@ function studioIDMLControls(dialog) {
   dialog.addEventListener("close", () => {
     if (!dialog.open) cancelJob();
   });
-  button.onclick = async () => {
+  async function start(objectMode = false) {
     if (job || !p.carousel || !dialog.open) return;
     const controller = new AbortController(),
       { signal } = controller;
@@ -92,28 +120,45 @@ function studioIDMLControls(dialog) {
       : 0;
     const join = $("#idmlJoinSpreads")?.checked === true;
     const base = saveFileName("idml").replace(/(?:\.idml)+$/i, "");
-    const name = `${base}${rowIndex ? "_R" + String(rowIndex).padStart(2, "0") : ""}.idml`;
+    const suffix = rowIndex ? "_R" + String(rowIndex).padStart(2, "0") : "";
+    const name = `${base}${suffix}${objectMode ? "_Objekte-Test" : ""}.idml`;
     job = controller;
-    button.setAttribute("aria-disabled", "true");
-    cancel.hidden = false;
+    setRunning(true);
     notice(
       "IDML wird vorbereitet … Du kannst weiterhin speichern oder andere Formate exportieren.",
     );
     try {
       const snapshot = MKWProjectAssets.capture(p);
-      const { prepareStudioIDML } = await import(
-        new URL(idmlRendererURL, document.baseURI).href
-      );
-      const file = await prepareStudioIDML(
-        snapshot,
-        base,
-        (message) => {
-          if (job === controller) notice(message);
-        },
-        row?.ids,
-        join,
-        signal,
-      );
+      const progress = (message) => {
+        if (job === controller) notice(message);
+      };
+      let file;
+      if (objectMode) {
+        const [{ prepareObjectIDML }] = await Promise.all([
+          import(new URL(idmlObjectRendererURL, document.baseURI).href),
+          document.fonts.ready,
+        ]);
+        signal.throwIfAborted();
+        const documentPlan = await prepareObjectIDML(snapshot, base, {
+          pageIds: row?.ids,
+          join,
+          signal,
+          progress,
+        });
+        file = { document: documentPlan, pages: documentPlan.pages.length };
+      } else {
+        const { prepareStudioIDML } = await import(
+          new URL(idmlRendererURL, document.baseURI).href
+        );
+        file = await prepareStudioIDML(
+          snapshot,
+          base,
+          progress,
+          row?.ids,
+          join,
+          signal,
+        );
+      }
       signal.throwIfAborted();
       const bytes = await idmlPack(file.document, signal);
       if (job !== controller || !dialog.open || p.projectId !== projectId)
@@ -124,6 +169,12 @@ function studioIDMLControls(dialog) {
         }),
         name,
       );
+      if (objectMode) {
+        notice(
+          `IDML-Objekt-Export heruntergeladen: ${file.pages} Seite(n) ohne gerasterte Slides.`,
+        );
+        return;
+      }
       const limitations = file.rasterReasons.length
         ? ` Als Bild erhalten: ${file.rasterReasons.join(", ")}.`
         : "";
@@ -145,10 +196,11 @@ function studioIDMLControls(dialog) {
     } finally {
       if (job === controller) {
         job = null;
-        button.removeAttribute("aria-disabled");
-        cancel.hidden = true;
+        setRunning(false);
       }
     }
-  };
+  }
+  button.onclick = () => start();
+  if (preview) preview.onclick = () => start(true);
   return host;
 }

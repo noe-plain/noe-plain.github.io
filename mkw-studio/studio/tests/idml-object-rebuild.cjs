@@ -1,5 +1,4 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const { execFileSync } = require("node:child_process");
 const { launch, startTestProject, artifact } = require("./browser.cjs");
 
@@ -9,10 +8,14 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
     const page = await browser.newPage({
       viewport: { width: 1500, height: 900 },
     });
-    await page.goto(process.env.STUDIO_URL);
+    const url = new URL(process.env.STUDIO_URL);
+    await page.goto(url.href);
+    assert.equal(await page.locator("#saveIDMLObjects").count(), 0);
+    url.searchParams.set("idml-preview", "objects");
+    await page.goto(url.href);
     await startTestProject(page, "carousel", "Originallagen", { slides: 2 });
     await page.locator("#spreadNewRow").click();
-    const file = await page.evaluate(async () => {
+    await page.evaluate(async () => {
       const [f, next, secondRow] = MKWCarouselPolicy.frames(p.carousel);
       for (const old of p.carousel.objects) old.visible = false;
       const canvas = makeCanvas(150, 100);
@@ -159,9 +162,6 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
         psd.height !== 100
       )
         throw Error("Missing editable source or both filters");
-      const js = await fetch("./static/idml-package.js").then((r) => r.text());
-      new Function(js)();
-      const binary = MKWIDML.studioDocument(plan);
       const rejected = structuredClone(snapshot);
       rejected.carousel.objects.find(
         (o) => o.type === "text" && o.visible,
@@ -194,10 +194,38 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
           if (!/Sponsorenleiste auf Slide 3/.test(error.message)) throw error;
         }
       }
-      return Array.from(binary);
     });
+    await page.locator("#save").click();
+    const dialog = page.locator("#saveDialog");
+    const preview = dialog.getByRole("button", {
+      name: "IDML – Objekt-Export Test",
+      exact: true,
+    });
+    const status = dialog.locator("#idmlBetaStatus");
+    assert(await dialog.locator("#saveIDML").isVisible());
+    assert(await dialog.locator("#saveProject").isEnabled());
+    await dialog.locator("#idmlJoinSpreads").check();
+    const download = page.waitForEvent("download");
+    await preview.click();
+    const result = await download;
+    assert.match(result.suggestedFilename(), /_Objekte-Test\.idml$/);
     const out = artifact("IDML – Originalobjekte.idml");
-    fs.writeFileSync(out, Buffer.from(file));
+    await result.saveAs(out);
+    await status.getByText(/IDML-Objekt-Export heruntergeladen/).waitFor();
+    await page.evaluate(() => {
+      p.carousel.objects.find((o) => o.type === "text" && o.visible).effects = {
+        blur: 10,
+      };
+    });
+    const rejectedDownloads = [];
+    page.on("download", (file) =>
+      rejectedDownloads.push(file.suggestedFilename()),
+    );
+    await preview.click();
+    await status.getByText(/keine unvollständige Datei gespeichert/).waitFor();
+    assert.deepEqual(rejectedDownloads, []);
+    assert(await dialog.locator("#saveProject").isEnabled());
+    assert(await dialog.locator("#saveOpenExport").isEnabled());
     execFileSync("python3", [
       "-c",
       `
