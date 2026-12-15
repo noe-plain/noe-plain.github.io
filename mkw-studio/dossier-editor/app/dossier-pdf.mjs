@@ -44,13 +44,13 @@ export function makePdfWorker() {
     worker = null;
     if (active) finish(null, new Error(message));
   }
-  function finish(bytes, error, positions, hyphenation) {
+  function finish(bytes, error, positions, hyphenation, split) {
     const request = active;
     if (!request) return;
     active = null;
     clearTimeout(request.timeout);
     if (error) request.reject(error);
-    else request.resolve({ blob: new Blob([bytes], { type: "application/pdf" }), positions, hyphenation });
+    else request.resolve({ blob: new Blob([bytes], { type: "application/pdf" }), positions, hyphenation, split });
   }
   function ensureWorker() {
     if (worker) return;
@@ -77,7 +77,7 @@ export function makePdfWorker() {
         new TextDecoder().decode(data.bytes.slice(0, 5)) !== "%PDF-"
       ) {
         stop("Die lokale Engine hat keine gültige PDF-Datei geliefert.");
-      } else finish(data.bytes, null, data.positions, data.hyphenation);
+      } else finish(data.bytes, null, data.positions, data.hyphenation, data.split);
     });
   }
   return {

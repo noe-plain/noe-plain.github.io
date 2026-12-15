@@ -1,6 +1,6 @@
 import { budgetSummary, formatCHF } from "./dossier-budget.mjs";
 
-export function preflight(project, hasAsset) {
+export function preflight(project, hasAsset, layout = null) {
   // The caller owns validation, storage and the currently selected project.
   const issues = [];
   const add = (severity, code, message, blockId) =>
@@ -12,8 +12,11 @@ export function preflight(project, hasAsset) {
   }
   if (!project.blocks.length)
     add("hint", "empty", "Füge einen Abschnitt hinzu.");
-  for (const b of project.blocks) {
+  for (const [i, b] of project.blocks.entries()) {
     const report = (severity, code, message) => add(severity, code, message, b.id);
+    if (b.type === "pageBreak" && b.mode === "hard" &&
+      project.blocks[i - 1]?.type === "pageBreak" && project.blocks[i - 1].mode === "hard")
+      report("hint", "hard-blank", "Zwei erzwungene Umbrüche lassen eine Seite ohne Inhalt. Wähle «Weich», wenn das nicht beabsichtigt ist.");
     if (!b.image && ["image", "imageText"].includes(b.type))
       report("warning", "no-image", "Füge ein Bild hinzu oder entferne den leeren Bildplatz.");
     if (b.image) {
@@ -42,6 +45,12 @@ export function preflight(project, hasAsset) {
         report("hint", "request-over-need", "Der Förderbetrag liegt über dem berechneten Finanzierungsbedarf von " + formatCHF(budget.needed) + ". Prüfe, ob das beabsichtigt ist.");
       }
     }
+  }
+  if (Array.isArray(layout)) {
+    const split = new Set(layout);
+    for (const block of project.blocks)
+      if (split.has(block.id))
+        add("warning", "flow-split", "«Auf einer Seite halten» ist für diesen Abschnitt im PDF nicht möglich. Teile ihn bei Bedarf in kürzere Abschnitte.", block.id);
   }
   const order = ["error", "warning", "hint"];
   return issues.sort((a, b) => order.indexOf(a.severity) - order.indexOf(b.severity));

@@ -1,7 +1,7 @@
 // Central test theme inspired by the supplied dossiers.
 // DejaVu is a test substitute, not the official MKW typography or wordmark.
 #let design = (
-  page: (margin: (left: 25mm, right: 25mm, top: 25mm, bottom: 24mm)),
+  page: (width: 210mm, height: 297mm, margin: (left: 25mm, right: 25mm, top: 25mm, bottom: 24mm)),
   colors: (
     ink: rgb("#1c2820"), accent: rgb("#28523a"), muted: rgb("#4a5e50"),
     angle: rgb("#edf2ed"), border: rgb("#d3ddd3"), panel: rgb("#f0f5f0"),

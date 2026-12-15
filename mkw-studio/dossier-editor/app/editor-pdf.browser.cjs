@@ -201,6 +201,132 @@ const types = {
       console.log("PASS editor PDF with Swiss dictionary, no-break exception, lazy same-origin assets and missing dictionary fallback");
       return;
     }
+    if (process.env.TEST_PAGINATION) {
+      browser = await playwright[process.env.MKW_TEST_BROWSER || "chromium"].launch({
+        executablePath: process.env.BROWSER_PATH,
+      });
+      const context = await browser.newContext({ acceptDownloads: true });
+      const origin = "http://127.0.0.1:" + server.address().port;
+      const blocks = (values) => readDossier({ ...newDossier("blank"), blocks: values });
+      const para = (id, text, flow) => ({ id, type: "paragraph", runs: [{ text }], ...(flow && { flow }) });
+      async function open(values, name) {
+        const path = join(temp, name + ".dossier");
+        await writeFile(path, new Uint8Array(await (await encodeDossier(blocks(values))).arrayBuffer()));
+        const page = await context.newPage();
+        page.on("console", (msg) => { if (msg.type() === "warning") console.log(msg.text()); });
+        await page.goto(origin + prefix + "index.html");
+        page.on("dialog", (dialog) => dialog.accept());
+        await page.locator("#file").setInputFiles(path);
+        await page.locator("#block-" + values[0].id).waitFor();
+        const panel = page.locator("#pdf-panel");
+        if (!(await panel.getAttribute("open"))) {
+          if (await panel.evaluate((node) => !node.open)) await page.locator("#pdf-summary").click();
+        }
+        return page;
+      }
+      async function pdf(page, name) {
+        const download = page.locator("#pdf-download");
+        try {
+          await download.waitFor({timeout:15000});
+        } catch (error) {
+          throw Error(await page.locator("#pdf-status").textContent(), {cause:error});
+        }
+        const [downloaded] = await Promise.all([page.waitForEvent("download"), download.click()]);
+        const path = join(temp, name + ".pdf");
+        await downloaded.saveAs(path);
+        const data = await readFile(path);
+        const href = await page.locator("#pdf-open").getAttribute("href");
+        assert.deepEqual(data, Buffer.from(await page.evaluate(async (ref) => [
+          ...new Uint8Array(await (await fetch(ref)).arrayBuffer()),
+        ], href)));
+        const count = Number(execFileSync("pdfinfo", [path], {encoding:"utf8"}).match(/^Pages:\s+(\d+)$/m)?.[1]);
+        const body = execFileSync("pdftotext", ["-layout", path, "-"], {encoding:"utf8"}).split("\f").slice(0, count);
+        assert.equal(body.length, count);
+        return body;
+      }
+      const base = [
+        para("first", "Erster Seiteninhalt"),
+        { id: "break-a", type: "pageBreak" },
+        { id: "break-b", type: "pageBreak" },
+        para("last", "Zweiter Seiteninhalt"),
+      ];
+      const page = await open(base, "umbruch");
+      const soft = await pdf(page, "weich");
+      assert.equal(soft.length, 2);
+      assert.match(soft[0], /Erster Seiteninhalt/);
+      assert.match(soft[1], /Zweiter Seiteninhalt/);
+      const type = page.locator("#block-break-b").getByLabel("Art des Seitenumbruchs");
+      assert.equal(await type.inputValue(), "soft");
+      await page.locator("#block-break-a").getByLabel("Art des Seitenumbruchs").selectOption("hard");
+      await type.selectOption("hard");
+      const hard = await pdf(page, "hart");
+      assert.equal(hard.length, 3);
+      assert.doesNotMatch(hard[1], /Seiteninhalt/);
+      assert.match(hard[2], /Zweiter Seiteninhalt/);
+      await page.locator("#preflight-summary").click();
+      const blankHint = page.getByRole("button", {name: /Zwei erzwungene Umbrüche/});
+      await blankHint.click();
+      assert.equal(await type.evaluate((input) => input === document.activeElement), true);
+      const [saved] = await Promise.all([page.waitForEvent("download"), page.locator("#save").click()]);
+      const { decodeDossier } = await import("./dossier-file.mjs");
+      const result = await decodeDossier(new Blob([await readFile(await saved.path())]));
+      assert.deepEqual(result.model.blocks.filter(({type}) => type === "pageBreak").map(({mode}) => mode), ["hard", "hard"]);
+      await page.locator("#undo").click();
+      assert.equal(await type.inputValue(), "soft");
+      assert.equal((await pdf(page, "undo")).length, 2);
+      await page.close();
+
+      const lines = (prefix, total) => Array.from({length: total}, (_, i) => [
+        ...(i ? [{break:"soft"}] : []), { text: prefix + String(i + 1).padStart(3, "0") },
+      ]).flat();
+      const flow = await open([
+        { id: "filler", type: "paragraph", runs: lines("Füllzeile", 43) },
+        { id: "together", type: "paragraph", runs: lines("Gruppenzeile", 8), flow: {keepTogether: true} },
+        { id: "forced", type: "pageBreak" },
+        { id: "huge", type: "paragraph", runs: lines("Langezeile", 72), flow: {keepTogether: true} },
+      ], "seitenfluss");
+      const pages = await pdf(flow, "fluss");
+      const p1 = pages.findIndex((p) => p.includes("Gruppenzeile001"));
+      const p2 = pages.findIndex((p) => p.includes("Gruppenzeile008"));
+      assert.ok(p1 > 0);
+      assert.equal(p1, p2, "A short group stays on one page");
+      for (let i=1;i<=72;i++) assert.ok(pages.some((page) => page.includes("Langezeile" + String(i).padStart(3, "0"))));
+      assert.notEqual(pages.findIndex((p) => p.includes("Langezeile001")), pages.findIndex((p) => p.includes("Langezeile072")));
+      await flow.locator("#preflight-summary").click();
+      const warning = flow.getByRole("button", { name: /«Auf einer Seite halten» ist für diesen Abschnitt/ });
+      await warning.click();
+      const keep = flow.locator("#block-huge").getByLabel("Abschnitt auf einer Seite halten, wenn er passt");
+      assert.equal(await keep.evaluate((field) => field === document.activeElement), true);
+      await keep.uncheck();
+      assert.equal((await pdf(flow, "ohne")).length, pages.length);
+      await warning.waitFor({state:"hidden"});
+      await flow.close();
+
+      const probes = [];
+      for (let n = 39; n <= 44; n++) {
+        for (const keep of [false, true]) {
+          const tag = n + (keep ? "A" : "B");
+          if (probes.length) probes.push({id:"jump-" + tag, type:"pageBreak", mode:"soft"});
+          probes.push(
+            {id:"fill-" + tag, type:"paragraph", runs:lines("Probe" + tag, n)},
+            {id:"head-" + tag, type:"heading", level:3, runs:[{text:"Titelprobe" + tag}], flow:{keepWithNext:keep}},
+            {id:"mate-" + tag, type:"paragraph", runs:lines("Folgeprobe" + tag + "-", 5), flow:{keepTogether:true}},
+          );
+        }
+      }
+      const sticky = await open(probes, "sticky");
+      const joined = await pdf(sticky, "follow");
+      const where = (text) => joined.findIndex((page) => page.includes(text));
+      for (let n = 39; n <= 44; n++) {
+        assert.ok(where("Titelprobe" + n + "A") >= 0);
+        assert.equal(where("Titelprobe" + n + "A"), where("Folgeprobe" + n + "A-001"));
+      }
+      assert.ok([39, 40, 41, 42, 43, 44].some((n) =>
+        where("Titelprobe" + n + "B") < where("Folgeprobe" + n + "B-001")),
+        "The fixture includes a heading that would be orphaned without keep-with-next");
+      console.log("PASS hard and soft page breaks, saved modes, one-page flow, keep-with-next, measured long-content fallback and linked warning");
+      return;
+    }
     let model = newDossier("full");
     const edit = (type, patch) => {
       model = changeBlock(model, {

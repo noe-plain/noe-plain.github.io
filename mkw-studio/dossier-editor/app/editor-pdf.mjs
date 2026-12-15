@@ -11,6 +11,7 @@ export function bindPdf({
   message,
   current,
   media,
+  onFlowChange = () => {},
 }) {
   const engine = makePdfWorker();
   const viewer = bindPdfViewer(viewerControls);
@@ -22,6 +23,7 @@ export function bindPdf({
     loaded,
     anchor,
     positions = new Map(),
+    split = null,
     requested = 0;
   function setStatus(text, error = false) {
     message.textContent = text;
@@ -41,6 +43,7 @@ export function bindPdf({
     url = null;
     view = loaded = null;
     positions.clear();
+    split = null;
   }
   function revealAnchor() {
     if (!anchor || loaded !== requested) return;
@@ -70,6 +73,8 @@ export function bindPdf({
     model = project;
     clearTimeout(timer);
     const version = ++requested;
+    split = null;
+    onFlowChange();
     holdDownload();
     if (details.open && model) {
       setStatus("PDF wird vorbereitet …" + previous());
@@ -90,7 +95,7 @@ export function bindPdf({
     const chosen = profile.value;
     setStatus("PDF wird lokal erstellt …" + previous());
     try {
-      const { blob: pdf, positions: anchors, hyphenation } = await engine.build(snapshot, media(), chosen);
+      const { blob: pdf, positions: anchors, hyphenation, split: measuredSplit } = await engine.build(snapshot, media(), chosen);
       if (!details.open || version !== requested) return;
       const title =
         snapshot.title.trim().replace(/[<>:"/\\|?*\x00-\x1f]/g, "-") ||
@@ -112,6 +117,11 @@ export function bindPdf({
         revealAnchor();
       });
       view = version;
+      const ids = new Set(snapshot.blocks.map(({ id }) => id));
+      split = Array.isArray(measuredSplit)
+        ? [...new Set(measuredSplit.filter((id) => ids.has(id)))]
+        : null;
+      onFlowChange();
       const size = new Intl.NumberFormat("de-CH", {
         maximumFractionDigits: 1,
       }).format(pdf.size / 1024);
@@ -121,7 +131,8 @@ export function bindPdf({
         unavailable: "Schweizer Trennmuster konnten nicht geladen werden. Nur manuelle Trennausnahmen.",
         off: "Automatische Trennung und Trennausnahmen sind aus.",
       }[hyphenation] || "";
-      setStatus("A4 – " + size + " KB. Vorschau und Download sind dieselbe Datei. " + mode);
+      const layout = split?.length ? " Mindestens ein Abschnitt kann nicht zusammengehalten werden. Details unter Dokumentprüfung." : "";
+      setStatus("A4 – " + size + " KB. Vorschau und Download sind dieselbe Datei. " + mode + layout);
     } catch (error) {
       if (details.open && version === requested)
         setStatus(error.message + previous(), true);
@@ -140,9 +151,10 @@ export function bindPdf({
       anchor = null;
       clearTimeout(timer);
       clearPreview();
+      onFlowChange();
     }
   });
   profile.addEventListener("change", () => onChange());
   retry.addEventListener("click", () => render());
-  return { onChange, jumpTo };
+  return { onChange, jumpTo, layoutWarnings: () => split };
 }

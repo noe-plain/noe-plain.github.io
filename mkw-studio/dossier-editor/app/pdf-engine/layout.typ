@@ -23,10 +23,11 @@
 #set par(justify: true, linebreaks: "optimized", leading: design.body.leading, spacing: design.body.spacing)
 #let ink = design.colors.ink
 #let accent = design.colors.accent
-#show heading: it => {
+#let styled-heading(it, sticky: true) = {
   let size = design.heading.sizes.at(calc.min(3, it.level) - 1)
-  block(sticky: true, below: design.heading.after, display-heading(it.body, size))
+  block(sticky: sticky, below: design.heading.after, display-heading(it.body, size))
 }
+#show heading: styled-heading
 
 #let rich(runs) = runs.map(r => {
   let br = r.at("break", default: none)
@@ -88,6 +89,8 @@
       })
     }
   } else if kind == "heading" {
+    let follow = b.at("flow", default: (:)).at("keepWithNext", default: true)
+    show heading: it => styled-heading(it, sticky: follow)
     if b.runs.len() > 0 { section-heading(b, b.level, rich(b.runs)) }
   } else if kind == "paragraph" {
     if b.runs.len() > 0 { rich(b.runs); parbreak() }
@@ -144,7 +147,7 @@
       )
     }
   } else if kind == "pageBreak" {
-    pagebreak(weak: true)
+    pagebreak(weak: b.at("mode", default: "soft") != "hard")
   } else if kind == "summary" {
     titled(b, "Kurzbeschrieb")
   } else if kind == "project" {
@@ -181,13 +184,31 @@
 #if doc.title.trim() != "" and not separate-cover and not doc.blocks.any(b => b.type == "cover" and b.title.trim() != "") {
   heading(level: 1, text(doc.title))
 }
+#let body-width = design.page.width - design.page.margin.left - design.page.margin.right
+#let body-height = design.page.height - design.page.margin.top - design.page.margin.bottom
+
 #for b in doc.blocks {
   let flow = b.at("flow", default: (:))
   let together = flow.at("keepTogether", default: false)
   let with-next = flow.at("keepWithNext", default: false)
-  if together or with-next {
-    block(breakable: not together, sticky: with-next, block-content(b))
-  } else { block-content(b) }
+  let multi = b.type in ("table", "budget", "cover")
+  if together and not multi {
+    context {
+      let content = block-content(b)
+      let natural = measure(block(width: body-width, content))
+      if natural.height <= body-height {
+        block(breakable: false, sticky: with-next, content)
+      } else {
+        [#metadata(b.id)<dossier-flow-split>]
+        block(sticky: with-next, content)
+      }
+    }
+  } else if together and multi {
+    // Imported flags must not turn a long table into an unbreakable box.
+    [#metadata(b.id)<dossier-flow-split>]
+    block-content(b)
+  } else if with-next and not multi and b.type != "heading" { block(sticky: true, block-content(b)) }
+  else { block-content(b) }
   if separate-cover and b.id == front.id { pagebreak(weak: true) }
 }
 
@@ -200,5 +221,6 @@
       (id: b.id, page: loc.page(), y: loc.position().y.pt())
     }
   }).filter(p => p != none)
-  [#metadata(positions)<dossier-page-map>]
+  let split = query(<dossier-flow-split>).map(item => item.value)
+  [#metadata((positions: positions, split: split))<dossier-page-map>]
 }

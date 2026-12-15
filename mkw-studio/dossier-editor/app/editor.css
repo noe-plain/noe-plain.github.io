@@ -514,3 +514,15 @@ dialog::backdrop {
 #paste-error:empty {
   display: none;
 }
+
+.block-flow summary {
+  color: var(--muted);
+  cursor: pointer;
+}
+.block-flow label {
+  margin-block-start: 0.5rem;
+  font-weight: 400;
+}
+.block-flow input {
+  width: auto;
+}

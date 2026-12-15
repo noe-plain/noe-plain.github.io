@@ -82,3 +82,10 @@ dreispaltigen Raster; Transparenz wird nicht abgeflacht. Über die
 Logoeingabe erfasste Partnernamen werden als PDF-Alternativtext übergeben.
 Dieser Weg unterstützt geprüfte Rasterbilder, aber keine SVG-Dateien oder
 automatisch eingebundene Markenassets.
+
+## Seitenfluss und Umbrüche
+- «Weich» beginnt beim nächsten Inhalt eine neue Seite, ohne eine zusätzliche leere Seite zu erzeugen. Bestehende Projekte ohne Auswahl werden als «Weich» geöffnet. Zwei aufeinanderfolgende erzwungene Umbrüche erzeugen eine Seite ohne Inhalt; die Dokumentprüfung zeigt dafür einen Hinweis.
+- Unter «Seitenfluss» können normale Abschnitte zusammenbleiben oder an den folgenden Block gebunden werden. Überschriften sind standardmässig mit dem folgenden Abschnitt verbunden. Tabellen und Budgets behalten ihren automatischen Seitenfluss.
+- Zusammenhalten wird bei Bedarf im Typst-Satz mit der nutzbaren A4-Fläche verglichen. Wenn der Block nicht passt, bleibt der PDF-Export möglich und der Text fliesst über mehrere Seiten. Die Dokumentprüfung zeigt nur die Prüfdaten der aktuellen Vorschau und verlinkt die Einstellung. Sie ist keine allgemeine Erkennung leerer Seiten, abgeschnittener Texte oder aller typografisch ungünstigen Umbrüche.
+- `TEST_PAGINATION=1 node editor-pdf.browser.cjs` prüft die tatsächlich heruntergeladenen A4-Seiten sowie Vorschaugleichheit, weiche/harte und gespeicherte Umbrüche, Bindung einer Überschrift an den folgenden Inhalt, vollständigen Text über mehrere Seiten und den Warnsprung.
+- Primärquellen: [Typst pagebreak](https://typst.app/docs/reference/layout/pagebreak/), [Typst block](https://typst.app/docs/reference/layout/block/), [Typst measure](https://typst.app/docs/reference/layout/measure/).

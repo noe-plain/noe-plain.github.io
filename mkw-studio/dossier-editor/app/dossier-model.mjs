@@ -40,6 +40,8 @@ const structures = Object.freeze({
   contact: { rich: true, text: ["title"] },
   partners: { partners: true, text: ["title"] },
 });
+export const canAdjustFlow = (type) =>
+  !["pageBreak", "cover", "table", "budget"].includes(type);
 export const blockTypes = Object.freeze(Object.keys(structures));
 const recipes = {
   short: ["cover", "summary", "request", "contact"],
@@ -175,8 +177,8 @@ export function readBlock(input) {
       if (!object(v)) issue("Ungültiges Partnerlogo.");
       return { asset: digest(v.asset), alt: text(optional(v.alt, ""), 500) };
     });
-  if (type !== "pageBreak")
-    out.flow = {
+  if (type === "pageBreak") out.mode = enumValue(optional(input.mode, "soft"), ["soft", "hard"]);
+  else out.flow = {
       keepTogether: bool(input.flow?.keepTogether),
       keepWithNext: bool(input.flow?.keepWithNext, type === "heading"),
     };

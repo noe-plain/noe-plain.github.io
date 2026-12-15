@@ -2,17 +2,21 @@ import { preflight } from "./dossier-preflight.mjs";
 
 const names = { error: "Fehler", warning: "Warnung", hint: "Hinweis" };
 
-export function bindPreflight({ panel, summary, list, counts, current, hasAsset, locate }) {
+export function bindPreflight({ panel, summary, list, counts, layoutStatus, current, hasAsset, locate, layout = () => null }) {
   let timer;
   function render() {
     const model = current();
     if (!model || !panel.open) return;
+    const measured = layout();
+    layoutStatus.textContent = measured === null
+      ? "Öffne die PDF-Vorschau, um zu prüfen, ob zusammengehaltene Abschnitte auf eine Seite passen."
+      : "Zusammengehaltene Abschnitte sind anhand der aktuellen PDF-Vorschau geprüft.";
     const countsBySeverity = { error: 0, warning: 0, hint: 0 };
     const focusedKey = list.contains(document.activeElement)
       ? document.activeElement.dataset.issue
       : undefined;
     const entries = new Map();
-    list.replaceChildren(...preflight(model, hasAsset).map((issue) => {
+    list.replaceChildren(...preflight(model, hasAsset, measured).map((issue) => {
       countsBySeverity[issue.severity]++;
       const li = document.createElement("li");
       const label = document.createElement("strong");

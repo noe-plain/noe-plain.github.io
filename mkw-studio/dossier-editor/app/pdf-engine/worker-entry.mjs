@@ -103,7 +103,7 @@ self.addEventListener("message", ({ data }) => {
         );
         for (const item of data.rasters)
           compiler.mapShadow(item.path, item.bytes);
-        const { result, positions } = await compiler.runWithWorld(
+        const { result, positions, split } = await compiler.runWithWorld(
           { root: "/", mainFilePath: layoutPath },
           async (world) => {
             const { result, diagnostics } = world.pdf();
@@ -111,18 +111,18 @@ self.addEventListener("message", ({ data }) => {
             // Query the same paginated world already used to export the PDF.
             // Navigation metadata must never block a valid PDF download.
             try {
-              const [positions = []] = await world.query({
+              const [report = {}] = await world.query({
                 selector: "<dossier-page-map>",
                 field: "value",
               });
-              return { result, positions };
+              return { result, positions: report.positions ?? [], split: Array.isArray(report.split) ? report.split : null };
             } catch {
-              return { result, positions: [] };
+              return { result, positions: [], split: null };
             }
           },
         );
         const bytes = new Uint8Array(result).buffer;
-        self.postMessage({ id: data.id, bytes, positions, hyphenation }, [bytes]);
+        self.postMessage({ id: data.id, bytes, positions, split, hyphenation }, [bytes]);
       } finally {
         compiler.unmapShadow(dataPath);
         for (const item of data.rasters) compiler.unmapShadow(item.path);

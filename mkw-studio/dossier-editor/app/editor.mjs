@@ -1,3 +1,4 @@
+import { flowFields } from "./editor-flow.mjs";
 import { bindPaste } from "./editor-paste.mjs";
 import { bindFind } from "./editor-find.mjs";
 import { bindOffline } from "./editor-offline.mjs";
@@ -108,6 +109,7 @@ const pdf = bindPdf({
   message: $("pdf-status"),
   current: () => project,
   media: () => currentMedia(),
+  onFlowChange: () => refreshPreflight(),
 });
 
 const refreshPreflight = bindPreflight({
@@ -115,11 +117,19 @@ const refreshPreflight = bindPreflight({
   summary: $("preflight-summary"),
   list: $("preflight-list"),
   counts: $("preflight-counts"),
+  layoutStatus: $("preflight-layout-status"),
   current: () => project,
   hasAsset: (hash) => assets.has(hash),
+  layout: () => pdf.layoutWarnings(),
   locate: (id, code) => {
-    const field = { "no-image": "-picture-file", "missing-asset": "-picture-file", "no-credit": "-credit", "no-alt": "-alt", "logo-alt": "-logo-alt-0", "missing-logo": "-logo-file" }[code];
+    const field = { "hard-blank": "-break-mode", "no-image": "-picture-file", "missing-asset": "-picture-file", "no-credit": "-credit", "no-alt": "-alt", "logo-alt": "-logo-alt-0", "missing-logo": "-logo-file" }[code];
     const block = id ? $("block-" + id) : undefined;
+    if (code === "flow-split") {
+      const flow = block?.querySelector(".block-flow");
+      if (flow) flow.open = true;
+      const check = $(id + "-keepTogether");
+      if (check) { check.focus(); return; }
+    }
     const target = id
       ? ((field ? $(id + field) : undefined) ?? block)
       : code === "empty" ? $("block-type") : controls.title;
@@ -445,14 +455,10 @@ function render(focus) {
         error: (message) => status(message, true),
       });
     }
-    if (block.type === "pageBreak")
-      body.append(
-        element(
-          "p",
-          "Der nächste Abschnitt beginnt auf einer neuen Seite.",
-          "hint",
-        ),
-      );
+    flowFields(body, block, {
+      current: () => project.blocks.find(({ id }) => id === block.id),
+      patch: (patch) => edit({ kind: "update", id: block.id, patch }, { redraw: false }),
+    });
     li.append(body);
     controls.blocks.append(li);
   });
