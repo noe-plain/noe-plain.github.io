@@ -192,8 +192,10 @@ const MKWTemplateGallery = (() => {
     const value = $("#templateAreaFilter").value;
     for (const field of dialog.querySelectorAll("[data-template-layer]"))
       field.hidden =
-        value !== "all" &&
-        !field.dataset.templateAreas.split(" ").includes(value);
+        (field.dataset.templateGate &&
+          values[field.dataset.templateGate]?.visible !== true) ||
+        (value !== "all" &&
+          !field.dataset.templateAreas.split(" ").includes(value));
     for (const group of dialog.querySelectorAll(".template-content-group"))
       group.hidden = ![...group.querySelectorAll("[data-template-layer]")].some(
         (el) => !el.hidden,
@@ -266,19 +268,45 @@ const MKWTemplateGallery = (() => {
       })
       .join("");
     if (t.id === "mkw-e-mail-signatur") {
-      const label = document.createElement("label");
-      label.className = "check";
-      const toggle = document.createElement("input");
-      toggle.id = "templateBannerLogo";
-      toggle.type = "checkbox";
-      toggle.checked = values["banner-logo"]?.visible !== false;
-      toggle.onchange = () => {
-        for (const id of ["banner-logo", "banner-logo-gradient"])
-          (values[id] ??= {}).visible = toggle.checked;
-        livePreview.changed();
+      const layerFields = $("#templateLayers");
+      const addToggle = (id, title, members, initial, onChange) => {
+        const label = document.createElement("label");
+        label.className = "check";
+        const toggle = document.createElement("input");
+        toggle.id = id;
+        toggle.type = "checkbox";
+        toggle.checked = values[members[0]]?.visible ?? initial;
+        toggle.onchange = () => {
+          for (const member of members)
+            (values[member] ??= {}).visible = toggle.checked;
+          onChange?.(toggle.checked);
+          livePreview.changed();
+        };
+        label.append(toggle, " " + title);
+        return label;
       };
-      label.append(toggle, " MKW-Logo anzeigen");
-      $("#templateLayers").prepend(label);
+      const logo = addToggle(
+        "templateBannerLogo",
+        "MKW-Logo anzeigen",
+        ["banner-logo", "banner-logo-gradient"],
+        true,
+      );
+      const badgeFields = [
+        ...layerFields.querySelectorAll(
+          '[data-template-layer="banner-badge-text"], [data-template-layer="banner-badge-shape"]',
+        ),
+      ];
+      for (const field of badgeFields)
+        field.dataset.templateGate = "banner-badge";
+      const badge = addToggle(
+        "templateBannerBadge",
+        "Störer anzeigen",
+        ["banner-badge"],
+        false,
+        filterLayers,
+      );
+      filterLayers();
+      layerFields.prepend(logo, badge);
     }
   }
   async function upload(input, id, channel) {

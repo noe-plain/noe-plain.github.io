@@ -36,7 +36,14 @@ module.exports = async (browser, base) => {
     const designer = await popup;
     await designer
       .getByRole("heading", { name: "MKW – E-Mail-Signatur", exact: true })
-      .waitFor();
+      .waitFor({ timeout: 8000 })
+      .catch(async (cause) => {
+        throw new Error(
+          (await designer.locator("#templateStatus").textContent()) ||
+            "Vorlage nicht geöffnet",
+          { cause },
+        );
+      });
     await designer.locator("#templateProjectName").fill("Winterkonzert");
     const photo = await designer.evaluate(() => {
       const canvas = document.createElement("canvas");
@@ -61,6 +68,18 @@ module.exports = async (browser, base) => {
     await toggle.uncheck();
     assert.equal(await toggle.isChecked(), false);
     await toggle.check();
+    const badge = designer.getByRole("checkbox", { name: "Störer anzeigen" });
+    const badgeText = designer.getByRole("textbox", {
+      name: "Text: Störertext",
+    });
+    assert.equal(await badge.isChecked(), false);
+    assert.equal(await badgeText.isVisible(), false);
+    await badge.check();
+    await badgeText.fill("Neu");
+    await badge.uncheck();
+    assert.equal(await badgeText.isVisible(), false);
+    await badge.check();
+    assert.equal(await badgeText.inputValue(), "Neu");
     const credit = designer.getByRole("textbox", {
       name: "Text: Bildnachweis (optional)",
     });
@@ -91,6 +110,25 @@ module.exports = async (browser, base) => {
       () => p.carousel.objects.find(({ type }) => type === "text").font,
     );
     assert.equal(titleFont, "Replica LL Regular");
+    assert.deepEqual(
+      await designer.evaluate(() => {
+        const objects = p.carousel.objects;
+        const shape = objects.find(({ name }) => name === "Störer – Kreis");
+        const text = objects.find(({ name }) => name === "Störertext");
+        const main = objects.find(
+          ({ name }) => name === "Übertitel, Konzerttitel und Termin",
+        );
+        return [
+          p.carousel.folders.find(({ id }) => id === shape.folderId).visible,
+          shape.visible,
+          text.visible,
+          shape.folderId === text.folderId,
+          text.text,
+          main.textStyles.map(({ size }) => size),
+        ];
+      }),
+      [true, true, true, true, "Neu", [30, 60, 24]],
+    );
     const authoredCredit = await designer.evaluate(
       () =>
         p.carousel.objects.find(

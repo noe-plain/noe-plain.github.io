@@ -171,6 +171,11 @@
     }
     for (const object of objects)
       for (const p of edit.paragraphs(object.text)) {
+        if (
+          template.id === "mkw-e-mail-signatur" &&
+          object.id === "banner-badge-text"
+        )
+          continue;
         if (p.start === p.end) continue;
         const style = paragraphFormat(object, p);
         const key = JSON.stringify([style.character, style.paragraph]);

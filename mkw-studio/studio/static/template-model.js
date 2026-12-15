@@ -404,6 +404,11 @@
     carousel.folders = (carousel.folders || []).map((f) => ({
       ...f,
       id: folderIds.get(f.id),
+      visible:
+        Object.hasOwn(values, f.id) &&
+        typeof values[f.id]?.visible === "boolean"
+          ? values[f.id].visible
+          : f.visible,
       before:
         f.before?.startsWith("folder:") && folderIds.has(f.before.slice(7))
           ? "folder:" + folderIds.get(f.before.slice(7))
