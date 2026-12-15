@@ -162,7 +162,13 @@ module.exports = async (browser, base) => {
       .getByRole("status")
       .filter({ hasText: "Konzertbanner übernommen." })
       .waitFor();
-    assert.equal(await signature.locator("#url").inputValue(), "");
+    assert.equal(
+      await signature.locator("#url").inputValue(),
+      "https://example.org/vorher",
+    );
+    await designer
+      .getByText("Konzert-URL beibehalten.", { exact: false })
+      .waitFor();
     assert.equal(
       await signature.locator("#personName").inputValue(),
       "Banner-Test",
@@ -220,7 +226,7 @@ module.exports = async (browser, base) => {
       .waitFor();
     assert(await designer.locator("#signatureBannerDownload").isEnabled());
     console.log(
-      "PASS Designer banner template: direct transfer, URL reset, independent JPEG, closed receiver fallback",
+      "PASS Designer banner template: direct transfer, URL preserved, independent JPEG, closed receiver fallback",
     );
   } finally {
     await context.close();
