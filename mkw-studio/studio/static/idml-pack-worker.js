@@ -2,11 +2,15 @@
 // Package only validated layout and generated pixels, with no editor state.
 importScripts(
   "./idml-spread-layout.js?v=a6302e12295a",
-  "./idml-package.js?v=df5c586f7eea",
+  "./idml-package.js?v=10310a1e09be",
 );
 self.onmessage = ({ data }) => {
   try {
-    const bytes = MKWIDML.studioDocument(data);
+    const packed = data?.projectArchive instanceof ArrayBuffer;
+    const idml = MKWIDML.studioDocument(packed ? data.document : data);
+    const bytes = packed
+      ? MKWIDML.editableArchive(idml, new Uint8Array(data.projectArchive))
+      : idml;
     self.postMessage({ bytes: bytes.buffer }, [bytes.buffer]);
   } catch (error) {
     self.postMessage({ error: error.message || "IDML-Datei ungültig." });

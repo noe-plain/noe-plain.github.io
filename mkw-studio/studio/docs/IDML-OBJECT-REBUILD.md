@@ -23,3 +23,12 @@ Regression: `node tests/run-browser.mjs idml-object-rebuild idml-isolation`. Die
 Referenzen: Adobe IDML File Format Specification, insbesondere »Spreads and Master Spreads« und »Stories«; Adobe-Hilfe »Create multi-page spreads in InDesign« (bis zu zehn Seiten pro Druckbogen).
 
 Smartfilter-Referenzen: [Adobe Photoshop – Smartfilter anwenden](https://helpx.adobe.com/photoshop/desktop/effects-filters/smart-filters/apply-and-manage-smart-filters.html) und [Adobe Photoshop File Formats Specification](https://www.adobe.com/devnet-apps/photoshop/fileformatashtml/).
+
+
+## Portables Paket – erster Schritt
+
+Der Testdownload bündelt `Layout.idml` und `Projekt.mkw` im selben ZIP. «Nur ausgewählte Reihe» filtert IDML-Seiten, aber die MKW-Projektdatei enthält bewusst alle Reihen. Beides stammt aus derselben Projektaufnahme. Der bestehende Beta-Button bleibt unverändert. Die IDML enthält ihre Bilder direkt; das braucht keinen lokalen Dateipfad. Der übrige ZIP-Aufbau läuft im IDML-Worker. Paket und beide enthaltenen ZIPs werden unabhängig überprüft, danach liest Studio die enthaltene MKW-Datei mit ihrem normalen Decoder zurück.
+
+Ein Links-Ordner ist in Adobes nativem «Verpacken» vorgesehen: InDesign selbst aktualisiert dann die Grafikverknüpfungen. Die IDML-Spezifikation zeigt externe Plattform-Datei-URIs. Beides belegt noch nicht, dass eine browsergenerierte relative URI nach dem Entpacken auf Mac und Windows automatisch gefunden wird. Deshalb für die erste Stufe eingebettete Medien beibehalten und echte externe Links erst mit einem verschobenen Paket in InDesign prüfen. Keine Aussage über den Adobe-Rundlauf.
+
+Quellen: [Adobe: Dateien für Ausgabe verpacken](https://helpx.adobe.com/uk/indesign/desktop/print/preflight/package-files-for-output.html), [Adobe: IDML-Links](https://community.adobe.com/havfw69955/attachments/havfw69955/indesign/632652/1/idml-specification.pdf#page=124).

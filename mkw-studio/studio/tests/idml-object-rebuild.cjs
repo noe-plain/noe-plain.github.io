@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const { execFileSync } = require("node:child_process");
+const fs = require("node:fs");
 const { launch, startTestProject, artifact } = require("./browser.cjs");
 
 (async () => {
@@ -208,9 +209,60 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
     const download = page.waitForEvent("download");
     await preview.click();
     const result = await download;
-    assert.match(result.suggestedFilename(), /_Objekte-Test\.idml$/);
+    assert.match(result.suggestedFilename(), /_Objekte-Test\.zip$/);
     const out = artifact("IDML – Originalobjekte.idml");
-    await result.saveAs(out);
+    const archive = artifact("IDML – Originalobjekte.zip");
+    const project = artifact("IDML – MKW-Projekt.mkw");
+    await result.saveAs(archive);
+    execFileSync("python3", [
+      "-c",
+      `
+import io, sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as outer:
+    assert not outer.testzip()
+    assert outer.namelist() == ["Layout.idml", "Projekt.mkw"]
+    idml, mkw = (outer.read(n) for n in outer.namelist())
+    with zipfile.ZipFile(io.BytesIO(mkw)) as z:
+        assert not z.testzip() and "manifest.json" in z.namelist()
+    for file, data in zip(sys.argv[2:], (idml, mkw)):
+        with open(file, "wb") as f: f.write(data)
+`,
+      archive,
+      out,
+      project,
+    ]);
+    const reopened = await page.evaluate(
+      async (data) => {
+        const decoded = await MKWProjectFile.decode(
+          new Blob([new Uint8Array(data)]),
+        );
+        return {
+          projectId: decoded.projectId,
+          images: decoded.images.map(({ id }) => id),
+          slides: decoded.carousel.n,
+          text: decoded.carousel.objects
+            .filter(({ type }) => type === "text")
+            .map(({ text }) => text),
+          controls: {
+            projectId: p.projectId,
+            images: p.images.map(({ id }) => id),
+            slides: p.carousel.n,
+            text: p.carousel.objects
+              .filter(({ type }) => type === "text")
+              .map(({ text }) => text),
+          },
+        };
+      },
+      Array.from(fs.readFileSync(project)),
+    );
+    const { controls, ...restored } = reopened;
+    assert.equal(restored.projectId, controls.projectId);
+    assert.equal(restored.slides, controls.slides);
+    assert.deepEqual(restored.text, controls.text);
+    assert(
+      restored.images.length > 0 &&
+        restored.images.every((id) => controls.images.includes(id)),
+    );
     await status.getByText(/IDML-Objekt-Export heruntergeladen/).waitFor();
     await page.evaluate(() => {
       p.carousel.objects.find((o) => o.type === "text" && o.visible).effects = {

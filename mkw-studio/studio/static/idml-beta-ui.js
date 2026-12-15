@@ -3,8 +3,8 @@
 // load on demand and do not use the editor's global save/busy state.
 const idmlRendererURL = "static/studio-idml.mjs?v=5c2480a56d73";
 const idmlObjectRendererURL = "static/studio-idml-objects.mjs?v=1f0b19e4fc19";
-const idmlWorkerURL = "static/idml-pack-worker.js?v=9a9b8995c3ff";
-function idmlPack(document, signal) {
+const idmlWorkerURL = "static/idml-pack-worker.js?v=8e7791d07637";
+function idmlPack(document, signal, projectArchive) {
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {
     const worker = new Worker(idmlWorkerURL);
@@ -43,7 +43,9 @@ function idmlPack(document, signal) {
     worker.onmessageerror = () =>
       finish(reject, Error("Die IDML-Daten konnten nicht übertragen werden."));
     try {
-      worker.postMessage(document);
+      if (projectArchive)
+        worker.postMessage({ document, projectArchive }, [projectArchive]);
+      else worker.postMessage(document);
     } catch (error) {
       finish(reject, error);
     }
@@ -77,7 +79,7 @@ function studioIDMLControls(dialog) {
     const hint = preview.querySelector("small");
     hint.id = "idmlObjectsHint";
     hint.textContent =
-      "Keine gerasterten Slides. Nicht unterstützte Ebenen werden gemeldet.";
+      "ZIP mit bearbeitbarem IDML und vollständiger MKW-Datei. Keine gerasterten Slides.";
     button.after(preview);
   }
   const controls = preview ? [button, preview] : [button];
@@ -121,7 +123,7 @@ function studioIDMLControls(dialog) {
     const join = $("#idmlJoinSpreads")?.checked === true;
     const base = saveFileName("idml").replace(/(?:\.idml)+$/i, "");
     const suffix = rowIndex ? "_R" + String(rowIndex).padStart(2, "0") : "";
-    const name = `${base}${suffix}${objectMode ? "_Objekte-Test" : ""}.idml`;
+    const name = `${base}${suffix}${objectMode ? "_Objekte-Test.zip" : ".idml"}`;
     job = controller;
     setRunning(true);
     notice(
@@ -160,18 +162,31 @@ function studioIDMLControls(dialog) {
         );
       }
       signal.throwIfAborted();
-      const bytes = await idmlPack(file.document, signal);
+      let projectArchive;
+      if (objectMode) {
+        progress("Die vollständige MKW-Datei wird für das ZIP vorbereitet …");
+        const project = await MKWProjectFile.encodeZip(snapshot);
+        signal.throwIfAborted();
+        if (project.size > 128 * 1024 * 1024)
+          throw Error(
+            "Die vollständige MKW-Datei ist zu gross für das IDML-ZIP (maximal 128 MB).",
+          );
+        projectArchive = await project.arrayBuffer();
+      }
+      const bytes = await idmlPack(file.document, signal, projectArchive);
       if (job !== controller || !dialog.open || p.projectId !== projectId)
         return;
       download(
         new Blob([bytes], {
-          type: "application/vnd.adobe.indesign-idml-package",
+          type: objectMode
+            ? "application/zip"
+            : "application/vnd.adobe.indesign-idml-package",
         }),
         name,
       );
       if (objectMode) {
         notice(
-          `IDML-Objekt-Export heruntergeladen: ${file.pages} Seite(n) ohne gerasterte Slides.`,
+          `IDML-Objekt-Export heruntergeladen: ${file.pages} Seite(n) und vollständige MKW-Datei im ZIP.`,
         );
         return;
       }

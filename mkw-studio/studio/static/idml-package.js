@@ -17,13 +17,15 @@
         })[c],
     );
   }
+  const crcTable = Uint32Array.from({ length: 256 }, (_, index) => {
+    let crc = index;
+    for (let bit = 0; bit < 8; bit++)
+      crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+    return crc;
+  });
   function crc32(bytes) {
     let crc = 0xffffffff;
-    for (const byte of bytes) {
-      crc ^= byte;
-      for (let bit = 0; bit < 8; bit++)
-        crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
-    }
+    for (const byte of bytes) crc = (crc >>> 8) ^ crcTable[(crc ^ byte) & 255];
     return (crc ^ 0xffffffff) >>> 0;
   }
   function zip(files) {
@@ -33,7 +35,8 @@
       centralLength = 0;
     for (const [name, content] of files) {
       const path = encoder.encode(name),
-        data = encoder.encode(content),
+        data =
+          content instanceof Uint8Array ? content : encoder.encode(content),
         crc = crc32(data);
       const local = new Uint8Array(30 + path.length),
         view = new DataView(local.buffer);
@@ -936,7 +939,33 @@
     });
     return documentPackage(name, prepared, join === true);
   }
+  function editableArchive(idml, project) {
+    if (
+      !(idml instanceof Uint8Array) ||
+      !(project instanceof Uint8Array) ||
+      ![idml, project].every(
+        (bytes) =>
+          bytes.length >= 22 &&
+          bytes[0] === 0x50 &&
+          bytes[1] === 0x4b &&
+          bytes[2] === 0x03 &&
+          bytes[3] === 0x04,
+      )
+    )
+      throw Error(
+        "IDML und MKW konnten nicht als ZIP-Dateien bestätigt werden.",
+      );
+    if (idml.length + project.length > 128 * 1024 * 1024)
+      throw Error(
+        "Das ZIP mit der vollständigen MKW-Datei ist zu gross (maximal 128 MB).",
+      );
+    return zip([
+      ["Layout.idml", idml],
+      ["Projekt.mkw", project],
+    ]);
+  }
   const api = Object.freeze({
+    editableArchive,
     emptyPage,
     oneTextFrame,
     textFramePerPage,
