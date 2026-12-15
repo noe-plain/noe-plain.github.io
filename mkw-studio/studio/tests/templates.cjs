@@ -306,8 +306,11 @@ const { launch, artifact } = require("./browser.cjs");
     await page.locator("#settings").click();
     await page.locator("#settings-tab-templates").click();
     await page.waitForFunction(
-      () => document.querySelectorAll(".template-library-row").length === 6,
+      () => document.querySelectorAll(".template-library-row").length === 7,
     );
+    assert.equal(await page.locator(".template-library-row").filter({
+      hasText: "MKW – E-Mail-Signatur",
+    }).count(), 1);
     await page.screenshot({
       path: artifact("templates-settings.png"),
       fullPage: true,

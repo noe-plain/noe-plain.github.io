@@ -230,16 +230,22 @@ const { launch, artifact } = require("./browser.cjs");
     await page.waitForFunction(
       () => document.querySelectorAll("[data-remove-template]").length === 1,
     );
-    assert.equal(await page.locator(".template-library-row").count(), 6);
+    assert.equal(await page.locator(".template-library-row").count(), 7);
+    const bannerTemplate = page.locator(".template-library-row").filter({
+      hasText: "MKW – E-Mail-Signatur",
+    });
+    assert.equal(await bannerTemplate.count(), 1);
+    assert.equal(await bannerTemplate.locator("[data-remove-template]").count(), 0);
     await page.locator("[data-remove-template]").click();
     await page.locator("[data-feedback-confirm]").click();
     await page.waitForFunction(
-      () => document.querySelectorAll(".template-library-row").length === 5,
+      () => document.querySelectorAll(".template-library-row").length === 6,
     );
     assert.equal(
       await page.evaluate(async () => (await MKWTemplateStore.all()).length),
       0,
     );
+    assert.equal(await bannerTemplate.count(), 1);
     assert.equal(await page.evaluate(() => p.meta.title), "Aktuelles Projekt");
     await page.screenshot({
       path: artifact("template-library-preserved-project.png"),
