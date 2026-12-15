@@ -244,7 +244,7 @@
       <tr><td style="padding:0 0 14px;">${a(website, `<img src="${esc(l)}" width="160" alt="Musikkollegium Winterthur" style="display:block;width:160px;height:auto;border:0;">`)}</td></tr>
       <tr><td style="${rowStyle}padding:0 0 18px;">${contact}${season ? " (" + esc(season) + ")" : ""}${contact || season ? "<br>" : ""}Rychenbergstrasse 94 | CH-8400 Winterthur<br>${phone ? phone + "<br>" : ""}<strong>${a(website, "www.musikkollegium.ch")}</strong></td></tr>
       ${b && (url || localPreview) ? `<tr><td style="padding:0;">${a(url || "#", `<img src="${esc(b)}" width="${signatureWidth}" alt="Aktueller Konzerttipp – Musikkollegium Winterthur" style="display:block;width:${signatureWidth}px;max-width:100%;height:auto;border:0;">`)}</td></tr>` : ""}
-      <tr><td style="${rowStyle}padding:4px 0 0;"><strong>Bleiben Sie informiert mit unserem ${social(0)}.<br>MKW auf ${social(2)}, ${social(1)}, ${social(3)} und ${social(4)}.</strong></td></tr>
+      <tr><td style="${rowStyle}padding:4px 0 0;"><strong>Bleiben Sie informiert mit unserem ${social(0)}<br>und folgen Sie uns auf ${social(2)}, ${social(1)}, ${social(3, "Youtube")} und ${social(4)}.</strong></td></tr>
     </table>`;
   }
   function fieldError(id, message) {
