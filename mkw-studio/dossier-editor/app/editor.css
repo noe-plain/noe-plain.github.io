@@ -436,3 +436,31 @@ dialog::backdrop {
 #document-settings {
   margin-block-end: 0.8rem;
 }
+
+.preflight {
+  border-block-start: 1px solid var(--line);
+  margin-block: 1rem;
+  padding-block-start: 0.75rem;
+}
+.preflight summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+#preflight-list {
+  display: grid;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  gap: 0.5rem;
+}
+#preflight-list button {
+  display: block;
+  width: 100%;
+  text-align: start;
+}
+.preflight-level {
+  font-size: 0.875rem;
+}
+.preflight-level[data-level="error"] {
+  color: var(--error, #a12732);
+}

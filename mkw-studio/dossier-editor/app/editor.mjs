@@ -1,3 +1,4 @@
+import { bindPreflight } from "./editor-preflight.mjs";
 import { copyProject, projectFilename } from "./dossier-save.mjs";
 import { formatExceptions, parseExceptions } from "./dossier-hyphen.mjs";
 import { emptyFinance } from "./dossier-budget.mjs";
@@ -100,6 +101,25 @@ const pdf = bindPdf({
   message: $("pdf-status"),
   current: () => project,
   media: () => currentMedia(),
+});
+
+const refreshPreflight = bindPreflight({
+  panel: $("preflight-panel"),
+  summary: $("preflight-summary"),
+  list: $("preflight-list"),
+  counts: $("preflight-counts"),
+  current: () => project,
+  hasAsset: (hash) => assets.has(hash),
+  locate: (id, code) => {
+    const field = { "no-image": "-picture-file", "missing-asset": "-picture-file", "no-credit": "-credit", "no-alt": "-alt", "cover-image": "-picture-file" }[code];
+    const block = id ? $("block-" + id) : undefined;
+    const target = id
+      ? ((field ? $(id + field) : undefined) ?? block)
+      : code === "empty" ? $("block-type") : controls.title;
+    const visible = target?.getClientRects().length ? target : block;
+    visible?.focus();
+    visible?.scrollIntoView({ block: "nearest" });
+  },
 });
 
 function status(text, error = false) {
@@ -236,6 +256,7 @@ function hasPrintHeading(block) {
     && Boolean(block.title.trim() || runText(block.runs ?? []).trim());
 }
 function renderOutline() {
+  refreshPreflight();
   controls.outline.replaceChildren();
   for (const block of project?.blocks ?? []) {
     const li = element("li");

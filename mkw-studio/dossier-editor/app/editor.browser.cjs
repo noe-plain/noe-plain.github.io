@@ -221,6 +221,18 @@ const mime = { html: "text/html", css: "text/css", mjs: "text/javascript" };
       expenses: [{ label: "Proben", cents: 120000 }],
       requested: 90000,
     });
+    await page.locator("#preflight-summary").click();
+    await page.locator("#preflight-counts").getByText("Bei diesen Prüfungen sind keine Probleme aufgefallen.").waitFor();
+    await page.locator("#block-type").selectOption("image");
+    await page.locator("#add").click();
+    const checkImage = page.getByRole("button", { name: "Füge ein Bild hinzu oder entferne den leeren Bildplatz." });
+    await checkImage.click();
+    const imageBlock = page.locator("#blocks li").last();
+    assert.equal(await imageBlock.evaluate((el) => el.contains(document.activeElement)), true);
+    await imageBlock.getByRole("button", { name: "Bild entfernen" }).click();
+    await checkImage.waitFor({ state: "hidden" });
+    assert.match(await page.locator("#preflight-counts").textContent(), /keine Probleme/);
+    await page.locator("#preflight-summary").click();
     const { decodeDossier } = await import("./dossier-file.mjs");
     const read = async (download) =>
       (await decodeDossier(new Blob([await readFile(await download.path())]))).model;
