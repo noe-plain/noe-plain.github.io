@@ -1,0 +1,39 @@
+{
+  "Musikvermittlung": [
+    5,
+    8,
+    12
+  ],
+  "Konzertveranstaltung": [
+    3,
+    7,
+    10,
+    12,
+    16
+  ],
+  "Schifffahrt": [
+    6
+  ],
+  "Auswertungsgespräch": [
+    3,
+    6,
+    11,
+    13
+  ],
+  "Strassenmusik": [
+    5,
+    8,
+    10
+  ],
+  "Anschlussförderung": [
+    9,
+    12,
+    14
+  ],
+  "Sponsoringdossier": [
+    4,
+    6,
+    10,
+    13
+  ]
+}
