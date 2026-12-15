@@ -117,8 +117,10 @@ const assert = require("node:assert/strict"),
         )
         .replaceAll('width="480"', 'width="420"')
         .replaceAll("width:480px", "width:420px")
-        .replace(".<br>MKW auf ", " und folgen Sie uns auf ");
-      assert.doesNotMatch(output, /meet-milena/);
+        .replace(" und<br>folgen Sie uns auf ", " und folgen Sie uns auf ")
+        .replace(">Youtube</a>", ">YouTube</a>");
+      assert.match(output, /Newsletter<\/a> und<br>folgen Sie uns auf /);
+      assert.doesNotMatch(output, /MKW auf |meet-milena/);
       if (!c.values.hosted)
         assert.doesNotMatch(output, /Aktueller Konzerttipp/);
       assert.equal(
@@ -169,7 +171,7 @@ const assert = require("node:assert/strict"),
         {
           logo: false,
           banner: false,
-          text: "Bleiben Sie informiert mit unserem Newsletter.MKW auf Facebook, Instagram, YouTube und Spotify.",
+          text: "Bleiben Sie informiert mit unserem Newsletter undfolgen Sie uns auf Facebook, Instagram, Youtube und Spotify.",
         },
       ],
     );
@@ -341,6 +343,7 @@ const assert = require("node:assert/strict"),
       x.fillRect(0, 0, 1200, 400);
       return c.toDataURL("image/png").split(",")[1];
     });
+    await page.locator("#url").fill("");
     await page.locator("#file").setInputFiles({
       name: "concert.png",
       mimeType: "image/png",
@@ -392,9 +395,23 @@ const assert = require("node:assert/strict"),
     await page.waitForFunction(() =>
       document.getElementById("info").textContent.includes("drop-banner.png"),
     );
-    assert.equal(await page.locator("#url").inputValue(), "");
-    assert(await page.locator("#copy").isDisabled());
-    await page.locator("#url").fill("https://example.org/konzert-neu");
+    assert.equal(
+      await page.locator("#url").inputValue(),
+      "https://example.org/konzert-neu",
+    );
+    assert(await page.locator("#copy").isEnabled());
+    await page.locator("#file").setInputFiles({
+      name: "ersatz.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(data, "base64"),
+    });
+    await page.waitForFunction(() =>
+      document.getElementById("info").textContent.includes("ersatz.png"),
+    );
+    assert.equal(
+      await page.locator("#url").inputValue(),
+      "https://example.org/konzert-neu",
+    );
     assert(await page.locator("#copy").isEnabled());
     await page.locator("#linkSettings > summary").click();
     await page.locator("#logoFile").setInputFiles({
@@ -430,6 +447,7 @@ const assert = require("node:assert/strict"),
       assert.match(clipboard, /Mia Muster/);
       assert.match(clipboard, /width="480"/);
       assert.match(clipboard, /font-size:10pt;line-height:13pt;/);
+      assert.match(clipboard, /Newsletter<\/a> und<br>folgen Sie uns auf /);
       assert(
         /href="https:\/\/instagram\.com\/?"/.test(clipboard),
         "Instagram link in actual HTML clipboard",
