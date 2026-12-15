@@ -25,10 +25,7 @@ const { launch, startTestProject } = require("./browser.cjs");
       regular = page.locator("#saveProject"),
       psd = page.locator("#savePSD");
     await page.locator("#save").click();
-    assert.match(
-      await trigger.textContent(),
-      /IDML – für Designer Apps exportieren.*Beta/,
-    );
+    assert.match(await trigger.textContent(), /IDML – bisheriger Export.*Beta/);
     let release;
     let waiting;
     const routed = new Promise((resolve) => {
