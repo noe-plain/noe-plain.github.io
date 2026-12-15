@@ -60,6 +60,14 @@ function compact(runs) {
   return result;
 }
 
+export function insertRuns(runs, start, end, inserted) {
+  return compact([
+    ...sliceRuns(runs, 0, start),
+    ...inserted,
+    ...sliceRuns(runs, end, runText(runs).length),
+  ]);
+}
+
 export function replaceRuns(runs, start, end, input, breakType = "paragraph") {
   if (start === end && !input) return runs;
   const total = runText(runs).length;

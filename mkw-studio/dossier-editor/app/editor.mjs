@@ -1,3 +1,4 @@
+import { bindPaste } from "./editor-paste.mjs";
 import { bindFind } from "./editor-find.mjs";
 import { bindOffline } from "./editor-offline.mjs";
 import { logoFields } from "./editor-logos.mjs";
@@ -11,6 +12,7 @@ import { bindPdf } from "./editor-pdf.mjs";
 import { runText } from "./dossier-rich.mjs";
 import { structuredFields } from "./editor-blocks.mjs";
 import {
+  appendBlocks,
   assertProjectTextSize,
   blockTypes,
   changeBlock,
@@ -149,7 +151,7 @@ function syncButtons() {
   controls.start.inert = busy || !ready;
   $("project-options").disabled = controls.save.disabled = !project || busy || !ready;
   controls.open.disabled = controls.new.disabled = busy || !ready;
-  $("find-open").disabled = !project || busy;
+  $("find-open").disabled = $("paste-open").disabled = !project || busy;
   controls.undo.disabled = !undo.length || busy;
   controls.redo.disabled = !redo.length || busy;
 }
@@ -536,6 +538,18 @@ $("document-form").addEventListener("submit", (event) => {
   }
 });
 bindFind({ current: () => project, names, fields, commit: mutate, pendingField: uncommittedField });
+bindPaste({
+  names,
+  apply: (blocks) => {
+    if (!project || busy || uncommittedField())
+      throw new Error("Korrigiere zuerst die ungültige Eingabe im Dossier.");
+    const next = appendBlocks(project, blocks);
+    const id = next.blocks[project.blocks.length].id;
+    mutate(next, { focus: id });
+    return id;
+  },
+  focus: (id) => $("block-" + id)?.focus(),
+});
 controls.undo.addEventListener("click", () => step(undo, redo));
 controls.redo.addEventListener("click", () => step(redo, undo));
 controls.new.addEventListener("click", () => {

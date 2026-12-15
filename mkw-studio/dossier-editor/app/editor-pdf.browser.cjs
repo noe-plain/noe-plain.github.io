@@ -707,6 +707,30 @@ const types = {
     await logoName.waitFor();
     assert.equal(await logoName.inputValue(), "Testpartner");
     assert.deepEqual(external, []);
+    await page.getByRole("button", { name: "Abschnitte aus Zwischenablage" }).click();
+    const pasted = page.getByRole("dialog", { name: "Abschnitte einfügen" });
+    await pasted.getByLabel("Text aus der Zwischenablage").evaluate((input) => {
+      const data = new DataTransfer();
+      data.setData("text/html", '<h2>Programm aus der Zwischenablage</h2><p><b>Ensemble</b><br>Pause<br>Finale <a href="https://example.org/programm">Programm finden</a></p><ul><li>Erster Eintrag</li><li>Zweiter Eintrag</li></ul>');
+      data.setData("text/plain", "Programm aus der Zwischenablage");
+      input.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    });
+    await pasted.getByText(/1 × Überschrift.*1 × Absatz.*1 × Aufzählung/).waitFor();
+    const beforeClip = await download.getAttribute("href");
+    await pasted.getByRole("button", { name: "Ans Ende einfügen" }).click();
+    await page.waitForFunction((previous) => {
+      const next = document.querySelector("#pdf-open").getAttribute("href");
+      return next && next !== previous;
+    }, beforeClip);
+    const [clipPdf] = await Promise.all([page.waitForEvent("download"), download.click()]);
+    const clipPath = join(temp, "clipboard.pdf");
+    await clipPdf.saveAs(clipPath);
+    const pastedText = execFileSync("pdftotext", ["-layout", clipPath, "-"], { encoding: "utf8" });
+    assert.match(pastedText, /Programm aus der Zwischenablage/);
+    assert.match(pastedText, /Ensemble[^\n]*\n\s*Pause[^\n]*\n\s*Finale Programm finden/);
+    assert.match(pastedText, /Erster Eintrag[^\n]*\n\s*.*Zweiter Eintrag/);
+    assert.match(execFileSync("pdfinfo", ["-url", clipPath], { encoding: "utf8" }), /https:\/\/example\.org\/programm/);
+    assert.deepEqual(external, []);
     const fallback = await browser.newPage({ acceptDownloads: true });
     await fallback.route("**/runtime/viewer/pdf.mjs", (route) => route.abort());
     await fallback.goto(origin + prefix + "index.html");

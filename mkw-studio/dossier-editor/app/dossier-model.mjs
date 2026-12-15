@@ -280,6 +280,16 @@ export function newDossier(
     blocks: (recipes[recipe] ?? []).map((type) => ({ id: makeID(), type })),
   });
 }
+export function appendBlocks(project, blocks, makeID = () => crypto.randomUUID()) {
+  if (!Array.isArray(blocks) || blocks.length < 1 || blocks.length > 150)
+    issue("Füge höchstens 150 Inhaltsblöcke auf einmal ein.");
+  const next = readDossier({
+    ...project,
+    blocks: [...project.blocks, ...blocks.map((block) => ({ ...block, id: makeID() }))],
+  });
+  assertProjectTextSize(next);
+  return next;
+}
 export function changeBlock(
   project,
   operation,

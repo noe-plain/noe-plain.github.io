@@ -1,10 +1,13 @@
 import {
   formatRuns,
+  insertRuns,
   replaceChangedText,
   replaceRuns,
   runText,
   sliceRuns,
 } from "./dossier-rich.mjs";
+
+import { clipboardRuns, readClipboard } from "./dossier-paste.mjs";
 
 export function richField({ id, label, runs, onCommit, onError }) {
   function el(tag, text, className) {
@@ -74,18 +77,20 @@ export function richField({ id, label, runs, onCommit, onError }) {
     }
   }
   function commit() {
-    if (saved === working) return;
+    if (saved === working) return true;
     try {
       if (!onCommit(working)) {
         working = saved;
         input.value = runText(saved);
         paint();
-        return;
+        return false;
       }
       saved = working;
       input.dataset.savedValue = runText(saved);
+      return true;
     } catch (error) {
       onError(error.message);
+      return false;
     }
   }
   function applyMark(key, value, selected = range) {
@@ -175,6 +180,30 @@ export function richField({ id, label, runs, onCommit, onError }) {
     beforeInput = null;
     readSelection();
     paint();
+  });
+  input.addEventListener("paste", (event) => {
+    if (!event.clipboardData) return;
+    event.preventDefault();
+    try {
+      const inserted = clipboardRuns(readClipboard(event.clipboardData));
+      if (!inserted.length) return;
+      const { selectionStart: start, selectionEnd: end } = input;
+      const selectedLength = end - start;
+      const text = runText(inserted);
+      if (input.value.length - selectedLength + text.length > input.maxLength)
+        throw new Error("Der Text wäre zu lang. Füge ihn in kleineren Abschnitten ein.");
+      if (!commit()) return;
+      const baseline = saved;
+      working = insertRuns(working, start, end, inserted);
+      input.value = runText(working);
+      paint();
+      commit();
+      const cursor = saved === baseline ? Math.min(start, input.value.length) : start + text.length;
+      input.setSelectionRange(cursor, cursor);
+      readSelection();
+    } catch (error) {
+      onError(error.message);
+    }
   });
   input.addEventListener("blur", () => {
     readSelection();

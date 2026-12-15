@@ -66,6 +66,9 @@
           </div>
           <button id="document-settings" type="button">Dokumenteinstellungen</button>
           <ol id="blocks" class="blocks"></ol>
+          <div class="actions paste-tools">
+            <button id="paste-open" type="button" disabled>Abschnitte aus Zwischenablage</button>
+          </div>
           <div class="add">
             <label for="block-type">Neuer Abschnitt</label>
             <select id="block-type"></select>
@@ -120,6 +123,21 @@
         </aside>
       </div>
     </main>
+    <dialog id="paste-dialog" aria-labelledby="paste-title">
+      <h2 id="paste-title">Abschnitte einfügen</h2>
+      <form id="paste-form">
+        <label for="paste-input">Text aus der Zwischenablage</label>
+        <textarea id="paste-input" rows="5" maxlength="24000" aria-describedby="paste-help paste-preview" autofocus></textarea>
+        <p id="paste-help" class="hint">Füge hier Text ein. Überschriften, Absätze und Listen werden als bearbeitbare Blöcke ans Dossier angehängt. Das Layout der Vorlage bleibt unverändert.</p>
+        <p id="paste-preview" role="status"></p>
+        <p id="paste-error" class="status" data-error role="alert"></p>
+        <div class="actions">
+          <button id="paste-cancel" type="button">Abbrechen</button>
+          <button id="paste-clear" type="button">Leeren</button>
+          <button id="paste-apply" class="primary" type="submit" disabled>Ans Ende einfügen</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="find-dialog" aria-labelledby="find-title">
       <h2 id="find-title">Suchen und ersetzen</h2>
       <label for="find-query">Suchen nach</label>

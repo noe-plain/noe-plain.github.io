@@ -305,6 +305,67 @@ const mime = { html: "text/html", css: "text/css", mjs: "text/javascript" };
     await excerpt.last().getByText("Ensemble", { exact: true }).waitFor();
     assert.equal(await excerpt.count(), 2);
 
+    const clip = (target, html, plain) => target.evaluate((control, data) => {
+      control.focus();
+      const payload = new DataTransfer();
+      if (data.html) payload.setData("text/html", data.html);
+      payload.setData("text/plain", data.plain);
+      return control.dispatchEvent(new ClipboardEvent("paste", { clipboardData: payload, bubbles: true, cancelable: true }));
+    }, {html, plain});
+    const inText = excerpt.first().getByLabel("Text", { exact: true });
+    const beforePaste = await inText.inputValue();
+    await inText.evaluate((field) => field.setSelectionRange(0, 9));
+    const seen = [];
+    page.on("request", (event) => {
+      if (event.url().includes("clipboard-image")) seen.push(event.url());
+    });
+    const article = '<p class="MsoNormal" style="font-family:serif;color:red"><span style="font-weight:700">Konzert</span> <a href="https://example.org/konzert">Details</a><br><i>Programm</i></p>' +
+      '<p>Nächster Absatz <a href="#not-a-web-address">Hinweis</a><span hidden>Nicht sichtbar</span>' +
+      '<img src="https://example.org/clipboard-image.png"></p>';
+    assert.equal(await clip(inText, article, "Konzert Details\nProgramm\nNächster Absatz Hinweis"), false);
+    assert.match(await inText.inputValue(), /^Konzert Details\nProgramm\nNächster Absatz Hinweis und Publikum/);
+    assert.equal(await excerpt.first().getByText("Konzert", { exact: true }).getAttribute("class"), "preview-run is-bold");
+    assert.equal(await excerpt.first().getByText("Programm", { exact: true }).getAttribute("class"), "preview-run is-italic");
+    assert.equal(await excerpt.first().getByText(/Nächster Absatz Hinweis und Publikum/).getAttribute("class"), "preview-run");
+    assert.equal(await excerpt.first().locator(".rich-preview img, .rich-preview [style]").count(), 0);
+    const [clipDownload] = await Promise.all([
+      page.waitForEvent("download"), page.getByRole("button", { name: "Projekt herunterladen" }).click(),
+    ]);
+    const firstClip = (await read(clipDownload)).blocks.find((b) => b.type === "paragraph");
+    assert.deepEqual(firstClip.runs.slice(0, 8), [
+      {text:"Konzert", bold:true}, {text:" "}, {text:"Details", href:"https://example.org/konzert"},
+      {break:"soft"}, {text:"Programm", italic:true}, {break:"paragraph"}, {text:"Nächster Absatz Hinweis und Publikum"},
+      {break:"soft"},
+    ]);
+    await page.getByRole("button", { name: "Rückgängig" }).click();
+    assert.equal(await inText.inputValue(), beforePaste);
+    const total = await page.locator("#blocks > li").count();
+    await page.getByRole("button", { name: "Abschnitte aus Zwischenablage" }).click();
+    const paste = page.getByRole("dialog", { name: "Abschnitte einfügen" });
+    await clip(paste.getByLabel("Text aus der Zwischenablage"), "<h1>Repertoire</h1><ol><li>Chor</li><li><b>Solo</b></li></ol><blockquote>Aus dem Programm</blockquote>", "Repertoire\n1. Chor\n2. Solo\nAus dem Programm");
+    await paste.getByText(/1 × Überschrift.*1 × Nummerierte Liste.*1 × Zitat/).waitFor();
+    assert.equal(await page.locator("#blocks > li").count(), total);
+    await paste.getByRole("button", { name: "Ans Ende einfügen" }).click();
+    await page.locator("#blocks > li").nth(total).getByRole("heading", { name: /Überschrift/ }).waitFor();
+    assert.equal(await page.locator("#blocks > li").count(), total + 3);
+    assert.equal(await page.locator("#blocks > li").nth(total + 1).getByLabel("Eintrag 2", { exact: true }).inputValue(), "Solo");
+    assert.deepEqual(seen, []);
+    await page.getByRole("button", { name: "Rückgängig" }).click();
+    assert.equal(await page.locator("#blocks > li").count(), total);
+
+    if ((process.env.MKW_TEST_BROWSER || "chromium") === "chromium") {
+      await context.grantPermissions(["clipboard-read", "clipboard-write"], {origin});
+      await page.evaluate(() => navigator.clipboard.write([new ClipboardItem({
+        "text/plain": new Blob(["Native Zwischenablage"], {type:"text/plain"}),
+        "text/html": new Blob(["<strong>Native Zwischenablage</strong>"], {type:"text/html"}),
+      })]));
+      await inText.evaluate((field) => { field.focus(); field.setSelectionRange(0, 9); });
+      await inText.press("ControlOrMeta+v");
+      await excerpt.first().locator(".preview-run.is-bold").filter({hasText: /^Native Zwischenablage$/}).waitFor();
+      await page.getByRole("button", { name: "Rückgängig" }).click();
+      assert.equal(await inText.inputValue(), beforePaste);
+    }
+
     const unsafe = await browser.newContext({ acceptDownloads: true });
     await unsafe.addInitScript(() => Object.defineProperty(window, "indexedDB", { value: undefined }));
     const offline = await unsafe.newPage();
@@ -329,7 +390,7 @@ const mime = { html: "text/html", css: "text/css", mjs: "text/javascript" };
     await unsafe.close();
     assert.deepEqual(errors, []);
     console.log(
-      "PASS recipes, plain text, document outline, move/remove/duplicate/search/replace/undo/redo, mobile width, rich text / both breaks, list, budget, download/reopen and restore",
+      "PASS recipes, plain text, document outline, move/remove/duplicate/search/replace/undo/redo, mobile width, office clipboard / semantic blocks, rich text / both breaks, list, budget, download/reopen and restore",
     );
   } finally {
     if (browser) await browser.close();
