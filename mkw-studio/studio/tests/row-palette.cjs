@@ -70,7 +70,7 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     const neutral = suggestion.getByText("Neutrale Vorschläge");
     const primary = suggestion.locator(".row-palette-primary");
     const options = suggestion.locator("#paintRowAlternatives");
-    const accent = primary.getByRole("button", { name: "Empfohlen: Akzent verwenden" });
+    const accent = primary.getByRole("button", { name: /^(Farbe aus dem Sujet|Neutralgrau) verwenden$/ });
     const open = async (id, expected = fromImage) => {
       await page.evaluate((id) => carouselSelect([id]), id);
       await page.locator("[data-paint-channel=fill]").first().click();
@@ -94,6 +94,7 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     assert.equal(new Set(vivid).size, 5);
     assert(await bold.getByRole("button", { name: /Komplementärfarbe verwenden/ }).first().isVisible());
     assert.equal(new Set(first).size, 3);
+    assert.deepEqual(first.slice(0, 2).map(asHex), ["#ffffff", "#000000"]);
     assert.equal(await options.isVisible(), false);
     assert.equal(await suggestion.locator("input").count(), 0);
     assert.doesNotMatch(await suggestion.innerText(), /#[a-f0-9]{6}/i);
@@ -130,7 +131,7 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     const after = await colours();
     assert.deepEqual(after.values, [asHex(first[2]), "#335577", "#335577"]);
     assert.equal(after.undo, before.undo + 1);
-    assert.match(await suggestion.locator("[role=status]").textContent(), /Akzent übernommen/);
+    assert.match(await suggestion.locator("[role=status]").textContent(), /Farbe aus dem Sujet übernommen/);
     await accent.click();
     assert.deepEqual(await colours(), after, "applying the current colour is a no-op");
     await page.locator("#paintClose").click();
@@ -142,6 +143,7 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     await open(ids[1]);
     const one = await values();
     assert.notDeepEqual(one, first);
+    assert.equal(asHex(one[2]), "#2ab7be");
     assert.deepEqual(await colours(), after);
     // A replacement image can race a click while the previous recommendation
     // is still visible. The stale swatch must not affect the active object.
@@ -164,6 +166,7 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     await page.locator("#paintClose").click();
     await open(ids[2], neutral);
     assert.notDeepEqual(await values(), one);
+    assert.deepEqual((await values()).map(asHex), ["#ffffff", "#000000", "#767676"]);
     assert.deepEqual(await colours(), after);
     await page.locator("#paintClose").click();
 

@@ -923,7 +923,7 @@ function studioCreatePicker() {
   el.setAttribute("aria-labelledby", "paintPickerTitle");
   el.innerHTML = `<div class="picker-heading"><div><strong id="paintPickerTitle">Fläche</strong><span id="paintPointContext" hidden></span></div><span id="paintPreview" class="paint-chip" aria-hidden="true"></span><button id="paintClose" class="icon-button" aria-label="Farbfeld schliessen">${studioIcon("close")}</button></div>
  <div id="paintChannels" class="picker-segments" role="group" aria-label="Fläche oder Kontur"><button type="button" data-picker-channel="fill">Fläche</button><button type="button" data-picker-channel="stroke">Kontur</button></div><div class="picker-mode"><label>Farbart<select id="paintMode"><option value="solid">Farbe</option><option value="gradient">Verlauf</option><option value="image">Bild</option></select></label><button id="paintEnabled" class="icon-button" title="Ein- oder ausblenden" aria-label="Farbe ein- oder ausblenden">${studioIcon("visible")}</button></div>
- <div id="paintGradientPanel"><div class="picker-gradient-kind" role="group" aria-label="Verlaufsform"><button type="button" data-gradient-kind="linear">Linear</button><button type="button" data-gradient-kind="radial">Radial</button><button type="button" data-gradient-kind="angular">Winkel</button><button type="button" data-gradient-kind="pointMesh">Punkte</button><button type="button" data-gradient-kind="gridMesh">Raster</button><button type="button" data-gradient-kind="dots" hidden>Punktmuster (alt)</button><button type="button" data-gradient-kind="grid" hidden>Rastermuster (alt)</button></div><div class="picker-gradient-geometry"><label>Winkel<span class="picker-unit"><input id="paintAngle" ${MKWFields.arithmeticAttributes} data-arithmetic-live required min="-360" max="360" aria-label="Verlaufswinkel"><span>°</span></span></label><label>Zentrum X<span class="picker-unit"><input id="paintCentreX" ${MKWFields.arithmeticAttributes} data-arithmetic-live required min="0" max="100" step=".01" aria-label="Verlaufszentrum X"><span>%</span></span></label><label>Zentrum Y<span class="picker-unit"><input id="paintCentreY" ${MKWFields.arithmeticAttributes} data-arithmetic-live required min="0" max="100" step=".01" aria-label="Verlaufszentrum Y"><span>%</span></span></label><label>Abstand<span class="picker-unit"><input id="paintSpacing" ${MKWFields.arithmeticAttributes} data-arithmetic-live required min="5" max="100" aria-label="Abstand der Wiederholung"><span>%</span></span></label></div><div id="paintGradientTrack" role="group" aria-label="Verlaufsfarbwerte"><div id="paintGradientBar"></div><div id="paintGradientHandles"></div></div><div class="picker-stop-options"><label>Position<span class="picker-unit"><input id="paintStopPosition" ${MKWFields.arithmeticAttributes} data-arithmetic-live min="0" max="100" step=".1" aria-label="Position des Farbwertes"><span>%</span></span></label><label>Mitte<span class="picker-unit"><input id="paintMidPosition" ${MKWFields.arithmeticAttributes} data-arithmetic-live min="5" max="95" step="1" aria-label="Verlaufsmitte"><span>%</span></span></label><button id="paintDeleteStop" class="icon-button" title="Farbwert entfernen" aria-label="Farbwert entfernen">${studioIcon("trash")}</button></div></div>
+ <div id="paintGradientPanel"><div class="picker-gradient-kind" role="group" aria-label="Verlaufsform"><button type="button" data-gradient-kind="linear">Linear</button><button type="button" data-gradient-kind="radial">Radial</button><button type="button" data-gradient-kind="angular">Winkel</button><button type="button" data-gradient-kind="pointMesh">Punkte</button><button type="button" data-gradient-kind="gridMesh">Raster</button><button type="button" data-gradient-kind="dots" hidden>Punktmuster (alt)</button><button type="button" data-gradient-kind="grid" hidden>Rastermuster (alt)</button></div><div class="picker-gradient-geometry"><fieldset class="picker-precision-group" id="paintCentreGroup"><legend>Zentrum</legend><div class="picker-centre-fields"><label>Horizontal (X)<span class="picker-unit"><input id="paintCentreX" ${MKWFields.arithmeticAttributes} data-arithmetic-live required min="0" max="100" step=".01" aria-label="Verlaufszentrum X"><span>%</span></span></label><label>Vertikal (Y)<span class="picker-unit"><input id="paintCentreY" ${MKWFields.arithmeticAttributes} data-arithmetic-live required min="0" max="100" step=".01" aria-label="Verlaufszentrum Y"><span>%</span></span></label></div></fieldset><fieldset class="picker-precision-group" id="paintAngleGroup"><legend>Ausrichtung</legend><label>Winkel<span class="picker-unit"><input id="paintAngle" ${MKWFields.arithmeticAttributes} data-arithmetic-live required min="-360" max="360" aria-label="Verlaufswinkel"><span>°</span></span></label></fieldset><fieldset class="picker-precision-group" id="paintSpacingGroup"><legend>Muster</legend><label>Abstand<span class="picker-unit"><input id="paintSpacing" ${MKWFields.arithmeticAttributes} data-arithmetic-live required min="5" max="100" aria-label="Abstand der Wiederholung"><span>%</span></span></label></fieldset></div><div id="paintGradientTrack" role="group" aria-label="Verlaufsfarbwerte"><div id="paintGradientBar"></div><div id="paintGradientHandles"></div></div><fieldset class="picker-precision-group" id="paintStopOptions"><legend>Aktiver Farbpunkt</legend><div class="picker-stop-options"><label>Position<span class="picker-unit"><input id="paintStopPosition" ${MKWFields.arithmeticAttributes} data-arithmetic-live min="0" max="100" step=".1" aria-label="Position des Farbwertes"><span>%</span></span></label><label>Mitte<span class="picker-unit"><input id="paintMidPosition" ${MKWFields.arithmeticAttributes} data-arithmetic-live min="5" max="95" step="1" aria-label="Verlaufsmitte"><span>%</span></span></label><button id="paintDeleteStop" class="icon-button" title="Farbwert entfernen" aria-label="Farbwert entfernen">${studioIcon("trash")}</button></div></fieldset></div>
  <div id="paintColourArea"><div class="picker-colour-space"><div id="paintHue" role="slider" tabindex="0" aria-label="Farbton" aria-valuemin="0" aria-valuemax="359" aria-orientation="vertical"><span></span></div><div id="paintSV" role="group" tabindex="0" aria-describedby="paintSVHelp" aria-label="Sättigung und Helligkeit"><span></span></div><div class="picker-opacity"><span aria-hidden="true">100</span><input id="paintAlphaSlider" type="range" min="0" max="100" step="1" aria-label="Deckkraft – oben 100 Prozent, unten 0 Prozent" aria-orientation="vertical"><span aria-hidden="true">0</span></div></div>
  <span id="paintSVHelp" class="visually-hidden">Links und rechts ändern die Sättigung, oben und unten die Helligkeit.</span><div class="picker-colour-values"><label>HEX<input id="paintHex" type="text" maxlength="7" pattern="#?[0-9a-fA-F]{6}" title="Bitte sechs Farbzeichen eingeben, zum Beispiel #3B7A71." spellcheck="false" aria-label="HEX-Farbwert"></label><label>Deckkraft<span class="picker-unit"><input id="paintAlpha" ${MKWFields.arithmeticAttributes} data-arithmetic-live min="0" max="100" aria-label="Deckkraft"><span>%</span></span></label></div></div>
  <div id="paintImagePanel"><div id="paintImagePreview"></div><button id="paintPlaceImage" class="primary">Bild auswählen / ersetzen</button></div><p id="paintMessage" role="status"></p>`;
@@ -1017,7 +1017,7 @@ function studioCreatePicker() {
   precision.innerHTML = "<summary>Verlauf fein einstellen</summary>";
   precision.append(
     el.querySelector(".picker-gradient-geometry"),
-    el.querySelector(".picker-stop-options"),
+    el.querySelector("#paintStopOptions"),
   );
   gradientColour.after(precision);
   const familyButton = document.createElement("button");
@@ -1553,30 +1553,19 @@ function studioRenderPicker(refreshHandles = true) {
   );
   $("#paintAlphaSlider").value = transparency;
   $("#paintAlphaSlider").style.setProperty("--alpha-colour", colour.colour);
+  const hasCentre = studioCentredGradient(value.kind);
+  const hasAngle = value.kind === "linear" || value.kind === "angular";
+  const hasSpacing = studioTiledGradient(value.kind);
+  $("#paintCentreGroup").hidden = !hasCentre;
+  $("#paintAngleGroup").hidden = !hasAngle;
+  $("#paintSpacingGroup").hidden = !hasSpacing;
   for (const [id, visible, number] of [
-    [
-      "paintAngle",
-      value.kind === "linear" || value.kind === "angular",
-      value.angle,
-    ],
-    [
-      "paintCentreX",
-      studioCentredGradient(value.kind),
-      (value.centre?.x ?? 0.5) * 100,
-    ],
-    [
-      "paintCentreY",
-      studioCentredGradient(value.kind),
-      (value.centre?.y ?? 0.5) * 100,
-    ],
-    [
-      "paintSpacing",
-      studioTiledGradient(value.kind),
-      (value.spacing ?? 0.25) * 100,
-    ],
+    ["paintAngle", hasAngle, value.angle],
+    ["paintCentreX", hasCentre, (value.centre?.x ?? 0.5) * 100],
+    ["paintCentreY", hasCentre, (value.centre?.y ?? 0.5) * 100],
+    ["paintSpacing", hasSpacing, (value.spacing ?? 0.25) * 100],
   ]) {
     const input = $("#" + id);
-    input.closest("label").hidden = !visible;
     if (visible && document.activeElement !== input)
       input.value = Math.round(number * 100) / 100;
   }
@@ -1591,7 +1580,7 @@ function studioRenderPicker(refreshHandles = true) {
   );
   const mesh = studioMeshGradient(value.kind);
   $("#paintGradientTrack").hidden = mesh;
-  $("#studioPaintPicker .picker-stop-options").hidden = mesh;
+  $("#paintStopOptions").hidden = mesh;
   $("#paintGradientDetails").hidden = mesh;
   $("#paintMeshHelp").hidden = !mesh;
   $("#paintMeshPreview").hidden = !mesh;

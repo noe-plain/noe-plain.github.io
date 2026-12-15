@@ -401,16 +401,31 @@
   padding: 8px 12px;
 }
 .picker-gradient-geometry {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
+  display: grid;
 }
-.picker-gradient-geometry > label {
-  width: 90px;
+.picker-precision-group {
+  min-inline-size: 0;
+  margin: 12px 0 0;
+  padding: 8px 0 0;
+  border: 0;
+  border-top: 1px solid var(--picker-border);
 }
-.picker-gradient-geometry > label[hidden] {
+.picker-precision-group[hidden] {
   display: none;
+}
+.picker-precision-group > legend {
+  padding: 0 8px 0 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--picker-muted);
+}
+.picker-precision-group > label {
+  max-inline-size: 130px;
+}
+.picker-centre-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 #paintGradientTrack {
   height: 74px;

@@ -2,7 +2,7 @@
   "use strict";
 
   const maxColours = 5;
-  function analyse(rasters) {
+  function inspect(rasters) {
     const buckets = new Map();
     for (const rgba of rasters) {
       for (let i = 0; i + 3 < rgba.length; i += 4) {
@@ -40,15 +40,37 @@
     }
     groups.sort((a, b) => b.weight - a.weight || a.key - b.key);
     const colours = [];
+    const strongest = groups[0]?.weight ?? 0;
+    let subject,
+      subjectScore = 0;
     for (const group of groups) {
       const rgb = average(group);
-      if (!colours.some((colour) => close(rgb, colour))) colours.push(rgb);
-      if (colours.length === maxColours) break;
+      if (
+        colours.length < maxColours &&
+        !colours.some((colour) => close(rgb, colour))
+      )
+        colours.push(rgb);
+      // Ignore isolated pixels and favour a recurring colourful cluster over
+      // muted neutrals. Never blend the hue with pixels from other clusters.
+      if (group.weight < strongest * 0.04) {
+        if (colours.length === maxColours) break;
+        continue;
+      }
+      const spread = Math.max(...rgb) - Math.min(...rgb);
+      const score = Math.sqrt(group.weight) * spread ** 1.5;
+      if (spread >= 28 && score > subjectScore) {
+        subject = rgb;
+        subjectScore = score;
+      }
     }
-    return colours.map(
-      (rgb) => "#" + rgb.map((n) => n.toString(16).padStart(2, "0")).join(""),
-    );
+    const toHex = (rgb) =>
+      "#" + rgb.map((n) => n.toString(16).padStart(2, "0")).join("");
+    return {
+      colours: colours.map(toHex),
+      subject: subject ? toHex(subject) : null,
+    };
   }
+  const analyse = (rasters) => inspect(rasters).colours;
 
   const colourTools = () =>
     typeof module === "object" && module.exports
@@ -77,6 +99,16 @@
     const other = channels(b);
     return Math.hypot(...channels(a).map((value, i) => value - other[i]));
   };
+
+  function recommended(subject) {
+    return [
+      { name: "Weiss", colour: "#ffffff" },
+      { name: "Schwarz", colour: "#000000" },
+      colourTools().valid(subject ?? "")
+        ? { name: "Farbe aus dem Sujet", colour: subject }
+        : { name: "Neutralgrau", colour: "#767676" },
+    ];
+  }
 
   function readable(background, colour, minimum) {
     const { contrast } = colourTools();
@@ -185,7 +217,7 @@
     });
   }
 
-  const api = { analyse, suggest, accents, maxColours };
+  const api = { analyse, inspect, recommended, suggest, accents, maxColours };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.MKWRowPalette = api;
 })(globalThis);

@@ -134,7 +134,7 @@ const MKWRowPaletteUI = (() => {
       row.append(caption, swatches);
       return row;
     }
-    function show(work, { sets, colours }) {
+    function show(work, { sets, colours, subject }) {
       const hasPhoto = colours.length > 0;
       if (!alive(work)) return;
       box.removeAttribute("aria-busy");
@@ -143,7 +143,22 @@ const MKWRowPaletteUI = (() => {
       box.querySelector("strong").textContent = hasPhoto
         ? "Passt zu deinem Sujet"
         : "Neutrale Vorschläge";
-      primary.replaceChildren(tile(sets[0], label, work));
+      const row = document.createElement("div");
+      row.className = "row-palette-choice";
+      const caption = document.createElement("span");
+      caption.className = "row-palette-caption";
+      caption.textContent = "Empfohlene Farben";
+      const swatches = document.createElement("div");
+      swatches.className = "row-palette-swatches";
+      swatches.setAttribute("role", "group");
+      swatches.setAttribute("aria-label", label + " – Farben");
+      swatches.append(
+        ...MKWRowPalette.recommended(subject).map(({ name, colour }) =>
+          chip(colour, name, name, work),
+        ),
+      );
+      row.append(caption, swatches);
+      primary.replaceChildren(row);
       alternate.replaceChildren(
         ...sets.slice(1).map((set) => tile(set, set.name, work)),
       );
@@ -192,11 +207,12 @@ const MKWRowPaletteUI = (() => {
           }
         }
         if (!alive(work)) return;
-        const colours = MKWRowPalette.analyse(pixels);
+        const { colours, subject } = MKWRowPalette.inspect(pixels);
         const entry = {
           scope: work.scope,
           sets: MKWRowPalette.suggest(colours),
           colours,
+          subject,
         };
         if (!hasFailure) {
           cache.unshift(entry);

@@ -73,23 +73,60 @@ test("suggestions produce distinct styles and readable foreground roles", () => 
 
 test("bold accents retain five distinct harmony colours with bounded random variation", () => {
   const { accents } = require("../static/row-palette-model.js");
-  for (const samples of [[], ["#cecaca"], ["#ab301c"], ["#158faa"], ["#1aba85"]]) {
+  for (const samples of [
+    [],
+    ["#cecaca"],
+    ["#ab301c"],
+    ["#158faa"],
+    ["#1aba85"],
+  ]) {
     const left = accents(samples, () => 0.13);
     const right = accents(samples, () => 0.87);
     assert.equal(left.length, 5);
-    assert.deepEqual(left.map((item) => item.name), [
-      "Komplementärfarbe",
-      "Geteilte Komplementärfarbe 1",
-      "Geteilte Komplementärfarbe 2",
-      "Dreieck",
-      "Quadrat",
-    ]);
+    assert.deepEqual(
+      left.map((item) => item.name),
+      [
+        "Komplementärfarbe",
+        "Geteilte Komplementärfarbe 1",
+        "Geteilte Komplementärfarbe 2",
+        "Dreieck",
+        "Quadrat",
+      ],
+    );
     assert.notDeepEqual(left, right);
     for (const set of [left, right]) {
       assert.equal(new Set(set.map((item) => item.colour)).size, 5);
       assert(set.every(({ colour }) => /^#[0-9a-f]{6}$/.test(colour)));
     }
   }
-  assert.deepEqual(accents(["#cecaca"], () => 0.13), accents([], () => 0.13));
-  assert.notDeepEqual(accents(["#ab301c"], () => 0.13), accents([], () => 0.13));
+  assert.deepEqual(
+    accents(["#cecaca"], () => 0.13),
+    accents([], () => 0.13),
+  );
+  assert.notDeepEqual(
+    accents(["#ab301c"], () => 0.13),
+    accents([], () => 0.13),
+  );
+});
+
+test("main recommendations keep white and black and derive a hue from a recurring cluster", () => {
+  const { recommended, inspect } = require("../static/row-palette-model.js");
+  const colors = (pixels) =>
+    recommended(inspect([pixels]).subject).map(({ colour }) => colour);
+  const blue = [30, 110, 220, 255];
+  const orange = [220, 112, 35, 255];
+  assert.deepEqual(
+    colors(raster([blue, 90], [orange, 45], [[221, 224, 224, 255], 200])),
+    ["#ffffff", "#000000", "#1e6edc"],
+  );
+  assert.deepEqual(
+    colors(
+      raster([blue, 50], [[252, 252, 252, 255], 210], [[255, 0, 0, 255], 1]),
+    ),
+    ["#ffffff", "#000000", "#1e6edc"],
+  );
+  assert.deepEqual(
+    colors(raster([[0, 0, 0, 255], 50], [[232, 232, 232, 255], 50])),
+    ["#ffffff", "#000000", "#767676"],
+  );
 });
