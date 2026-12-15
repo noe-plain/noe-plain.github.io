@@ -3,7 +3,7 @@
 // load on demand and do not use the editor's global save/busy state.
 const idmlRendererURL = "static/studio-idml.mjs?v=5c2480a56d73";
 const idmlObjectRendererURL = "static/studio-idml-objects.mjs?v=ac14a4558a46";
-const idmlWorkerURL = "static/idml-pack-worker.js?v=db6a795545d1";
+const idmlWorkerURL = "static/idml-pack-worker.js?v=d85c3f70643b";
 function idmlPack(document, signal, projectArchive) {
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {

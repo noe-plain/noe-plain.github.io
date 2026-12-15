@@ -300,7 +300,7 @@
                   k === paragraph.runs.length - 1
                     ? "<Br/>"
                     : "";
-                return `<CharacterStyleRange FontStyle="${xml(run.fontStyle)}" PointSize="${run.size}" Tracking="${run.tracking}" BaselineShift="${run.baselineShift}" Underline="${run.underline}" StrikeThru="${run.strike}" FillColor="${fillReference(run.color)}"><Properties><AppliedFont type="string">${xml(run.fontFamily)}</AppliedFont><Leading type="unit">${run.leading}</Leading></Properties><Content>${xml(run.text)}</Content>${end}</CharacterStyleRange>`;
+                return `<CharacterStyleRange FontStyle="${xml(run.fontStyle)}" PointSize="${run.size}" Tracking="${run.tracking}" BaselineShift="${run.baselineShift}" Underline="${run.underline}" StrikeThru="${run.strike}"${run.capitalization === "AllCaps" ? ' Capitalization="AllCaps"' : ""} FillColor="${fillReference(run.color)}"><Properties><AppliedFont type="string">${xml(run.fontFamily)}</AppliedFont><Leading type="unit">${run.leading}</Leading></Properties><Content>${xml(run.text)}</Content>${end}</CharacterStyleRange>`;
               })
               .join("");
             return `<ParagraphStyleRange Justification="${paragraph.justification}" SpaceBefore="${paragraph.spaceBefore}" SpaceAfter="${paragraph.spaceAfter}">${runs}</ParagraphStyleRange>`;
@@ -672,6 +672,8 @@
                   run.leading > 3000 ||
                   Math.abs(run.tracking) > 1000 ||
                   Math.abs(run.baselineShift) > 300 ||
+                  (run.capitalization !== undefined &&
+                    run.capitalization !== "AllCaps") ||
                   ![run.underline, run.strike].every(
                     (v) => typeof v === "boolean",
                   )

@@ -73,7 +73,10 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
         opacity: 0.72,
         angle: -5,
         text: "Orchester\n\nZum Konzert2",
-        characterStyles: [{ start: 22, end: 23, script: "superscript" }],
+        characterStyles: [
+          { start: 0, end: 9, uppercase: true },
+          { start: 22, end: 23, script: "superscript" },
+        ],
         textStyles: [{ size: 65 }, { size: 28 }, { size: 33 }],
       });
       carouselObject("shape", {
@@ -408,6 +411,8 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  assert {float(it.get("PointSize")) for it in story.findall(".//CharacterStyleRange")}=={48.75,21,24.75,16.087} or {float(it.get("PointSize")) for it in story.findall(".//CharacterStyleRange")}=={48.75,21,24.75,16.088}
  assert len(story.findall(".//Br"))==2
  assert list(story.findall(".//CharacterStyleRange"))[-1].get("BaselineShift")=="7.425"
+ caps=[c for c in story.findall(".//CharacterStyleRange") if c.get("Capitalization")=="AllCaps"]
+ assert len(caps)==1 and caps[0].find("Content").text=="Orchester"
  [sponsor]=spreads[1].findall(".//Image")
  assert "Sponsorlogo-3-" in sponsor.find("Link").get("LinkResourceURI")
  [label]=spreads[1].findall("TextFrame")

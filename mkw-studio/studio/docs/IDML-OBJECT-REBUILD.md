@@ -46,3 +46,12 @@ Der Eintrag «IDML – für Designer Apps exportieren» startet den Objekt-Expor
 ### Transparente Sponsorenleisten – automatische Kontrastwahl
 
 Bei «Automatisch» wird der tatsächlich belegte Teil einer transparenten Leiste in einen temporären, auf die Leiste begrenzten Canvas gemalt. Berechnung, Farbumschlag und Logovarianten verwenden dieselbe Leuchtdichtelogik wie die Studio-Vorschau. Die Pixelprobe landet nicht im IDML. Sponsorentitel bleiben Text, Logos eigene Bildobjekte; die Leiste bleibt transparent. Bei einer deckenden Leiste zählt weiterhin ihre eingestellte Farbe. Tests vergleichen alle vier Kanten mit der originalen Studio-Wiedergabe und prüfen die exportierte Logofarbe. Wird das temporäre Canvas wegen Browserbeschränkungen nicht lesbar, meldet der Export die betreffende Leiste, statt eine Farbe zu raten. Die Wahl ist für den Exportzeitpunkt gültig; eine spätere Änderung des Hintergrunds in InDesign passt die Logos nicht automatisch an.
+
+### Versalien
+Für vom Studio per Zeichenformat umgeschaltete Grossbuchstaben bleibt der
+Originaltext in der Story. Der betroffene Bereich erhält IDML
+`Capitalization="AllCaps"` (siehe [Adobe-Formatreferenz](https://community.adobe.com/havfw69955/attachments/havfw69955/indesign/632652/1/idml-specification.pdf#page=166)).
+Gemischte Gross-/Kleinschreibung, Absatzstile und bestehende Hochstellung
+bleiben separat. Wenn die Studio-Umwandlung die Zeichenanzahl ändert
+(z. B. ß → SS), bleibt die Beta vorsichtig und meldet den Text, statt
+veränderte Originalzeichen oder eine ungeprüfte Darstellung zu exportieren.

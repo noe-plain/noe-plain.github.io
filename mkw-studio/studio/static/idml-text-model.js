@@ -121,10 +121,18 @@
       let lineEnd = offset + line.raw.length;
       for (const run of styles) {
         const face = fonts.get(run.font);
+        // Keep authored case in the story and apply InDesign's native All Caps.
+        // Expanding glyphs (e.g. ß → SS) can differ between text engines.
+        const nativeCaps = !!run.uppercase;
+        const expected =
+          nativeCaps && typeof run.raw === "string"
+            ? run.raw.toLocaleUpperCase("de-CH")
+            : run.raw;
         if (
           !face ||
-          run.text !== run.raw ||
+          run.text !== expected ||
           !run.raw ||
+          (nativeCaps && expected.length !== run.raw.length) ||
           run.family ||
           run.familyStrokeOnTop ||
           run.virtualHyphen ||
@@ -159,6 +167,7 @@
             baselineShift: pt(run.rise ?? 0),
             underline: !!run.underline,
             strike: !!run.strike,
+            ...(nativeCaps ? { capitalization: "AllCaps" } : {}),
           });
           start = end;
         }

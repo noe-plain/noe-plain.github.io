@@ -157,3 +157,44 @@ test("keeps multiple sizes and authored spaces through optical alignment and aut
     null,
   );
 });
+
+test("exports mixed native capitals without replacing the authored Swiss text", () => {
+  const { object, layout } = fixture();
+  const item = layout.lines[0].runs[1];
+  item.uppercase = true;
+  item.text = "UND RAUM";
+  const [paragraph] = idml.map(object, layout);
+  assert.deepEqual(
+    paragraph.runs.map(({ text, capitalization }) => [text, capitalization]),
+    [
+      ["Klang ", undefined],
+      ["und Raum", "AllCaps"],
+    ],
+  );
+});
+
+test("stays strict when capitalization expands a character or differs from Studio", () => {
+  const object = { text: "Straße", w: 300, h: 100 };
+  const layout = {
+    height: 30,
+    lines: [
+      {
+        paragraph: 0,
+        index: 0,
+        align: "left",
+        raw: object.text,
+        leading: 30,
+        width: 101,
+        runs: [
+          run(object.text, 0, "Replica LL", {
+            uppercase: true,
+            text: "STRASSE",
+          }),
+        ],
+      },
+    ],
+  };
+  assert.equal(idml.map(object, layout), null);
+  layout.lines[0].runs[0].text = "STRAẞE";
+  assert.equal(idml.map(object, layout), null);
+});
