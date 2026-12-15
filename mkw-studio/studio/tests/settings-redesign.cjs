@@ -423,22 +423,45 @@ const { launch, artifact } = require("./browser.cjs");
       await page.locator("#settings-tab-export").getAttribute("aria-selected"),
       "true",
     );
+    const helpNavigation = [];
+    page.on("framenavigated", (frame) => {
+      if (frame.name() === "mkwHelp") helpNavigation.push(frame.url());
+    });
     const setupHelp = page.getByRole("link", { name: "Hilfe zum MKW-Setup" });
     // Keep the keyboard action scoped to the actual link. The previous
     // dialog reports close and restores its old trigger asynchronously.
     await setupHelp.press("Enter");
     await wikiDialog.waitFor({ state: "visible" });
-    await page.waitForFunction(() => {
-      const frame = document.querySelector("#studioHelpFrame");
-      const section = frame?.contentDocument
-        ?.getElementById("mkw-setup")
-        ?.closest("section");
-      return (
-        section &&
-        frame.contentWindow.location.hash === "#mkw-setup" &&
-        !section.hidden
-      );
-    });
+    try {
+      await page.waitForFunction(() => {
+        const frame = document.querySelector("#studioHelpFrame");
+        const section = frame?.contentDocument
+          ?.getElementById("mkw-setup")
+          ?.closest("section");
+        return (
+          section &&
+          frame.contentWindow.location.hash === "#mkw-setup" &&
+          !section.hidden
+        );
+      });
+    } catch (error) {
+      const state = await page.evaluate(() => {
+        const frame = document.querySelector("#studioHelpFrame");
+        const doc = frame?.contentDocument;
+        return {
+          frameURL: doc?.URL,
+          readyState: doc?.readyState,
+          hidden: frame?.hidden,
+          sectionHidden: doc?.getElementById("mkw-setup")?.closest("section")?.hidden,
+          mode: doc?.querySelector("[data-help-mode][aria-current]")?.dataset.helpMode,
+          popupAnchor: studioHelpPopup?.anchor,
+          popupReady: studioHelpPopup?.ready,
+          status: document.querySelector("#studioHelpStatus")?.textContent,
+        };
+      });
+      console.error("Wiki deep-link state", { state, helpNavigation, errors });
+      throw error;
+    }
     assert.equal(
       await wikiFrame
         .locator('[data-help-mode="lookup"]')
