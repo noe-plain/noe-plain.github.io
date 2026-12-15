@@ -190,6 +190,13 @@ function editableText(o, origin) {
 function editableGradient(o, origin) {
   const fill = studioPaintRead(o, "fill");
   const alpha = fill.stops?.[0]?.alpha;
+  const variable = fill.stops?.some((stop) => stop.alpha !== alpha);
+  // With one colour, InDesign's solid fill + opacity gradient is equivalent
+  // to Studio's RGBA interpolation. Do not approximate mixed colours.
+  const singleColour = fill.stops?.every(
+    ({ colour }) =>
+      colour?.toLowerCase() === fill.stops[0].colour?.toLowerCase(),
+  );
   const blend = {
     "source-over": "Normal",
     multiply: "Multiply",
@@ -199,13 +206,15 @@ function editableGradient(o, origin) {
     !blend ||
     !fill.enabled ||
     !["linear", "radial"].includes(fill.kind) ||
-    !(alpha >= 0 && alpha <= 1) ||
+    (variable && (fill.kind !== "linear" || !singleColour)) ||
     fill.stops.length < 2 ||
     fill.stops.length > 32 ||
     fill.stops.some(
       (stop, index) =>
         !hex(stop.colour) ||
-        stop.alpha !== alpha ||
+        !Number.isFinite(stop.alpha) ||
+        stop.alpha < 0 ||
+        stop.alpha > 1 ||
         (index < fill.stops.length - 1 && (stop.mid ?? 0.5) !== 0.5) ||
         !Number.isFinite(stop.at) ||
         stop.at < 0 ||
@@ -239,19 +248,36 @@ function editableGradient(o, origin) {
   const distance = Math.hypot(dx, dy);
   const length = pt(fill.kind === "radial" ? Math.max(1, distance) : distance);
   if (!Number.isFinite(length) || length <= 0 || length > 12000) return null;
-  if (alpha === 0) return undefined;
+  if (!variable && alpha === 0) return undefined;
   if (polygon && polygon.length < 3) return null;
+  const shape = { kind: "rect", ...box(frame, origin), polygon };
+  const axis = {
+    start: [pt(start.x), pt(start.y)],
+    length,
+    angle: Math.round(((-Math.atan2(dy, dx) * 180) / Math.PI) * 1e6) / 1e6,
+  };
+  if (variable) {
+    const stops = fill.stops.map(({ at, alpha }) => ({
+      at: 100 * at,
+      opacity: 100 * alpha,
+    }));
+    // Canvas repeats the nearest endpoint when no stop sits at 0 or 100.
+    if (stops[0].at > 0) stops.unshift({ ...stops[0], at: 0 });
+    if (stops.at(-1).at < 100) stops.push({ ...stops.at(-1), at: 100 });
+    return {
+      ...shape,
+      color: fill.stops[0].colour,
+      blend: { mode: blend, opacity: 100 * (o.opacity ?? 1) },
+      feather: { ...axis, stops },
+    };
+  }
   return {
-    kind: "rect",
-    ...box(frame, origin),
-    polygon,
+    ...shape,
     gradient: {
       type: fill.kind === "radial" ? "Radial" : "Linear",
       blend,
       opacity: 100 * (o.opacity ?? 1) * alpha,
-      start: [pt(start.x), pt(start.y)],
-      length,
-      angle: Math.round(((-Math.atan2(dy, dx) * 180) / Math.PI) * 1e6) / 1e6,
+      ...axis,
       stops: fill.stops.map(({ at, colour }) => ({
         at: 100 * at,
         color: colour,

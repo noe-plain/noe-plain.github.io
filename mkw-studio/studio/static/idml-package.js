@@ -105,7 +105,7 @@
     const pair = `${x} ${y}`;
     return `<PathPointType Anchor="${pair}" LeftDirection="${pair}" RightDirection="${pair}"/>`;
   };
-  function transparency(glow, blend) {
+  function transparency(glow, blend, feather, owner) {
     const layer =
       blend && (blend.opacity !== 100 || blend.mode !== "Normal")
         ? `<BlendingSetting BlendMode="${blend.mode}" Opacity="${blend.opacity}"/>`
@@ -113,8 +113,16 @@
     const halo = glow
       ? `<OuterGlowSetting Applied="true" BlendMode="Normal" Opacity="${glow.opacity}" Size="${glow.size}" Spread="0" Noise="0" EffectColor="${fillReference(glow.color)}"/>`
       : "";
-    return layer || halo
-      ? `<TransparencySetting>${layer}${halo}</TransparencySetting>`
+    const fade = feather
+      ? `<GradientFeatherSetting Applied="true" Type="Linear" Angle="${feather.angle}" Length="${feather.length}" GradientStart="${feather.start.join(" ")}">${feather.stops
+          .map(
+            ({ at, opacity }, i) =>
+              `<OpacityGradientStop Self="${owner}TransparencySetting1GradientFeatherSetting1OpacityGradientStop${i}" Location="${at}" Opacity="${opacity}"${i ? ' Midpoint="50"' : ""}/>`,
+          )
+          .join("")}</GradientFeatherSetting>`
+      : "";
+    return layer || halo || fade
+      ? `<TransparencySetting>${layer}${halo}${fade}</TransparencySetting>`
       : "";
   }
   function pageItemTransform(x, y, rotation = 0) {
@@ -266,6 +274,8 @@
       gradient
         ? { opacity: gradient.opacity, mode: gradient.blend }
         : item.blend,
+      item.feather,
+      `u${element}${suffix}`,
     )}</${element}>`;
   }
   function pathShape(item, suffix) {
@@ -545,6 +555,11 @@
         if (!item) throw Error("Ungültiges IDML-Element.");
         const { kind, x, y, w, h } = item;
         if (
+          item.feather !== undefined &&
+          (kind !== "rect" || item.gradient || item.glow)
+        )
+          throw Error("Ungültige IDML-Verlaufsmaske.");
+        if (
           item.blend !== undefined &&
           (!item.blend ||
             !["Normal", "Multiply", "Screen"].includes(item.blend.mode) ||
@@ -591,7 +606,9 @@
           !Number.isFinite(rotation) ||
           Math.abs(rotation) > 360 ||
           (rotation &&
-            (!["rect", "image", "text"].includes(kind) || item.gradient))
+            (!["rect", "image", "text"].includes(kind) ||
+              item.gradient ||
+              item.feather))
         )
           throw Error("Ungültige IDML-Rahmendrehung.");
         const radians = (rotation * Math.PI) / 180,
@@ -794,8 +811,45 @@
           };
         }
         if (kind === "rect") {
-          const g = item.gradient;
-          let gradient;
+          const g = item.gradient,
+            f = item.feather;
+          let gradient, feather;
+          if (f !== undefined) {
+            if (
+              !f ||
+              !Array.isArray(f.start) ||
+              f.start.length !== 2 ||
+              !f.start.every(
+                (n) => Number.isFinite(n) && Math.abs(n) <= 16000,
+              ) ||
+              !Number.isFinite(f.angle) ||
+              Math.abs(f.angle) > 180 ||
+              !Number.isFinite(f.length) ||
+              f.length < 0.001 ||
+              f.length > 16000 ||
+              !Array.isArray(f.stops) ||
+              f.stops.length < 2 ||
+              f.stops.length > 34 ||
+              f.stops[0]?.at !== 0 ||
+              f.stops.at(-1)?.at !== 100 ||
+              f.stops.some(
+                (stop, i) =>
+                  !stop ||
+                  !Number.isFinite(stop.at) ||
+                  (i > 0 && stop.at <= f.stops[i - 1].at) ||
+                  !Number.isFinite(stop.opacity) ||
+                  stop.opacity < 0 ||
+                  stop.opacity > 100,
+              )
+            )
+              throw Error("Ungültige IDML-Verlaufsmaske.");
+            feather = {
+              start: f.start.slice(),
+              angle: f.angle,
+              length: f.length,
+              stops: f.stops.map(({ at, opacity }) => ({ at, opacity })),
+            };
+          }
           if (g !== undefined) {
             if (
               !g ||
@@ -847,6 +901,8 @@
             h,
             color: item.color?.toLowerCase(),
             gradient,
+            feather,
+            ...(feather && { blend: item.blend }),
             polygon,
             glow,
           };

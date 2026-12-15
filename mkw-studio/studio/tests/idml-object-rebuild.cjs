@@ -115,6 +115,25 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
             { at: 1, colour: "#ffffff", alpha: 0.5, mid: 0.5 },
           ],
         });
+      carouselObject("gradient", {
+        name: "Einfarbiger Verlauf 37 Prozent",
+        pageId: secondRow.id,
+        artboardScoped: true,
+        x: secondRow.x + 45,
+        y: secondRow.y + 395,
+        w: 210,
+        h: 200,
+        kind: "linear",
+        gradientFillMode: "linear",
+        opacity: 0.8,
+        gradientStart: { x: 0.5, y: 0.1 },
+        gradientEnd: { x: 0.5, y: 0.9 },
+        gradientStops: [
+          { at: 0.1, colour: "#000000", alpha: 0, mid: 0.5 },
+          { at: 0.6, colour: "#000000", alpha: 0.37, mid: 0.5 },
+          { at: 0.9, colour: "#000000", alpha: 0.37, mid: 0.5 },
+        ],
+      });
       const logo = {
         id: "sponsor-native-01",
         data,
@@ -138,7 +157,7 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
       const plan = await prepareObjectIDML(snapshot, "Originallagen");
       if (JSON.stringify(snapshot) !== before)
         throw Error("Snapshot was changed");
-      if (plan.pages.map(({ items }) => items.length).join(",") !== "3,0,6")
+      if (plan.pages.map(({ items }) => items.length).join(",") !== "3,0,7")
         throw Error(
           "Expected each source once, no page renderer or per-slide images",
         );
@@ -181,6 +200,16 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
         throw Error("Missing unsupported midpoint rejection");
       } catch (error) {
         if (!/Geformter Verlauf linear/.test(error.message)) throw error;
+      }
+      const mixed = structuredClone(snapshot);
+      mixed.carousel.objects.find(
+        (o) => o.name === "Einfarbiger Verlauf 37 Prozent",
+      ).gradientStops[1].colour = "#ff0000";
+      try {
+        await prepareObjectIDML(mixed, "Kein falscher Verlauf");
+        throw Error("Missing mixed colour / opacity rejection");
+      } catch (error) {
+        if (!/Einfarbiger Verlauf 37 Prozent/.test(error.message)) throw error;
       }
       const automatic = structuredClone(snapshot);
       automatic.boards[2].sponsors.transparent = true;
@@ -325,7 +354,16 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  assert list(map(float,label.get("ItemTransform").split()[:4]))==[0,-1,1,0]
  label_xml=E.fromstring(z.read("Stories/Story_"+label.get("ParentStory")+".xml"))
  assert label_xml.find(".//Content").text=="Partner"
- assert len(spreads[1].findall("Rectangle"))==2
+ assert len(spreads[1].findall("Rectangle"))==3
+ [mask]=[r for r in spreads[1].findall("Rectangle") if r.find(".//GradientFeatherSetting") is not None]
+ assert mask.get("FillColor")=="Color/Black" and mask.find("Image") is None
+ feather=mask.find("TransparencySetting/GradientFeatherSetting")
+ assert (feather.get("GradientStart"),feather.get("Angle"),feather.get("Length"))==("78.75 15","-90","120")
+ assert feather.attrib["Applied"]=="true" and feather.attrib["Type"]=="Linear"
+ assert mask.find("TransparencySetting/BlendingSetting").get("Opacity")=="80"
+ stops=feather.findall("OpacityGradientStop")
+ assert [(float(x.get("Location")),float(x.get("Opacity")),x.get("Midpoint")) for x in stops]==[(0,0,None),(10,0,"50"),(60,37,"50"),(90,37,"50"),(100,37,"50")]
+ assert len({x.get("Self") for x in stops})==5
  gradients = E.fromstring(z.read("Resources/Graphic.xml")).findall("Gradient")
  assert [g.get("Type") for g in gradients] == ["Linear", "Radial"]
  for g in gradients:
