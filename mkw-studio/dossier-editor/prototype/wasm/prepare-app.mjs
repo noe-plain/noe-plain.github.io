@@ -1,4 +1,5 @@
-import { copyFile, mkdir } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { copyFile, mkdir, readFile, rm } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { build } from "esbuild";
@@ -33,10 +34,28 @@ await copyFile(
   ),
   new URL("compiler.wasm", out),
 );
+const optional = [
+  ["DOSSIER_SWISS_WASM", "dech.wasm", "938afa3df0e745202a11828aac55ed4c9b7dc4030ce7b1c5c22d7e6efe5c8181"],
+  ["DOSSIER_SWISS_DICTIONARY", "hyph-de-ch.dic", "825159436515ab150d3da0ddf5eedb814c0ec6c7eec98fbd53e3ba5b2a4a1443"],
+];
+const swissLocal = optional.some(([env]) => process.env[env]);
+if (swissLocal) {
+  // Local proof only. Verify both artifacts before copying either one.
+  for (const [env, , hash] of optional) {
+    if (!process.env[env] || createHash("sha256").update(await readFile(process.env[env])).digest("hex") !== hash)
+      throw new Error(`Provide verified local bytes for ${env}.`);
+  }
+}
+for (const [env, name] of optional) {
+  const target = new URL(name, out);
+  if (swissLocal) await copyFile(process.env[env], target);
+  else await rm(target, { force: true });
+}
 await build({
   entryPoints: [fileURLToPath(new URL("worker-entry.mjs", app))],
   nodePaths: [fileURLToPath(new URL("node_modules/", dir))],
   bundle: true,
+  define: { __DOSSIER_SWISS_LOCAL__: JSON.stringify(swissLocal) },
   platform: "browser",
   format: "esm",
   target: "es2022",

@@ -40,3 +40,23 @@ test("exceptions affect PDF data only, not saved text or linked and split runs",
   model.settings.hyphenation.enabled = false;
   assert.equal(pdfData(model).blocks[1].runs[0].text, before);
 });
+
+test("automatic rule is used only for whole eligible words, behind manual rules", async () => {
+  const { applyPdfExceptions } = await import("./dossier-hyphen.mjs");
+  const project = newDossier("blank");
+  const blocks = [{ type: "paragraph", runs: [{
+    text: "Musikvermittlung Konzertveranstaltung Förderorganisation",
+  }, { text: " Förderorganisation", href: "https://example.org" }]}];
+  const settings = {
+    ...project.settings.hyphenation,
+    exceptions: parseExceptions("Musik-vermittlung\nKonzertveranstaltung"),
+  };
+  const calls = [];
+  applyPdfExceptions(blocks, settings, (word) => {
+    calls.push(word);
+    return [6];
+  });
+  assert.deepEqual(calls, ["Förderorganisation"]);
+  assert.equal(blocks[0].runs[0].text, "Musik\u00advermittlung Konzertveranstaltung Förder\u00adorganisation");
+  assert.equal(blocks[0].runs[1].text, " Förderorganisation");
+});

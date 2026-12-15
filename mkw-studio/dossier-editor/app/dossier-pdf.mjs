@@ -4,7 +4,7 @@ import { readDossier } from "./dossier-model.mjs";
 import { applyPdfExceptions } from "./dossier-hyphen.mjs";
 import { pdfRaster } from "./dossier-media.mjs";
 
-export function pdfData(project) {
+export function pdfData(project, { deferHyphenation = false } = {}) {
   const model = readDossier(project);
   for (const block of model.blocks)
     if (block.finance) block.pdfBudget = printableBudget(block.finance);
@@ -22,8 +22,9 @@ export function pdfData(project) {
   );
   if (!printable)
     throw new Error("Füge einen Inhalt hinzu, bevor du ein PDF erstellst.");
-  applyPdfExceptions(model.blocks, model.settings.hyphenation);
   const data = { title: model.title, blocks: model.blocks };
+  if (deferHyphenation) data.hyphenation = model.settings.hyphenation;
+  else applyPdfExceptions(model.blocks, model.settings.hyphenation);
   if (
     new TextEncoder().encode(JSON.stringify(data)).byteLength >
     4 * 1024 * 1024
@@ -43,13 +44,13 @@ export function makePdfWorker() {
     worker = null;
     if (active) finish(null, new Error(message));
   }
-  function finish(bytes, error, positions) {
+  function finish(bytes, error, positions, hyphenation) {
     const request = active;
     if (!request) return;
     active = null;
     clearTimeout(request.timeout);
     if (error) request.reject(error);
-    else request.resolve({ blob: new Blob([bytes], { type: "application/pdf" }), positions });
+    else request.resolve({ blob: new Blob([bytes], { type: "application/pdf" }), positions, hyphenation });
   }
   function ensureWorker() {
     if (worker) return;
@@ -76,12 +77,12 @@ export function makePdfWorker() {
         new TextDecoder().decode(data.bytes.slice(0, 5)) !== "%PDF-"
       ) {
         stop("Die lokale Engine hat keine gültige PDF-Datei geliefert.");
-      } else finish(data.bytes, null, data.positions);
+      } else finish(data.bytes, null, data.positions, data.hyphenation);
     });
   }
   return {
     async build(project, media, profile) {
-      const model = pdfData(project);
+      const model = pdfData(project, { deferHyphenation: true });
       if (active) throw new Error("Ein PDF wird bereits erstellt.");
       const rasters = [];
       const reuse = new Map();

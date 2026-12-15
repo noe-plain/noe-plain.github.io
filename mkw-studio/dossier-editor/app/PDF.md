@@ -52,9 +52,24 @@ werden nicht umgeschrieben. Das Setzprogramm kann an den markierten Stellen
 trennen, wenn der Platz es erfordert; PDF-Reader können die optionalen
 Trennzeichen beim Kopieren unterschiedlich behandeln.
 
-Automatische Schweizer Silbentrennung, ein Wörterschutz im Wörterbuchbetrieb
-und die Begrenzung aufeinanderfolgender Trennungen sind hier noch nicht
-implementiert. Automatische generische deutsche Trennung ist bewusst aus.
+Der reguläre Build arbeitet nur mit manuellen Ausnahmen. Der getrennte
+lokale Testbuild kann die ursprünglichen Schweizer Trennmuster verwenden. Dazu
+beim Aufruf von `prototype/wasm/prepare-app.mjs` die beiden Pfade
+`DOSSIER_SWISS_WASM` und `DOSSIER_SWISS_DICTIONARY` setzen. Beide Dateien
+werden vor dem Kopieren und beim Laden im PDF-Worker per SHA-256 geprüft.
+Der Worker lädt sie erst beim PDF-Satz und bleibt am selben Ursprung. Wenn
+eine Testkomponente fehlt oder ungültig ist, bleibt das PDF mit manuellen
+Trennstellen benutzbar; die Statuszeile nennt den tatsächlichen Modus.
+
+Fehlende Bindestriche in einer ausdrücklich eingetragenen Ausnahme sperren
+die automatische Trennung des ganzen Wortes. Manuelle Trennstellen haben
+Vorrang. Links, zusammengesetzte Schreibungen mit explizitem Bindestrich
+und Wörter über mehrere Formatierungen bleiben unverändert. Der
+lokale Testbuild berücksichtigt die gespeicherte Mindestwortlänge und
+Randmindestlängen; eine Begrenzung aufeinanderfolgender Zeilentrennungen
+ist nicht implementiert. Automatische generische deutsche Trennung bleibt
+deaktiviert. Die Testdateien sind nicht Teil einer öffentlichen
+Auslieferung; Hinweise und Bedingungen siehe `prototype/hyphen-wasm/README.md`.
 
 ### Titelbilder und Partnerlogos
 

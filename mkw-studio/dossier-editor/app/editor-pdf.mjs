@@ -90,7 +90,7 @@ export function bindPdf({
     const chosen = profile.value;
     setStatus("PDF wird lokal erstellt …" + previous());
     try {
-      const { blob: pdf, positions: anchors } = await engine.build(snapshot, media(), chosen);
+      const { blob: pdf, positions: anchors, hyphenation } = await engine.build(snapshot, media(), chosen);
       if (!details.open || version !== requested) return;
       const title =
         snapshot.title.trim().replace(/[<>:"/\\|?*\x00-\x1f]/g, "-") ||
@@ -115,9 +115,13 @@ export function bindPdf({
       const size = new Intl.NumberFormat("de-CH", {
         maximumFractionDigits: 1,
       }).format(pdf.size / 1024);
-      setStatus(
-        "A4 – " + size + " KB. Vorschau und Download sind dieselbe Datei.",
-      );
+      const mode = {
+        swiss: "Schweizer Silbentrennung aktiv.",
+        manual: "Nur manuelle Trennausnahmen.",
+        unavailable: "Schweizer Trennmuster konnten nicht geladen werden. Nur manuelle Trennausnahmen.",
+        off: "Automatische Trennung und Trennausnahmen sind aus.",
+      }[hyphenation] || "";
+      setStatus("A4 – " + size + " KB. Vorschau und Download sind dieselbe Datei. " + mode);
     } catch (error) {
       if (details.open && version === requested)
         setStatus(error.message + previous(), true);

@@ -37,22 +37,34 @@ export function formatExceptions(exceptions) {
   return exceptions.map(({ word, boundaries }) => insert(word, boundaries, "-")).join("\n");
 }
 
-export function applyPdfExceptions(blocks, settings) {
-  if (!settings.enabled || !settings.exceptions.length) return;
+export function applyPdfExceptions(blocks, settings, automatic) {
+  if (!settings.enabled || (!settings.exceptions.length && !automatic)) return;
+  const cache = new Map();
   const exceptions = new Map(settings.exceptions.map((item) => [fold(item.word), item]));
   function apply(text, place) {
     for (const match of text.matchAll(words)) {
       const [word] = match;
-      const item = exceptions.get(fold(word));
-      if (!item?.boundaries.length) continue;
+      if (word.length > 160) continue;
+      const key = fold(word);
+      const item = exceptions.get(key);
+      if (item ? !item.boundaries.length : (!automatic || word.length < settings.minWord)) continue;
       const from = match.index, to = from + word.length;
       if (connected.test(text[from - 1] ?? "") || connected.test(text[to] ?? "")) continue;
       // Reject URLs and dotted names, but allow normal sentence punctuation.
       if (/[\p{L}\p{N}]\.$/u.test(text.slice(Math.max(0, from - 3), from)) ||
           /^\.[\p{L}\p{N}]/u.test(text.slice(to, to + 3))) continue;
       // Do not normalise the text itself. Leave decomposed spelling untouched.
-      if (word !== word.normalize("NFC") || [...word].length !== [...item.word].length) continue;
-      place(from, to, insert(word, item.boundaries, soft));
+      if (word !== word.normalize("NFC")) continue;
+      if (item && [...word].length !== [...item.word].length) continue;
+      let cuts = item?.boundaries;
+      if (!cuts) {
+        cuts = cache.get(key);
+        if (!cuts) {
+          cuts = automatic(word, settings);
+          if (cache.size < 4096) cache.set(key, cuts);
+        }
+      }
+      if (cuts.length) place(from, to, insert(word, cuts, soft));
     }
   }
   function plain(text) {

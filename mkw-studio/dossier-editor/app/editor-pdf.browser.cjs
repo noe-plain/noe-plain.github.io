@@ -14,6 +14,7 @@ const types = {
   mjs: "text/javascript",
   typ: "text/plain",
   wasm: "application/wasm",
+  dic: "application/octet-stream",
   ttf: "font/ttf",
 };
 (async () => {
@@ -22,7 +23,7 @@ const types = {
     try {
       const path = new URL(req.url, "http://localhost").pathname;
       if (
-        !/^\/(dossier-editor\/app\/(?:pdf-engine\/(?:runtime\/(?:viewer\/)?)?)?[a-zA-Z0-9.-]+\.(html|mjs|css|typ|wasm|ttf)|studio\/static\/mkw-zip\/[a-z0-9-]+\.mjs)$/.test(
+        !/^\/(dossier-editor\/app\/(?:pdf-engine\/(?:runtime\/(?:viewer\/)?)?)?[a-zA-Z0-9.-]+\.(html|mjs|css|typ|wasm|ttf|dic)|studio\/static\/mkw-zip\/[a-z0-9-]+\.mjs)$/.test(
           path,
         )
       )
@@ -47,6 +48,69 @@ const types = {
       () => pdfData(newDossier("blank")),
       /Füge einen Inhalt hinzu/,
     );
+    if (process.env.TEST_SWISS_PDF) {
+      const model = readDossier({
+        ...newDossier("blank"),
+        title: "Schweizer Satzprobe",
+        blocks: [{
+          id: "swiss-table",
+          type: "table",
+          columns: ["A", "B", "C", "D", "E"],
+          rows: [["Musikvermittlung", "", "", "", ""]],
+        }],
+      });
+      const file = join(temp, "schweizer-satz.dossier");
+      await writeFile(file, new Uint8Array(await (await encodeDossier(model)).arrayBuffer()));
+      browser = await playwright.chromium.launch({ executablePath: process.env.BROWSER_PATH });
+      const page = await browser.newPage({ acceptDownloads: true });
+      const origin = "http://127.0.0.1:" + server.address().port;
+      const assets = new Set(), external = [];
+      page.on("request", (r) => {
+        if (/dech\.wasm|hyph-de-ch\.dic/.test(r.url())) assets.add(new URL(r.url()).pathname);
+        if (!r.url().startsWith(origin + "/") && !r.url().startsWith("blob:")) external.push(r.url());
+      });
+      await page.goto(origin + prefix + "index.html");
+      await page.getByRole("button", { name: "Datei öffnen" }).isEnabled();
+      await page.locator("#file").setInputFiles(file);
+      await page.waitForFunction(() => document.querySelector("#title").value === "Schweizer Satzprobe");
+      assert.equal(assets.size, 0, "dictionary not loaded before opening PDF");
+      await page.locator("#pdf-summary").click();
+      const output = page.locator("#pdf-download");
+      const capture = async (name, message) => {
+        try {
+          await page.locator("#pdf-status").filter({ hasText: message }).waitFor({ timeout: 15000 });
+        } catch (error) {
+          throw Error("PDF status: " + await page.locator("#pdf-status").textContent() + "; " + [...assets], { cause: error });
+        }
+        await output.waitFor();
+        assert.equal(await output.getAttribute("href"), await page.locator("#pdf-open").getAttribute("href"));
+        const [download] = await Promise.all([page.waitForEvent("download"), output.click()]);
+        const target = join(temp, name);
+        await download.saveAs(target);
+        return execFileSync("pdftotext", ["-layout", target, "-"], { encoding: "utf8" });
+      };
+      const mode = "Schweizer Silbentrennung aktiv.";
+      const automatic = await capture("automatic.pdf", mode);
+      assert.match(automatic.replace(/(?<=\p{L})\u00ad(?=\p{L})/gu, ""), /Musik(?:ver|vermitt)?[-‐\u00ad]+[^\S\n]*\n\s*(?:vermittlung|mittlung|lung)/);
+      assert.equal(assets.size, 2);
+      await page.locator("#document-settings").click();
+      await page.getByLabel("Trennausnahmen", { exact: true }).fill("Musikvermittlung");
+      await page.getByRole("button", { name: "Übernehmen", exact: true }).click();
+      const guarded = await capture("exception.pdf", mode);
+      assert.match(guarded, /Musikvermittlung/);
+      assert.doesNotMatch(guarded, /Musik(?:ver|vermitt)?[-‐\u00ad]+/);
+      assert.deepEqual(external, []);
+      const degraded = await browser.newPage({ acceptDownloads: true });
+      await degraded.route("**/hyph-de-ch.dic", (route) => route.abort());
+      await degraded.goto(origin + prefix + "index.html");
+      await degraded.locator("#file").setInputFiles(file);
+      await degraded.waitForFunction(() => document.querySelector("#title").value === "Schweizer Satzprobe");
+      await degraded.locator("#pdf-summary").click();
+      await degraded.locator("#pdf-status").filter({ hasText: "Schweizer Trennmuster konnten nicht geladen werden." }).waitFor();
+      await degraded.locator("#pdf-download").waitFor();
+      console.log("PASS editor PDF with Swiss dictionary, no-break exception, lazy same-origin assets and missing dictionary fallback");
+      return;
+    }
     let model = newDossier("full");
     const edit = (type, patch) => {
       model = changeBlock(model, {
