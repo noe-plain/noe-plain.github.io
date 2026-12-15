@@ -299,3 +299,133 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as z:
     .trim();
   assert.equal(output, "2 separate rows");
 });
+
+test("a Bézier object retains native blend and group membership across a page seam", () => {
+  const group = { id: 7, name: "Motiv über den Seitenstoss", locked: false };
+  const point = (x, y, dx = 0) => ({
+    anchor: [x, y],
+    left: [x - dx, y],
+    right: [x + dx, y],
+  });
+  const path = {
+    kind: "path",
+    x: 200,
+    y: 60,
+    w: 60,
+    h: 24,
+    color: "#456789",
+    blend: { mode: "Multiply", opacity: 55 },
+    spreadRole: "artwork",
+    group,
+    contours: [
+      {
+        open: false,
+        points: [point(0, 0), point(30, 24, 12), point(60, 0)],
+      },
+    ],
+  };
+  const data = idml.studioDocument({
+    name: "Native Kurve",
+    join: true,
+    pages: [0, 1].map((rowIndex) => ({
+      w: 300,
+      h: 400,
+      rowId: "Reihe",
+      rowIndex,
+      items: rowIndex
+        ? []
+        : [
+            path,
+            {
+              kind: "rect",
+              x: 130,
+              y: 100,
+              w: 50,
+              h: 30,
+              color: "#123456",
+              spreadRole: "artwork",
+              group,
+            },
+          ],
+    })),
+  });
+  execFileSync(
+    "python3",
+    [
+      "-c",
+      `
+import io, sys, zipfile, xml.etree.ElementTree as E
+with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as z:
+    spread = E.fromstring(z.read("Spreads/Spread_uSpreadStudio1.xml"))[0]
+    assert spread.get("PageCount") == "2"
+    group = spread.find("Group")
+    assert len(spread.findall(".//Polygon")) == 1
+    path = group.find("Polygon")
+    assert float(path.get("ItemTransform").split()[-2]) == -25
+    assert group.find("Rectangle") is not None
+    assert path.find(".//PathPointType[@Anchor='30 24']").get("LeftDirection") == "18 24"
+    blend = path.find(".//BlendingSetting")
+    assert blend.get("BlendMode") == "Multiply"
+    assert float(blend.get("Opacity")) == 55
+    assert spread.find(".//Image") is None
+`,
+    ],
+    { input: data },
+  );
+});
+
+test("object export keeps mixed-size neighbors on one spread with one cross-page shape", () => {
+  const options = {
+    name: "MKW gemischte Formate",
+    join: true,
+    mixed: true,
+    pages: [
+      {
+        w: 480,
+        h: 720,
+        rowId: "A",
+        rowIndex: 0,
+        items: [
+          {
+            kind: "rect",
+            color: "#102030",
+            x: 310,
+            y: 490,
+            w: 280,
+            h: 110,
+            spreadRole: "artwork",
+          },
+        ],
+      },
+      { w: 720, h: 960, rowId: "A", rowIndex: 1, items: [] },
+      { w: 400, h: 400, rowId: "B", rowIndex: 0, items: [] },
+    ],
+  };
+  const bytes = idml.studioDocument(options);
+  execFileSync(
+    "python3",
+    [
+      "-c",
+      `
+from zipfile import ZipFile
+from io import BytesIO
+from xml.etree import ElementTree as E
+import sys
+with ZipFile(BytesIO(sys.stdin.buffer.read())) as file:
+    assert file.testzip() is None
+    row = E.fromstring(file.read("Spreads/Spread_uSpreadStudio1.xml"))[0]
+    later = E.fromstring(file.read("Spreads/Spread_uSpreadStudio3.xml"))[0]
+    assert row.get("PageCount") == "2"
+    assert row.get("AllowPageShuffle") == "false"
+    pages = row.findall("Page")
+    assert [p.get("GeometricBounds") for p in pages] == ["0 0 540 360", "0 0 720 540"]
+    assert [p.get("ItemTransform").split()[-2:] for p in pages] == [["-360", "-360"], ["0", "-360"]]
+    [shape] = row.findall("Rectangle")
+    assert shape.get("ItemTransform").split()[-2:] == ["-50", "130"]
+    assert later.get("ItemTransform").split()[-1] == "792"
+    assert row.find("Image") is None
+`,
+    ],
+    { input: bytes },
+  );
+});

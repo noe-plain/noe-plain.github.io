@@ -96,3 +96,30 @@ test("empty and invalid size inputs are rejected instead of guessing a page geom
   for (const pages of [[], [null], [page("a", 0, Infinity)], [page("a", 0, 0)]])
     assert.throws(() => plan(pages, { join: true }));
 });
+
+test("mixed island pages keep their own size, cumulative x and a common top", () => {
+  const result = plan(
+    [
+      page("a", 0, 360, 540),
+      page("a", 1, 540, 720),
+      page("a", 2, 300, 400),
+      page("b", 0),
+    ],
+    { join: true, mixed: true },
+  );
+  assert.deepEqual(
+    result.map(({ width, height, y }) => [width, height, y]),
+    [
+      [1200, 720, 0],
+      [600, 750, 792],
+    ],
+  );
+  assert.deepEqual(
+    result[0].pages.map(({ x, y }) => [x, y]),
+    [
+      [0, 0],
+      [360, 0],
+      [900, 0],
+    ],
+  );
+});
