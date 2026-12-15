@@ -69,7 +69,7 @@ const MKWRowPaletteUI = (() => {
       <div class="row-palette-primary"></div>
       <div id="paintRowAlternatives" hidden></div>
       <div class="row-palette-accents" hidden>
-        <span id="paintRowAccentsLabel">Kräftige Akzente</span>
+        <span id="paintRowAccentsLabel">Akzente</span>
         <div role="group" aria-labelledby="paintRowAccentsLabel"></div>
       </div>
       <span class="row-palette-notice" role="status"></span>`;
@@ -164,8 +164,8 @@ const MKWRowPaletteUI = (() => {
       );
       button.hidden = sets.length < 2;
       accentsGroup.replaceChildren(
-        ...MKWRowPalette.accents(colours).map(({ colour, name }) =>
-          chip(colour, name, "Kräftiger Akzent: " + name, work),
+        ...MKWRowPalette.accents(subject).map(({ colour, name }) =>
+          chip(colour, name, "Akzent: " + name, work),
         ),
       );
       accentsRow.hidden = false;

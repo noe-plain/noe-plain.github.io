@@ -139,7 +139,7 @@
       "success-container": dark ? "#1d3c2d" : "#ddf3e4",
     });
   }
-  const api = { defaultColour, valid, palette, contrast };
+  const api = { defaultColour, valid, palette, contrast, lab, tone };
   root.MKWUIColor = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof globalThis === "object" ? globalThis : this);

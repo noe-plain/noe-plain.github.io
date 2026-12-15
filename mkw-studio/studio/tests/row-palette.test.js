@@ -71,17 +71,21 @@ test("suggestions produce distinct styles and readable foreground roles", () => 
   assert.notDeepEqual(suggest(["#2ab7be"]), suggest([]));
 });
 
-test("bold accents retain five distinct harmony colours with bounded random variation", () => {
+test("accents use restrained perceptual tones with distinct hues and bounded variation", () => {
   const { accents } = require("../static/row-palette-model.js");
-  for (const samples of [
-    [],
-    ["#cecaca"],
-    ["#ab301c"],
-    ["#158faa"],
-    ["#1aba85"],
+  const { lab } = require("../static/ui-colour-model.js");
+  for (const subject of [
+    null,
+    "#cecaca",
+    "#ab301c",
+    "#158faa",
+    "#1aba85",
+    "#ff0000",
+    "#00ff00",
+    "#0000ff",
   ]) {
-    const left = accents(samples, () => 0.13);
-    const right = accents(samples, () => 0.87);
+    const left = accents(subject, () => 0.13);
+    const right = accents(subject, () => 0.87);
     assert.equal(left.length, 5);
     assert.deepEqual(
       left.map((item) => item.name),
@@ -97,15 +101,29 @@ test("bold accents retain five distinct harmony colours with bounded random vari
     for (const set of [left, right]) {
       assert.equal(new Set(set.map((item) => item.colour)).size, 5);
       assert(set.every(({ colour }) => /^#[0-9a-f]{6}$/.test(colour)));
+      const tones = set.map(({ colour }) => lab(colour));
+      assert(
+        tones.every(
+          ([l, a, b]) => l >= 0.445 && l <= 0.825 && Math.hypot(a, b) <= 0.108,
+        ),
+      );
+      assert(
+        Math.max(...tones.map((t) => t[0])) -
+          Math.min(...tones.map((t) => t[0])) >=
+          0.17,
+      );
+      for (const [i, tone] of tones.entries())
+        for (const other of tones.slice(0, i))
+          assert(Math.hypot(...tone.map((v, axis) => v - other[axis])) >= 0.04);
     }
   }
   assert.deepEqual(
-    accents(["#cecaca"], () => 0.13),
-    accents([], () => 0.13),
+    accents("#cecaca", () => 0.13),
+    accents(null, () => 0.13),
   );
   assert.notDeepEqual(
-    accents(["#ab301c"], () => 0.13),
-    accents([], () => 0.13),
+    accents("#ab301c", () => 0.13),
+    accents(null, () => 0.13),
   );
 });
 

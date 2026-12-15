@@ -83,7 +83,7 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     const asHex = (rgb) => "#" + rgb.match(/\d+/g).map(
       (n) => Number(n).toString(16).padStart(2, "0"),
     ).join("");
-    const bold = suggestion.getByRole("group", { name: "Kräftige Akzente" });
+    const bold = suggestion.getByRole("group", { name: "Akzente" });
     const boldValues = () => bold.locator("button span").evaluateAll(
       (nodes) => nodes.map((node) => node.style.backgroundColor),
     );
@@ -212,7 +212,7 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     assert.notEqual(applied.fill.stops[1].colour, gradient.fill.stops[1].colour);
     assert.equal(applied.undo, gradient.undo + 1);
     const visibleBold = await boldValues();
-    const square = bold.getByRole("button", {name: "Kräftiger Akzent: Quadrat verwenden"});
+    const square = bold.getByRole("button", {name: "Akzent: Quadrat verwenden"});
     await square.focus();
     await page.keyboard.press("Enter");
     const withBold = await paints();
@@ -223,7 +223,7 @@ const { launch, waitForProjectReady } = require("./browser.cjs");
     assert.deepEqual(await boldValues(), visibleBold, "applying does not reshuffle");
     assert.deepEqual(errors, []);
     console.log(
-      "PASS automatic palettes, optional alternatives, no codes, FD row isolation, neutral Designer fallback, fill/stroke/gradient targeting and keyboard single-step undo",
+      "PASS automatic palettes, softer subject-led accents, optional alternatives, no codes, FD row isolation, neutral Designer fallback, fill/stroke/gradient targeting and keyboard single-step undo",
     );
   } finally {
     await browser.close();

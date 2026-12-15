@@ -158,63 +158,39 @@
     return sets;
   }
 
-  function hue(hex) {
-    const [r, g, b] = channels(hex);
-    const max = Math.max(r, g, b);
-    const span = max - Math.min(r, g, b);
-    if (!span) return 0;
-    const sector =
-      max === r
-        ? (g - b) / span
-        : max === g
-          ? 2 + (b - r) / span
-          : 4 + (r - g) / span;
-    return (360 + sector * 60) % 360;
-  }
-
-  function hslColour(degrees, saturation, lightness) {
-    const amplitude = saturation * Math.min(lightness, 1 - lightness);
-    return (
-      "#" +
-      [0, 8, 4]
-        .map((offset) => {
-          const step = (offset + degrees / 30) % 12;
-          const channel =
-            lightness -
-            amplitude * Math.max(-1, Math.min(step - 3, 9 - step, 1));
-          return Math.round(channel * 255)
-            .toString(16)
-            .padStart(2, "0");
-        })
-        .join("")
-    );
-  }
-
-  function accents(samples, random = Math.random) {
-    const { valid } = colourTools();
-    const seed = samples.find((hex) => valid(hex) && chroma(hex) >= 24);
-    const base = seed ? hue(seed) : 197;
-    // Use separate sectors and bounded variation; colours never reshuffle
-    // during editing, because this runs only on a new picker snapshot.
-    const left = random() < 0.5;
+  function accents(subject, random = Math.random) {
+    const { valid, lab, tone } = colourTools();
+    const fallback = "#547886";
+    let seed = valid(subject) ? subject : fallback;
+    let [lightness, a, b] = lab(seed);
+    if (Math.hypot(a, b) < 0.025) {
+      seed = fallback;
+      [lightness, a, b] = lab(seed);
+    }
+    const sourceChroma = Math.hypot(a, b);
+    const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+    // Set perceptual lightness and colour intensity separately. A vivid
+    // subject gets more colour than a quiet one, but neither goes to neon.
+    const baseLightness = clamp(0.63 + (lightness - 0.6) * 0.32, 0.55, 0.71);
+    const baseChroma = clamp(0.038 + sourceChroma * 0.37, 0.047, 0.105);
+    const direction = random() < 0.5 ? 1 : -1;
     const rules = [
-      ["Komplementärfarbe", 180],
-      ["Geteilte Komplementärfarbe 1", 150],
-      ["Geteilte Komplementärfarbe 2", 210],
-      ["Dreieck", left ? 120 : 240],
-      ["Quadrat", left ? 270 : 90],
+      ["Komplementärfarbe", 180, 0.015, 1],
+      ["Geteilte Komplementärfarbe 1", 150, -0.1, 0.84],
+      ["Geteilte Komplementärfarbe 2", 210, 0.105, 0.72],
+      ["Dreieck", 120 * direction, 0.052, 0.9],
+      ["Quadrat", 90 * -direction, -0.065, 0.94],
     ];
-    return rules.map(([name, rotation]) => {
-      const degrees = (360 + base + rotation + (random() - 0.5) * 12) % 360;
-      return {
-        name,
-        colour: hslColour(
-          degrees,
-          0.73 + random() * 0.2,
-          0.43 + random() * 0.12,
-        ),
-      };
-    });
+    return rules.map(([name, angle, offset, intensity]) => ({
+      name,
+      colour: tone(
+        seed,
+        clamp(baseLightness + offset + (random() - 0.5) * 0.018, 0.45, 0.82),
+        (baseChroma * intensity) / sourceChroma,
+        false,
+        angle + (random() - 0.5) * 6,
+      ),
+    }));
   }
 
   const api = { analyse, inspect, recommended, suggest, accents, maxColours };
