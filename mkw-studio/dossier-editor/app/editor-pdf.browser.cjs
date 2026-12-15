@@ -1,0 +1,213 @@
+const { createServer } = require("node:http");
+const { readFile, mkdtemp, writeFile, rm } = require("node:fs/promises");
+const { join, resolve } = require("node:path");
+const { tmpdir } = require("node:os");
+const { execFileSync } = require("node:child_process");
+const assert = require("node:assert/strict");
+const playwright = require("playwright");
+
+const root = resolve(__dirname, "../..");
+const prefix = "/dossier-editor/app/";
+const types = {
+  html: "text/html",
+  css: "text/css",
+  mjs: "text/javascript",
+  typ: "text/plain",
+  wasm: "application/wasm",
+  ttf: "font/ttf",
+};
+(async () => {
+  const temp = await mkdtemp(join(tmpdir(), "dossier-pdf-"));
+  const server = createServer(async (req, res) => {
+    try {
+      const path = new URL(req.url, "http://localhost").pathname;
+      if (
+        !/^\/(dossier-editor\/app\/(?:pdf-engine\/(?:runtime\/)?)?[a-zA-Z0-9.-]+\.(html|mjs|css|typ|wasm|ttf)|studio\/static\/mkw-zip\/[a-z0-9-]+\.mjs)$/.test(
+          path,
+        )
+      )
+        return res.writeHead(404).end();
+      const bytes = await readFile(resolve(root, "." + path));
+      res
+        .writeHead(200, { "Content-Type": types[path.split(".").at(-1)] })
+        .end(bytes);
+    } catch {
+      res.writeHead(404).end();
+    }
+  });
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  let browser;
+  try {
+    const { newDossier, changeBlock, readDossier } = await import(
+      "./dossier-model.mjs"
+    );
+    const { encodeDossier } = await import("./dossier-file.mjs");
+    const { pdfData } = await import("./dossier-pdf.mjs");
+    assert.throws(
+      () => pdfData(newDossier("blank")),
+      /Füge einen Inhalt hinzu/,
+    );
+    let model = newDossier("full");
+    const edit = (type, patch) => {
+      model = changeBlock(model, {
+        kind: "update",
+        id: model.blocks.find((b) => b.type === type).id,
+        patch,
+      });
+    };
+    model = readDossier({ ...model, title: "Satzlauf Konzert" });
+    edit("cover", {
+      title: "Konzertdossier",
+      subtitle: "Zusammen Musik machen",
+      date: "15. Dezember 2026",
+    });
+    edit("summary", {
+      title: "Projektüberblick",
+      runs: [
+        { text: "Orchester und Publikum", bold: true },
+        { break: "soft" },
+        { text: "Nachklang", italic: true },
+        { break: "paragraph" },
+        {
+          text: 'Ein neuer Absatz mit typst Syntax #read("safe.txt") als reinem Text. ',
+        },
+        { text: "Konzertprogramm", href: "https://example.org/konzert" },
+      ],
+    });
+    edit("budget", {
+      title: "Budgetübersicht",
+      columns: ["Pos.", "Betrag CHF"],
+      rows: Array.from({ length: 64 }, (_, i) => [
+        "Vermittlung " + String(i + 1).padStart(2, "0"),
+        "1’200.00",
+      ]),
+    });
+    model = changeBlock(model, {
+      kind: "add",
+      id: model.blocks.find((b) => b.type === "budget").id,
+      block: { type: "pageBreak" },
+    });
+    edit("contact", {
+      title: "Kontakt",
+      runs: [{ text: "Kontakt beginnt auf einer neuen Seite." }],
+    });
+    const fixture = join(temp, "Konzert.dossier");
+    await writeFile(
+      fixture,
+      new Uint8Array(await (await encodeDossier(model)).arrayBuffer()),
+    );
+    browser = await playwright[
+      process.env.MKW_TEST_BROWSER || "chromium"
+    ].launch({ executablePath: process.env.BROWSER_PATH });
+    const context = await browser.newContext({ acceptDownloads: true });
+    const page = await context.newPage(),
+      external = [];
+    const origin = "http://127.0.0.1:" + server.address().port;
+    page.on("console", (msg) => {
+      if (msg.type() === "warning") console.log(msg.text());
+    });
+    page.on("request", (request) => {
+      const url = request.url();
+      if (!url.startsWith(origin + "/") && !url.startsWith("blob:"))
+        external.push(url);
+    });
+    await page.goto(origin + prefix + "index.html");
+    await page.getByRole("button", { name: "Datei öffnen" }).isEnabled();
+    assert.equal(await page.locator("#pdf-frame").getAttribute("src"), null);
+    await page.locator("#file").setInputFiles(fixture);
+    await page.waitForFunction(
+      () => document.querySelector("#title").value === "Satzlauf Konzert",
+    );
+    await page.getByText("PDF-Vorschau", { exact: true }).click();
+    const download = page.getByRole("link", { name: "PDF herunterladen" });
+    try {
+      await download.waitFor({ timeout: 16000 });
+    } catch (e) {
+      throw new Error(
+        "PDF status: " + (await page.locator("#pdf-status").textContent()),
+        { cause: e },
+      );
+    }
+    const url = await page.locator("#pdf-frame").getAttribute("src");
+    assert.equal(await download.getAttribute("href"), url);
+    const [result] = await Promise.all([
+      page.waitForEvent("download"),
+      download.click(),
+    ]);
+    assert.equal(result.suggestedFilename(), "Satzlauf Konzert.pdf");
+    await result.saveAs(
+      process.env.DOSSIER_PDF_TEST_FILE ?? join(temp, "dossier.pdf"),
+    );
+    const file = process.env.DOSSIER_PDF_TEST_FILE ?? join(temp, "dossier.pdf");
+    const bytes = await readFile(file);
+    const previewBytes = await page.evaluate(
+      async (ref) => [
+        ...new Uint8Array(await (await fetch(ref)).arrayBuffer()),
+      ],
+      url,
+    );
+    assert.deepEqual(bytes, Buffer.from(previewBytes));
+    const pdfinfo = execFileSync("pdfinfo", [file], { encoding: "utf8" });
+    assert.match(pdfinfo, /Title:\s+Satzlauf Konzert/);
+    assert.match(pdfinfo, /Page size:.*A4/);
+    assert.equal(Number(pdfinfo.match(/^Pages:\s+(\d+)$/m)?.[1]), 4);
+    const fullText = execFileSync("pdftotext", ["-layout", file, "-"], {
+      encoding: "utf8",
+    });
+    assert.match(fullText, /Orchester und Publikum[^\n]*\n\s*Nachklang/);
+    assert.match(fullText, /Nachklang[^\n]*\n\s*Ein neuer Absatz/);
+    const bounding = execFileSync("pdftotext", ["-bbox-layout", file, "-"], {
+      encoding: "utf8",
+    });
+    const y = (word) => {
+      const line = bounding
+        .split("\n")
+        .find((line) => line.endsWith(">" + word + "</word>"));
+      return Number(line?.match(/yMin="([\d.]+)"/)?.[1]);
+    };
+    const softGap = y("Nachklang") - y("Orchester");
+    const paragraphGap = y("Ein") - y("Nachklang");
+    assert.ok(
+      softGap > 10 && paragraphGap > softGap + 1,
+      "A real paragraph has a larger vertical gap",
+    );
+    const finalPage = fullText
+      .split("\f")
+      .map((p) => p.trim())
+      .filter(Boolean)
+      .at(-1);
+    assert.match(finalPage, /^Kontakt\b/);
+    assert.ok(
+      !finalPage.includes("Vermittlung 64"),
+      "Explicit page break separates the contact section",
+    );
+    assert.match(fullText, /#read\("safe\.txt"\)/);
+    assert.match(fullText, /Vermittlung 64/);
+    assert.ok((fullText.match(/Betrag CHF/g) ?? []).length >= 2);
+    const uris = execFileSync("pdfinfo", ["-url", file], { encoding: "utf8" });
+    assert.match(uris, /https:\/\/example\.org\/konzert/);
+    await page.locator("#title").fill("Neuer Titel im PDF");
+    await page.locator("#title").press("Tab");
+    await page.waitForFunction((ref) => {
+      const frame = document.querySelector("#pdf-frame");
+      return Boolean(
+        frame.getAttribute("src") && frame.getAttribute("src") !== ref,
+      );
+    }, url);
+    assert.equal(
+      await download.getAttribute("download"),
+      "Neuer Titel im PDF.pdf",
+    );
+    assert.deepEqual(external, []);
+    console.log(
+      "PASS real browser A4 PDF, preview/download parity, searchable type, soft/hard breaks, 64 budget rows, links, recompile, no external requests",
+    );
+  } finally {
+    if (browser) await browser.close();
+    server.close();
+    await rm(temp, { recursive: true, force: true });
+  }
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

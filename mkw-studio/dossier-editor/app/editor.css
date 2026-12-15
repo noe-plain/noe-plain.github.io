@@ -296,3 +296,30 @@ dialog::backdrop {
 .editor-table th > button {
   margin-top: 0.35rem;
 }
+
+.pdf-panel {
+  border-top: 1px solid var(--line);
+  margin-top: 1rem;
+  padding-top: 0.7rem;
+}
+.pdf-panel summary {
+  cursor: pointer;
+  font-weight: 650;
+  min-height: 44px;
+}
+.pdf-panel iframe {
+  display: block;
+  width: 100%;
+  height: min(68vh, 48rem);
+  min-height: 19rem;
+  border: 1px solid var(--line);
+  margin-top: 0.55rem;
+}
+.pdf-download {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+}
+.pdf-panel [data-error] {
+  color: #8f1833;
+}

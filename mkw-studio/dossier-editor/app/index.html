@@ -65,10 +65,23 @@
         </section>
         <aside class="outline" aria-labelledby="outline-heading">
           <h2 id="outline-heading">Dokumentübersicht</h2>
-          <p class="hint">
-            Die Reihenfolge deiner Abschnitte. Noch keine PDF-Vorschau.
-          </p>
+          <p class="hint">Die Reihenfolge deiner Abschnitte.</p>
           <ol id="outline"></ol>
+          <details id="pdf-panel" class="pdf-panel">
+            <summary id="pdf-summary">PDF-Vorschau</summary>
+            <p id="pdf-status" class="hint" role="status"></p>
+            <button type="button" id="pdf-retry" hidden>
+              Erneut versuchen
+            </button>
+            <a class="pdf-download" id="pdf-download" hidden
+              >PDF herunterladen</a
+            >
+            <iframe
+              id="pdf-frame"
+              title="PDF-Vorschau des Dossiers"
+              hidden
+            ></iframe>
+          </details>
         </aside>
       </div>
     </main>

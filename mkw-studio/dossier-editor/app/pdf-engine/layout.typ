@@ -1,0 +1,111 @@
+#let doc = json("dossier.json")
+#set document(title: doc.title)
+#set page(paper: "a4", margin: (x: 25mm, top: 25mm, bottom: 24mm), numbering: "1")
+#set text(font: "DejaVu Serif", size: 10.8pt, lang: "de", region: "CH", hyphenate: false)
+#set par(justify: true, linebreaks: "optimized", leading: 0.62em, spacing: 1em)
+#let ink = rgb("#201c29")
+#let accent = rgb("#51447a")
+#show heading: set text(font: "DejaVu Sans", weight: "bold", fill: ink, hyphenate: false)
+#show heading: set block(below: 8pt, sticky: true)
+
+#let rich(runs) = runs.map(r => {
+  let br = r.at("break", default: none)
+  if br == "soft" { linebreak() }
+  else if br == "paragraph" { parbreak() }
+  else {
+    let body = text(r.text)
+    if r.at("bold", default: false) { body = strong(body) }
+    if r.at("italic", default: false) { body = emph(body) }
+    if "href" in r { body = link(r.href, text(fill: accent, underline(body))) }
+    body
+  }
+}).join()
+
+#let titled(b, fallback) = {
+  let name = b.at("title", default: "").trim()
+  let runs = b.at("runs", default: ())
+  if name != "" or runs.len() > 0 {
+    heading(level: 2, text(if name == "" { fallback } else { name }))
+    rich(runs)
+    parbreak()
+  }
+}
+
+#let block-content(b) = {
+  let kind = b.type
+  if kind == "cover" {
+    let title = b.title.trim()
+    if title != "" or b.subtitle.trim() != "" or b.date.trim() != "" {
+      block(breakable: false, below: 20pt, {
+        if title != "" { heading(level: 1, text(title)) }
+        line(length: 24mm, stroke: (paint: accent, thickness: 1.4pt))
+        if b.subtitle.trim() != "" { parbreak(); text(size: 13pt, b.subtitle) }
+        if b.date.trim() != "" { parbreak(); text(fill: accent, b.date) }
+      })
+    }
+  } else if kind == "heading" {
+    if b.runs.len() > 0 { heading(level: b.level, rich(b.runs)) }
+  } else if kind == "paragraph" {
+    if b.runs.len() > 0 { rich(b.runs); parbreak() }
+  } else if kind == "quote" {
+    if b.runs.len() > 0 {
+      block(inset: (left: 8pt), stroke: (left: 1pt + accent), emph(rich(b.runs)))
+      if b.attribution.trim() != "" { text(fill: accent, size: 9pt, b.attribution); parbreak() }
+    }
+  } else if kind == "bullets" or kind == "numbers" {
+    let entries = b.items.filter(item => item.len() > 0).map(rich)
+    if entries.len() > 0 {
+      if kind == "bullets" { list(..entries) }
+      else { enum(..entries) }
+    }
+  } else if kind == "table" or kind == "budget" {
+    if b.rows.len() > 0 {
+      let title = b.at("title", default: "").trim()
+      if title != "" or kind == "budget" {
+        heading(level: 2, text(if title == "" { "Budget" } else { title }))
+      }
+      table(
+        columns: b.columns.map(c => 1fr),
+        align: (column, row) => if kind == "budget" and column > 0 { right } else { left },
+        inset: 7pt,
+        stroke: 0.35pt + rgb("#ccc6d3"),
+        table.header(..b.columns.map(c => strong(text(c)))),
+        ..b.rows.flatten().map(c => text(c)),
+      )
+    }
+  } else if kind == "pageBreak" {
+    pagebreak(weak: true)
+  } else if kind == "summary" {
+    titled(b, "Kurzbeschrieb")
+  } else if kind == "project" {
+    titled(b, "Projekt")
+  } else if kind == "request" {
+    titled(b, "Anliegen")
+  } else if kind == "contact" {
+    titled(b, "Kontakt")
+  } else if kind == "partners" {
+    titled(b, "Partner")
+  } else if kind == "portrait" {
+    if b.name.trim() != "" or b.role.trim() != "" {
+      heading(level: 2, text(if b.name.trim() == "" { "Porträt" } else { b.name }))
+      if b.role.trim() != "" { text(fill: accent, b.role); parbreak() }
+    }
+    if b.runs.len() > 0 { rich(b.runs); parbreak() }
+  } else if kind == "imageText" or kind == "image" {
+    if b.at("runs", default: ()).len() > 0 { rich(b.runs); parbreak() }
+    if b.caption.trim() != "" { text(size: 9pt, b.caption); parbreak() }
+    if b.credit.trim() != "" { text(size: 8pt, b.credit); parbreak() }
+  }
+}
+
+#if doc.title.trim() != "" and not doc.blocks.any(b => b.type == "cover" and b.title.trim() != "") {
+  heading(level: 1, text(doc.title))
+}
+#for b in doc.blocks {
+  let flow = b.at("flow", default: (:))
+  let together = flow.at("keepTogether", default: false)
+  let with-next = flow.at("keepWithNext", default: false)
+  if together or with-next {
+    block(breakable: not together, sticky: with-next, block-content(b))
+  } else { block-content(b) }
+}

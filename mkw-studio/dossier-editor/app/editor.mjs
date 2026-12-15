@@ -1,3 +1,4 @@
+import { bindPdf } from "./editor-pdf.mjs";
 import { runText } from "./dossier-rich.mjs";
 import { structuredFields } from "./editor-blocks.mjs";
 import {
@@ -71,6 +72,15 @@ let ready = false,
   pending = Promise.resolve();
 const undo = [],
   redo = [];
+const pdf = bindPdf({
+  details: $("pdf-panel"),
+  frame: $("pdf-frame"),
+  summary: $("pdf-summary"),
+  download: $("pdf-download"),
+  retry: $("pdf-retry"),
+  message: $("pdf-status"),
+  current: () => project,
+});
 
 function status(text, error = false) {
   controls.status.textContent = text;
@@ -98,6 +108,7 @@ function syncButtons() {
 }
 function scheduleSave() {
   const expectedState = ++state;
+  pdf.onChange(project);
   if (!canAutosave) return;
   status("Entwurf wird gespeichert …");
   pending = pending.then(async () => {
