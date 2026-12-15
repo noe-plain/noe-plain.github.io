@@ -86,6 +86,33 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
         fill: "#9632af",
         strokeEnabled: false,
       });
+      for (const [i, kind] of ["linear", "radial"].entries())
+        carouselObject("gradient", {
+          name: "Geformter Verlauf " + kind,
+          pageId: secondRow.id,
+          artboardScoped: true,
+          x: secondRow.x + 300 + i * 300,
+          y: secondRow.y + 500,
+          w: 240,
+          h: 160,
+          kind,
+          gradientFillMode: kind,
+          angle: 30,
+          opacity: 0.8,
+          blend: "multiply",
+          framePoints: [
+            { x: 0, y: 0 },
+            { x: 1, y: 0 },
+            { x: 0.5, y: 1 },
+          ],
+          gradientStart: { x: 0.25, y: 0.25 },
+          gradientEnd: { x: 0.25, y: 0.75 },
+          gradientStops: [
+            { at: 0, colour: "#123456", alpha: 0.5, mid: 0.5 },
+            { at: 0.25, colour: "#654321", alpha: 0.5, mid: 0.5 },
+            { at: 1, colour: "#ffffff", alpha: 0.5, mid: 0.5 },
+          ],
+        });
       const logo = {
         id: "sponsor-native-01",
         data,
@@ -109,7 +136,7 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
       const plan = await prepareObjectIDML(snapshot, "Originallagen");
       if (JSON.stringify(snapshot) !== before)
         throw Error("Snapshot was changed");
-      if (plan.pages.map(({ items }) => items.length).join(",") !== "3,0,4")
+      if (plan.pages.map(({ items }) => items.length).join(",") !== "3,0,6")
         throw Error(
           "Expected each source once, no page renderer or per-slide images",
         );
@@ -145,6 +172,16 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
       } catch (error) {
         if (!/Noch nicht ohne Rasterung übertragbar/.test(error.message))
           throw error;
+      }
+      const customMidpoint = structuredClone(snapshot);
+      customMidpoint.carousel.objects.find(
+        (o) => o.name === "Geformter Verlauf linear",
+      ).gradientStops[0].mid = 0.7;
+      try {
+        await prepareObjectIDML(customMidpoint, "Kein falscher Verlauf");
+        throw Error("Missing unsupported midpoint rejection");
+      } catch (error) {
+        if (!/Geformter Verlauf linear/.test(error.message)) throw error;
       }
       const automatic = structuredClone(snapshot);
       automatic.boards[2].sponsors.transparent = true;
@@ -200,6 +237,20 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  label_xml=E.fromstring(z.read("Stories/Story_"+label.get("ParentStory")+".xml"))
  assert label_xml.find(".//Content").text=="Partner"
  assert len(spreads[1].findall("Rectangle"))==2
+ gradients = E.fromstring(z.read("Resources/Graphic.xml")).findall("Gradient")
+ assert [g.get("Type") for g in gradients] == ["Linear", "Radial"]
+ for g in gradients:
+  assert [(s.get("Location"),s.get("Midpoint")) for s in g]==[("0","50"),("25","50"),("100","50")]
+ shapes = [r for r in spreads[1].findall("Polygon") if r.get("FillColor","").startswith("Gradient/")]
+ assert len(shapes)==2
+ for r in shapes:
+  transform=list(map(float,r.get("ItemTransform").split()))
+  assert transform[:4]==[1,0,0,1]
+  assert r.get("GradientFillStart")=="23.971 48.481"
+  assert r.get("GradientFillAngle")=="-120" and r.get("GradientFillLength")=="60"
+  assert [p.get("Anchor") for p in r.findall(".//PathPointType")]==["0 0","155.885 90","17.942 148.923"]
+  blend=r.find("TransparencySetting/BlendingSetting")
+  assert blend.get("Opacity")=="40" and blend.get("BlendMode")=="Multiply"
  assert list(spreads[1]).index(label)>next(i for i,node in enumerate(spreads[1]) if node.tag=="Polygon")
 `,
       out,

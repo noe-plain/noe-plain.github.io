@@ -194,6 +194,7 @@ function editableText(o, origin) {
 
 function editableGradient(o, origin) {
   const fill = studioPaintRead(o, "fill");
+  const alpha = fill.stops?.[0]?.alpha;
   const blend = {
     "source-over": "Normal",
     multiply: "Multiply",
@@ -203,30 +204,59 @@ function editableGradient(o, origin) {
     !blend ||
     !fill.enabled ||
     !["linear", "radial"].includes(fill.kind) ||
-    !fill.stops?.length ||
+    !(alpha >= 0 && alpha <= 1) ||
+    fill.stops.length < 2 ||
+    fill.stops.length > 32 ||
     fill.stops.some(
-      ({ colour, alpha }) => !hex(colour) || alpha !== fill.stops[0].alpha,
+      (stop, index) =>
+        !hex(stop.colour) ||
+        stop.alpha !== alpha ||
+        (index < fill.stops.length - 1 && (stop.mid ?? 0.5) !== 0.5) ||
+        !Number.isFinite(stop.at) ||
+        stop.at < 0 ||
+        stop.at > 1 ||
+        (index > 0 && stop.at <= fill.stops[index - 1].at),
     )
   )
     return null;
-  const a = carouselGradientPoints(o);
-  const start = a.start,
-    end = a.end;
+  let { start, end } = carouselGradientPoints(o);
   if (!start || !end) return null;
+  let frame = o;
+  let polygon = mask(o);
+  if (o.angle) {
+    // Bake the rotation into vector coordinates, not pixels. The frame and
+    // gradient then share the same axes in IDML; both remain editable.
+    const corners = carouselFramePoints(o).map(({ x, y }) =>
+      carouselToWorld(o, { x: x * o.w, y: y * o.h }),
+    );
+    const xs = corners.map(({ x }) => x),
+      ys = corners.map(({ y }) => y);
+    const x = Math.min(...xs),
+      y = Math.min(...ys);
+    frame = { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+    const local = (p) => ({ x: p.x - x, y: p.y - y });
+    polygon = corners.map(local).map(({ x, y }) => ({ x: pt(x), y: pt(y) }));
+    start = local(carouselToWorld(o, start));
+    end = local(carouselToWorld(o, end));
+  }
   const dx = end.x - start.x,
     dy = end.y - start.y;
-  const length = pt(Math.hypot(dx, dy));
-  if (!(length > 0)) return null;
+  const distance = Math.hypot(dx, dy);
+  const length = pt(fill.kind === "radial" ? Math.max(1, distance) : distance);
+  if (!Number.isFinite(length) || length <= 0 || length > 12000) return null;
+  if (alpha === 0) return undefined;
+  if (polygon && polygon.length < 3) return null;
   return {
     kind: "rect",
-    ...box(o, origin),
+    ...box(frame, origin),
+    polygon,
     gradient: {
       type: fill.kind === "radial" ? "Radial" : "Linear",
       blend,
-      opacity: 100 * (o.opacity ?? 1) * fill.stops[0].alpha,
+      opacity: 100 * (o.opacity ?? 1) * alpha,
       start: [pt(start.x), pt(start.y)],
       length,
-      angle: (-Math.atan2(dy, dx) * 180) / Math.PI,
+      angle: Math.round(((-Math.atan2(dy, dx) * 180) / Math.PI) * 1e6) / 1e6,
       stops: fill.stops.map(({ at, colour }) => ({
         at: 100 * at,
         color: colour,
@@ -310,8 +340,7 @@ async function editableItem(o, origin, context) {
     return null;
   if (o.type === "text")
     return o.text?.trim() ? editableText(o, origin) : undefined;
-  if (o.type === "gradient")
-    return o.angle ? null : editableGradient(o, origin);
+  if (o.type === "gradient") return editableGradient(o, origin);
   if (carouselIsVector(o)) return editablePath(o, origin);
   if (o.type === "angle" && MKWAnglePolicy.solid(o)) {
     return hex(o.angleColour)
