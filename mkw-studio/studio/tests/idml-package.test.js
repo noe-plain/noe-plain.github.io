@@ -299,3 +299,77 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as z:
     .trim();
   assert.equal(output, "2 separate rows");
 });
+
+test("a Bézier object retains native blend and group membership across a page seam", () => {
+  const group = { id: 7, name: "Motiv über den Seitenstoss", locked: false };
+  const point = (x, y, dx = 0) => ({
+    anchor: [x, y],
+    left: [x - dx, y],
+    right: [x + dx, y],
+  });
+  const path = {
+    kind: "path",
+    x: 200,
+    y: 60,
+    w: 60,
+    h: 24,
+    color: "#456789",
+    blend: { mode: "Multiply", opacity: 55 },
+    spreadRole: "artwork",
+    group,
+    contours: [
+      {
+        open: false,
+        points: [point(0, 0), point(30, 24, 12), point(60, 0)],
+      },
+    ],
+  };
+  const data = idml.studioDocument({
+    name: "Native Kurve",
+    join: true,
+    pages: [0, 1].map((rowIndex) => ({
+      w: 300,
+      h: 400,
+      rowId: "Reihe",
+      rowIndex,
+      items: rowIndex
+        ? []
+        : [
+            path,
+            {
+              kind: "rect",
+              x: 130,
+              y: 100,
+              w: 50,
+              h: 30,
+              color: "#123456",
+              spreadRole: "artwork",
+              group,
+            },
+          ],
+    })),
+  });
+  execFileSync(
+    "python3",
+    [
+      "-c",
+      `
+import io, sys, zipfile, xml.etree.ElementTree as E
+with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as z:
+    spread = E.fromstring(z.read("Spreads/Spread_uSpreadStudio1.xml"))[0]
+    assert spread.get("PageCount") == "2"
+    group = spread.find("Group")
+    assert len(spread.findall(".//Polygon")) == 1
+    path = group.find("Polygon")
+    assert float(path.get("ItemTransform").split()[-2]) == -25
+    assert group.find("Rectangle") is not None
+    assert path.find(".//PathPointType[@Anchor='30 24']").get("LeftDirection") == "18 24"
+    blend = path.find(".//BlendingSetting")
+    assert blend.get("BlendMode") == "Multiply"
+    assert float(blend.get("Opacity")) == 55
+    assert spread.find(".//Image") is None
+`,
+    ],
+    { input: data },
+  );
+});

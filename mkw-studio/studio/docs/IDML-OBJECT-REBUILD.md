@@ -4,7 +4,7 @@ Die neue Projektion liest das Designerdokument, bildet zuerst die InDesign-Druck
 
 ## Stand des isolierten Prototyps
 
-- Maximal zehn Slides pro Reihe. Jede zusammenhängende Designer-Reihe wird ein Druckbogen in derselben Datei; Seitenanordnung bleibt deaktiviert.
+- Maximal zehn ausgewählte Slides insgesamt pro Export. Jede zusammenhängende Designer-Reihe wird ein Druckbogen in derselben Datei; Seitenanordnung bleibt deaktiviert.
 - Eigenständiger Textrahmen mit Story und Zeichenstilen. Mehrere Schriftgrössen, echte Leerabsätze und Hoch-/Tiefstellung über Grundlinienversatz bleiben editierbar. InDesign kann Texte mit seinem Zeilenumbruch neu setzen.
 - Separates eingebettetes Foto mit eigener Bildtransformation, Vektor-Fotorahmen und Ausschnitt. Bildinhalt und Rahmen behalten ihre unabhängigen Drehungen; auch Textrahmen bleiben bei Drehung editierbar. Rahmen und Überstand bleiben zusammen; beim Seitenstoss entsteht kein zweites Objekt.
 - Sechspunkt-Winkel als Polygon mit nativem Leuchten. Solide Formen und Bézierpfade, lineare/radiale Verläufe mit konstanter Deckkraft, auch auf gedrehten und polygonalen Rahmen, normale/multiplizierte/negative multiplizierte Transparenz und kompatible Gruppen.

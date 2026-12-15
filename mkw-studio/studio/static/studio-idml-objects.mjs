@@ -14,7 +14,7 @@ const box = (o, origin, rotation = 0) => ({
   ...(rotation && { rotation: ((rotation % 360) + 360) % 360 }),
 });
 
-function authoredRows(project, pageIds, join) {
+export function planObjectIDMLPages(project, pageIds, join) {
   const c = project.carousel;
   const frames = MKWCarouselPolicy.frames(c);
   const rowOf = new Map();
@@ -42,9 +42,12 @@ function authoredRows(project, pageIds, join) {
     .filter(
       ({ frame, index }) => !selection || selection.has(frame.id ?? index),
     );
+  if (pages.length > 10)
+    throw Error(
+      "Für IDML sind insgesamt höchstens 10 Slides pro Export möglich.",
+    );
   if (
     pages.length < 1 ||
-    pages.length > (project.campaign ? 20 : 100) ||
     pages.some(
       ({ width, height }) =>
         ![width, height].every(
@@ -53,14 +56,6 @@ function authoredRows(project, pageIds, join) {
     )
   )
     throw Error("IDML braucht gültige Seiten zwischen 240 und 4000 px.");
-  const rowCounts = new Map();
-  for (const page of pages) {
-    if (!page.rowId) continue;
-    const count = (rowCounts.get(page.rowId) ?? 0) + 1;
-    if (count > 10)
-      throw Error("Für IDML sind höchstens 10 Slides pro Reihe möglich.");
-    rowCounts.set(page.rowId, count);
-  }
   const spreads = MKWIDMLSpreadLayout.plan(pages, { join });
   return { frames, pages, spreads };
 }
@@ -517,7 +512,11 @@ export async function prepareObjectIDML(project, name, options = {}) {
     progress = () => {},
   } = options;
   const c = project.carousel;
-  const { pages, frames, spreads } = authoredRows(project, pageIds, join);
+  const { pages, frames, spreads } = planObjectIDMLPages(
+    project,
+    pageIds,
+    join,
+  );
   const assets = new WeakMap();
   const images = new Map(project.images.map((im) => [im.id, im]));
   const objects = c.objects.filter(
