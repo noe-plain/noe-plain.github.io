@@ -98,15 +98,109 @@ const mime = { html: "text/html", css: "text/css", mjs: "text/javascript" };
     await page.getByText("Entwurf in diesem Browser gespeichert.").waitFor();
     page.once("dialog", (dialog) => dialog.accept());
     await page.locator("#file").setInputFiles(file);
+    await page.waitForFunction(
+      () => document.querySelector("#title").value === "Spendenprojekt",
+    );
     await page.getByText("Entwurf in diesem Browser gespeichert.").waitFor();
     assert.equal(await page.locator("#title").inputValue(), "Spendenprojekt");
     assert.match(
       await page.locator("#outline li").nth(3).textContent(),
       /<img src=x>/,
     );
+    const excerpt = page
+      .locator("#blocks li")
+      .filter({ has: page.getByRole("heading", { name: /\. Absatz$/ }) });
+    const rich = excerpt.getByLabel("Text", { exact: true });
+    await rich.fill("Orchester und Publikum");
+    await rich.evaluate((field) => {
+      field.setSelectionRange(0, 9);
+      field.dispatchEvent(new Event("select"));
+    });
+    await excerpt.getByRole("button", { name: "Fett", exact: true }).click();
+    await excerpt.getByRole("button", { name: "Link", exact: true }).click();
+    await excerpt.getByLabel("Linkadresse").fill("javascript:alert(1)");
+    await excerpt
+      .getByRole("button", { name: "Übernehmen", exact: true })
+      .click();
+    await page.getByText("Nur Web- und E-Mail-Links sind erlaubt.").waitFor();
+    await excerpt.getByLabel("Linkadresse").fill("https://example.org/");
+    await excerpt
+      .getByRole("button", { name: "Übernehmen", exact: true })
+      .click();
+    await rich.press("End");
+    await rich.press("Shift+Enter");
+    await rich.pressSequentially("Nachklang");
+    await rich.press("Enter");
+    await rich.pressSequentially("Neuer Absatz");
+    await rich.press("Tab");
+    assert.equal(
+      await excerpt.locator(".preview-run.is-bold.is-link").textContent(),
+      "Orchester",
+    );
+
+    await page.locator("#block-type").selectOption("bullets");
+    await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
+    const list = page.locator("#blocks > li").last();
+    await list.getByRole("button", { name: "Eintrag hinzufügen" }).click();
+    await list.getByLabel("Eintrag 1", { exact: true }).fill("Konzertbesuch");
+    await list.getByLabel("Eintrag 1", { exact: true }).press("Tab");
+    await page.locator("#block-type").selectOption("budget");
+    await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
+    const budget = page.locator("#blocks > li").last();
+    await budget.getByRole("button", { name: "Zeile hinzufügen" }).click();
+    await budget.getByLabel("Zeile 1, Spalte 1").fill("Proben");
+    await budget.getByLabel("Zeile 1, Spalte 2").fill("1’200");
+    await budget.getByLabel("Zeile 1, Spalte 2").press("Tab");
+    await page.getByText("Entwurf in diesem Browser gespeichert.").waitFor();
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      390,
+    );
+    const [richDownload] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Projekt herunterladen" }).click(),
+    ]);
+    const richPath = await richDownload.path();
+    await page.reload();
+    await page
+      .getByText("Letzter Entwurf aus diesem Browser geöffnet.")
+      .waitFor();
+    assert.equal(
+      await excerpt.locator(".preview-run.is-bold.is-link").textContent(),
+      "Orchester",
+    );
+    assert.equal(
+      await budget.getByLabel("Zeile 1, Spalte 2").inputValue(),
+      "1’200",
+    );
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.locator("#file").setInputFiles(richPath);
+    await page.getByText("Entwurf in diesem Browser gespeichert.").waitFor();
+    const authored = await page.evaluate(
+      async (prefix) =>
+        (await (await import(prefix + "dossier-drafts.mjs")).loadDraft()).model
+          .blocks,
+      prefix,
+    );
+    const paragraph = authored.find(({ type }) => type === "paragraph");
+    assert.deepEqual(
+      paragraph.runs.filter((r) => r.break),
+      [{ break: "soft" }, { break: "paragraph" }],
+    );
+    assert.deepEqual(paragraph.runs[0], {
+      text: "Orchester",
+      bold: true,
+      href: "https://example.org/",
+    });
+    assert.deepEqual(authored.find(({ type }) => type === "bullets").items, [
+      [{ text: "Konzertbesuch" }],
+    ]);
+    assert.deepEqual(authored.find(({ type }) => type === "budget").rows, [
+      ["Proben", "1’200"],
+    ]);
     assert.deepEqual(errors, []);
     console.log(
-      "PASS recipes, plain text, document outline, move/remove/undo/redo, mobile width, download/reopen and restore",
+      "PASS recipes, plain text, document outline, move/remove/undo/redo, mobile width, rich text / both breaks, list, budget, download/reopen and restore",
     );
   } finally {
     if (browser) await browser.close();

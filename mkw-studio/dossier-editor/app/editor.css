@@ -223,3 +223,76 @@ dialog::backdrop {
     max-height: none;
   }
 }
+
+.rich-actions {
+  margin-block: 0.45rem 0.2rem;
+}
+.rich-preview {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-top: 0.45rem;
+  padding: 0.55rem 0.7rem;
+  border-inline-start: 3px solid var(--accent);
+  background: var(--wash);
+  border-radius: 0.3rem;
+}
+.rich-preview .run-paragraph-break {
+  display: block;
+  height: 0.45rem;
+}
+.preview-run.is-bold {
+  font-weight: 700;
+}
+.preview-run.is-italic {
+  font-style: italic;
+}
+.preview-run.is-link {
+  text-decoration: underline;
+  color: var(--accent);
+}
+.rich-link {
+  margin-top: 0.5rem;
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+.rich-link label,
+.rich-link input {
+  flex: 1 1 100%;
+}
+.editor-list {
+  margin-block: 0;
+  padding-inline-start: 1.35rem;
+}
+.editor-list li {
+  border-top: 0;
+  padding-block: 0.35rem 0.85rem;
+}
+.editor-list li > button {
+  margin-top: 0.35rem;
+}
+.editor-table {
+  overflow: auto;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+}
+.editor-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.editor-table :is(td, th) {
+  padding: 0.45rem;
+  vertical-align: top;
+  text-align: start;
+  border-bottom: 1px solid var(--line);
+}
+.editor-table :is(td, th) input {
+  min-width: 7rem;
+}
+.editor-table label {
+  font-size: 0.8rem;
+}
+.editor-table th > button {
+  margin-top: 0.35rem;
+}

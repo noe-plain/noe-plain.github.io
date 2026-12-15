@@ -1,3 +1,5 @@
+import { runText } from "./dossier-rich.mjs";
+import { structuredFields } from "./editor-blocks.mjs";
 import {
   blockTypes,
   changeBlock,
@@ -134,8 +136,10 @@ function mutate(next, { redraw = true, focus } = {}) {
 function edit(operation, options) {
   try {
     mutate(changeBlock(project, operation), options);
+    return true;
   } catch (error) {
     status(error.message, true);
+    return false;
   }
 }
 function step(from, to) {
@@ -145,42 +149,25 @@ function step(from, to) {
   render();
   scheduleSave();
 }
-function addField(parent, block, key, name, value, multi = false) {
+function addField(parent, block, key, name, value) {
   const label = element("label", name),
-    input = element(multi ? "textarea" : "input");
+    input = element("input");
   input.id = block.id + "-" + key;
   label.htmlFor = input.id;
-  input.value = value;
-  input.dataset.savedValue = value;
-  if (multi) {
-    input.rows = 3;
-    input.maxLength = 24000;
-  } else input.maxLength = 1000;
+  input.value = input.dataset.savedValue = value;
+  input.maxLength = 1000;
   input.addEventListener("change", () => {
-    let value = input.value;
-    if (key === "runs") {
-      const runs = value
-        .split("\n")
-        .flatMap((line, n) => [
-          ...(n ? [{ break: "paragraph" }] : []),
-          ...(line ? [{ text: line }] : []),
-        ]);
-      value = runs;
-    }
-    edit(
-      { kind: "update", id: block.id, patch: { [key]: value } },
-      { redraw: false },
-    );
-    const saved = project.blocks.find((item) => item.id === block.id)?.[key];
-    input.dataset.savedValue =
-      key === "runs" ? runText(saved ?? []) : (saved ?? "");
+    if (
+      edit(
+        { kind: "update", id: block.id, patch: { [key]: input.value } },
+        { redraw: false },
+      )
+    )
+      input.dataset.savedValue = input.value;
   });
   const group = element("div");
   group.append(label, input);
   parent.append(group);
-}
-function runText(runs) {
-  return runs.map((run) => (run.break ? "\n" : run.text)).join("");
 }
 function blockHeading(block) {
   return (
@@ -258,34 +245,23 @@ function render(focus) {
     for (const [key, label] of Object.entries(fields))
       if (typeof block[key] === "string")
         addField(body, block, key, label, block[key]);
-    if (block.runs) {
-      if (
-        block.runs.some(
-          (r) => r.bold || r.italic || r.href || r.break === "soft",
-        )
-      ) {
-        body.append(
-          element("p", runText(block.runs)),
-          element(
-            "p",
-            "Formatierter Text bleibt im Projekt erhalten. Er kann hier noch nicht geändert werden.",
-            "hint",
-          ),
-        );
-      } else {
-        addField(body, block, "runs", "Text", runText(block.runs), true);
-      }
-    }
-    if (
-      block.items ||
-      block.columns ||
-      block.logos ||
-      Object.hasOwn(block, "image")
-    )
+    structuredFields(body, block, {
+      current: () => project.blocks.find((item) => item.id === block.id),
+      patch: (patch, redraw = false) =>
+        edit(
+          { kind: "update", id: block.id, patch },
+          {
+            redraw: Boolean(redraw),
+            focus: typeof redraw === "string" ? redraw : block.id,
+          },
+        ),
+      error: (message) => status(message, true),
+    });
+    if (block.logos || Object.hasOwn(block, "image"))
       body.append(
         element(
           "p",
-          "Dieser Abschnitt bleibt im Projekt erhalten. Die Spezialfelder sind hier noch nicht bearbeitbar.",
+          "Bilder und Logos bleiben im Projekt erhalten. Sie können hier noch nicht geändert werden.",
           "hint",
         ),
       );
@@ -301,7 +277,7 @@ function render(focus) {
     controls.blocks.append(li);
   });
   renderOutline();
-  if (focus) $(focus === "add" ? "add" : "block-" + focus)?.focus();
+  if (focus) ($(focus) ?? $("block-" + focus))?.focus();
 }
 function replace(model, media = new Map()) {
   project = model;

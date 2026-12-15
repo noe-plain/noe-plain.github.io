@@ -1,0 +1,207 @@
+import { richField } from "./editor-rich.mjs";
+
+export function structuredFields(target, block, { current, patch, error }) {
+  function el(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+  function button(text, handler, label = text) {
+    const node = el("button", text);
+    node.type = "button";
+    node.setAttribute("aria-label", label);
+    node.addEventListener("click", handler);
+    return node;
+  }
+  function update(transform, redraw = true) {
+    return patch(transform(current()), redraw);
+  }
+  function field(label, value, max, save, id) {
+    const group = el("div"),
+      tag = el("label", label),
+      input = el("input");
+    tag.htmlFor = input.id = id;
+    input.maxLength = max;
+    input.value = input.dataset.savedValue = value;
+    input.addEventListener("change", () => {
+      if (save(input.value)) input.dataset.savedValue = input.value;
+    });
+    group.append(tag, input);
+    return group;
+  }
+  if (block.runs) {
+    target.append(
+      richField({
+        label: "Text",
+        id: block.id + "-runs",
+        runs: block.runs,
+        onCommit: (runs) => patch({ runs }, false),
+        onError: error,
+      }),
+    );
+  }
+  if (block.level !== undefined) {
+    const label = el("label", "Ebene der Überschrift"),
+      choice = el("select");
+    label.htmlFor = choice.id = block.id + "-level";
+    for (const [value, name] of [
+      [1, "Kapitel"],
+      [2, "Abschnitt"],
+      [3, "Unterabschnitt"],
+    ]) {
+      const option = el("option", name);
+      option.value = value;
+      choice.append(option);
+    }
+    choice.value = block.level;
+    choice.addEventListener("change", () =>
+      patch({ level: Number(choice.value) }, false),
+    );
+    target.append(label, choice);
+  }
+  if (block.items) {
+    const items = el(
+      block.type === "numbers" ? "ol" : "ul",
+      undefined,
+      "editor-list",
+    );
+    block.items.forEach((runs, i) => {
+      const row = el("li");
+      row.append(
+        richField({
+          id: block.id + "-list-" + i,
+          label: "Eintrag " + (i + 1),
+          runs,
+          onCommit: (value) =>
+            update(
+              ({ items }) => ({
+                items: items.map((old, j) => (i === j ? value : old)),
+              }),
+              false,
+            ),
+          onError: error,
+        }),
+        button(
+          "Entfernen",
+          () =>
+            update(({ items }) => ({
+              items: items.filter((_, j) => i !== j),
+            })),
+          "Eintrag " + (i + 1) + " entfernen",
+        ),
+      );
+      items.append(row);
+    });
+    if (block.items.length) target.append(items);
+    const add = button("Eintrag hinzufügen", () =>
+      update(
+        ({ items }) => ({ items: [...items, []] }),
+        block.id + "-list-" + block.items.length,
+      ),
+    );
+    add.disabled = block.items.length >= 500;
+    target.append(add);
+  }
+  if (block.columns) {
+    const wrapper = el("div", undefined, "editor-table");
+    wrapper.setAttribute("role", "region");
+    wrapper.setAttribute(
+      "aria-label",
+      block.type === "budget" ? "Budgettabelle" : "Tabelle",
+    );
+    wrapper.tabIndex = 0;
+    const table = el("table"),
+      head = table.createTHead().insertRow();
+    block.columns.forEach((title, i) => {
+      const cell = el("th");
+      cell.scope = "col";
+      cell.append(
+        field(
+          "Spalte " + (i + 1),
+          title,
+          6000,
+          (value) =>
+            update(
+              ({ columns }) => ({
+                columns: columns.map((old, j) => (i === j ? value : old)),
+              }),
+              false,
+            ),
+          block.id + "-col-" + i,
+        ),
+      );
+      if (block.type !== "budget" && block.columns.length > 1) {
+        cell.append(
+          button(
+            "Entfernen",
+            () =>
+              update(({ columns, rows }) => ({
+                columns: columns.filter((_, j) => j !== i),
+                rows: rows.map((row) => row.filter((_, j) => j !== i)),
+              })),
+            "Spalte " + (i + 1) + " entfernen",
+          ),
+        );
+      }
+      head.append(cell);
+    });
+    if (block.type !== "budget" && block.columns.length < 12) {
+      const cell = el("th");
+      cell.append(
+        button("Spalte hinzufügen", () =>
+          update(
+            ({ columns, rows }) => ({
+              columns: [...columns, ""],
+              rows: rows.map((row) => [...row, ""]),
+            }),
+            block.id + "-col-" + block.columns.length,
+          ),
+        ),
+      );
+      head.append(cell);
+    }
+    const body = table.createTBody();
+    block.rows.forEach((row, i) => {
+      const tr = body.insertRow();
+      row.forEach((value, j) => {
+        tr.insertCell().append(
+          field(
+            "Zeile " + (i + 1) + ", Spalte " + (j + 1),
+            value,
+            6000,
+            (next) =>
+              update(
+                ({ rows }) => ({
+                  rows: rows.map((old, a) =>
+                    a === i ? old.map((v, b) => (b === j ? next : v)) : old,
+                  ),
+                }),
+                false,
+              ),
+            block.id + "-row-" + i + "-" + j,
+          ),
+        );
+      });
+      tr.insertCell().append(
+        button(
+          "Entfernen",
+          () =>
+            update(({ rows }) => ({
+              rows: rows.filter((_, j) => i !== j),
+            })),
+          "Zeile " + (i + 1) + " entfernen",
+        ),
+      );
+    });
+    wrapper.append(table);
+    const add = button("Zeile hinzufügen", () =>
+      update(
+        ({ columns, rows }) => ({ rows: [...rows, columns.map(() => "")] }),
+        block.id + "-row-" + block.rows.length + "-0",
+      ),
+    );
+    add.disabled = block.rows.length >= 2000;
+    target.append(wrapper, add);
+  }
+}
