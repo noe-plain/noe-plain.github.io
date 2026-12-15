@@ -1,14 +1,17 @@
 import { readDossier } from "./dossier-model.mjs";
 
+import { pdfRaster } from "./dossier-media.mjs";
+
 export function pdfData(project) {
   const model = readDossier(project);
-  if (model.blocks.some((block) => block.image || block.logos?.length)) {
+  if (model.blocks.some((block) => block.logos?.length)) {
     throw new Error(
-      "Dieses Dossier enthält Bilder oder Logos. Der PDF-Export dafür ist noch nicht verfügbar. Die Projektdatei behält alle Bilder.",
+      "Dieses Dossier enthält Logos. Der PDF-Export dafür ist noch nicht verfügbar. Die Projektdatei behält alle Bilder.",
     );
   }
   const printable = model.blocks.some(
     (block) =>
+      Boolean(block.image) ||
       Boolean(block.runs?.some((r) => r.text?.trim())) ||
       Boolean(block.items?.some((item) => item.some((r) => r.text?.trim()))) ||
       Boolean(block.rows?.some((row) => row.some((cell) => cell.trim()))) ||
@@ -75,9 +78,34 @@ export function makePdfWorker() {
     });
   }
   return {
-    build(project) {
+    async build(project, media) {
       const model = pdfData(project);
       if (active) throw new Error("Ein PDF wird bereits erstellt.");
+      const rasters = [];
+      const reuse = new Map();
+      let byteCount = 0;
+      for (const block of model.blocks) {
+        if (!block.image) continue;
+        const key = JSON.stringify(block.image);
+        let raster = reuse.get(key);
+        if (!raster) {
+          const { bytes, ext, ratio } = await pdfRaster(
+            media.get(block.image.asset),
+            block.image,
+          );
+          byteCount += bytes.byteLength;
+          if (byteCount > 80 * 1024 ** 2)
+            throw new Error("Die Bilder für das PDF sind zu umfangreich.");
+          raster = {
+            path: "/media-" + rasters.length + "." + ext,
+            bytes,
+            ratio,
+          };
+          rasters.push(raster);
+          reuse.set(key, raster);
+        }
+        block.pdfImage = { path: raster.path, ratio: raster.ratio };
+      }
       ensureWorker();
       return new Promise((resolve, reject) => {
         const id = ++nextId;
@@ -94,7 +122,10 @@ export function makePdfWorker() {
           ),
         };
         try {
-          worker.postMessage({ id, model });
+          worker.postMessage(
+            { id, model, rasters },
+            rasters.map((r) => r.bytes.buffer),
+          );
         } catch {
           stop(
             "Der Inhalt konnte nicht an die lokale PDF-Engine übergeben werden.",

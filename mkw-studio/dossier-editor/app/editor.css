@@ -323,3 +323,32 @@ dialog::backdrop {
 .pdf-panel [data-error] {
   color: #8f1833;
 }
+
+.image-tools {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  padding-block: 0.75rem;
+}
+.image-tools h4 {
+  margin: 0;
+}
+.image-tools input[type="file"] {
+  max-width: 100%;
+}
+.image-crop {
+  inline-size: 100%;
+  max-inline-size: 28rem;
+  overflow: hidden;
+}
+.image-crop img {
+  display: block;
+  inline-size: 100%;
+  max-block-size: 22rem;
+  object-fit: contain;
+}
+.image-crop.is-cropped img {
+  block-size: 100%;
+  max-block-size: none;
+  object-fit: cover;
+}

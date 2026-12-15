@@ -1,4 +1,5 @@
 // Portable v1: plain UTF-8 project.json and content-addressed media in STORED ZIP.
+import { rasterInfo } from "./dossier-media.mjs";
 import { readDossier } from "./dossier-model.mjs";
 import { crc32, sha256 } from "../../studio/static/mkw-zip/zip-reader.mjs";
 import { archiveBlob } from "../../studio/static/mkw-zip/zip-writer.mjs";
@@ -16,32 +17,23 @@ const mediaPath = (hash) => "media/" + hash + ".bin";
 const view = (bytes) =>
   new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
-function matches(bytes, type) {
-  const chunk = (...parts) => parts.every((n, i) => bytes[i] === n);
-  if (type === "image/png") return chunk(137, 80, 78, 71, 13, 10, 26, 10);
-  if (type === "image/jpeg") return chunk(255, 216, 255);
-  if (type === "image/webp")
-    return (
-      chunk(82, 73, 70, 70) &&
-      bytes[8] === 87 &&
-      bytes[9] === 69 &&
-      bytes[10] === 66 &&
-      bytes[11] === 80
-    );
-  // Active SVG is deliberately not accepted at the file boundary, pending a
-  // separately verified vector sanitizer/normalization path.
-  return false;
-}
 async function checkedAsset(blob, meta) {
-  if (
-    !(blob instanceof Blob) ||
-    blob.size !== meta.bytes ||
-    !matches(new Uint8Array(await blob.slice(0, 12).arrayBuffer()), meta.mime)
-  )
-    throw Error(
-      "Ein Bild im Dossier fehlt oder hat ein nicht unterstütztes Format.",
-    );
+  if (!(blob instanceof Blob) || blob.size !== meta.bytes) throw invalid();
   const bytes = new Uint8Array(await blob.arrayBuffer());
+  let info;
+  try {
+    info = rasterInfo(bytes);
+  } catch {
+    throw Error(
+      "Ein Bild im Dossier ist beschädigt oder hat ein nicht unterstütztes Format.",
+    );
+  }
+  if (
+    info.mime !== meta.mime ||
+    info.width !== meta.width ||
+    info.height !== meta.height
+  )
+    throw invalid();
   if ((await sha256(bytes)) !== meta.hash)
     throw Error("Ein Bild im Dossier ist beschädigt.");
   return { blob: blob.slice(0, blob.size, meta.mime), crc: crc32(bytes) };

@@ -198,6 +198,88 @@ const types = {
       await download.getAttribute("download"),
       "Neuer Titel im PDF.pdf",
     );
+    const addImage = async (type) => {
+      await page.locator("#block-type").selectOption(type);
+      await page.locator("#add").click();
+      return page.locator("#blocks > li").last();
+    };
+    const raster = await page.evaluate(async () => {
+      const canvas = new OffscreenCanvas(960, 480);
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#217850";
+      ctx.fillRect(0, 0, 480, 480);
+      ctx.fillStyle = "#a34273";
+      ctx.fillRect(480, 0, 480, 480);
+      return [
+        ...new Uint8Array(
+          await (
+            await canvas.convertToBlob({ type: "image/webp" })
+          ).arrayBuffer(),
+        ),
+      ];
+    });
+    const source = {
+      name: "Testmotiv.webp",
+      mimeType: "image/webp",
+      buffer: Buffer.from(raster),
+    };
+    const first = await addImage("image");
+    await first.getByLabel("Bild auswählen").setInputFiles(source);
+    await first.getByLabel("Bildformat").selectOption("square");
+    await first.getByLabel("Horizontaler Ausschnitt").focus();
+    await first.getByLabel("Horizontaler Ausschnitt").press("End");
+    await first.getByLabel("Bildlegende").fill("Synthetisches Testmotiv");
+    await first.getByLabel("Bildlegende").press("Tab");
+    await first.getByLabel("Alternativtext").fill("Farbiges Rechteck");
+    await first.getByLabel("Alternativtext").press("Tab");
+    const second = await addImage("image");
+    await second
+      .getByLabel("Bild aus diesem Dossier verwenden")
+      .selectOption({ label: "Testmotiv.webp" });
+    await second.getByLabel("Bildformat").selectOption("wide");
+    await download.waitFor({ timeout: 16000 });
+    const imgURL = await page.locator("#pdf-frame").getAttribute("src");
+    assert.equal(await download.getAttribute("href"), imgURL);
+    const [picturePdf] = await Promise.all([
+      page.waitForEvent("download"),
+      download.click(),
+    ]);
+    const picPath = join(temp, "images.pdf");
+    await picturePdf.saveAs(picPath);
+    const images = execFileSync("pdfimages", ["-list", picPath], {
+      encoding: "utf8",
+    });
+    assert.match(images, /image\s+480\s+480/);
+    assert.match(images, /image\s+853\s+480/);
+    assert.match(
+      execFileSync("pdftotext", [picPath, "-"], { encoding: "utf8" }),
+      /Synthetisches Testmotiv/,
+    );
+    const [saved] = await Promise.all([
+      page.waitForEvent("download"),
+      page.locator("#save").click(),
+    ]);
+    const projectFile = join(temp, "media.dossier");
+    await saved.saveAs(projectFile);
+    const { decodeDossier } = await import("./dossier-file.mjs");
+    const reopened = await decodeDossier(
+      new Blob([await readFile(projectFile)]),
+    );
+    assert.equal(reopened.assets.size, 1);
+    assert.equal(reopened.model.blocks.filter((b) => b.image).length, 2);
+    assert.equal(
+      reopened.model.blocks.find((b) => b.alt === "Farbiges Rechteck").image
+        .focus.x,
+      1,
+    );
+    assert.deepEqual(
+      Buffer.from(await [...reopened.assets.values()][0].arrayBuffer()),
+      Buffer.from(raster),
+    );
+    await page.locator("#file").setInputFiles(projectFile);
+    await page.waitForFunction(
+      () => document.querySelectorAll(".image-crop img").length === 2,
+    );
     assert.deepEqual(external, []);
     console.log(
       "PASS real browser A4 PDF, preview/download parity, searchable type, soft/hard breaks, 64 budget rows, links, recompile, no external requests",

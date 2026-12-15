@@ -8,6 +8,7 @@ export function bindPdf({
   retry,
   message,
   current,
+  media,
 }) {
   const engine = makePdfWorker();
   let model,
@@ -45,7 +46,7 @@ export function bindPdf({
     working = true;
     setStatus("PDF wird lokal erstellt …");
     try {
-      const pdf = await engine.build(snapshot);
+      const pdf = await engine.build(snapshot, media());
       if (!details.open || snapshot !== model) return;
       const title =
         snapshot.title.trim().replace(/[<>:"/\\|?*\x00-\x1f]/g, "-") ||

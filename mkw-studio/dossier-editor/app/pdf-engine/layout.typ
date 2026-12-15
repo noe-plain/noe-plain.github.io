@@ -31,6 +31,21 @@
   }
 }
 
+#let placed-image(b) = {
+  if "pdfImage" in b {
+    let img = b.pdfImage
+    let width = calc.min(if b.type == "portrait" { 65mm } else { 128mm }, 88mm * img.ratio)
+    block(breakable: false, {
+      align(center, image(img.path, width: width, alt: b.alt))
+      if b.at("caption", default: "").trim() != "" { text(size: 9pt, b.caption); parbreak() }
+      if b.credit.trim() != "" { text(size: 8pt, b.credit); parbreak() }
+    })
+  } else {
+    if b.at("caption", default: "").trim() != "" { text(size: 9pt, b.caption); parbreak() }
+    if b.credit.trim() != "" { text(size: 8pt, b.credit); parbreak() }
+  }
+}
+
 #let block-content(b) = {
   let kind = b.type
   if kind == "cover" {
@@ -90,11 +105,11 @@
       heading(level: 2, text(if b.name.trim() == "" { "Porträt" } else { b.name }))
       if b.role.trim() != "" { text(fill: accent, b.role); parbreak() }
     }
+    placed-image(b)
     if b.runs.len() > 0 { rich(b.runs); parbreak() }
   } else if kind == "imageText" or kind == "image" {
     if b.at("runs", default: ()).len() > 0 { rich(b.runs); parbreak() }
-    if b.caption.trim() != "" { text(size: 9pt, b.caption); parbreak() }
-    if b.credit.trim() != "" { text(size: 8pt, b.credit); parbreak() }
+    placed-image(b)
   }
 }
 

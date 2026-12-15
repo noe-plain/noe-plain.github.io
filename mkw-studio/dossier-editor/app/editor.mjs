@@ -1,3 +1,5 @@
+import { imageFields } from "./editor-media.mjs";
+import { importRaster } from "./dossier-media.mjs";
 import { bindPdf } from "./editor-pdf.mjs";
 import { runText } from "./dossier-rich.mjs";
 import { structuredFields } from "./editor-blocks.mjs";
@@ -71,7 +73,10 @@ let ready = false,
   canAutosave = true,
   pending = Promise.resolve();
 const undo = [],
-  redo = [];
+  redo = [],
+  previewUrls = [];
+const currentMedia = (model = project) =>
+  new Map(model.assets.map(({ hash }) => [hash, assets.get(hash)]));
 const pdf = bindPdf({
   details: $("pdf-panel"),
   frame: $("pdf-frame"),
@@ -80,6 +85,7 @@ const pdf = bindPdf({
   retry: $("pdf-retry"),
   message: $("pdf-status"),
   current: () => project,
+  media: () => currentMedia(),
 });
 
 function status(text, error = false) {
@@ -114,7 +120,7 @@ function scheduleSave() {
   pending = pending.then(async () => {
     if (!canAutosave || expectedState !== state) return;
     const model = project;
-    const media = assets;
+    const media = currentMedia(model);
     try {
       ({ revision } = await saveDraft(revision, model, media));
       persisted = expectedState;
@@ -137,12 +143,22 @@ function mutate(next, { redraw = true, focus } = {}) {
   if (undo.length > 40) undo.shift();
   redo.length = 0;
   project = next;
+  pruneMedia();
   if (redraw) render(focus);
   else {
     renderOutline();
     syncButtons();
   }
   scheduleSave();
+}
+function pruneMedia() {
+  const retained = new Set(
+    [project, ...undo, ...redo].flatMap((model) =>
+      model.assets.map(({ hash }) => hash),
+    ),
+  );
+  for (const hash of assets.keys())
+    if (!retained.has(hash)) assets.delete(hash);
 }
 function edit(operation, options) {
   try {
@@ -212,6 +228,7 @@ function render(focus) {
   controls.title.value = project.title;
   controls.title.dataset.savedValue = project.title;
   controls.blocks.replaceChildren();
+  for (const url of previewUrls.splice(0)) URL.revokeObjectURL(url);
   project.blocks.forEach((block, index) => {
     const li = element("li");
     li.id = "block-" + block.id;
@@ -268,11 +285,72 @@ function render(focus) {
         ),
       error: (message) => status(message, true),
     });
-    if (block.logos || Object.hasOwn(block, "image"))
+    if (Object.hasOwn(block, "image")) {
+      const select = (hash, focus, imported) => {
+        const current = project.blocks.find(({ id }) => id === block.id);
+        const placement = hash
+          ? {
+              asset: hash,
+              focus: current.image?.focus ?? { x: 0.5, y: 0.5 },
+              format: current.image?.format ?? "auto",
+            }
+          : null;
+        let model = project;
+        if (imported && !model.assets.some((meta) => meta.hash === hash)) {
+          const bytes = model.assets.reduce(
+            (sum, meta) => sum + meta.bytes,
+            imported.meta.bytes,
+          );
+          if (bytes > 122 * 1024 ** 2)
+            throw new Error(
+              "Die Bilder in diesem Dossier sind zu umfangreich.",
+            );
+          model = readDossier({
+            ...model,
+            assets: [...model.assets, imported.meta],
+          });
+        }
+        const next = changeBlock(model, {
+          kind: "update",
+          id: block.id,
+          patch: { image: placement },
+        });
+        if (imported && !assets.has(hash)) assets.set(hash, imported.blob);
+        mutate(next, { focus });
+      };
+      imageFields(body, block, {
+        assets,
+        library: project.assets,
+        attach: async (file) => {
+          const storage = assets;
+          const imported = await importRaster(file);
+          if (
+            busy ||
+            assets !== storage ||
+            !project.blocks.some(({ id }) => id === block.id)
+          )
+            return;
+          select(imported.meta.hash, block.id + "-picture-file", imported);
+        },
+        place: (hash, focus) => select(hash, focus),
+        change: (image) =>
+          edit(
+            { kind: "update", id: block.id, patch: { image } },
+            { redraw: false },
+          ),
+        error: (message) => status(message, true),
+        previewUrl: (blob) => {
+          const url = URL.createObjectURL(blob);
+          previewUrls.push(url);
+          return url;
+        },
+      });
+    }
+    if (block.logos)
       body.append(
         element(
           "p",
-          "Bilder und Logos bleiben im Projekt erhalten. Sie können hier noch nicht geändert werden.",
+          "Logos bleiben im Projekt erhalten. Sie können hier noch nicht geändert werden.",
           "hint",
         ),
       );
@@ -379,7 +457,7 @@ controls.save.addEventListener("click", async () => {
   try {
     const snapshot = state,
       name = project.title.trim().replace(/[<>:"/\\|?*\x00-\x1f]/g, "-");
-    const file = await encodeDossier(project, assets);
+    const file = await encodeDossier(project, currentMedia());
     const href = URL.createObjectURL(file),
       link = element("a");
     link.href = href;

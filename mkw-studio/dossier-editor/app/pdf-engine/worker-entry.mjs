@@ -53,6 +53,8 @@ self.addEventListener("message", ({ data }) => {
           dataPath,
           new TextEncoder().encode(JSON.stringify(data.model)),
         );
+        for (const item of data.rasters)
+          compiler.mapShadow(item.path, item.bytes);
         const { result, diagnostics } = await compiler.compile({
           root: "/",
           mainFilePath: layoutPath,
@@ -63,6 +65,7 @@ self.addEventListener("message", ({ data }) => {
         self.postMessage({ id: data.id, bytes }, [bytes]);
       } finally {
         compiler.unmapShadow(dataPath);
+        for (const item of data.rasters) compiler.unmapShadow(item.path);
       }
     } catch (error) {
       self.postMessage({
