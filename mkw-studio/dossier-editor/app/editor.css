@@ -425,3 +425,14 @@ dialog::backdrop {
 #outline button {
   margin-inline-start: 0.45rem;
 }
+#document-dialog input[type="checkbox"] {
+  width: auto;
+  margin-inline: 0 0.4rem;
+  accent-color: var(--accent);
+}
+#document-dialog .status:empty {
+  display: none;
+}
+#document-settings {
+  margin-block-end: 0.8rem;
+}

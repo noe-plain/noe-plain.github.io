@@ -445,6 +445,46 @@ const types = {
     assert.match(financeText, /Finanzierungsbedarf: CHF 800\.50/);
     assert.match(financeText, /Beantragter Förderbetrag: CHF 750\.00/);
     assert.match(financeText, /Vermittlung 64/);
+    const hyphenFixture = join(temp, "Trennung.dossier");
+    const hyphenModel = readDossier({
+      ...newDossier("blank"),
+      title: "Trennung im Druck",
+      blocks: [{
+        id: "exception-table",
+        type: "table",
+        columns: ["A", "B", "C", "D", "E"],
+        rows: [["Musikvermittlung", "Orchester", "", "", ""]],
+      }],
+    });
+    await writeFile(hyphenFixture, new Uint8Array(await (await encodeDossier(hyphenModel)).arrayBuffer()));
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.locator("#file").setInputFiles(hyphenFixture);
+    await page.waitForFunction(() => document.querySelector("#title").value === "Trennung im Druck");
+    await page.locator("#document-settings").click();
+    const exceptions = page.getByLabel("Trennausnahmen", { exact: true });
+    await exceptions.fill("Musik--vermittlung");
+    await page.getByRole("button", { name: "Übernehmen", exact: true }).click();
+    await page.locator("#hyphen-error").getByText("Zeile 1:", { exact: false }).waitFor();
+    await exceptions.fill("Musik-vermittlung\nOrchester");
+    await page.getByRole("button", { name: "Übernehmen", exact: true }).click();
+    await page.locator("#document-dialog").waitFor({ state: "hidden" });
+    if (!(await page.locator("#pdf-panel").evaluate((el) => el.open)))
+      await page.locator("#pdf-summary").click();
+    await download.waitFor();
+    const [hyphenPdf] = await Promise.all([page.waitForEvent("download"), download.click()]);
+    const hyphenFile = join(temp, "hyphenation.pdf");
+    await hyphenPdf.saveAs(hyphenFile);
+    const hyphenText = execFileSync("pdftotext", ["-layout", hyphenFile, "-"], { encoding: "utf8" });
+    assert.match(hyphenText, /Musik[-‐\u00ad]+\s+Orchester[ \t]*\n\s*vermittlung/);
+    const [hyphenSaved] = await Promise.all([page.waitForEvent("download"), page.locator("#save").click()]);
+    const savedHyphenFile = join(temp, "saved-hyphenation.dossier");
+    await hyphenSaved.saveAs(savedHyphenFile);
+    const hyphenSavedModel = (await decodeDossier(new Blob([await readFile(savedHyphenFile)]))).model;
+    assert.deepEqual(hyphenSavedModel.settings.hyphenation.exceptions, [
+      { word: "Musikvermittlung", boundaries: [5] },
+      { word: "Orchester", boundaries: [] },
+    ]);
+    assert.equal(hyphenSavedModel.blocks[0].rows[0][0], "Musikvermittlung");
     assert.deepEqual(external, []);
     const fallback = await browser.newPage({ acceptDownloads: true });
     await fallback.route("**/runtime/viewer/pdf.mjs", (route) => route.abort());

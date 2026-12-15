@@ -56,6 +56,7 @@
             <button id="undo" type="button" disabled>Rückgängig</button>
             <button id="redo" type="button" disabled>Wiederholen</button>
           </div>
+          <button id="document-settings" type="button">Dokumenteinstellungen</button>
           <ol id="blocks" class="blocks"></ol>
           <div class="add">
             <label for="block-type">Neuer Abschnitt</label>
@@ -105,6 +106,22 @@
         </aside>
       </div>
     </main>
+    <dialog id="document-dialog" aria-labelledby="document-title">
+      <h2 id="document-title">Dokumenteinstellungen</h2>
+      <form id="document-form">
+        <h3>Trennung im PDF</h3>
+        <p id="hyphen-help" class="hint">Ein Wort pro Zeile. Markiere erlaubte Trennstellen mit Bindestrichen, etwa «Musik-vermittlung». Wörter ohne Bindestrich bleiben ungetrennt. Die automatische Schweizer Silbentrennung ist noch nicht verfügbar.</p>
+        <p><label><input id="hyphen-enabled" type="checkbox" /> Trennausnahmen anwenden</label></p>
+        <p><label><input id="hyphen-headings" type="checkbox" /> Auch in Abschnittsüberschriften anwenden</label></p>
+        <label for="hyphen-exceptions">Trennausnahmen</label>
+        <textarea id="hyphen-exceptions" rows="5" maxlength="85000" aria-describedby="hyphen-help hyphen-error"></textarea>
+        <p id="hyphen-error" class="status" data-error role="alert"></p>
+        <div class="actions">
+          <button id="document-cancel" type="button">Abbrechen</button>
+          <button type="submit" class="primary">Übernehmen</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="new-dialog" aria-labelledby="new-title">
       <h2 id="new-title">Neues Dossier</h2>
       <p>

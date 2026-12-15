@@ -39,3 +39,19 @@ Offen: Logo-Workflow, Brand-Typografie und Verteilrechte, Schweizer Trennmuster 
 «Im PDF» öffnet die Vorschau am richtigen Kapitel mit gesetzter Überschrift. Beim Einpassen ist die ganze Seite sichtbar, bei Zoom wird zur Überschrift gescrollt. Der Worker fragt die tatsächlichen Seiten und Koordinaten per [Typst-Introspektion](https://typst.app/docs/reference/introspection/location/) im selben bereits paginierten `TypstWorld` ab, der die PDF-Datei ausgibt. Es wird kein zweites Layout erstellt. Interne IDs werden ausschliesslich zum Verknüpfen der Vorschau genutzt, nicht als sichtbarer PDF-Inhalt oder als zusätzliche Seite. Gleichnamige Überschriften werden über ihre Block-ID zugeordnet. Abschnitte ohne gesetzte Überschrift haben keinen solchen Sprung. Fehlt die Zuordnung unerwartet, bleibt das PDF trotzdem verfügbar.
 
 Das aktuelle Typst-WASM emittiert in der Probe keine benannten PDF-Ziele aus lediglich unreferenzierten Überschriften (`pdfinfo -dests` leer). Darum wird keine neue PDF-Version, unverlässliche Titelsuche oder versteckte Ankerseite vorausgesetzt.
+
+### Manuelle Trennausnahmen
+
+«Dokumenteinstellungen → Trennung im PDF»: ein Wort pro Zeile, optionale
+Trennstellen als Bindestriche (z. B. `Musik-vermittlung`). Die Regeln gelten
+für ganze Wörter ohne Unterscheidung zwischen Gross- und Kleinschreibung.
+Abschnittsüberschriften lassen sich separat einschliessen. Die Einstellungen
+werden in der Projektdatei gespeichert, nicht die für den Satz eingefügten
+optionalen Trennzeichen. Links und Wörter über mehrere Formatierungsabschnitte
+werden nicht umgeschrieben. Das Setzprogramm kann an den markierten Stellen
+trennen, wenn der Platz es erfordert; PDF-Reader können die optionalen
+Trennzeichen beim Kopieren unterschiedlich behandeln.
+
+Automatische Schweizer Silbentrennung, ein Wörterschutz im Wörterbuchbetrieb
+und die Begrenzung aufeinanderfolgender Trennungen sind hier noch nicht
+implementiert. Automatische generische deutsche Trennung ist bewusst aus.

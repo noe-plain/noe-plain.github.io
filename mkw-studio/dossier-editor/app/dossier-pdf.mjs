@@ -1,6 +1,7 @@
 import { printableBudget } from "./dossier-budget.mjs";
 import { readDossier } from "./dossier-model.mjs";
 
+import { applyPdfExceptions } from "./dossier-hyphen.mjs";
 import { pdfRaster } from "./dossier-media.mjs";
 
 export function pdfData(project) {
@@ -25,6 +26,7 @@ export function pdfData(project) {
   );
   if (!printable)
     throw new Error("Füge einen Inhalt hinzu, bevor du ein PDF erstellst.");
+  applyPdfExceptions(model.blocks, model.settings.hyphenation);
   const data = { title: model.title, blocks: model.blocks };
   if (
     new TextEncoder().encode(JSON.stringify(data)).byteLength >

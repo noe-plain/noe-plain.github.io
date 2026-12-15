@@ -1,3 +1,4 @@
+import { formatExceptions, parseExceptions } from "./dossier-hyphen.mjs";
 import { emptyFinance } from "./dossier-budget.mjs";
 import { imageFields } from "./editor-media.mjs";
 import { importRaster } from "./dossier-media.mjs";
@@ -441,6 +442,37 @@ controls.title.addEventListener("change", () => {
     controls.title.dataset.savedValue = project.title;
   } catch (error) {
     status(error.message, true);
+  }
+});
+const documentDialog = $("document-dialog");
+$("document-settings").addEventListener("click", () => {
+  const { enabled, headings, exceptions } = project.settings.hyphenation;
+  $("hyphen-enabled").checked = enabled;
+  $("hyphen-headings").checked = headings;
+  $("hyphen-exceptions").value = formatExceptions(exceptions);
+  $("hyphen-exceptions").removeAttribute("aria-invalid");
+  $("hyphen-error").textContent = "";
+  documentDialog.showModal();
+});
+$("document-cancel").addEventListener("click", () => documentDialog.close());
+$("document-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  try {
+    const before = project.settings.hyphenation;
+    const next = {
+      ...before,
+      enabled: $("hyphen-enabled").checked,
+      headings: $("hyphen-headings").checked,
+      exceptions: parseExceptions($("hyphen-exceptions").value),
+    };
+    if (JSON.stringify(before) !== JSON.stringify(next)) {
+      mutate(readDossier({ ...project, settings: { ...project.settings, hyphenation: next } }), { redraw: false });
+    }
+    documentDialog.close();
+  } catch (error) {
+    $("hyphen-error").textContent = error.message;
+    $("hyphen-exceptions").setAttribute("aria-invalid", "true");
+    $("hyphen-exceptions").focus();
   }
 });
 controls.undo.addEventListener("click", () => step(undo, redo));
