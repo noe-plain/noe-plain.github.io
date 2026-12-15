@@ -3,8 +3,8 @@
 Der Editor prüft lokal die bereits validierten Projektangaben, wenn der
 Abschnitt «Dokumentprüfung» geöffnet ist. Änderungen werden gebündelt.
 Er erklärt fehlende Bilddaten, nicht ausgefüllte Bildplätze, Bildnachweis
-und Alternativtext, leere Überschriften und Tabellen, noch nicht im PDF
-unterstützte Logos/Titelbilder sowie unvollständige Budgetpositionen. Ein
+und Alternativtext, leere Überschriften und Tabellen, fehlende Logodateien
+sowie unvollständige Budgetpositionen. Ein
 Förderbetrag über dem berechneten Bedarf ist nur ein Hinweis. Jede Meldung
 führt zum betroffenen Abschnitt oder, wo vorhanden, zum konkreten Feld.
 Die Prüfung verändert keine Projektdaten und löst keine Netzwerkaufrufe aus.

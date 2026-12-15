@@ -1,3 +1,4 @@
+import { logoFields } from "./editor-logos.mjs";
 import { bindPreflight } from "./editor-preflight.mjs";
 import { copyProject, projectFilename } from "./dossier-save.mjs";
 import { formatExceptions, parseExceptions } from "./dossier-hyphen.mjs";
@@ -111,7 +112,7 @@ const refreshPreflight = bindPreflight({
   current: () => project,
   hasAsset: (hash) => assets.has(hash),
   locate: (id, code) => {
-    const field = { "no-image": "-picture-file", "missing-asset": "-picture-file", "no-credit": "-credit", "no-alt": "-alt", "cover-image": "-picture-file" }[code];
+    const field = { "no-image": "-picture-file", "missing-asset": "-picture-file", "no-credit": "-credit", "no-alt": "-alt", "logo-alt": "-logo-alt-0", "missing-logo": "-logo-file" }[code];
     const block = id ? $("block-" + id) : undefined;
     const target = id
       ? ((field ? $(id + field) : undefined) ?? block)
@@ -245,6 +246,7 @@ function blockHeading(block) {
 }
 function hasPrintHeading(block) {
   if (block.type === "cover") return Boolean(block.title.trim());
+  if (block.type === "partners" && block.logos?.length) return true;
   if (block.type === "heading") return Boolean(runText(block.runs ?? []).trim());
   if (block.type === "portrait") return Boolean(block.name.trim() || block.role.trim());
   if (block.type === "budget")
@@ -274,6 +276,29 @@ function renderOutline() {
     }
     controls.outline.append(li);
   }
+}
+function mediaPatch(blockId, patch, focus, imported) {
+  let model = project;
+  if (imported && !model.assets.some(({ hash }) => hash === imported.meta.hash)) {
+    const bytes = model.assets.reduce((sum, meta) => sum + meta.bytes, imported.meta.bytes);
+    if (bytes > 122 * 1024 ** 2) throw new Error("Die Bilder in diesem Dossier sind zu umfangreich.");
+    model = readDossier({ ...model, assets: [...model.assets, imported.meta] });
+  }
+  const next = changeBlock(model, { kind: "update", id: blockId, patch });
+  if (imported && !assets.has(imported.meta.hash))
+    assets.set(imported.meta.hash, imported.blob);
+  mutate(next, { focus });
+}
+function previewUrl(blob) {
+  const url = URL.createObjectURL(blob);
+  previewUrls.push(url);
+  return url;
+}
+async function importMedia(file, blockId, commit) {
+  const storage = assets;
+  const imported = await importRaster(file);
+  if (!busy && assets === storage && project.blocks.some(({ id }) => id === blockId))
+    commit(imported);
 }
 function render(focus) {
   controls.start.hidden = Boolean(project);
@@ -351,43 +376,13 @@ function render(focus) {
               format: current.image?.format ?? "auto",
             }
           : null;
-        let model = project;
-        if (imported && !model.assets.some((meta) => meta.hash === hash)) {
-          const bytes = model.assets.reduce(
-            (sum, meta) => sum + meta.bytes,
-            imported.meta.bytes,
-          );
-          if (bytes > 122 * 1024 ** 2)
-            throw new Error(
-              "Die Bilder in diesem Dossier sind zu umfangreich.",
-            );
-          model = readDossier({
-            ...model,
-            assets: [...model.assets, imported.meta],
-          });
-        }
-        const next = changeBlock(model, {
-          kind: "update",
-          id: block.id,
-          patch: { image: placement },
-        });
-        if (imported && !assets.has(hash)) assets.set(hash, imported.blob);
-        mutate(next, { focus });
+        mediaPatch(block.id, { image: placement }, focus, imported);
       };
       imageFields(body, block, {
         assets,
         library: project.assets,
-        attach: async (file) => {
-          const storage = assets;
-          const imported = await importRaster(file);
-          if (
-            busy ||
-            assets !== storage ||
-            !project.blocks.some(({ id }) => id === block.id)
-          )
-            return;
-          select(imported.meta.hash, block.id + "-picture-file", imported);
-        },
+        attach: (file) => importMedia(file, block.id, (imported) =>
+          select(imported.meta.hash, block.id + "-picture-file", imported)),
         place: (hash, focus) => select(hash, focus),
         change: (image) =>
           edit(
@@ -395,21 +390,33 @@ function render(focus) {
             { redraw: false },
           ),
         error: (message) => status(message, true),
-        previewUrl: (blob) => {
-          const url = URL.createObjectURL(blob);
-          previewUrls.push(url);
-          return url;
-        },
+        previewUrl,
       });
     }
-    if (block.logos)
-      body.append(
-        element(
-          "p",
-          "Logos bleiben im Projekt erhalten. Sie können hier noch nicht geändert werden.",
-          "hint",
-        ),
-      );
+    if (block.logos) {
+      const activeLogos = () => project.blocks.find(({ id }) => id === block.id).logos;
+      const addLogo = (hash, focus, imported) => {
+        const logos = activeLogos();
+        if (logos.some(({ asset }) => asset === hash))
+          throw new Error("Dieses Logo ist hier schon enthalten.");
+        mediaPatch(block.id, { logos: [...logos, { asset: hash, alt: "" }] }, focus, imported);
+      };
+      logoFields(body, block, {
+        assets, library: project.assets, previewUrl,
+        attach: (file) => importMedia(file, block.id, (imported) =>
+          addLogo(imported.meta.hash, block.id + "-logo-file", imported)),
+        place: (hash, focus) => addLogo(hash, focus),
+        update: (index, alt) => edit({
+          kind: "update", id: block.id,
+          patch: { logos: activeLogos().map((logo, i) => i === index ? { ...logo, alt } : logo) },
+        }, { redraw: false }),
+        remove: (index) => edit({
+          kind: "update", id: block.id,
+          patch: { logos: activeLogos().filter((_, i) => i !== index) },
+        }, { focus: block.id + "-logo-file" }),
+        error: (message) => status(message, true),
+      });
+    }
     if (block.type === "pageBreak")
       body.append(
         element(

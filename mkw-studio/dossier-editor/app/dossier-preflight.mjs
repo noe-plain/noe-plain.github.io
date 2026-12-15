@@ -19,8 +19,6 @@ export function preflight(project, hasAsset) {
     if (b.image) {
       if (!hasAsset(b.image.asset)) {
         report("error", "missing-asset", "Die Bilddatei fehlt. Wähle das Bild erneut aus.");
-      } else if (b.type === "cover") {
-        report("warning", "cover-image", "Das Titelbild bleibt in der Projektdatei. Es erscheint noch nicht im PDF.");
       } else {
         if (!b.credit?.trim())
           report("warning", "no-credit", "Prüfe, ob dieses Bild einen Bildnachweis braucht.");
@@ -28,8 +26,10 @@ export function preflight(project, hasAsset) {
           report("hint", "no-alt", "Beschreibe das Bild kurz als Alternativtext.");
       }
     }
-    if (b.logos?.length)
-      report("error", "logos", "Der PDF-Export unterstützt diese Logos noch nicht. In der Projektdatei bleiben sie erhalten.");
+    if (b.logos?.some((logo) => !hasAsset(logo.asset)))
+      report("error", "missing-logo", "Eine Logodatei fehlt. Wähle das Logo erneut aus.");
+    if (b.logos?.some((logo) => !logo.alt.trim()))
+      report("hint", "logo-alt", "Ergänze bei Logos ohne Alternativtext den Namen des Partners.");
     if (b.type === "heading" && !b.runs.some((run) => run.text?.trim()))
       report("hint", "empty-heading", "Schreibe eine Überschrift oder entferne diesen Abschnitt.");
     if (b.type === "table" && !b.rows.some((row) => row.some((cell) => cell.trim())))

@@ -12,7 +12,7 @@ const has = (v, key) => Object.hasOwn(v, key);
 const idRE = /^[A-Za-z0-9_-]{1,80}$/;
 const digestRE = /^[a-f0-9]{64}$/;
 const structures = Object.freeze({
-  cover: { text: ["title", "subtitle", "date"], media: true },
+  cover: { text: ["title", "subtitle", "date", "caption", "credit", "alt"], media: true },
   paragraph: { rich: true },
   heading: { rich: true, level: true },
   bullets: { items: true },

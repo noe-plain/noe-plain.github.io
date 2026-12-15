@@ -7,7 +7,7 @@ test("preflight only flags a photo when needed or actually attached", () => {
     { id: "optional-portrait", type: "portrait", image: null },
     { id: "missing-file", type: "image", image: { asset: "missing" } },
     { id: "empty-slot", type: "imageText", image: null },
-    { id: "cover", type: "cover", image: { asset: "cover" } },
+    { id: "cover", type: "cover", image: { asset: "cover" }, alt: "Bühne", credit: "Foto" },
     { id: "image-with-credit", type: "image", image: { asset: "photo" }, credit: "Person", alt: "Bühne" },
   ] };
   assert.deepEqual(preflight(project, (hash) => hash !== "missing").map(
@@ -15,7 +15,6 @@ test("preflight only flags a photo when needed or actually attached", () => {
   ), [
     ["error", "missing-file", "missing-asset"],
     ["warning", "empty-slot", "no-image"],
-    ["warning", "cover", "cover-image"],
   ]);
 });
 test("incomplete budget blocks PDF but a request above calculated need is a review hint", () => {

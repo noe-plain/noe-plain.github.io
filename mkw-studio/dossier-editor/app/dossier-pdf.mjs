@@ -6,17 +6,13 @@ import { pdfRaster } from "./dossier-media.mjs";
 
 export function pdfData(project) {
   const model = readDossier(project);
-  if (model.blocks.some((block) => block.logos?.length)) {
-    throw new Error(
-      "Dieses Dossier enthält Logos. Der PDF-Export dafür ist noch nicht verfügbar. Die Projektdatei behält alle Bilder.",
-    );
-  }
   for (const block of model.blocks)
     if (block.finance) block.pdfBudget = printableBudget(block.finance);
   const printable = model.blocks.some(
     (block) =>
       Boolean(block.pdfBudget) ||
       Boolean(block.image) ||
+      Boolean(block.logos?.length) ||
       Boolean(block.runs?.some((r) => r.text?.trim())) ||
       Boolean(block.items?.some((item) => item.some((r) => r.text?.trim()))) ||
       Boolean(block.rows?.some((row) => row.some((cell) => cell.trim()))) ||
@@ -90,14 +86,13 @@ export function makePdfWorker() {
       const rasters = [];
       const reuse = new Map();
       let byteCount = 0;
-      for (const block of model.blocks) {
-        if (!block.image) continue;
-        const key = JSON.stringify(block.image);
+      async function prepareImage(placement) {
+        const key = JSON.stringify(placement);
         let raster = reuse.get(key);
         if (!raster) {
           const { bytes, ext, ratio } = await pdfRaster(
-            media.get(block.image.asset),
-            block.image,
+            media.get(placement.asset),
+            placement,
             profile,
           );
           byteCount += bytes.byteLength;
@@ -111,7 +106,17 @@ export function makePdfWorker() {
           rasters.push(raster);
           reuse.set(key, raster);
         }
-        block.pdfImage = { path: raster.path, ratio: raster.ratio };
+        return { path: raster.path, ratio: raster.ratio };
+      }
+      for (const block of model.blocks) {
+        if (block.image) block.pdfImage = await prepareImage(block.image);
+        if (block.logos?.length) {
+          block.pdfLogos = [];
+          for (const { asset, alt } of block.logos) {
+            const raster = await prepareImage({ asset, focus: { x: 0.5, y: 0.5 }, format: "auto" });
+            block.pdfLogos.push({ ...raster, alt });
+          }
+        }
       }
       ensureWorker();
       return new Promise((resolve, reject) => {

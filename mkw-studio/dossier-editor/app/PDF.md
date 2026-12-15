@@ -55,3 +55,15 @@ Trennzeichen beim Kopieren unterschiedlich behandeln.
 Automatische Schweizer Silbentrennung, ein Wörterschutz im Wörterbuchbetrieb
 und die Begrenzung aufeinanderfolgender Trennungen sind hier noch nicht
 implementiert. Automatische generische deutsche Trennung ist bewusst aus.
+
+### Titelbilder und Partnerlogos
+
+Das Titelbild wird mit seinem Ausschnitt bereits auf der Titelseite gesetzt,
+auch wenn kein Titel eingetragen wurde. Partnerlogos können aus der Datei
+hinzugefügt oder aus vorhandenen Bildern wiederverwendet werden; die
+Projektdatei speichert identische Originalbytes nur einmal. Im PDF stehen
+Partnerlogos unbeschnitten und mit erhaltenem Seitenverhältnis in einem
+dreispaltigen Raster; Transparenz wird nicht abgeflacht. Über die
+Logoeingabe erfasste Partnernamen werden als PDF-Alternativtext übergeben.
+Dieser Weg unterstützt geprüfte Rasterbilder, aber keine SVG-Dateien oder
+automatisch eingebundene Markenassets.

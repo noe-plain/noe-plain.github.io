@@ -52,12 +52,13 @@
   let kind = b.type
   if kind == "cover" {
     let title = b.title.trim()
-    if title != "" or b.subtitle.trim() != "" or b.date.trim() != "" {
+    if title != "" or b.subtitle.trim() != "" or b.date.trim() != "" or "pdfImage" in b {
       block(breakable: false, below: 20pt, {
         if title != "" { section-heading(b, 1, text(title)) }
         line(length: 24mm, stroke: (paint: accent, thickness: 1.4pt))
         if b.subtitle.trim() != "" { parbreak(); text(size: 13pt, b.subtitle) }
         if b.date.trim() != "" { parbreak(); text(fill: accent, b.date) }
+        if "pdfImage" in b { parbreak(); v(8pt); placed-image(b) }
       })
     }
   } else if kind == "heading" {
@@ -125,7 +126,17 @@
   } else if kind == "contact" {
     titled(b, "Kontakt")
   } else if kind == "partners" {
-    titled(b, "Partner")
+    if b.at("pdfLogos", default: ()).len() > 0 {
+      let title = b.title.trim()
+      section-heading(b, 2, text(if title == "" { "Partner" } else { title }))
+      let runs = b.at("runs", default: ())
+      if runs.len() > 0 { rich(runs); parbreak() }
+      grid(columns: (1fr, 1fr, 1fr), column-gutter: 5mm, row-gutter: 4mm,
+        ..b.pdfLogos.map(logo => align(center + horizon,
+          image(logo.path, width: 43mm, height: 19mm, fit: "contain", alt: logo.alt),
+        )),
+      )
+    } else { titled(b, "Partner") }
   } else if kind == "portrait" {
     if b.name.trim() != "" or b.role.trim() != "" {
       section-heading(b, 2, text(if b.name.trim() == "" { "Porträt" } else { b.name }))
