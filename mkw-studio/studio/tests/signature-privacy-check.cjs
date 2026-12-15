@@ -64,6 +64,8 @@ module.exports = async function checkPrivacy(browser, base) {
     );
     await page.locator("#linkSettings > summary").click();
     await page.locator("#hosted").fill("https://example.invalid/banner.png");
+    assert(await page.locator("#save").isDisabled());
+    await page.locator("#url").fill("https://example.invalid/konzert");
     await page.locator("#logoUrl").fill("https://example.invalid/logo.png");
     assert(await page.locator("#remotePreviewNotice").isVisible());
     assert.equal(await preview.locator('img[src^="https:"]').count(), 0);

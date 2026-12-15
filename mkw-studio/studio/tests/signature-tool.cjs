@@ -76,6 +76,8 @@ const assert = require("node:assert/strict"),
       "https://www.instagram.com/musikkollegiumwinterthur/",
     );
     assert.equal(await page.locator("#personName").inputValue(), "");
+    assert.equal(await page.locator("#url").inputValue(), "");
+    assert.equal(await preview.locator('img[width="420"]').count(), 0);
     async function html() {
       const event = page.waitForEvent("download");
       await page.locator("#save").click();
@@ -104,10 +106,13 @@ const assert = require("node:assert/strict"),
         "font-size:12pt;line-height:15pt;",
         "font-size:12px;line-height:15px;",
       );
+      assert.doesNotMatch(output, /meet-milena/);
+      if (!c.values.hosted)
+        assert.doesNotMatch(output, /Aktueller Konzerttipp/);
       assert.equal(
         crypto.createHash("sha256").update(classic).digest("hex"),
         c.htmlSha256,
-        c.name + ": exact classic signature HTML except size units",
+        c.name + ": exact signature HTML except size units",
       );
       assert.equal(
         await preview.locator("table").first().getAttribute("width"),
@@ -135,14 +140,13 @@ const assert = require("node:assert/strict"),
         })),
       ),
       [
-        { logo: false, banner: false, text: "Liebe GrüsseNoé" },
+        { logo: false, banner: false, text: "Liebe GrüsseAlex" },
         { logo: true, banner: false, text: "" },
         {
           logo: false,
           banner: false,
-          text: "Noé Plain | Marketing & Kommunikation (Saison 2026/27)Rychenbergstrasse 94 | CH-8400 WinterthurOffice +41 52 268 15 63www.musikkollegium.ch",
+          text: "Alex Beispiel | Marketing & Kommunikation (Saison 2026/27)Rychenbergstrasse 94 | CH-8400 WinterthurOffice +1 202 555 0101www.musikkollegium.ch",
         },
-        { logo: false, banner: true, text: "" },
         {
           logo: false,
           banner: false,
@@ -152,11 +156,10 @@ const assert = require("node:assert/strict"),
     );
     assert(
       await preview.locator("#signature table").evaluate((table) => {
-        const banner = table.querySelector('img[width="420"]');
-        const rect = banner.getBoundingClientRect();
+        const rect = table.getBoundingClientRect();
         const footer = table.rows[table.rows.length - 1].cells[0];
         return (
-          rect.width === table.getBoundingClientRect().width &&
+          rect.width === 420 &&
           [...table.querySelectorAll("td")].every(
             (cell) => cell.scrollWidth <= rect.width + 1,
           ) &&
@@ -166,7 +169,7 @@ const assert = require("node:assert/strict"),
           footer.getBoundingClientRect().height >= 30
         );
       }),
-      "The legacy footer wraps within the banner width",
+      "The legacy footer wraps within the signature width",
     );
     await page.locator("#linkSettings > summary").click();
     const newsletter = page.locator("#s0");
@@ -197,7 +200,7 @@ const assert = require("node:assert/strict"),
     assert.equal(await page.locator("#personName").inputValue(), "Mia Muster");
     await page.locator("#personSettings > summary").click();
     await page.locator("#phoneCount").selectOption("2");
-    await page.locator("#phone1").fill("+41 79 123 45 67");
+    await page.locator("#phone1").fill("+1 202 555 0106");
     await page.locator("#label1").fill("Mobile");
     assert.match(await preview.locator("#signature").innerText(), /Mobile/);
     await page.locator("#phoneCount").selectOption("1");
@@ -321,6 +324,9 @@ const assert = require("node:assert/strict"),
       .filter({ hasText: "Bild übernommen" })
       .waitFor();
     assert.match(await page.locator("#info").textContent(), /840 × 280/);
+    assert.equal(await page.locator("#url").inputValue(), "");
+    assert(await page.locator("#copy").isDisabled());
+    await page.locator("#url").fill("https://example.org/konzert-neu");
     const banner = preview.locator('img[width="420"]');
     await banner.evaluate((e) => e.decode());
     assert.equal(
@@ -335,6 +341,33 @@ const assert = require("node:assert/strict"),
     });
     await page.locator("#status").filter({ hasText: "Bitte PNG" }).waitFor();
     assert.equal(await banner.getAttribute("src"), src);
+    assert.equal(
+      await page.locator("#url").inputValue(),
+      "https://example.org/konzert-neu",
+    );
+    assert.match(
+      (await html()).toString(),
+      /href="https:\/\/example.org\/konzert-neu"/,
+    );
+    await page.locator("#drop").evaluate((target, base64) => {
+      const transfer = new DataTransfer();
+      transfer.items.add(
+        new File(
+          [Uint8Array.from(atob(base64), (byte) => byte.charCodeAt(0))],
+          "drop-banner.png",
+          { type: "image/png" },
+        ),
+      );
+      target.dispatchEvent(
+        new DragEvent("drop", { bubbles: true, dataTransfer: transfer }),
+      );
+    }, data);
+    await page.waitForFunction(() =>
+      document.getElementById("info").textContent.includes("drop-banner.png"),
+    );
+    assert.equal(await page.locator("#url").inputValue(), "");
+    assert(await page.locator("#copy").isDisabled());
+    await page.locator("#url").fill("https://example.org/konzert-neu");
     assert(await page.locator("#copy").isEnabled());
     await page.locator("#linkSettings > summary").click();
     await page.locator("#logoFile").setInputFiles({

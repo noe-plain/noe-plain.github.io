@@ -10,6 +10,23 @@ module.exports = async (browser, base) => {
     const frame = signature.frameLocator("#preview");
     await frame.locator("#signature img").first().waitFor();
     const banner = frame.locator("#signature img").nth(1);
+    assert.equal(await banner.count(), 0);
+    const initialBanner = await signature.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 84;
+      canvas.height = 36;
+      canvas.getContext("2d").fillRect(0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL("image/png").split(",")[1];
+    });
+    await signature.locator("#file").setInputFiles({
+      name: "vorher.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(initialBanner, "base64"),
+    });
+    await signature.waitForFunction(() =>
+      document.getElementById("info").textContent.includes("vorher.png"),
+    );
+    await signature.locator("#url").fill("https://example.org/vorher");
     const previous = await banner.getAttribute("src");
     await signature.locator("#personSettings summary").click();
     await signature.locator("#personName").fill("Banner-Test");

@@ -4,14 +4,14 @@
     {
       "name": "default",
       "values": {
-        "url": "https://www.musikkollegium.ch/programm/meet-milena-marena-26-12-12-9426",
-        "personName": "Noé Plain",
+        "url": "https://example.org/konzert",
+        "personName": "Alex Beispiel",
         "position": "Marketing & Kommunikation",
         "season": "Saison 2026/27",
-        "greetingName": "Noé",
+        "greetingName": "Alex",
         "phoneCount": "1",
         "label0": "Office",
-        "phone0": "+41 52 268 15 63",
+        "phone0": "+1 202 555 0101",
         "label1": "Mobile",
         "phone1": "",
         "label2": "Direkt",
@@ -24,23 +24,23 @@
         "s3": "https://www.youtube.com/channel/UCRopbvsfTrS5iDAdm_oYh9A",
         "s4": "https://open.spotify.com/search/Musikkollegium%20Winterthur"
       },
-      "htmlSha256": "033843c270b7e7c8669dcb2af5321a22737511828eca7289df566330e5a9c57f"
+      "htmlSha256": "411df203989354a0af29edea903171cec5d0a5c1c88f4db99df22e2c78fa2b39"
     },
     {
       "name": "three-phones",
       "values": {
-        "url": "https://www.musikkollegium.ch/programm/meet-milena-marena-26-12-12-9426",
+        "url": "https://example.org/konzert",
         "personName": "Anna Beispiel",
         "position": "Kommunikation",
         "season": "Saison 2027/28",
         "greetingName": "Anna",
         "phoneCount": "3",
         "label0": "Office",
-        "phone0": "+41 52 111 22 33",
+        "phone0": "+1 202 555 0103",
         "label1": "Mobile",
-        "phone1": "+41 79 444 55 66",
+        "phone1": "+1 202 555 0104",
         "label2": "Direkt",
-        "phone2": "+41 52 777 88 99",
+        "phone2": "+1 202 555 0105",
         "hosted": "",
         "logoUrl": "",
         "s0": "https://www.musikkollegium.ch/ueber-uns/newsletter",
@@ -49,7 +49,7 @@
         "s3": "https://www.youtube.com/channel/UCRopbvsfTrS5iDAdm_oYh9A",
         "s4": "https://open.spotify.com/search/Musikkollegium%20Winterthur"
       },
-      "htmlSha256": "a28abc94f1e2acbc04c93e01bdfa72f98077f7c50aa930a51841b582d9ab22ce"
+      "htmlSha256": "88bab308960e3a71d7e7ba0c3018db17c3657635e1120c84b5eea8bb7af5ffd9"
     },
     {
       "name": "escaped-and-hosted",
@@ -61,7 +61,7 @@
         "greetingName": "",
         "phoneCount": "1",
         "label0": "Office",
-        "phone0": "+41 (0)52 268 15 63",
+        "phone0": "+1 (202) 555 0102",
         "label1": "Mobile",
         "phone1": "",
         "label2": "Direkt",
@@ -74,7 +74,7 @@
         "s3": "https://example.org/youtube",
         "s4": "https://example.org/spotify"
       },
-      "htmlSha256": "e2dc968e9a03ad0a70f198cf9ab45603e314a7c982b1fa752f3e5bdbfadb9bf4"
+      "htmlSha256": "5426c0fc7d5c039507a0cf3cb92695dea1a6a8b49e3c184cd87b8beee30320e8"
     }
   ]
 }
