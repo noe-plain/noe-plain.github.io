@@ -170,6 +170,20 @@ const types = {
     assert.equal(firstInk, true, "canvas is drawn, not a blank placeholder");
     await page.getByRole("button", { name: "Nächste PDF-Seite" }).click();
     await canvas.locator("xpath=self::*[@data-page='2']").waitFor();
+    await page.getByRole("button", { name: "Kontakt im PDF zeigen", exact: true }).click();
+    try {
+      await canvas.locator("xpath=self::*[@data-page='4']").waitFor({ timeout: 5000 });
+    } catch (e) {
+      throw new Error("Jump preview: " + await page.locator("#pdf-status").textContent() +
+        " / " + await page.locator("#pdf-viewer-status").textContent(), {cause:e});
+    }
+    assert.equal(await page.locator("#pdf-pages").inputValue(), "4");
+    assert.equal(await download.getAttribute("href"), url, "section navigation does not generate a new PDF");
+    await page.getByRole("button", { name: "Projektüberblick im PDF zeigen", exact: true }).click();
+    await canvas.locator("xpath=self::*[@data-page='1']").waitFor();
+    await page.getByRole("button", { name: "Nächste PDF-Seite" }).click();
+    await canvas.locator("xpath=self::*[@data-page='2']").waitFor();
+
     await page.getByRole("combobox", { name: "PDF-Seitenübersicht" }).selectOption("4");
     await canvas.locator("xpath=self::*[@data-page='4']").waitFor();
     assert.equal(await page.locator("#pdf-next").isDisabled(), true);

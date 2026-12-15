@@ -217,6 +217,18 @@ function blockHeading(block) {
     ""
   ).slice(0, 90);
 }
+function hasPrintHeading(block) {
+  if (block.type === "cover") return Boolean(block.title.trim());
+  if (block.type === "heading") return Boolean(runText(block.runs ?? []).trim());
+  if (block.type === "portrait") return Boolean(block.name.trim() || block.role.trim());
+  if (block.type === "budget")
+    return Boolean(block.finance
+      ? block.finance.requested !== null || block.finance.income.length || block.finance.expenses.length
+      : block.rows.length);
+  if (block.type === "table") return Boolean(block.title?.trim() && block.rows.length);
+  return ["summary", "project", "request", "contact", "partners"].includes(block.type)
+    && Boolean(block.title.trim() || runText(block.runs ?? []).trim());
+}
 function renderOutline() {
   controls.outline.replaceChildren();
   for (const block of project?.blocks ?? []) {
@@ -228,6 +240,11 @@ function renderOutline() {
     );
     link.href = "#block-" + block.id;
     li.append(link);
+    if (hasPrintHeading(block)) {
+      li.append(button("Im PDF", () => pdf.jumpTo(block.id), name
+        ? name + " im PDF zeigen"
+        : names[block.type] + " im PDF zeigen"));
+    }
     controls.outline.append(li);
   }
 }

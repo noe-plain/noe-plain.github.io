@@ -1,7 +1,4 @@
-import {
-  CompileFormatEnum,
-  createTypstCompiler,
-} from "@myriaddreamin/typst.ts/compiler";
+import { createTypstCompiler } from "@myriaddreamin/typst.ts/compiler";
 import { loadFonts } from "@myriaddreamin/typst.ts/options.init";
 
 const layoutPath = "/dossier.typ";
@@ -55,14 +52,26 @@ self.addEventListener("message", ({ data }) => {
         );
         for (const item of data.rasters)
           compiler.mapShadow(item.path, item.bytes);
-        const { result, diagnostics } = await compiler.compile({
-          root: "/",
-          mainFilePath: layoutPath,
-          format: CompileFormatEnum.pdf,
-        });
-        if (!result?.byteLength) throw new Error(JSON.stringify(diagnostics));
+        const { result, positions } = await compiler.runWithWorld(
+          { root: "/", mainFilePath: layoutPath },
+          async (world) => {
+            const { result, diagnostics } = world.pdf();
+            if (!result?.byteLength) throw new Error(JSON.stringify(diagnostics));
+            // Query the same paginated world already used to export the PDF.
+            // Navigation metadata must never block a valid PDF download.
+            try {
+              const [positions = []] = await world.query({
+                selector: "<dossier-page-map>",
+                field: "value",
+              });
+              return { result, positions };
+            } catch {
+              return { result, positions: [] };
+            }
+          },
+        );
         const bytes = new Uint8Array(result).buffer;
-        self.postMessage({ id: data.id, bytes }, [bytes]);
+        self.postMessage({ id: data.id, bytes, positions }, [bytes]);
       } finally {
         compiler.unmapShadow(dataPath);
         for (const item of data.rasters) compiler.unmapShadow(item.path);

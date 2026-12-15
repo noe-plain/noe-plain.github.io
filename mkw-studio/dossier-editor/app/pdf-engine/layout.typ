@@ -21,11 +21,13 @@
   }
 }).join()
 
+#let section-heading(b, level, body) = [#heading(level: level, body)#label("dossier-" + b.id)]
+
 #let titled(b, fallback) = {
   let name = b.at("title", default: "").trim()
   let runs = b.at("runs", default: ())
   if name != "" or runs.len() > 0 {
-    heading(level: 2, text(if name == "" { fallback } else { name }))
+    section-heading(b, 2, text(if name == "" { fallback } else { name }))
     rich(runs)
     parbreak()
   }
@@ -52,14 +54,14 @@
     let title = b.title.trim()
     if title != "" or b.subtitle.trim() != "" or b.date.trim() != "" {
       block(breakable: false, below: 20pt, {
-        if title != "" { heading(level: 1, text(title)) }
+        if title != "" { section-heading(b, 1, text(title)) }
         line(length: 24mm, stroke: (paint: accent, thickness: 1.4pt))
         if b.subtitle.trim() != "" { parbreak(); text(size: 13pt, b.subtitle) }
         if b.date.trim() != "" { parbreak(); text(fill: accent, b.date) }
       })
     }
   } else if kind == "heading" {
-    if b.runs.len() > 0 { heading(level: b.level, rich(b.runs)) }
+    if b.runs.len() > 0 { section-heading(b, b.level, rich(b.runs)) }
   } else if kind == "paragraph" {
     if b.runs.len() > 0 { rich(b.runs); parbreak() }
   } else if kind == "quote" {
@@ -76,7 +78,7 @@
   } else if kind == "budget" and "finance" in b {
     if b.pdfBudget != none {
       let budget = b.pdfBudget
-      heading(level: 2, text(if b.title.trim() == "" { "Budget" } else { b.title }))
+      section-heading(b, 2, text(if b.title.trim() == "" { "Budget" } else { b.title }))
       for (caption, rows, total) in (
         ("Einnahmen", budget.income, budget.incomeTotal),
         ("Ausgaben", budget.expenses, budget.expenseTotal),
@@ -101,7 +103,7 @@
     if b.rows.len() > 0 {
       let title = b.at("title", default: "").trim()
       if title != "" or kind == "budget" {
-        heading(level: 2, text(if title == "" { "Budget" } else { title }))
+        section-heading(b, 2, text(if title == "" { "Budget" } else { title }))
       }
       table(
         columns: b.columns.map(c => 1fr),
@@ -126,7 +128,7 @@
     titled(b, "Partner")
   } else if kind == "portrait" {
     if b.name.trim() != "" or b.role.trim() != "" {
-      heading(level: 2, text(if b.name.trim() == "" { "Porträt" } else { b.name }))
+      section-heading(b, 2, text(if b.name.trim() == "" { "Porträt" } else { b.name }))
       if b.role.trim() != "" { text(fill: accent, b.role); parbreak() }
     }
     placed-image(b)
@@ -147,4 +149,16 @@
   if together or with-next {
     block(breakable: not together, sticky: with-next, block-content(b))
   } else { block-content(b) }
+}
+
+#context {
+  let positions = doc.blocks.map(b => {
+    let target = query(label("dossier-" + b.id)).first(default: none)
+    if target == none { none }
+    else {
+      let loc = target.location()
+      (id: b.id, page: loc.page(), y: loc.position().y.pt())
+    }
+  }).filter(p => p != none)
+  [#metadata(positions)<dossier-page-map>]
 }

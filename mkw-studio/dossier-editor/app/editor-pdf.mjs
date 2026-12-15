@@ -19,6 +19,9 @@ export function bindPdf({
     url,
     timer,
     view,
+    loaded,
+    anchor,
+    positions = new Map(),
     requested = 0;
   function setStatus(text, error = false) {
     message.textContent = text;
@@ -36,12 +39,34 @@ export function bindPdf({
     holdDownload();
     if (url) URL.revokeObjectURL(url);
     url = null;
-    view = null;
+    view = loaded = null;
+    positions.clear();
+  }
+  function revealAnchor() {
+    if (!anchor || loaded !== requested) return;
+    const target = positions.get(anchor);
+    const shown = viewer.jump(target);
+    anchor = null;
+    if (!shown)
+      setStatus("Für diesen Abschnitt ist keine Stelle in der Vorschau verfügbar.");
+  }
+  function jumpTo(id) {
+    anchor = id;
+    if (!details.open) details.open = true;
+    else if (loaded === requested) revealAnchor();
+    else if (!working) {
+      clearTimeout(timer);
+      void render();
+    }
+    details.scrollIntoView({ block: "nearest" });
   }
   const previous = () =>
     url ? " Die Vorschau zeigt noch den vorherigen Stand." : "";
   function onChange(project = current()) {
-    if (model?.id !== project?.id) clearPreview();
+    if (model?.id !== project?.id) {
+      anchor = null;
+      clearPreview();
+    }
     model = project;
     clearTimeout(timer);
     const version = ++requested;
@@ -65,7 +90,7 @@ export function bindPdf({
     const chosen = profile.value;
     setStatus("PDF wird lokal erstellt …" + previous());
     try {
-      const pdf = await engine.build(snapshot, media(), chosen);
+      const { blob: pdf, positions: anchors } = await engine.build(snapshot, media(), chosen);
       if (!details.open || version !== requested) return;
       const title =
         snapshot.title.trim().replace(/[<>:"/\\|?*\x00-\x1f]/g, "-") ||
@@ -78,7 +103,14 @@ export function bindPdf({
       download.download =
         title + (chosen === "mail" ? " – E-Mail" : "") + ".pdf";
       openPdf.hidden = download.hidden = false;
-      void viewer.show(pdf);
+      positions = new Map((Array.isArray(anchors) ? anchors : [])
+        .filter((p) => typeof p?.id === "string" && Number.isInteger(p.page) && Number.isFinite(p.y))
+        .map((p) => [p.id, p]));
+      void viewer.show(pdf).then(() => {
+        if (!details.open || version !== requested) return;
+        loaded = version;
+        revealAnchor();
+      });
       view = version;
       const size = new Intl.NumberFormat("de-CH", {
         maximumFractionDigits: 1,
@@ -101,11 +133,12 @@ export function bindPdf({
     if (details.open) onChange();
     else {
       requested++;
+      anchor = null;
       clearTimeout(timer);
       clearPreview();
     }
   });
   profile.addEventListener("change", () => onChange());
   retry.addEventListener("click", () => render());
-  return { onChange };
+  return { onChange, jumpTo };
 }

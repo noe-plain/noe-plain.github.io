@@ -47,7 +47,7 @@ export function bindPdfViewer({
     next.disabled = page >= documentPdf.numPages;
     pages.value = String(page);
   }
-  async function draw() {
+  async function draw(targetY) {
     if (!documentPdf || root.hidden) return;
     cancelDrawing();
     const rev = drawing, doc = documentPdf, number = page;
@@ -88,6 +88,8 @@ export function bindPdfViewer({
       canvas.style.height = viewport.height + "px";
       canvas.getContext("2d").drawImage(staging, 0, 0);
       canvas.dataset.page = String(number);
+      if (Number.isFinite(targetY))
+        surface.scrollTo(0, Math.max(0, targetY * scale - 12));
       canvas.setAttribute("aria-label", `Seite ${number} von ${doc.numPages}`);
       status.textContent = "";
     } catch {
@@ -155,7 +157,18 @@ export function bindPdfViewer({
   new ResizeObserver(() => {
     if (root.hidden || zoom.value !== "fit") return;
     cancelAnimationFrame(resizeFrame);
-    resizeFrame = requestAnimationFrame(draw);
+    resizeFrame = requestAnimationFrame(() => void draw());
   }).observe(surface);
-  return { show, clear };
+  function jump(position) {
+    if (!documentPdf || root.hidden) return false;
+    const number = position?.page;
+    if (!Number.isInteger(number) || number < 1 || number > documentPdf.numPages)
+      return false;
+    page = number;
+    nav();
+    surface.focus();
+    void draw(position.y);
+    return true;
+  }
+  return { show, clear, jump };
 }

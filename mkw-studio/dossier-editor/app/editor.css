@@ -421,3 +421,7 @@ dialog::backdrop {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+#outline button {
+  margin-inline-start: 0.45rem;
+}
