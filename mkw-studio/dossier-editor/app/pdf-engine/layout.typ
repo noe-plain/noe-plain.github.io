@@ -56,12 +56,22 @@
   }
 }
 
+// Use the same frame and contain rule for rendering and placement diagnostics.
+#let measured-image(id, role, img, width, height, alt) = {
+  if "pixels" in img {
+    let (px, py) = img.pixels
+    let scale = calc.min(width.pt() / px, height.pt() / py)
+    [#metadata((id: id, role: role, ppi: 72 / scale))<dossier-raster-ppi>]
+  }
+  image(img.path, width: width, height: height, fit: "contain", alt: alt)
+}
+
 #let placed-image(b) = {
   if "pdfImage" in b {
     let img = b.pdfImage
     let width = calc.min(if b.type == "portrait" { design.image.portrait } else { design.image.width }, design.image.height * img.ratio)
     block(breakable: false, {
-      align(center, image(img.path, width: width, height: width / img.ratio, fit: "contain", alt: b.alt))
+      align(center, measured-image(b.id, "image", img, width, width / img.ratio, b.alt))
       if b.at("caption", default: "").trim() != "" { text(size: design.image.caption, b.caption); parbreak() }
       if print.at("showCredits", default: true) and b.credit.trim() != "" { text(size: design.image.credit, b.credit); parbreak() }
     })
@@ -168,7 +178,7 @@
       if runs.len() > 0 { rich(runs); parbreak() }
       grid(columns: (1fr, 1fr, 1fr), column-gutter: design.logos.column-gap, row-gutter: design.logos.row-gap,
         ..b.pdfLogos.map(logo => align(center + horizon,
-          image(logo.path, width: design.logos.width, height: design.logos.height, fit: "contain", alt: logo.alt),
+          measured-image(b.id, "logo", logo, design.logos.width, design.logos.height, logo.alt),
         )),
       )
     } else { titled(b, "Partner") }
@@ -226,5 +236,6 @@
     }
   }).filter(p => p != none)
   let split = query(<dossier-flow-split>).map(item => item.value)
-  [#metadata((positions: positions, split: split))<dossier-page-map>]
+  let rasters = query(<dossier-raster-ppi>).map(item => item.value)
+  [#metadata((positions: positions, split: split, rasters: rasters))<dossier-page-map>]
 }

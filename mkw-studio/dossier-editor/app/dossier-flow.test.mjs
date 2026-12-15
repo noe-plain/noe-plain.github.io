@@ -22,7 +22,7 @@ test("layout warning is attached only to measured existing block IDs", () => {
     blocks: [{id:"one", type:"paragraph", runs:[{text:"Inhalt"}], flow:{keepTogether:true}}],
   });
   assert.deepEqual(preflight(project, () => true), []);
-  assert.deepEqual(preflight(project, () => true, ["one", "unknown", "one"]).map(({severity,blockId}) => [severity,blockId]), [["warning", "one"]]);
+  assert.deepEqual(preflight(project, () => true, {split:["one", "unknown", "one"]}).map(({severity,blockId}) => [severity,blockId]), [["warning", "one"]]);
   assert.equal(canAdjustFlow("budget"), false);
   assert.equal(canAdjustFlow("heading"), true);
 });

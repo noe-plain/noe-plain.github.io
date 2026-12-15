@@ -9,8 +9,8 @@ export function bindPreflight({ panel, summary, list, counts, layoutStatus, curr
     if (!model || !panel.open) return;
     const measured = layout();
     layoutStatus.textContent = measured === null
-      ? "Öffne die PDF-Vorschau, um zu prüfen, ob zusammengehaltene Abschnitte auf eine Seite passen."
-      : "Zusammengehaltene Abschnitte sind anhand der aktuellen PDF-Vorschau geprüft.";
+      ? "Öffne die PDF-Vorschau, um Bildauflösung und Seitenfluss im gewählten PDF-Profil zu prüfen."
+      : "Bildauflösung und Seitenfluss sind anhand der aktuellen PDF-Vorschau geprüft.";
     const countsBySeverity = { error: 0, warning: 0, hint: 0 };
     const focusedKey = list.contains(document.activeElement)
       ? document.activeElement.dataset.issue

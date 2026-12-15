@@ -103,7 +103,7 @@ self.addEventListener("message", ({ data }) => {
         );
         for (const item of data.rasters)
           compiler.mapShadow(item.path, item.bytes);
-        const { result, positions, split } = await compiler.runWithWorld(
+        const { result, positions, layout } = await compiler.runWithWorld(
           { root: "/", mainFilePath: layoutPath },
           async (world) => {
             const { result, diagnostics } = world.pdf();
@@ -115,14 +115,14 @@ self.addEventListener("message", ({ data }) => {
                 selector: "<dossier-page-map>",
                 field: "value",
               });
-              return { result, positions: report.positions ?? [], split: Array.isArray(report.split) ? report.split : null };
+              return { result, positions: report.positions ?? [], layout: Array.isArray(report.split) && Array.isArray(report.rasters) ? { split: report.split, rasters: report.rasters } : null };
             } catch {
-              return { result, positions: [], split: null };
+              return { result, positions: [], layout: null };
             }
           },
         );
         const bytes = new Uint8Array(result).buffer;
-        self.postMessage({ id: data.id, bytes, positions, split, hyphenation }, [bytes]);
+        self.postMessage({ id: data.id, bytes, positions, layout, hyphenation }, [bytes]);
       } finally {
         compiler.unmapShadow(dataPath);
         for (const item of data.rasters) compiler.unmapShadow(item.path);

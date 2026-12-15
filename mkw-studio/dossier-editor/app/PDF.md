@@ -89,3 +89,15 @@ automatisch eingebundene Markenassets.
 - Zusammenhalten wird bei Bedarf im Typst-Satz mit der nutzbaren A4-Fläche verglichen. Wenn der Block nicht passt, bleibt der PDF-Export möglich und der Text fliesst über mehrere Seiten. Die Dokumentprüfung zeigt nur die Prüfdaten der aktuellen Vorschau und verlinkt die Einstellung. Sie ist keine allgemeine Erkennung leerer Seiten, abgeschnittener Texte oder aller typografisch ungünstigen Umbrüche.
 - `TEST_PAGINATION=1 node editor-pdf.browser.cjs` prüft die tatsächlich heruntergeladenen A4-Seiten sowie Vorschaugleichheit, weiche/harte und gespeicherte Umbrüche, Bindung einer Überschrift an den folgenden Inhalt, vollständigen Text über mehrere Seiten und den Warnsprung.
 - Primärquellen: [Typst pagebreak](https://typst.app/docs/reference/layout/pagebreak/), [Typst block](https://typst.app/docs/reference/layout/block/), [Typst measure](https://typst.app/docs/reference/layout/measure/).
+
+### Bildauflösung in der Dokumentprüfung
+
+Die Warnung bezieht sich auf die tatsächlich eingebetteten Pixel nach Ausschnitt und
+Profil-Downsampling, nicht auf eine DPI-Angabe in der Originaldatei. Der Typst-Satz
+meldet die effektive Auflösung für die platzierte Fläche von Titelbildern,
+normalen Bildern, Porträts und Partnerlogos aus derselben Kompilierung wie das PDF.
+Für Logos zählt das Motiv innerhalb des Rahmens, nicht der Leerraum daneben.
+Die Hinweisschwellen 150 ppi (E-Mail) und 200 ppi (hohe Qualität) sind Produkt-Richtwerte
+zur Fehlersuche, keine Abnahme für Druck oder eine Messung der optischen Schärfe.
+[Adobe zum effektiven PPI und 300 ppi als Druckrichtwert](https://helpx.adobe.com/uk/indesign/desktop/troubleshoot/file-and-output-issues/pixelated-graphics.html)
+und [Typst zum Einpassen von Bildern](https://typst.app/docs/reference/visualize/image/#parameters-fit).

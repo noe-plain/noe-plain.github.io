@@ -50,13 +50,13 @@ export function makePdfWorker() {
     worker = null;
     if (active) finish(null, new Error(message));
   }
-  function finish(bytes, error, positions, hyphenation, split) {
+  function finish(bytes, error, positions, hyphenation, layout) {
     const request = active;
     if (!request) return;
     active = null;
     clearTimeout(request.timeout);
     if (error) request.reject(error);
-    else request.resolve({ blob: new Blob([bytes], { type: "application/pdf" }), positions, hyphenation, split });
+    else request.resolve({ blob: new Blob([bytes], { type: "application/pdf" }), positions, hyphenation, layout });
   }
   function ensureWorker() {
     if (worker) return;
@@ -83,7 +83,7 @@ export function makePdfWorker() {
         new TextDecoder().decode(data.bytes.slice(0, 5)) !== "%PDF-"
       ) {
         stop("Die lokale Engine hat keine gültige PDF-Datei geliefert.");
-      } else finish(data.bytes, null, data.positions, data.hyphenation, data.split);
+      } else finish(data.bytes, null, data.positions, data.hyphenation, data.layout);
     });
   }
   return {
@@ -97,7 +97,7 @@ export function makePdfWorker() {
         const key = JSON.stringify(placement);
         let raster = reuse.get(key);
         if (!raster) {
-          const { bytes, ext, ratio } = await pdfRaster(
+          const { bytes, ext, ratio, pixels } = await pdfRaster(
             media.get(placement.asset),
             placement,
             profile,
@@ -109,11 +109,12 @@ export function makePdfWorker() {
             path: "/media-" + rasters.length + "." + ext,
             bytes,
             ratio,
+            pixels,
           };
           rasters.push(raster);
           reuse.set(key, raster);
         }
-        return { path: raster.path, ratio: raster.ratio };
+        return { path: raster.path, ratio: raster.ratio, pixels: raster.pixels };
       }
       for (const block of model.blocks) {
         if (block.image) block.pdfImage = await prepareImage(block.image);

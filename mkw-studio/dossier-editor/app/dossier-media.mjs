@@ -173,6 +173,7 @@ export async function pdfRaster(blob, placement, profile = "high") {
         ).arrayBuffer(),
       ),
       ext: opaque ? "jpg" : "png",
+      pixels: [canvas.width, canvas.height],
       // The two profiles change sampling, not the page-space aspect ratio.
       ratio: w / h,
     };

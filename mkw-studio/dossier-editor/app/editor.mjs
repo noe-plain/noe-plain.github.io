@@ -111,7 +111,7 @@ const pdf = bindPdf({
   message: $("pdf-status"),
   current: () => project,
   media: () => currentMedia(),
-  onFlowChange: () => refreshPreflight(),
+  onLayoutChange: () => refreshPreflight(),
 });
 
 const refreshPreflight = bindPreflight({
@@ -122,9 +122,9 @@ const refreshPreflight = bindPreflight({
   layoutStatus: $("preflight-layout-status"),
   current: () => project,
   hasAsset: (hash) => assets.has(hash),
-  layout: () => pdf.layoutWarnings(),
+  layout: () => pdf.layoutReport(),
   locate: (id, code) => {
-    const field = { "hard-blank": "-break-mode", "no-image": "-picture-file", "missing-asset": "-picture-file", "no-credit": "-credit", "no-alt": "-alt", "logo-alt": "-logo-alt-0", "missing-logo": "-logo-file" }[code];
+    const field = { "hard-blank": "-break-mode", "no-image": "-picture-file", "missing-asset": "-picture-file", "no-credit": "-credit", "no-alt": "-alt", "logo-alt": "-logo-alt-0", "missing-logo": "-logo-file", "image-ppi": "-picture-file", "logo-ppi": "-logo-file" }[code];
     if (code === "credits-hidden") { $("document-settings").click(); $("design-credits").focus(); return; }
     const block = id ? $("block-" + id) : undefined;
     if (code === "flow-split") {

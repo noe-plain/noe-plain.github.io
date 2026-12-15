@@ -48,11 +48,31 @@ export function preflight(project, hasAsset, layout = null) {
       }
     }
   }
-  if (Array.isArray(layout)) {
-    const split = new Set(layout);
+  if (layout) {
+    const split = new Set(layout.split);
     for (const block of project.blocks)
       if (split.has(block.id))
         add("warning", "flow-split", "«Auf einer Seite halten» ist für diesen Abschnitt im PDF nicht möglich. Teile ihn bei Bedarf in kürzere Abschnitte.", block.id);
+  }
+  const minimum = { mail: 150, high: 200 }[layout?.profile];
+  if (minimum && Array.isArray(layout.rasters)) {
+    const placements = new Map();
+    for (const { id, role, ppi } of layout.rasters) {
+      if (!["image", "logo"].includes(role) || !Number.isFinite(ppi) || ppi <= 0 || ppi >= minimum) continue;
+      const key = id + ":" + role;
+      placements.set(key, Math.min(placements.get(key) ?? Infinity, ppi));
+    }
+    for (const block of project.blocks) {
+      for (const [role, name, remedy] of [
+        ["image", "Das Bild", "Wähle einen weiteren Ausschnitt oder ein grösseres Original."],
+        ["logo", "Mindestens ein Logo", "Verwende bei Bedarf eine höher aufgelöste Logo-Datei."],
+      ]) {
+        const ppi = placements.get(block.id + ":" + role);
+        if (ppi === undefined) continue;
+        add("warning", role + "-ppi",
+          name + " hat im aktuellen PDF " + Math.floor(ppi) + " ppi. Richtwert für dieses Profil: " + minimum + " ppi. " + remedy, block.id);
+      }
+    }
   }
   const order = ["error", "warning", "hint"];
   return issues.sort((a, b) => order.indexOf(a.severity) - order.indexOf(b.severity));

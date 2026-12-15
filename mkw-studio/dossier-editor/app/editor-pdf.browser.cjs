@@ -201,6 +201,80 @@ const types = {
       console.log("PASS editor PDF with Swiss dictionary, no-break exception, lazy same-origin assets and missing dictionary fallback");
       return;
     }
+    if (process.env.TEST_IMAGE_PPI) {
+      browser = await playwright[process.env.MKW_TEST_BROWSER || "chromium"].launch({
+        executablePath:process.env.BROWSER_PATH,
+      });
+      const context = await browser.newContext({ acceptDownloads:true });
+      const page = await context.newPage();
+      await page.goto("http://127.0.0.1:" + server.address().port + prefix + "index.html");
+      await page.getByRole("button", {name:/^Kurzdossier/}).click();
+      async function png(name, w, h) {
+        const buffer = Buffer.from(await page.evaluate(async ([width, height]) => {
+          const canvas = new OffscreenCanvas(width, height);
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#26495e";
+          ctx.fillRect(0, 0, width, height);
+          return [...new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer())];
+        }, [w, h]));
+        return { name, mimeType:"image/png", buffer };
+      }
+      async function add(type) {
+        await page.locator("#block-type").selectOption(type);
+        await page.locator("#add").click();
+        return page.locator("#blocks > li").last();
+      }
+      const low = await add("image");
+      const lowId = (await low.getAttribute("id")).slice(6);
+      await low.getByLabel("Bild auswählen").setInputFiles(await png("Small.png", 160, 90));
+      const medium = await add("image");
+      await medium.getByLabel("Bild auswählen").setInputFiles(await png("Medium.png", 900, 300));
+      const large = await add("image");
+      await large.getByLabel("Bild auswählen").setInputFiles(await png("Large.png", 1920, 960));
+      const cropped = await add("image");
+      await cropped.getByLabel("Bild aus diesem Dossier verwenden").selectOption({label:"Medium.png"});
+      await cropped.getByLabel("Bildformat").selectOption("square");
+      const partner = await add("partners");
+      await partner.locator('input[type="file"]').setInputFiles(await png("Partner.png", 90, 30));
+      const item = (block) => page.locator('[data-issue="' + block + ':image-ppi"]');
+      const issues = page.locator('[data-issue$="-ppi"]');
+      await page.locator("#preflight-summary").click();
+      assert.equal(await issues.count(), 0);
+      await page.locator("#pdf-summary").click();
+      const download = page.locator("#pdf-download");
+      async function inspect(name, count) {
+        await download.waitFor({timeout:15000});
+        await page.waitForFunction((n) => document.querySelectorAll('[data-issue$="-ppi"]').length === n, count);
+        const [saved] = await Promise.all([page.waitForEvent("download"), download.click()]);
+        const path = join(temp, name + ".pdf");
+        await saved.saveAs(path);
+        return execFileSync("pdfimages", ["-list", path], {encoding:"utf8"})
+          .split("\n").map((line) => line.trim().split(/\s+/)).filter((cols) => cols[2] === "image");
+      }
+      function agrees(rows, w, h, text) {
+        const actual = rows.find((r) => Number(r[3]) === w && Number(r[4]) === h);
+        assert.ok(actual, JSON.stringify(rows));
+        const value = Number(text.match(/(\d+) ppi/)[1]);
+        assert.ok(Math.abs(Math.min(+actual[12], +actual[13]) - value) <= 1, JSON.stringify({actual,value}));
+      }
+      const high = await inspect("high-ppi", 4);
+      const messages = await issues.allTextContents();
+      [[160,90],[900,300],[300,300],[90,30]].forEach(([w,h],i) => agrees(high,w,h,messages[i]));
+      assert.ok(high.some((r) => r[3] === "1920"));
+      await item(lowId).click();
+      assert.equal(await page.evaluate(() => document.activeElement.id), lowId + "-picture-file");
+      await page.locator("#pdf-profile").selectOption("mail");
+      await download.waitFor({state:"hidden"});
+      await page.waitForFunction(() => !document.querySelector('[data-issue$="-ppi"]'));
+      const mail = await inspect("mail-ppi", 3);
+      const mailMessages = await issues.allTextContents();
+      [[160,90],[300,300],[90,30]].forEach(([w,h],i) => agrees(mail,w,h,mailMessages[i]));
+      assert.ok(mail.some((r) => r[3] === "1000" && r[4] === "500"));
+      await page.locator("#pdf-summary").click();
+      await page.waitForFunction(() => !document.querySelector('[data-issue$="-ppi"]'));
+      console.log("PASS PDF effective PPI for actual profile, narrow crop and letterboxed logo; agrees with pdfimages");
+      return;
+    }
     if (process.env.TEST_PRINT_SETTINGS) {
       const { decodeDossier } = await import("./dossier-file.mjs");
       const fixture = join(temp, "Druckoptionen.dossier");
