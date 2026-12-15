@@ -17,6 +17,11 @@ Offen: Bild- und Logoausgabe für die unterstützten Bildtypen, Bildausschnitte 
 ## Rasterbilder auf dem Testzweig
 - Bild-, Bild-mit-Text- und Porträtblöcke unterstützen Dateiauswahl, Einzelbild-Drop und Wiederverwendung aus dem Dossier.  
 - SHA-256 dedupliziert die Originale. Dateiformat und Rastergrenzen werden vor dem Dekodieren geprüft. SVG und animiertes WebP werden nicht als neue Bilder angenommen. Ausschnitte verwenden Originalformat, 16:9, Quadrat oder 3:4 mit horizontaler und vertikaler Position.
-- Der PDF-Satz übernimmt Rasterbilder samt Ausschnitt und Alternativtext aus lokalen, temporären Worker-Dateien. Legende und Nachweis bleiben Text. Die Exportkopie ist auf 1600 px lange Kante begrenzt; im Projekt bleibt das Original unangetastet.
+- Der PDF-Satz übernimmt Rasterbilder samt Ausschnitt und Alternativtext aus lokalen, temporären Worker-Dateien. Legende und Nachweis bleiben Text. Die Exportkopie ist je nach Profil auf 1000 oder 3000 px lange Kante begrenzt; im Projekt bleibt das Original unangetastet.
 - Der Chromium-Exporttest verwendet dasselbe synthetische WebP zweimal, prüft unterschiedliche Bildmasse per `pdfimages`, sichtbare Legende, Fokus im wieder geöffneten Projekt, unveränderte Originalbytes und genau einen Medieneintrag.
 - Offen: Logo-Workflow, zwei Qualitätsprofile, Markengestaltung, Feinabstimmung und breite Browserabnahme. Noch keine Produktionsversion.
+
+## Zwei Qualitätsprofile
+- **Kleine Datei für E-Mail:** bis 1000 px lange Kante, kompakter JPEG für vollständig deckende Raster. Transparenz bleibt als PNG erhalten.
+- **Hohe Bildqualität:** bis 3000 px lange Kante ohne Hochrechnung. PNG und WebP bleiben im PDF verlustfrei codierte Raster; JPEG wird mit höherer Qualität neu codiert. Dies ist kein PDF/X- oder CMYK-Druckprofil.
+- Keine Änderung an Schrift, Text, Seitenformat, Absatzsatz oder Bildgrösse im Dokument. Vom aktiven Profil stammen dieselben Bytes in Vorschau und Download. Während einer Aktualisierung bleibt der vorherige Stand sichtbar und ist ausdrücklich als solcher gekennzeichnet; der Download ist erst für den neuen Stand verfügbar.

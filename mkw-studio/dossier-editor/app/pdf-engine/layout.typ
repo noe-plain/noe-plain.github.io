@@ -36,7 +36,7 @@
     let img = b.pdfImage
     let width = calc.min(if b.type == "portrait" { 65mm } else { 128mm }, 88mm * img.ratio)
     block(breakable: false, {
-      align(center, image(img.path, width: width, alt: b.alt))
+      align(center, image(img.path, width: width, height: width / img.ratio, fit: "contain", alt: b.alt))
       if b.at("caption", default: "").trim() != "" { text(size: 9pt, b.caption); parbreak() }
       if b.credit.trim() != "" { text(size: 8pt, b.credit); parbreak() }
     })

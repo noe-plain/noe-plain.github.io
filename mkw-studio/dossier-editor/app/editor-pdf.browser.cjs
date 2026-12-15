@@ -204,12 +204,12 @@ const types = {
       return page.locator("#blocks > li").last();
     };
     const raster = await page.evaluate(async () => {
-      const canvas = new OffscreenCanvas(960, 480);
+      const canvas = new OffscreenCanvas(1920, 960);
       const ctx = canvas.getContext("2d");
       ctx.fillStyle = "#217850";
-      ctx.fillRect(0, 0, 480, 480);
+      ctx.fillRect(0, 0, 960, 960);
       ctx.fillStyle = "#a34273";
-      ctx.fillRect(480, 0, 480, 480);
+      ctx.fillRect(960, 0, 960, 960);
       return [
         ...new Uint8Array(
           await (
@@ -249,11 +249,90 @@ const types = {
     const images = execFileSync("pdfimages", ["-list", picPath], {
       encoding: "utf8",
     });
-    assert.match(images, /image\s+480\s+480/);
-    assert.match(images, /image\s+853\s+480/);
+    assert.match(images, /image\s+960\s+960/);
+    assert.match(images, /image\s+1707\s+960/);
     assert.match(
       execFileSync("pdftotext", [picPath, "-"], { encoding: "utf8" }),
       /Synthetisches Testmotiv/,
+    );
+    const stale = await page.locator("#pdf-profile").evaluate((select) => {
+      select.value = "mail";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      return {
+        stillVisible: !document.querySelector("#pdf-frame").hidden,
+        previousLink: document.querySelector("#pdf-frame").getAttribute("src"),
+        downloadable: !document.querySelector("#pdf-download").hidden,
+        status: document.querySelector("#pdf-status").textContent,
+      };
+    });
+    assert.equal(stale.stillVisible, true);
+    assert.equal(stale.previousLink, imgURL);
+    assert.equal(stale.downloadable, false);
+    assert.match(stale.status, /vorherigen Stand/);
+    try {
+      await download.waitFor({ timeout: 18000 });
+    } catch (error) {
+      throw new Error(await page.locator("#pdf-status").textContent(), {
+        cause: error,
+      });
+    }
+    const mailURL = await page.locator("#pdf-frame").getAttribute("src");
+    assert.notEqual(mailURL, imgURL);
+    assert.equal(await download.getAttribute("href"), mailURL);
+    const [mail] = await Promise.all([
+      page.waitForEvent("download"),
+      download.click(),
+    ]);
+    assert.match(mail.suggestedFilename(), / – E-Mail\.pdf$/);
+    const mailPath = join(temp, "mail.pdf");
+    await mail.saveAs(mailPath);
+    const print = await readFile(picPath),
+      mailBytes = await readFile(mailPath);
+    const mailPreview = await page.evaluate(
+      async (ref) => [
+        ...new Uint8Array(await (await fetch(ref)).arrayBuffer()),
+      ],
+      mailURL,
+    );
+    assert.deepEqual(mailBytes, Buffer.from(mailPreview));
+    const mailImages = execFileSync("pdfimages", ["-list", mailPath], {
+      encoding: "utf8",
+    });
+    assert.match(mailImages, /image\s+1000\s+563/);
+    assert.match(mailImages, /jpeg/);
+    assert.ok(
+      mailBytes.length < print.length,
+      "Mail-PDF smaller for the synthetic raster sample",
+    );
+    assert.equal(
+      execFileSync("pdfinfo", [mailPath], { encoding: "utf8" }).match(
+        /^Pages:\s+(\d+)$/m,
+      )[1],
+      execFileSync("pdfinfo", [picPath], { encoding: "utf8" }).match(
+        /^Pages:\s+(\d+)$/m,
+      )[1],
+    );
+    assert.equal(
+      execFileSync("pdftotext", [mailPath, "-"], { encoding: "utf8" }),
+      execFileSync("pdftotext", [picPath, "-"], { encoding: "utf8" }),
+    );
+    const transparent = await page.evaluate(async () => {
+      const { pdfRaster } = await import("./dossier-media.mjs");
+      const canvas = new OffscreenCanvas(48, 48);
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "blue";
+      ctx.fillRect(0, 0, 24, 24);
+      const placement = { format: "auto", focus: { x: 0.5, y: 0.5 } };
+      return (await pdfRaster(await canvas.convertToBlob(), placement, "mail"))
+        .ext;
+    });
+    assert.equal(transparent, "png");
+    console.log(
+      "Verified PDFs: high quality",
+      print.length,
+      "bytes; email",
+      mailBytes.length,
+      "bytes; transparent PNG retained",
     );
     const [saved] = await Promise.all([
       page.waitForEvent("download"),

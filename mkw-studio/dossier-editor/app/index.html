@@ -69,6 +69,13 @@
           <ol id="outline"></ol>
           <details id="pdf-panel" class="pdf-panel">
             <summary id="pdf-summary">PDF-Vorschau</summary>
+            <div class="pdf-options">
+              <label for="pdf-profile">PDF-Qualität</label>
+              <select id="pdf-profile">
+                <option value="mail">Kleine Datei für E-Mail</option>
+                <option value="high" selected>Hohe Bildqualität</option>
+              </select>
+            </div>
             <p id="pdf-status" class="hint" role="status"></p>
             <button type="button" id="pdf-retry" hidden>
               Erneut versuchen

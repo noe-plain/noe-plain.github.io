@@ -80,7 +80,7 @@ const currentMedia = (model = project) =>
 const pdf = bindPdf({
   details: $("pdf-panel"),
   frame: $("pdf-frame"),
-  summary: $("pdf-summary"),
+  profile: $("pdf-profile"),
   download: $("pdf-download"),
   retry: $("pdf-retry"),
   message: $("pdf-status"),

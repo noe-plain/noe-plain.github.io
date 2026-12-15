@@ -78,7 +78,7 @@ export function makePdfWorker() {
     });
   }
   return {
-    async build(project, media) {
+    async build(project, media, profile) {
       const model = pdfData(project);
       if (active) throw new Error("Ein PDF wird bereits erstellt.");
       const rasters = [];
@@ -92,6 +92,7 @@ export function makePdfWorker() {
           const { bytes, ext, ratio } = await pdfRaster(
             media.get(block.image.asset),
             block.image,
+            profile,
           );
           byteCount += bytes.byteLength;
           if (byteCount > 80 * 1024 ** 2)

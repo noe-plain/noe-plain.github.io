@@ -125,29 +125,56 @@ export function cropRaster(width, height, { format, focus }) {
   };
 }
 
-export async function pdfRaster(blob, placement) {
+const pdfProfiles = Object.freeze({
+  mail: Object.freeze({ edge: 1000, quality: 0.76, compressOpaque: true }),
+  high: Object.freeze({ edge: 3000, quality: 0.95, compressOpaque: false }),
+});
+
+export async function pdfRaster(blob, placement, profile = "high") {
+  if (!Object.hasOwn(pdfProfiles, profile))
+    throw new Error("Unbekannte PDF-Qualität.");
   if (!(blob instanceof Blob) || !blob.size || blob.size > maxFile) throw bad();
+  const options = pdfProfiles[profile];
   const info = rasterInfo(new Uint8Array(await blob.arrayBuffer()));
   const bitmap = await createImageBitmap(blob);
   try {
     const { x, y, w, h } = cropRaster(bitmap.width, bitmap.height, placement);
-    const scale = Math.min(1, 1600 / Math.max(w, h));
+    const scale = Math.min(1, options.edge / Math.max(w, h));
     const canvas = new OffscreenCanvas(
       Math.max(1, Math.round(w * scale)),
       Math.max(1, Math.round(h * scale)),
     );
-    canvas
-      .getContext("2d")
-      .drawImage(bitmap, x, y, w, h, 0, 0, canvas.width, canvas.height);
-    const mime = info.mime === "image/jpeg" ? "image/jpeg" : "image/png";
+    const context = canvas.getContext("2d", {
+      willReadFrequently: options.compressOpaque,
+    });
+    context.imageSmoothingQuality = "high";
+    context.drawImage(bitmap, x, y, w, h, 0, 0, canvas.width, canvas.height);
+    let opaque = info.mime === "image/jpeg";
+    if (!opaque && options.compressOpaque) {
+      const alpha = context.getImageData(
+        0,
+        0,
+        canvas.width,
+        canvas.height,
+      ).data;
+      opaque = true;
+      for (let i = 3; i < alpha.length; i += 4) {
+        if (alpha[i] !== 255) {
+          opaque = false;
+          break;
+        }
+      }
+    }
+    const mime = opaque ? "image/jpeg" : "image/png";
     return {
       bytes: new Uint8Array(
         await (
-          await canvas.convertToBlob({ type: mime, quality: 0.9 })
+          await canvas.convertToBlob({ type: mime, quality: options.quality })
         ).arrayBuffer(),
       ),
-      ext: mime === "image/jpeg" ? "jpg" : "png",
-      ratio: canvas.width / canvas.height,
+      ext: opaque ? "jpg" : "png",
+      // The two profiles change sampling, not the page-space aspect ratio.
+      ratio: w / h,
     };
   } finally {
     bitmap.close();

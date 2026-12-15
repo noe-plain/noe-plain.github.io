@@ -352,3 +352,9 @@ dialog::backdrop {
   max-block-size: none;
   object-fit: cover;
 }
+
+.pdf-options {
+  display: grid;
+  gap: 0.35rem;
+  padding-block-start: 0.65rem;
+}
