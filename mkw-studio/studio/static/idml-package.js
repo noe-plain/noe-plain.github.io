@@ -377,7 +377,7 @@
     );
     return { spread, spreadPath, stories: pages.flatMap((p) => p.stories) };
   }
-  function documentPackage(name, pages, join = false) {
+  function documentPackage(name, pages, join = false, mixed = false) {
     validateName(name);
     // InDesign seeds a blank document from this preference before reading
     // the declared spreads. A value above 1 can prepend surplus blank pages.
@@ -388,7 +388,7 @@
             ? (typeof module === "object"
                 ? require("./idml-spread-layout.js")
                 : root.MKWIDMLSpreadLayout
-              ).plan(pages, { join })
+              ).plan(pages, { join, mixed })
             : pages.map((page, index) => ({
                 y: page.y,
                 pages: [{ page, index, x: 0, y: 0 }],
@@ -516,7 +516,7 @@
     return documentPackage(name, layout);
   }
   // Separate from the native-validated reference constructors: keep their bytes stable.
-  function studioDocument({ name, pages, join = false }) {
+  function studioDocument({ name, pages, join = false, mixed = false }) {
     if (!Array.isArray(pages) || !pages.length || pages.length > 100)
       throw Error("Für IDML sind 1 bis 100 Seiten pro Datei möglich.");
     const sizes = pages.map((page) => ({
@@ -524,15 +524,15 @@
       rowId: page.rowId,
       rowIndex: page.rowIndex,
     }));
-    const spreadWidths = new Map();
+    const spreadByStart = new Map();
     if (join) {
       const layout =
         typeof module === "object"
           ? require("./idml-spread-layout.js")
           : root.MKWIDMLSpreadLayout;
-      for (const spread of layout.plan(sizes, { join: true }))
+      for (const spread of layout.plan(sizes, { join: true, mixed }))
         if (spread.pages[0].page.rowId)
-          spreadWidths.set(spread.pages[0].index, spread.width);
+          spreadByStart.set(spread.pages[0].index, spread);
     }
     let y = 0,
       base64Total = 0,
@@ -567,17 +567,18 @@
         )
           throw Error("Ungültige IDML-Gruppe.");
         const role = item.spreadRole;
-        const spreadWidth =
-          role === "artwork" ? spreadWidths.get(pageIndex) : undefined;
+        const spread =
+          role === "artwork" ? spreadByStart.get(pageIndex) : undefined;
         if (
           (role !== undefined && !["artwork", "decoration"].includes(role)) ||
-          (role === "artwork" && !spreadWidth)
+          (role === "artwork" && !spread)
         )
           throw Error("Ungültige IDML-Druckbogenposition.");
-        const allowedWidth = spreadWidth ?? size.width;
+        const allowedWidth = spread?.width ?? size.width;
+        const allowedHeight = spread?.height ?? size.height;
         // An unclipped glowing angle on a single page can extend onto the
         // pasteboard. The page edge, not a newly cut path, clips the output.
-        const bleed = spreadWidth
+        const bleed = spread
           ? 3000
           : pages.length === 1 &&
               item.allowPageEdge === true &&
@@ -610,11 +611,11 @@
           h <= 0 ||
           (bleed &&
             (left >= allowedWidth ||
-              top >= size.height ||
+              top >= allowedHeight ||
               right <= 0 ||
               bottom <= 0)) ||
           right > allowedWidth + bleed + 0.001 ||
-          bottom > size.height + bleed + 0.001
+          bottom > allowedHeight + bleed + 0.001
         )
           throw Error("Ein IDML-Rahmen liegt ausserhalb der Seite.");
         if (kind === "text") {
@@ -937,7 +938,7 @@
       y += size.height + 72;
       return next;
     });
-    return documentPackage(name, prepared, join === true);
+    return documentPackage(name, prepared, join === true, mixed === true);
   }
   function editableArchive(idml, project) {
     if (

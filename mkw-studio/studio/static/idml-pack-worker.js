@@ -1,8 +1,8 @@
 "use strict";
 // Package only validated layout and generated pixels, with no editor state.
 importScripts(
-  "./idml-spread-layout.js?v=a6302e12295a",
-  "./idml-package.js?v=10310a1e09be",
+  "./idml-spread-layout.js?v=b88947c968e6",
+  "./idml-package.js?v=47d5ccecf1c2",
 );
 self.onmessage = ({ data }) => {
   try {

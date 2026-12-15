@@ -373,3 +373,59 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as z:
     { input: data },
   );
 });
+
+test("object export keeps mixed-size neighbors on one spread with one cross-page shape", () => {
+  const options = {
+    name: "MKW gemischte Formate",
+    join: true,
+    mixed: true,
+    pages: [
+      {
+        w: 480,
+        h: 720,
+        rowId: "A",
+        rowIndex: 0,
+        items: [
+          {
+            kind: "rect",
+            color: "#102030",
+            x: 310,
+            y: 490,
+            w: 280,
+            h: 110,
+            spreadRole: "artwork",
+          },
+        ],
+      },
+      { w: 720, h: 960, rowId: "A", rowIndex: 1, items: [] },
+      { w: 400, h: 400, rowId: "B", rowIndex: 0, items: [] },
+    ],
+  };
+  const bytes = idml.studioDocument(options);
+  execFileSync(
+    "python3",
+    [
+      "-c",
+      `
+from zipfile import ZipFile
+from io import BytesIO
+from xml.etree import ElementTree as E
+import sys
+with ZipFile(BytesIO(sys.stdin.buffer.read())) as file:
+    assert file.testzip() is None
+    row = E.fromstring(file.read("Spreads/Spread_uSpreadStudio1.xml"))[0]
+    later = E.fromstring(file.read("Spreads/Spread_uSpreadStudio3.xml"))[0]
+    assert row.get("PageCount") == "2"
+    assert row.get("AllowPageShuffle") == "false"
+    pages = row.findall("Page")
+    assert [p.get("GeometricBounds") for p in pages] == ["0 0 540 360", "0 0 720 540"]
+    assert [p.get("ItemTransform").split()[-2:] for p in pages] == [["-360", "-360"], ["0", "-360"]]
+    [shape] = row.findall("Rectangle")
+    assert shape.get("ItemTransform").split()[-2:] == ["-50", "130"]
+    assert later.get("ItemTransform").split()[-1] == "792"
+    assert row.find("Image") is None
+`,
+    ],
+    { input: bytes },
+  );
+});

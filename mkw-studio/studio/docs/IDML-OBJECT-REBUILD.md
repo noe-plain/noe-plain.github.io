@@ -32,3 +32,9 @@ Der Testdownload bündelt `Layout.idml` und `Projekt.mkw` im selben ZIP. «Nur a
 Ein Links-Ordner ist in Adobes nativem «Verpacken» vorgesehen: InDesign selbst aktualisiert dann die Grafikverknüpfungen. Die IDML-Spezifikation zeigt externe Plattform-Datei-URIs. Beides belegt noch nicht, dass eine browsergenerierte relative URI nach dem Entpacken auf Mac und Windows automatisch gefunden wird. Deshalb für die erste Stufe eingebettete Medien beibehalten und echte externe Links erst mit einem verschobenen Paket in InDesign prüfen. Keine Aussage über den Adobe-Rundlauf.
 
 Quellen: [Adobe: Dateien für Ausgabe verpacken](https://helpx.adobe.com/uk/indesign/desktop/print/preflight/package-files-for-output.html), [Adobe: IDML-Links](https://community.adobe.com/havfw69955/attachments/havfw69955/indesign/632652/1/idml-specification.pdf#page=124).
+
+## Unterschiedliche Formate im selben Druckbogen (Prototyp)
+
+Nebeneinanderliegende, oben ausgerichtete Slides einer Reihe behalten ihre eigene Breite und Höhe. Der nächste Druckbogen beginnt unter der höchsten Seite. Bild-, Text- und Formobjekte werden nicht an der Seitenkante aufgeteilt. Lücken in der Auswahl sowie getrennte Reihen werden nicht überbrückt. Der alte Beta-Export nutzt diesen Modus nicht.
+
+[Adobes IDML-Spezifikation](https://community.adobe.com/havfw69955/attachments/havfw69955/indesign/632652/1/idml-specification.pdf#page=156) erlaubt verschieden grosse Seiten im selben Druckbogen und verwendet GeometricBounds für die Seitengrösse und ItemTransform für die Platzierung. Der Pakettest prüft beide Werte, den folgenden Druckbogen und genau einen unveränderten Objektpfad über dem Seitenstoss. InDesign 2026 muss beim praktischen Test noch bestätigen, dass Seiten und Überstand an derselben Stelle angezeigt werden.

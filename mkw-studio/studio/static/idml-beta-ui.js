@@ -2,8 +2,8 @@
 // Only this controller is in the regular editor. IDML drawing and packaging
 // load on demand and do not use the editor's global save/busy state.
 const idmlRendererURL = "static/studio-idml.mjs?v=5c2480a56d73";
-const idmlObjectRendererURL = "static/studio-idml-objects.mjs?v=1f0b19e4fc19";
-const idmlWorkerURL = "static/idml-pack-worker.js?v=8e7791d07637";
+const idmlObjectRendererURL = "static/studio-idml-objects.mjs?v=c41bf4235584";
+const idmlWorkerURL = "static/idml-pack-worker.js?v=db6a795545d1";
 function idmlPack(document, signal, projectArchive) {
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {

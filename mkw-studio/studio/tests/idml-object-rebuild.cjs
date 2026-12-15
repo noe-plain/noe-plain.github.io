@@ -18,6 +18,8 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
     await page.locator("#spreadNewRow").click();
     await page.evaluate(async () => {
       const [f, next, secondRow] = MKWCarouselPolicy.frames(p.carousel);
+      next.w += 80;
+      next.h += 120;
       for (const old of p.carousel.objects) old.visible = false;
       const canvas = makeCanvas(150, 100);
       const ctx = exportContext(canvas);
@@ -288,6 +290,12 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  assert [s.get("PageCount") for s in spreads]==["2","1"]
  assert all(s.get("AllowPageShuffle")=="false" for s in spreads)
  row=spreads[0]
+ first, second = row.findall("Page")
+ h1, w1 = map(float, first.get("GeometricBounds").split()[2:])
+ h2, w2 = map(float, second.get("GeometricBounds").split()[2:])
+ assert (w2-w1, h2-h1) == (60, 90)
+ assert float(first.get("ItemTransform").split()[-2])+w1 == float(second.get("ItemTransform").split()[-2])
+ assert first.get("ItemTransform").split()[-1] == second.get("ItemTransform").split()[-1]
  assert len(row.findall(".//Image"))==2
  assert not any("Studio-Seite" in l.get("LinkResourceURI","") for l in row.findall(".//Link"))
  [photo]=[x for x in row.findall("Rectangle") if x.find("Image") is not None]

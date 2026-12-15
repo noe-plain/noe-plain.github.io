@@ -56,7 +56,7 @@ export function planObjectIDMLPages(project, pageIds, join) {
     )
   )
     throw Error("IDML braucht gültige Seiten zwischen 240 und 4000 px.");
-  const spreads = MKWIDMLSpreadLayout.plan(pages, { join });
+  const spreads = MKWIDMLSpreadLayout.plan(pages, { join, mixed: true });
   return { frames, pages, spreads };
 }
 
@@ -583,13 +583,13 @@ export async function prepareObjectIDML(project, name, options = {}) {
   for (const spread of spreads) {
     const entries = spread.pages.map(({ page }) => page);
     const [first] = entries;
-    const origin = { ...first.frame, w: spread.width };
+    const origin = { ...first.frame, w: spread.width, h: spread.height };
     const island = join && !!first.rowId;
     if (
       island &&
-      entries.some(
-        ({ frame }, i) =>
-          frame.x !== origin.x + i * first.width || frame.y !== origin.y,
+      spread.pages.some(
+        ({ page: { frame }, x, y }) =>
+          frame.x !== origin.x + x || frame.y !== origin.y + y,
       )
     )
       throw Error(
@@ -599,7 +599,7 @@ export async function prepareObjectIDML(project, name, options = {}) {
       signal?.throwIfAborted();
       const bounds = carouselObjectBounds(o);
       const ownerClip = MKWCarouselPolicy.contentFrame(c, o);
-      if (!overlaps(bounds, origin)) continue;
+      if (!entries.some(({ frame }) => overlaps(bounds, frame))) continue;
       if (ownerClip && !overlaps(ownerClip, origin)) continue;
       if (o.type === "text" && !o.text?.trim()) continue;
       const folder = folders.get(o.folderId);
@@ -655,6 +655,7 @@ export async function prepareObjectIDML(project, name, options = {}) {
   return {
     name: name.slice(0, 80),
     join,
+    mixed: true,
     pages: pages.map(({ width, height, rowId, rowIndex, items }) => ({
       w: width,
       h: height,
