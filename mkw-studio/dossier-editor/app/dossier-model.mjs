@@ -3,6 +3,12 @@ import { readFinance } from "./dossier-budget.mjs";
 export const VERSION = 1;
 export const DESIGN_VERSION = 1;
 const maxBlocks = 500;
+export const maxProjectJSONBytes = 4 * 1024 ** 2;
+
+export function assertProjectTextSize(project) {
+  if (new TextEncoder().encode(JSON.stringify(project)).byteLength > maxProjectJSONBytes)
+    issue("Der Text würde die maximale Projektgrösse überschreiten.");
+}
 const locale = "de-CH";
 const issue = (message) => {
   throw new TypeError(message);

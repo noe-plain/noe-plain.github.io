@@ -62,6 +62,7 @@
           <div class="actions tools">
             <button id="undo" type="button" disabled>Rückgängig</button>
             <button id="redo" type="button" disabled>Wiederholen</button>
+            <button id="find-open" type="button" disabled>Suchen und ersetzen</button>
           </div>
           <button id="document-settings" type="button">Dokumenteinstellungen</button>
           <ol id="blocks" class="blocks"></ol>
@@ -119,6 +120,32 @@
         </aside>
       </div>
     </main>
+    <dialog id="find-dialog" aria-labelledby="find-title">
+      <h2 id="find-title">Suchen und ersetzen</h2>
+      <label for="find-query">Suchen nach</label>
+      <input id="find-query" maxlength="160" autofocus />
+      <label for="find-replacement">Ersetzen durch</label>
+      <input id="find-replacement" maxlength="1000" aria-describedby="find-help" />
+      <p class="hint" id="find-help">Leer lassen, um den Treffer zu entfernen. Linkadressen und Beträge werden nicht geändert.</p>
+      <label for="find-scope">Suchbereich</label>
+      <select id="find-scope"></select>
+      <p><label><input id="find-case" type="checkbox" /> Gross- und Kleinschreibung beachten</label></p>
+      <p id="find-count" role="status"></p>
+      <h3 id="find-summary" hidden></h3>
+      <ol id="find-results" aria-labelledby="find-summary"></ol>
+      <p id="find-error" class="status" data-error role="alert"></p>
+      <div class="actions">
+        <button id="find-close" type="button">Schliessen</button>
+        <button id="find-all" type="button" disabled>Alle im Suchbereich ersetzen</button>
+      </div>
+      <section id="find-confirm" hidden aria-labelledby="find-confirm-text">
+        <p id="find-confirm-text" role="status"></p>
+        <div class="actions">
+          <button id="find-no" type="button">Abbrechen</button>
+          <button id="find-yes" class="primary" type="button">Bestätigen</button>
+        </div>
+      </section>
+    </dialog>
     <dialog id="file-options-dialog" aria-labelledby="file-options-title">
       <h2 id="file-options-title">Dateioptionen</h2>
       <form id="file-options-form">

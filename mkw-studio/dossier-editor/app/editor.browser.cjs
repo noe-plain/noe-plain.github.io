@@ -259,6 +259,52 @@ const mime = { html: "text/html", css: "text/css", mjs: "text/javascript" };
     await page.locator("#file").setInputFiles(await copy.path());
     await page.waitForFunction(() => document.querySelector("#title").value === "Dossier für den Herbst");
 
+    const find = page.getByRole("dialog", { name: "Suchen und ersetzen" });
+    await excerpt.getByRole("button", { name: "Absatz duplizieren" }).click();
+    assert.equal(await excerpt.count(), 2);
+    assert.notEqual(await excerpt.first().getAttribute("id"), await excerpt.last().getAttribute("id"));
+    assert.equal(await excerpt.last().locator(".preview-run.is-bold.is-link").textContent(), "Orchester");
+    await page.getByRole("button", { name: "Suchen und ersetzen" }).click();
+    await find.getByLabel("Suchen nach").fill("Orchester und");
+    await find.getByText(/2 Treffer.*Formatgrenzen/).waitFor();
+    assert.equal(await find.getByRole("button", { name: "Alle im Suchbereich ersetzen" }).isDisabled(), true);
+    await find.getByLabel("Suchen nach").fill("orchester");
+    await find.getByText("2 Treffer.", { exact: true }).waitFor();
+    await find.getByRole("button", { name: "Zum Text" }).first().click();
+    await excerpt.first().getByLabel("Text", { exact: true }).waitFor();
+    await page.waitForFunction(() => document.activeElement?.selectionEnd === 9 && document.activeElement?.id.endsWith("-runs"));
+    assert.deepEqual(await excerpt.first().getByLabel("Text", { exact: true }).evaluate((field) => [
+      field === document.activeElement, field.value.slice(field.selectionStart, field.selectionEnd),
+    ]), [true, "Orchester"]);
+
+    await page.getByRole("button", { name: "Suchen und ersetzen" }).click();
+    const copiedBlock = (await excerpt.last().getAttribute("id")).slice(6);
+    await find.getByLabel("Suchbereich").selectOption(copiedBlock);
+    await find.getByText("1 Treffer.", { exact: true }).waitFor();
+    await find.getByLabel("Ersetzen durch").fill("Ensemble");
+    await find.getByRole("button", { name: "Alle im Suchbereich ersetzen" }).click();
+    await find.getByRole("button", { name: "Abbrechen" }).click();
+    assert.equal(await excerpt.last().locator(".preview-run.is-bold.is-link").textContent(), "Orchester");
+    await find.getByRole("button", { name: "Alle im Suchbereich ersetzen" }).click();
+    await find.getByRole("button", { name: "Bestätigen" }).click();
+    await find.getByText(/1 Stelle ersetzt/).waitFor();
+    await find.getByRole("button", { name: "Schliessen" }).click();
+    assert.equal(await excerpt.first().locator(".preview-run.is-bold.is-link").textContent(), "Orchester");
+    assert.equal(await excerpt.last().locator(".preview-run.is-bold.is-link").textContent(), "Ensemble");
+    const [editedDownload] = await Promise.all([
+      page.waitForEvent("download"), page.getByRole("button", { name: "Projekt herunterladen" }).click(),
+    ]);
+    const edited = (await read(editedDownload)).blocks.find((block) => block.id === copiedBlock);
+    assert.deepEqual(edited.runs, [{ ...paragraph.runs[0], text: "Ensemble" }, ...paragraph.runs.slice(1)]);
+    await page.getByRole("button", { name: "Rückgängig" }).click();
+    assert.equal(await excerpt.last().locator(".preview-run.is-bold.is-link").textContent(), "Orchester");
+    await page.getByRole("button", { name: "Rückgängig" }).click();
+    assert.equal(await excerpt.count(), 1);
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.locator("#file").setInputFiles(await editedDownload.path());
+    await excerpt.last().getByText("Ensemble", { exact: true }).waitFor();
+    assert.equal(await excerpt.count(), 2);
+
     const unsafe = await browser.newContext({ acceptDownloads: true });
     await unsafe.addInitScript(() => Object.defineProperty(window, "indexedDB", { value: undefined }));
     const offline = await unsafe.newPage();
@@ -283,7 +329,7 @@ const mime = { html: "text/html", css: "text/css", mjs: "text/javascript" };
     await unsafe.close();
     assert.deepEqual(errors, []);
     console.log(
-      "PASS recipes, plain text, document outline, move/remove/undo/redo, mobile width, rich text / both breaks, list, budget, download/reopen and restore",
+      "PASS recipes, plain text, document outline, move/remove/duplicate/search/replace/undo/redo, mobile width, rich text / both breaks, list, budget, download/reopen and restore",
     );
   } finally {
     if (browser) await browser.close();

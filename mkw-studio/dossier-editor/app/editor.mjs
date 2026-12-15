@@ -1,3 +1,4 @@
+import { bindFind } from "./editor-find.mjs";
 import { bindOffline } from "./editor-offline.mjs";
 import { logoFields } from "./editor-logos.mjs";
 import { bindPreflight } from "./editor-preflight.mjs";
@@ -10,6 +11,7 @@ import { bindPdf } from "./editor-pdf.mjs";
 import { runText } from "./dossier-rich.mjs";
 import { structuredFields } from "./editor-blocks.mjs";
 import {
+  assertProjectTextSize,
   blockTypes,
   changeBlock,
   newDossier,
@@ -147,6 +149,7 @@ function syncButtons() {
   controls.start.inert = busy || !ready;
   $("project-options").disabled = controls.save.disabled = !project || busy || !ready;
   controls.open.disabled = controls.new.disabled = busy || !ready;
+  $("find-open").disabled = !project || busy;
   controls.undo.disabled = !undo.length || busy;
   controls.redo.disabled = !redo.length || busy;
 }
@@ -336,6 +339,27 @@ function render(focus) {
       up,
       down,
       button(
+        "Duplizieren",
+        () => {
+          if (busy) return;
+          const pending = uncommittedField();
+          if (pending) {
+            status("Korrigiere zuerst die ungültige Eingabe.", true);
+            pending.focus();
+            return;
+          }
+          const copyID = crypto.randomUUID();
+          try {
+            const next = changeBlock(project, { kind: "duplicate", id: block.id }, () => copyID);
+            assertProjectTextSize(next);
+            mutate(next, { focus: copyID });
+          } catch (error) {
+            status(error.message, true);
+          }
+        },
+        caption + " duplizieren",
+      ),
+      button(
         "Entfernen",
         () =>
           edit(
@@ -511,6 +535,7 @@ $("document-form").addEventListener("submit", (event) => {
     $("hyphen-exceptions").focus();
   }
 });
+bindFind({ current: () => project, names, fields, commit: mutate, pendingField: uncommittedField });
 controls.undo.addEventListener("click", () => step(undo, redo));
 controls.redo.addEventListener("click", () => step(redo, undo));
 controls.new.addEventListener("click", () => {

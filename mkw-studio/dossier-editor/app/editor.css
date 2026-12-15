@@ -475,3 +475,32 @@ dialog::backdrop {
 .offline-options summary { cursor: pointer; font-weight: 650; }
 .offline-options .hint { max-width: 55ch; }
 .offline-options .hint:empty { display: none; }
+
+#find-dialog {
+  width: min(32rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+}
+#find-case {
+  width: auto;
+}
+#find-results {
+  max-height: 15rem;
+  overflow: auto;
+  padding-inline-start: 1.5rem;
+}
+#find-results li {
+  border-block-start: 1px solid var(--line);
+  padding-block: 0.5rem;
+  overflow-wrap: anywhere;
+}
+#find-results p {
+  margin-block: 0.35rem;
+}
+#find-confirm {
+  margin-block-start: 1rem;
+  border-block-start: 1px solid var(--line);
+}
+#find-error:empty {
+  display: none;
+}

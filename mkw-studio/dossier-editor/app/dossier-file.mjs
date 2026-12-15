@@ -1,11 +1,10 @@
 // Portable v1: plain UTF-8 project.json and content-addressed media in STORED ZIP.
 import { rasterInfo } from "./dossier-media.mjs";
-import { readDossier } from "./dossier-model.mjs";
+import { maxProjectJSONBytes as maxJSON, readDossier } from "./dossier-model.mjs";
 import { crc32, sha256 } from "../../studio/static/mkw-zip/zip-reader.mjs";
 import { archiveBlob } from "../../studio/static/mkw-zip/zip-writer.mjs";
 
 const maxArchive = 128 * 1024 ** 2;
-const maxJSON = 4 * 1024 ** 2;
 const mime = "application/zip";
 const entryLimit = 251;
 const entryName = /^(project\.json|media\/[a-f0-9]{64}\.bin)$/;

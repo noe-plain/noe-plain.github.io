@@ -688,6 +688,17 @@ const types = {
     assert.equal(cover.image.format, "square");
     assert.deepEqual(logos, [{ asset: cover.image.asset, alt: "Testpartner" }]);
     assert.deepEqual(Buffer.from(await assetModel.assets.get(cover.image.asset).arrayBuffer()), alpha);
+    await coverBlock.getByRole("button", { name: "Titelseite duplizieren" }).click();
+    await page.locator("#blocks li").nth(1).locator(".image-crop img").waitFor();
+    const [duplicateDownload] = await Promise.all([page.waitForEvent("download"), page.locator("#save").click()]);
+    const duplicatePackage = await decodeDossier(new Blob([await readFile(await duplicateDownload.path())]));
+    const [originalCover, copiedCover] = duplicatePackage.model.blocks;
+    assert.notEqual(originalCover.id, copiedCover.id);
+    assert.deepEqual(copiedCover.image, originalCover.image);
+    assert.equal(duplicatePackage.assets.size, 1);
+    assert.deepEqual(Buffer.from(await duplicatePackage.assets.get(copiedCover.image.asset).arrayBuffer()), alpha);
+    await page.locator("#undo").click();
+    assert.equal(await page.locator("#blocks").getByRole("button", { name: "Titelseite duplizieren" }).count(), 1);
     await partners.getByRole("button", { name: "Logo 1 entfernen", exact: true }).click();
     await logoName.waitFor({ state: "hidden" });
     await coverBlock.locator(".image-crop img").waitFor();
