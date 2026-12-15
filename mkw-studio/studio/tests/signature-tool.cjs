@@ -102,7 +102,7 @@ const assert = require("node:assert/strict"),
       assert.match(output, /font-size:12pt;line-height:15pt;/);
       assert.doesNotMatch(output, /font-size:12px;/);
       // The historical fixture fixes the exact layout, markup and all links.
-      // Only the intended type units and display width differ from the snapshot.
+      // Only the intended type units, display width and footer copy differ from the snapshot.
       assert.match(output, /<table[^>]+width="480"[^>]+style="width:480px;/);
       const classic = output
         .replaceAll(
@@ -110,14 +110,16 @@ const assert = require("node:assert/strict"),
           "font-size:12px;line-height:15px;",
         )
         .replaceAll('width="480"', 'width="420"')
-        .replaceAll("width:480px", "width:420px");
+        .replaceAll("width:480px", "width:420px")
+        .replace(".<br>MKW auf ", " und folgen Sie uns auf ");
       assert.doesNotMatch(output, /meet-milena/);
       if (!c.values.hosted)
         assert.doesNotMatch(output, /Aktueller Konzerttipp/);
       assert.equal(
         crypto.createHash("sha256").update(classic).digest("hex"),
         c.htmlSha256,
-        c.name + ": exact signature HTML except type units and display width",
+        c.name +
+          ": exact signature HTML except type units, width and footer copy",
       );
       assert.equal(
         await preview.locator("table").first().getAttribute("width"),
@@ -155,7 +157,7 @@ const assert = require("node:assert/strict"),
         {
           logo: false,
           banner: false,
-          text: "Bleiben Sie informiert mit unserem Newsletter und folgen Sie uns auf Facebook, Instagram, YouTube und Spotify.",
+          text: "Bleiben Sie informiert mit unserem Newsletter.MKW auf Facebook, Instagram, YouTube und Spotify.",
         },
       ],
     );
@@ -163,7 +165,13 @@ const assert = require("node:assert/strict"),
       await preview.locator("#signature table").evaluate((table) => {
         const rect = table.getBoundingClientRect();
         const footer = table.rows[table.rows.length - 1].cells[0];
+        const positions = [...footer.querySelectorAll("a")].map(
+          (link) => link.getBoundingClientRect().top,
+        );
         return (
+          new Set(positions).size === 2 &&
+          positions[0] < positions[1] &&
+          positions.slice(1).every((top) => top === positions[1]) &&
           rect.width === 480 &&
           [...table.querySelectorAll("td")].every(
             (cell) => cell.scrollWidth <= rect.width + 1,
@@ -171,10 +179,10 @@ const assert = require("node:assert/strict"),
           [...footer.querySelectorAll("a")].every(
             (link) => link.getBoundingClientRect().right <= rect.right + 1,
           ) &&
-          footer.getBoundingClientRect().height >= 30
+          Math.abs(footer.getBoundingClientRect().height - 44) < 1
         );
       }),
-      "The legacy footer wraps within the signature width",
+      "The newsletter and social links occupy exactly two lines at 480px",
     );
     await page.locator("#linkSettings > summary").click();
     const newsletter = page.locator("#s0");
