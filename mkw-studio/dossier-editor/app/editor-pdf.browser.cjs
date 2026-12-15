@@ -307,11 +307,16 @@ const types = {
     const pdfinfo = execFileSync("pdfinfo", [file], { encoding: "utf8" });
     assert.match(pdfinfo, /Title:\s+Satzlauf Konzert/);
     assert.match(pdfinfo, /Page size:.*A4/);
-    assert.equal(Number(pdfinfo.match(/^Pages:\s+(\d+)$/m)?.[1]), 4);
+    assert.equal(Number(pdfinfo.match(/^Pages:\s+(\d+)$/m)?.[1]), 5);
+    const front = execFileSync("pdftotext", ["-f", "1", "-l", "1", file, "-"], { encoding: "utf8" });
+    assert.match(front, /Konzertdossier/);
+    assert.doesNotMatch(front, /Projektüberblick|Vermittlung/);
+    const pictures = execFileSync("pdfimages", ["-list", file], { encoding: "utf8" });
+    assert.doesNotMatch(pictures, /^\s*\d+\s+\d+\s+image/m, "page angle must not rasterize the sheet");
     const canvas = page.locator("#pdf-canvas");
     const viewer = page.locator("#pdf-viewer");
     await canvas.locator("xpath=self::*[@data-page='1']").waitFor();
-    assert.equal(await page.locator("#pdf-pages option").count(), 4);
+    assert.equal(await page.locator("#pdf-pages option").count(), 5);
     assert.deepEqual(
       viewerAssets.map((url) => new URL(url).pathname.split("/").pop()).sort(),
       ["pdf.mjs", "pdf.worker.mjs"],
@@ -326,20 +331,20 @@ const types = {
     await canvas.locator("xpath=self::*[@data-page='2']").waitFor();
     await page.getByRole("button", { name: "Kontakt im PDF zeigen", exact: true }).click();
     try {
-      await canvas.locator("xpath=self::*[@data-page='4']").waitFor({ timeout: 5000 });
+      await canvas.locator("xpath=self::*[@data-page='5']").waitFor({ timeout: 5000 });
     } catch (e) {
       throw new Error("Jump preview: " + await page.locator("#pdf-status").textContent() +
         " / " + await page.locator("#pdf-viewer-status").textContent(), {cause:e});
     }
-    assert.equal(await page.locator("#pdf-pages").inputValue(), "4");
+    assert.equal(await page.locator("#pdf-pages").inputValue(), "5");
     assert.equal(await download.getAttribute("href"), url, "section navigation does not generate a new PDF");
     await page.getByRole("button", { name: "Projektüberblick im PDF zeigen", exact: true }).click();
-    await canvas.locator("xpath=self::*[@data-page='1']").waitFor();
-    await page.getByRole("button", { name: "Nächste PDF-Seite" }).click();
     await canvas.locator("xpath=self::*[@data-page='2']").waitFor();
+    await page.getByRole("button", { name: "Nächste PDF-Seite" }).click();
+    await canvas.locator("xpath=self::*[@data-page='3']").waitFor();
 
-    await page.getByRole("combobox", { name: "PDF-Seitenübersicht" }).selectOption("4");
-    await canvas.locator("xpath=self::*[@data-page='4']").waitFor();
+    await page.getByRole("combobox", { name: "PDF-Seitenübersicht" }).selectOption("5");
+    await canvas.locator("xpath=self::*[@data-page='5']").waitFor();
     assert.equal(await page.locator("#pdf-next").isDisabled(), true);
     const fit = (await canvas.boundingBox()).width;
     await page.getByRole("combobox", { name: "Zoom der PDF-Vorschau" }).selectOption("1.5");
@@ -377,7 +382,7 @@ const types = {
       .map((p) => p.trim())
       .filter(Boolean)
       .at(-1);
-    assert.match(finalPage, /^Kontakt\b/);
+    assert.match(finalPage, /^\s*Kontakt\b/m);
     assert.ok(
       !finalPage.includes("Vermittlung 64"),
       "Explicit page break separates the contact section",

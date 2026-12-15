@@ -17,8 +17,9 @@ async function fetchLocal(path) {
 function initialize() {
   return (ready ??= (async () => {
     const compiler = createTypstCompiler();
-    const [layout, ...fonts] = await Promise.all([
+    const [layout, theme, ...fonts] = await Promise.all([
       fetchLocal("../layout.typ").then((r) => r.text()),
+      fetchLocal("../theme.typ").then((r) => r.text()),
       ...[
         "DejaVuSans.ttf",
         "DejaVuSans-Bold.ttf",
@@ -37,6 +38,7 @@ function initialize() {
       beforeBuild: [loadFonts(fonts, { assets: false })],
     });
     compiler.addSource(layoutPath, layout);
+    compiler.addSource("/theme.typ", theme);
     return compiler;
   })());
 }

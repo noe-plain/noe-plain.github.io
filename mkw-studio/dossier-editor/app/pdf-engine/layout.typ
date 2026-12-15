@@ -1,12 +1,32 @@
+#import "theme.typ": design, sheet-angle, cover-content, display-heading, identity-label, running-number
 #let doc = json("dossier.json")
+#let front = doc.blocks.first(default: (:))
+#let separate-cover = cover-content(front)
 #set document(title: doc.title)
-#set page(paper: "a4", margin: (x: 25mm, top: 25mm, bottom: 24mm), numbering: "1")
-#set text(font: "DejaVu Serif", size: 10.8pt, lang: "de", region: "CH", hyphenate: false)
-#set par(justify: true, linebreaks: "optimized", leading: 0.62em, spacing: 1em)
-#let ink = rgb("#201c29")
-#let accent = rgb("#51447a")
-#show heading: set text(font: "DejaVu Sans", weight: "bold", fill: ink, hyphenate: false)
-#show heading: set block(below: 8pt, sticky: true)
+#set page(
+  paper: "a4",
+  margin: design.page.margin,
+  background: context {
+    if not separate-cover or counter(page).get().first() != 1 {
+      place(top + left, sheet-angle)
+    }
+  },
+  header: context {
+    if not separate-cover or counter(page).get().first() != 1 { align(right, identity-label) }
+  },
+  footer: context {
+    if separate-cover and counter(page).get().first() == 1 { align(right, identity-label) }
+    else { align(center, running-number) }
+  },
+)
+#set text(font: design.body.font, size: design.body.size, fill: design.colors.ink, lang: "de", region: "CH", hyphenate: false)
+#set par(justify: true, linebreaks: "optimized", leading: design.body.leading, spacing: design.body.spacing)
+#let ink = design.colors.ink
+#let accent = design.colors.accent
+#show heading: it => {
+  let size = design.heading.sizes.at(calc.min(3, it.level) - 1)
+  block(sticky: true, below: design.heading.after, display-heading(it.body, size))
+}
 
 #let rich(runs) = runs.map(r => {
   let br = r.at("break", default: none)
@@ -36,15 +56,15 @@
 #let placed-image(b) = {
   if "pdfImage" in b {
     let img = b.pdfImage
-    let width = calc.min(if b.type == "portrait" { 65mm } else { 128mm }, 88mm * img.ratio)
+    let width = calc.min(if b.type == "portrait" { design.image.portrait } else { design.image.width }, design.image.height * img.ratio)
     block(breakable: false, {
       align(center, image(img.path, width: width, height: width / img.ratio, fit: "contain", alt: b.alt))
-      if b.at("caption", default: "").trim() != "" { text(size: 9pt, b.caption); parbreak() }
-      if b.credit.trim() != "" { text(size: 8pt, b.credit); parbreak() }
+      if b.at("caption", default: "").trim() != "" { text(size: design.image.caption, b.caption); parbreak() }
+      if b.credit.trim() != "" { text(size: design.image.credit, b.credit); parbreak() }
     })
   } else {
-    if b.at("caption", default: "").trim() != "" { text(size: 9pt, b.caption); parbreak() }
-    if b.credit.trim() != "" { text(size: 8pt, b.credit); parbreak() }
+    if b.at("caption", default: "").trim() != "" { text(size: design.image.caption, b.caption); parbreak() }
+    if b.credit.trim() != "" { text(size: design.image.credit, b.credit); parbreak() }
   }
 }
 
@@ -52,13 +72,19 @@
   let kind = b.type
   if kind == "cover" {
     let title = b.title.trim()
-    if title != "" or b.subtitle.trim() != "" or b.date.trim() != "" or "pdfImage" in b {
-      block(breakable: false, below: 20pt, {
-        if title != "" { section-heading(b, 1, text(title)) }
-        line(length: 24mm, stroke: (paint: accent, thickness: 1.4pt))
-        if b.subtitle.trim() != "" { parbreak(); text(size: 13pt, b.subtitle) }
-        if b.date.trim() != "" { parbreak(); text(fill: accent, b.date) }
-        if "pdfImage" in b { parbreak(); v(8pt); placed-image(b) }
+    if cover-content(b) {
+      block(below: design.cover.gap, {
+        if title != "" {
+          [#display-heading(text(title), design.cover.title, ink: ink)#label("dossier-" + b.id)]
+          parbreak()
+        } else if separate-cover and front.id == b.id and doc.title.trim() != "" {
+          [#display-heading(text(doc.title), design.cover.title, ink: ink)#label("dossier-" + b.id)]
+          parbreak()
+        }
+        line(length: design.cover.rule, stroke: (paint: accent, thickness: design.cover.rule-stroke))
+        if b.subtitle.trim() != "" { parbreak(); text(size: design.cover.subtitle, b.subtitle) }
+        if b.date.trim() != "" { parbreak(); text(size: design.cover.date, fill: accent, b.date) }
+        if "pdfImage" in b { parbreak(); v(design.cover.gap); placed-image(b) }
       })
     }
   } else if kind == "heading" {
@@ -67,8 +93,8 @@
     if b.runs.len() > 0 { rich(b.runs); parbreak() }
   } else if kind == "quote" {
     if b.runs.len() > 0 {
-      block(inset: (left: 8pt), stroke: (left: 1pt + accent), emph(rich(b.runs)))
-      if b.attribution.trim() != "" { text(fill: accent, size: 9pt, b.attribution); parbreak() }
+      block(inset: (left: design.quote.inset), stroke: (left: design.quote.stroke + accent), emph(rich(b.runs)))
+      if b.attribution.trim() != "" { text(fill: accent, size: design.image.caption, b.attribution); parbreak() }
     }
   } else if kind == "bullets" or kind == "numbers" {
     let entries = b.items.filter(item => item.len() > 0).map(rich)
@@ -87,8 +113,9 @@
         heading(level: 3, text(caption))
         if rows.len() > 0 {
           table(
-            columns: (1fr, 33mm), align: (left, right), inset: 7pt,
-            stroke: 0.35pt + rgb("#ccc6d3"),
+            columns: (1fr, design.table.amount), align: (left, right), inset: design.table.inset,
+            stroke: design.table.stroke + design.colors.border,
+            fill: (x, y) => if y == 0 { design.colors.panel },
             table.header(strong[Position], strong[Betrag CHF]),
             ..rows.flatten().map(c => text(c)),
           )
@@ -109,8 +136,9 @@
       table(
         columns: b.columns.map(c => 1fr),
         align: (column, row) => if kind == "budget" and column > 0 { right } else { left },
-        inset: 7pt,
-        stroke: 0.35pt + rgb("#ccc6d3"),
+        inset: design.table.inset,
+        stroke: design.table.stroke + design.colors.border,
+        fill: (x, y) => if y == 0 { design.colors.panel },
         table.header(..b.columns.map(c => strong(text(c)))),
         ..b.rows.flatten().map(c => text(c)),
       )
@@ -131,9 +159,9 @@
       section-heading(b, 2, text(if title == "" { "Partner" } else { title }))
       let runs = b.at("runs", default: ())
       if runs.len() > 0 { rich(runs); parbreak() }
-      grid(columns: (1fr, 1fr, 1fr), column-gutter: 5mm, row-gutter: 4mm,
+      grid(columns: (1fr, 1fr, 1fr), column-gutter: design.logos.column-gap, row-gutter: design.logos.row-gap,
         ..b.pdfLogos.map(logo => align(center + horizon,
-          image(logo.path, width: 43mm, height: 19mm, fit: "contain", alt: logo.alt),
+          image(logo.path, width: design.logos.width, height: design.logos.height, fit: "contain", alt: logo.alt),
         )),
       )
     } else { titled(b, "Partner") }
@@ -150,7 +178,7 @@
   }
 }
 
-#if doc.title.trim() != "" and not doc.blocks.any(b => b.type == "cover" and b.title.trim() != "") {
+#if doc.title.trim() != "" and not separate-cover and not doc.blocks.any(b => b.type == "cover" and b.title.trim() != "") {
   heading(level: 1, text(doc.title))
 }
 #for b in doc.blocks {
@@ -160,6 +188,7 @@
   if together or with-next {
     block(breakable: not together, sticky: with-next, block-content(b))
   } else { block-content(b) }
+  if separate-cover and b.id == front.id { pagebreak(weak: true) }
 }
 
 #context {
