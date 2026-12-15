@@ -218,7 +218,9 @@
     );
   }
   const font = "font-family:Arial,Helvetica,sans-serif;color:#111111;";
-  const signatureWidth = 420;
+  const signatureWidth = 480;
+  $("preview").width = signatureWidth;
+  $("signatureSize").textContent = signatureWidth + " px";
   const website = "https://www.musikkollegium.ch/";
   const a = (url, text, colour = "#0563c1") =>
     `<a href="${esc(url)}" style="color:${colour};text-decoration:underline;">${text}</a>`;
