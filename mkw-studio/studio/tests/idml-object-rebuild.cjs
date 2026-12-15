@@ -182,16 +182,105 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
       } catch (error) {
         if (!/Geformter Verlauf linear/.test(error.message)) throw error;
       }
-      const automatic = structuredClone(snapshot);
-      automatic.boards[2].sponsors.transparent = true;
-      await assertUnsupported(automatic);
-      async function assertUnsupported(doc) {
-        try {
-          await prepareObjectIDML(doc, "Unbekannter Hintergrund");
-          throw Error("Missing sponsor tone rejection");
-        } catch (error) {
-          if (!/Sponsorenleiste auf Slide 3/.test(error.message)) throw error;
-        }
+      for (const [edge, fill, expected] of [
+        ["right", "#111111", "#ffffff"],
+        ["bottom", "#eeeeee", "#000000"],
+        ["left", "#111111", "#ffffff"],
+        ["top", "#eeeeee", "#000000"],
+      ]) {
+        const automatic = structuredClone(snapshot);
+        const target = automatic.boards[2].sponsors;
+        target.transparent = true;
+        target.logoMode = "auto";
+        target.edge = edge;
+        target.groups[0].logos[0].mode = "auto";
+        const source = automatic.carousel.objects.find(
+          (o) => o.type === "shape" && o.visible,
+        );
+        Object.assign(source, {
+          x: secondRow.x,
+          y: secondRow.y,
+          w: secondRow.w,
+          h: secondRow.h,
+          fill,
+          paintFill: undefined,
+          fillPaint: undefined,
+        });
+        // Keep only the simple full-frame test artwork on this slide.
+        for (const o of automatic.carousel.objects)
+          if (o !== source && o.pageId === secondRow.id) o.visible = false;
+        const frame = MKWCarouselPolicy.frames(automatic.carousel)[2];
+        const canvas = makeCanvas(frame.w, frame.h);
+        const ctx = exportContext(canvas),
+          tones = new Map();
+        await carouselPaint(
+          ctx,
+          2,
+          1,
+          false,
+          null,
+          null,
+          () => true,
+          image,
+          automatic,
+          true,
+          true,
+          true,
+          null,
+          tones,
+        );
+        const board = automatic.boards[2];
+        const layout = MKWSponsors.layout({ ...board, w: frame.w, h: frame.h });
+        const reference = MKWSponsors.labelColour(layout, tones.get(board.id));
+        const exact = JSON.stringify(automatic);
+        const candidate = await prepareObjectIDML(
+          automatic,
+          "Automatischer Kontrast",
+        );
+        if (JSON.stringify(automatic) !== exact)
+          throw Error("Sponsor sampler mutated snapshot");
+        const decoration = candidate.pages[2].items.filter(
+          (o) => o.spreadRole === "decoration",
+        );
+        const [label, logo] = decoration;
+        if (
+          reference !== expected ||
+          decoration.length !== 2 ||
+          label.kind !== "text" ||
+          label.color !== reference ||
+          logo.kind !== "image" ||
+          (logo.blend?.mode ?? "Normal") !== "Normal"
+        )
+          throw Error(
+            "Contrast does not match rendered Studio sponsor bar " +
+              edge +
+              ": " +
+              reference +
+              " / " +
+              JSON.stringify(
+                decoration.map(({ kind, color }) => [kind, color]),
+              ),
+          );
+        const bitmap = await image("data:image/png;base64," + logo.base64);
+        const pixel = exportContext(makeCanvas(bitmap.width, bitmap.height));
+        pixel.drawImage(bitmap, 0, 0);
+        const rgba = pixel.getImageData(0, 0, bitmap.width, bitmap.height).data;
+        const wanted = expected === "#ffffff" ? 255 : 0;
+        const opacity = rgba.findIndex(
+          (value, i) => i % 4 === 3 && value > 200,
+        );
+        if (
+          opacity < 3 ||
+          ![rgba[opacity - 3], rgba[opacity - 2], rgba[opacity - 1]].every(
+            (v) => v === wanted,
+          )
+        )
+          throw Error("Sponsor logo ink does not match its editable label.");
+        canvas.width =
+          canvas.height =
+          pixel.canvas.width =
+          pixel.canvas.height =
+            1;
       }
     });
     await page.locator("#save").click();

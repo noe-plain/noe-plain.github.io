@@ -1,5 +1,5 @@
-// Native-first IDML projection. No call to the Studio slide renderer is
-// permitted here. The package writer receives only authored page items.
+// Native-first IDML projection. The package writer receives only authored
+// page items. Temporary pixels may determine sponsor ink, never page artwork.
 const pt = (px) => Math.round(px * 750) / 1000;
 const hex = (colour) => /^#[0-9a-f]{6}$/i.test(colour ?? "");
 const overlaps = (a, b) =>
@@ -394,6 +394,75 @@ async function editableItem(o, origin, context) {
   };
 }
 
+async function sponsorInk(layout, frame, project, objects, signal, pageIndex) {
+  if (!layout.transparent) return layout.colour;
+  const fallback = frame.bg || layout.colour;
+  if (layout.logoMode !== "auto") return fallback;
+
+  // Match the Studio sampler's footprint and its floor/ceil pixel boundaries,
+  // including bars rotated along the left or right edge.
+  const width = Math.min(
+    layout.width,
+    Math.max(...layout.groups.map(({ x, w }) => x + w)),
+  );
+  const height = Math.min(
+    layout.height,
+    Math.max(...layout.groups.map(({ y, h }) => y + h)),
+  );
+  const x = layout.x;
+  const y = layout.vertical ? frame.h - width : layout.y;
+  const right = x + (layout.vertical ? height : width);
+  const bottom = y + (layout.vertical ? width : height);
+  const left = Math.max(0, Math.floor(x)),
+    top = Math.max(0, Math.floor(y)),
+    sampleWidth = Math.min(frame.w, Math.ceil(right)) - left,
+    sampleHeight = Math.min(frame.h, Math.ceil(bottom)) - top;
+  if (!(sampleWidth > 0 && sampleHeight > 0)) return fallback;
+  const region = {
+    x: frame.x + left,
+    y: frame.y + top,
+    w: sampleWidth,
+    h: sampleHeight,
+  };
+  if (!objects.some((o) => overlaps(region, carouselPaintBounds(o, true))))
+    return fallback;
+
+  // Paint only the strip footprint at export scale. The renderer can normalize
+  // logo order; use a new carousel object so the saved snapshot stays untouched.
+  const canvas = makeCanvas(sampleWidth, sampleHeight);
+  try {
+    const ctx = exportContext(canvas);
+    ctx.translate(-left, -top);
+    await carouselPaint(
+      ctx,
+      pageIndex,
+      1,
+      false,
+      null,
+      null,
+      () => !signal?.aborted,
+      image,
+      { ...project, carousel: { ...project.carousel } },
+      true,
+      false,
+    );
+    signal?.throwIfAborted();
+    // A tainted raster cannot be used as evidence for an automatic choice.
+    ctx.getImageData(0, 0, 1, 1);
+    if (layout.vertical) {
+      ctx.translate(layout.x, frame.h);
+      ctx.rotate(-Math.PI / 2);
+    } else ctx.translate(layout.x, layout.y);
+    return sponsorBackgroundTone(ctx, layout, fallback);
+  } catch (error) {
+    signal?.throwIfAborted();
+    if (error.name === "SecurityError") return null;
+    throw error;
+  } finally {
+    canvas.width = canvas.height = 1;
+  }
+}
+
 async function sponsorItems(board, frame, context, objects, signal, pageIndex) {
   const r = MKWSponsors.layout({ ...board, w: frame.w, h: frame.h });
   if (!r) return [];
@@ -403,15 +472,15 @@ async function sponsorItems(board, frame, context, objects, signal, pageIndex) {
       : { x: frame.x + r.x + x, y: frame.y + r.y + y };
   const rotation = r.vertical ? -90 : 0;
   const at = (x, y, w, h) => box({ ...world(x, y), w, h }, frame, rotation);
-  // This path never paints an entire slide just to infer an automatic tone.
-  // Without a known background, fail explicitly rather than guess the ink.
-  if (
-    r.transparent &&
-    r.logoMode === "auto" &&
-    objects.some((o) => overlaps(frame, carouselPaintBounds(o, true)))
-  )
-    return null;
-  const ink = r.transparent ? frame.bg || r.colour : r.colour;
+  const ink = await sponsorInk(
+    r,
+    frame,
+    context.project,
+    objects,
+    signal,
+    pageIndex,
+  );
+  if (!ink) return null;
   const color = MKWSponsors.labelColour(r, ink);
   const items = [];
   const band = { x: 0, y: 0, w: r.width, h: r.height };

@@ -14,7 +14,7 @@ Die neue Projektion liest das Designerdokument, bildet zuerst die InDesign-Druck
 
 ## Vor dem Umschalten des produktiven Buttons
 
-Vollständigen Funktionsvergleich abschliessen. Offen sind u. a. Photoshop-Abgleich der Bild-Smartfilter, Ordner-Smartobjekte, variable Verlaufsopazität und Sonderverläufe, Kontrastmessung für transparente Sponsorenleisten über gestalteten Inhalten, FD-Familien- und Alttextlogik, weitere Textlayout-Effekte und User-Fonts. Verläufe mit verschobenem Mittelpunkt zwischen zwei Farbstopps werden bis zur Abnahme gemeldet, statt still auf 50 % zurückgesetzt. Bei einer Drehung bleiben Rahmenpunkte, Verlaufsachse und Stopps bearbeitbar; die Drehung ist in die Koordinaten übernommen. Keine Fähigkeit nur aufgrund der Existenz eines exportierten XML-Elements als InDesign-geprüft deklarieren.
+Vollständigen Funktionsvergleich abschliessen. Offen sind u. a. Photoshop-Abgleich der Bild-Smartfilter, Ordner-Smartobjekte, variable Verlaufsopazität und Sonderverläufe, FD-Familien und Alttextlogik, weitere Textlayout-Effekte und User-Fonts. Verläufe mit verschobenem Mittelpunkt zwischen zwei Farbstopps werden bis zur Abnahme gemeldet, statt still auf 50 % zurückgesetzt. Bei einer Drehung bleiben Rahmenpunkte, Verlaufsachse und Stopps bearbeitbar; die Drehung ist in die Koordinaten übernommen. Keine Fähigkeit nur aufgrund der Existenz eines exportierten XML-Elements als InDesign-geprüft deklarieren.
 
 Früherer Testzweig vor der Beta-Integration: Mit `?idml-preview=objects` erscheint unter «Speichern» der separate «IDML – Objekt-Export» mit Test-Label. Ohne diesen Parameter gibt es nur die bisherige Beta. Bei nicht unterstützten Ebenen lädt der Test-Export nichts herunter; MKW, PSD und Bild/PDF-Export bleiben verfügbar.
 
@@ -42,3 +42,7 @@ Nebeneinanderliegende, oben ausgerichtete Slides einer Reihe behalten ihre eigen
 ## Öffentliche Beta im Speicherdialog
 
 Der Eintrag «IDML – für Designer Apps exportieren» startet den Objekt-Export ohne URL-Parameter. Er liefert `*_IDML-Beta.zip` mit `Layout.idml` und dem unveränderten vollständigen `Projekt.mkw`. Die Beschriftung «IDML – bisheriger Export» bezeichnet die separat wählbare ältere Exportoption. Der neue Export wechselt bei nicht unterstützten Ebenen nicht automatisch zur älteren Option. Das Studio speichert reguläre MKW-Projekte weiterhin wie zuvor. Die Prüfung in Adobe InDesign/Photoshop erfolgt mit dem Beta-Ergebnis und ist keine Freigabebedingung für diesen Beta-Button.
+
+### Transparente Sponsorenleisten – automatische Kontrastwahl
+
+Bei «Automatisch» wird der tatsächlich belegte Teil einer transparenten Leiste in einen temporären, auf die Leiste begrenzten Canvas gemalt. Berechnung, Farbumschlag und Logovarianten verwenden dieselbe Leuchtdichtelogik wie die Studio-Vorschau. Die Pixelprobe landet nicht im IDML. Sponsorentitel bleiben Text, Logos eigene Bildobjekte; die Leiste bleibt transparent. Bei einer deckenden Leiste zählt weiterhin ihre eingestellte Farbe. Tests vergleichen alle vier Kanten mit der originalen Studio-Wiedergabe und prüfen die exportierte Logofarbe. Wird das temporäre Canvas wegen Browserbeschränkungen nicht lesbar, meldet der Export die betreffende Leiste, statt eine Farbe zu raten. Die Wahl ist für den Exportzeitpunkt gültig; eine spätere Änderung des Hintergrunds in InDesign passt die Logos nicht automatisch an.
