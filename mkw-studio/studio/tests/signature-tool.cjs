@@ -483,6 +483,7 @@ const assert = require("node:assert/strict"),
     );
     await noJS.close();
     await require("./signature-privacy-check.cjs")(browser, base);
+    await require("./signature-banner-check.cjs")(browser, base);
     assert(
       !requests.some(
         (url) =>

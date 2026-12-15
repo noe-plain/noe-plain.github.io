@@ -30,7 +30,7 @@ const { launch, waitForProjectReady, artifact } = require("./browser.cjs");
     ];
     for (const [id, slides, photos] of cases) {
       await page.evaluate(() => MKWTemplateGallery.open());
-      assert.equal(await page.locator("[data-template-id]").count(), 5);
+      assert.equal(await page.locator("[data-template-id]").count(), 6);
       await page.locator(`[data-template-id="${id}"]`).click();
       await page.locator("#templateProjectName").waitFor();
       await page.locator("#templateProjectName").fill("Geprüft – " + id);

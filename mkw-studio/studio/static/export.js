@@ -293,6 +293,7 @@ async function openExport(preset) {
   setExportProgress(0, 1, "Bereit zum Exportieren");
   $("#exportProgress").classList.remove("is-running");
   MKWExportPanel.review(false);
+  MKWSignatureBanner.sync();
   $("#exportDialog").showModal();
   if (MKWQuickExport.changePreset(preset)) return;
   syncExportSettings();

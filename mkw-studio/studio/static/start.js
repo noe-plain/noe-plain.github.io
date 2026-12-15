@@ -38,6 +38,8 @@ MKWWorkspaceCompatibility.start(async () => {
   $("#startDesigner").onclick = () =>
     MKWProjectSetup.open({ mode: "carousel" });
   await MKWProjects.resumeReload();
+  if (startDialog.open && MKWSignatureBanner.requested)
+    await MKWTemplateGallery.open(MKWSignatureBanner.templateId);
   if (window.MKWPageManagementTest) {
     document.title = "Seitenmanagement testen · Sujet Studio";
     MKWProjectSetup.open({ mode: "carousel" });

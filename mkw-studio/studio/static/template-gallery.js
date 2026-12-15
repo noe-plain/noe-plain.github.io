@@ -520,11 +520,13 @@ const MKWTemplateGallery = (() => {
     message("Dein Projekt wird erstellt …");
     const finishLoading = MKWUIControls.loading("#templateStatus");
     try {
+      const templateId = selectedTemplate.id;
       await MKWTemplates.create(selectedTemplate, {
         name: name.value.trim(),
         code: $("#templateProjectCode").value.trim(),
         values,
       });
+      MKWSignatureBanner.created(templateId);
     } catch (error) {
       message("Projekt nicht erstellt: " + error.message, true);
     } finally {
@@ -880,7 +882,7 @@ const MKWTemplateGallery = (() => {
       );
     };
   }
-  async function open() {
+  async function open(templateId) {
     mount();
     const finishLoading = MKWUIControls.loading("#templateStatus");
     try {
@@ -946,6 +948,8 @@ const MKWTemplateGallery = (() => {
         message(
           "Wähle ein Design. Im nächsten Schritt setzt du Bilder und Texte ein.",
         );
+        if (templateId && records.some(({ id }) => id === templateId))
+          await select(templateId);
       } catch (error) {
         message(error.message, true);
       }

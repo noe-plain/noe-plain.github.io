@@ -14,7 +14,7 @@ const ids = [
   "mkw-konzertauftakt",
   "mkw-bilder-slider",
 ];
-test("four Designer designs load lazily with independent cache entries, safe copies and retry after failure", async () => {
+test("Designer designs load lazily with independent cache entries, safe copies and retry after failure", async () => {
   const requests = [],
     fail = new Set(["mkw-bilder-slider"]);
   const context = vm.createContext({
@@ -38,10 +38,10 @@ test("four Designer designs load lazily with independent cache entries, safe cop
   const catalog = vm.runInContext("MKWTemplates", context);
   assert.equal(requests.length, 0);
   const records = await catalog.list();
-  assert.deepEqual(Array.from(records, (item) => item.id), [
-    "mkw-fd-kampagne",
-    ...ids,
-  ]);
+  assert.deepEqual(
+    Array.from(records, (item) => item.id),
+    ["mkw-fd-kampagne", ...ids, "mkw-e-mail-signatur"],
+  );
   assert.equal(records[0].name, "MKW – FD-Kampagne");
   assert.equal(records[1].name, "MKW – Winkel Slidepost");
   const loaded = await Promise.all(
@@ -59,6 +59,11 @@ test("four Designer designs load lazily with independent cache entries, safe cop
   assert.notEqual(a, b);
   assert.equal(a.id, ids[3]);
   assert.deepEqual(requests, [...ids, ids[3]]);
+  const banner = await catalog.get("mkw-e-mail-signatur");
+  assert.deepEqual(
+    [banner.carousel.w, banner.carousel.h, banner.carousel.n],
+    [840, 360, 1],
+  );
 });
 test("template filling retains heading sizes and Harriet subtitle styles after changes in several paragraphs", () => {
   const t = read("mkw-konzertauftakt"),

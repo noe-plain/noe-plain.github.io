@@ -1,0 +1,111 @@
+const assert = require("node:assert/strict");
+const { waitForProjectReady } = require("./browser.cjs");
+module.exports = async (browser, base) => {
+  const context = await browser.newContext({
+    viewport: { width: 1500, height: 1050 },
+  });
+  try {
+    const signature = await context.newPage();
+    await signature.goto(base + "signaturgenerator/");
+    const frame = signature.frameLocator("#preview");
+    await frame.locator("#signature img").first().waitFor();
+    const banner = frame.locator("#signature img").nth(1);
+    const previous = await banner.getAttribute("src");
+    await signature.locator("#personSettings summary").click();
+    await signature.locator("#personName").fill("Banner-Test");
+    await signature.locator("#linkSettings summary").click();
+    const popup = context.waitForEvent("page");
+    await signature.locator("#designBanner").click();
+    const designer = await popup;
+    await designer
+      .getByRole("heading", { name: "MKW – E-Mail-Signatur", exact: true })
+      .waitFor();
+    await designer.locator("#templateProjectName").fill("Winterkonzert");
+    const photo = await designer.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 840;
+      canvas.height = 360;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#314b90";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL("image/png").split(",")[1];
+    });
+    await designer
+      .locator("[data-template-upload][data-channel=image]")
+      .setInputFiles({
+        name: "testfoto.png",
+        mimeType: "image/png",
+        buffer: Buffer.from(photo, "base64"),
+      });
+    await designer.locator("#templateCreate").click();
+    try {
+      await designer
+        .locator("#templateGallery:not([open])")
+        .waitFor({ state: "attached", timeout: 8000 });
+    } catch (error) {
+      throw new Error(await designer.locator("#templateStatus").textContent(), {
+        cause: error,
+      });
+    }
+    await waitForProjectReady(designer);
+    await designer.locator("#carouselExport").click();
+    const downloadEvent = designer.waitForEvent("download");
+    await designer.locator("#signatureBannerDownload").click();
+    const download = await downloadEvent;
+    assert.match(download.suggestedFilename(), /-Konzertbanner\.jpg$/);
+    assert.equal(
+      await banner.getAttribute("src"),
+      previous,
+      "archive download must not replace banner",
+    );
+    await designer.locator("#signatureBannerSend").click();
+    await designer
+      .getByRole("status")
+      .filter({ hasText: "Konzertbanner übernommen." })
+      .waitFor();
+    assert.equal(await signature.locator("#url").inputValue(), "");
+    assert.equal(
+      await signature.locator("#personName").inputValue(),
+      "Banner-Test",
+    );
+    assert.notEqual(await banner.getAttribute("src"), previous);
+    assert.match(await banner.getAttribute("src"), /^data:image\/jpeg/);
+    assert.equal(await banner.evaluate((img) => img.naturalWidth), 840);
+    await signature
+      .locator("#url")
+      .fill("https://www.musikkollegium.ch/programm");
+    assert.equal(
+      await banner.evaluate((img) => img.closest("a")?.href),
+      "https://www.musikkollegium.ch/programm",
+    );
+    await signature.close();
+    await designer.locator("#signatureBannerSend").click();
+    await designer
+      .getByText("Der Signatur-Tab antwortet nicht.", { exact: false })
+      .waitFor();
+    assert(await designer.locator("#signatureBannerDownload").isEnabled());
+    console.log(
+      "PASS Designer banner template: direct transfer, URL reset, independent JPEG, closed receiver fallback",
+    );
+  } finally {
+    await context.close();
+  }
+};
+
+if (require.main === module) {
+  const { launch } = require("./browser.cjs");
+  (async () => {
+    const browser = await launch();
+    try {
+      await module.exports(
+        browser,
+        new URL("../", process.env.STUDIO_URL).href,
+      );
+    } finally {
+      await browser.close();
+    }
+  })().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
+}

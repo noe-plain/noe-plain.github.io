@@ -327,10 +327,14 @@
   ["url", "hosted", "logoUrl"].forEach((id) =>
     $(id).addEventListener("input", render),
   );
-  async function read(file, isLogo = false) {
+  async function read(file, isLogo = false, designer = false) {
     if (!file || !["image/png", "image/jpeg", "image/webp"].includes(file.type))
       throw Error("Bitte PNG, JPG oder WebP auswählen.");
     let bmp = await createImageBitmap(file);
+    if (designer && (bmp.width !== 840 || bmp.height !== 360)) {
+      bmp.close();
+      throw Error("Der Konzertbanner muss 840 × 360 px gross sein.");
+    }
     let c = document.createElement("canvas");
     c.width = Math.min(bmp.width, isLogo ? 640 : 840);
     c.height = Math.max(1, Math.round((bmp.height * c.width) / bmp.width));
@@ -339,7 +343,15 @@
     ctx.fillRect(0, 0, c.width, c.height);
     ctx.drawImage(bmp, 0, 0, c.width, c.height);
     bmp.close();
-    let data = c.toDataURL(isLogo ? "image/png" : "image/jpeg", 0.92);
+    let data = designer
+      ? await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () =>
+            reject(Error("Das Bannerbild konnte nicht gelesen werden."));
+          reader.readAsDataURL(file);
+        })
+      : c.toDataURL(isLogo ? "image/png" : "image/jpeg", 0.92);
     if (isLogo) {
       logo = data;
       $("logoUrl").value = "";
@@ -378,6 +390,64 @@
       render();
     }
   }
+  let bannerChannel;
+  $("designBanner").onclick = () => {
+    if (typeof BroadcastChannel !== "function" || !crypto.randomUUID) {
+      window.open("../studio/?vorlage=e-mail-signatur", "_blank", "noopener");
+      signatureStatus(
+        "Bitte das Bild im Designer herunterladen und hier hochladen.",
+      );
+      return;
+    }
+    bannerChannel?.close();
+    const token = crypto.randomUUID();
+    const channel = (bannerChannel = new BroadcastChannel(
+      "mkw-banner:" + token,
+    ));
+    channel.onmessage = async ({ data }) => {
+      if (
+        bannerChannel !== channel ||
+        data?.kind !== "banner" ||
+        typeof data.id !== "string" ||
+        !(data.blob instanceof Blob) ||
+        data.blob.type !== "image/jpeg" ||
+        !data.blob.size ||
+        data.blob.size > 2 * 1024 * 1024
+      )
+        return;
+      if (pendingImages) {
+        channel.postMessage({ kind: "result", id: data.id, ok: false });
+        return;
+      }
+      pendingImages++;
+      render();
+      try {
+        await read(
+          new File([data.blob], "Konzertbanner.jpg", { type: data.blob.type }),
+          false,
+          true,
+        );
+        $("url").value = "";
+        render();
+        signatureStatus(
+          "Neuer Konzertbanner übernommen. Bitte die Konzert-URL eintragen.",
+        );
+        $("status").dataset.error = "false";
+        $("url").focus({ preventScroll: true });
+        channel.postMessage({ kind: "result", id: data.id, ok: true });
+      } catch {
+        channel.postMessage({ kind: "result", id: data.id, ok: false });
+      } finally {
+        pendingImages--;
+        render();
+      }
+    };
+    window.open(
+      "../studio/?vorlage=e-mail-signatur#" + token,
+      "_blank",
+      "noopener",
+    );
+  };
   $("file").onchange = (e) => load(e.target.files[0]);
   $("logoFile").onchange = (e) => load(e.target.files[0], true);
   $("drop").ondragover = (e) => {

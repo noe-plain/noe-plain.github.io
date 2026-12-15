@@ -140,6 +140,7 @@
     "static/template-campaign-draft.js",
     "static/template-campaign-gallery.js",
     "static/template-gallery.js",
+    "static/signature-banner.js",
     "static/template-save.js",
     "static/template-ui.js",
     "static/campaign-document.js",
