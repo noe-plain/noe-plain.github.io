@@ -48,6 +48,10 @@ module.exports = async (browser, base) => {
       });
     }
     await waitForProjectReady(designer);
+    const titleFont = await designer.evaluate(
+      () => p.carousel.objects.find(({ type }) => type === "text").font,
+    );
+    assert.equal(titleFont, "Replica LL Regular");
     await designer.locator("#carouselExport").click();
     const downloadEvent = designer.waitForEvent("download");
     await designer.locator("#signatureBannerDownload").click();
