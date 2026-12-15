@@ -181,6 +181,31 @@
     <dialog id="document-dialog" aria-labelledby="document-title">
       <h2 id="document-title">Dokumenteinstellungen</h2>
       <form id="document-form">
+        <h3>Gestaltung im PDF</h3>
+        <label for="design-preset">Farbvorschlag</label>
+        <select id="design-preset">
+          <option value="#28523a">Waldgrün – Standard</option>
+          <option value="#26466b">Nachtblau</option>
+          <option value="#792e43">Bordeaux</option>
+          <option value="">Eigene Farbe</option>
+        </select>
+        <div class="accent-controls">
+          <div>
+            <label for="design-picker">Farbwahl</label>
+            <input id="design-picker" type="color" />
+          </div>
+          <div>
+            <label for="design-accent">Akzentfarbe (Hex)</label>
+            <input id="design-accent" type="text" maxlength="7" spellcheck="false" autocomplete="off" aria-describedby="design-contrast design-error" />
+          </div>
+          <button id="design-reset" type="button">Standardfarbe</button>
+        </div>
+        <p id="design-sample" class="design-sample">Überschrift und Linkfarbe</p>
+        <p id="design-contrast" class="hint" role="status"></p>
+        <p id="design-error" class="status" role="alert" data-error></p>
+        <p><label><input id="design-pages" type="checkbox" /> Seitenzahlen anzeigen</label></p>
+        <p><label><input id="design-credits" type="checkbox" /> Bildnachweise anzeigen</label></p>
+        <p class="hint">Ausgeblendete Bildnachweise bleiben in der Projektdatei gespeichert.</p>
         <h3>Trennung im PDF</h3>
         <p id="hyphen-help" class="hint">Ein Wort pro Zeile. Markiere erlaubte Trennstellen mit Bindestrichen, etwa «Musik-vermittlung». Wörter ohne Bindestrich bleiben ungetrennt. Die PDF-Vorschau zeigt, ob Schweizer Trennmuster verfügbar sind.</p>
         <p><label><input id="hyphen-enabled" type="checkbox" /> Trennung und Trennausnahmen anwenden</label></p>

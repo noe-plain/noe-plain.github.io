@@ -526,3 +526,33 @@ dialog::backdrop {
 .block-flow input {
   width: auto;
 }
+
+#document-dialog {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+.accent-controls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.5rem;
+  margin-top: 0.65rem;
+}
+.accent-controls input[type="color"] {
+  width: 3rem;
+  height: 2.6rem;
+  padding: 0.25rem;
+}
+.design-sample {
+  padding: 0.6rem 0.75rem;
+  font-weight: 600;
+}
+@media (max-width: 27rem) {
+  .accent-controls {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .accent-controls button {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}

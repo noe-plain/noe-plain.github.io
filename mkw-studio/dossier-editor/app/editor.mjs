@@ -1,3 +1,4 @@
+import { bindPrintSettings } from "./editor-design.mjs";
 import { flowFields } from "./editor-flow.mjs";
 import { bindPaste } from "./editor-paste.mjs";
 import { bindFind } from "./editor-find.mjs";
@@ -66,6 +67,7 @@ const names = {
 const fields = {
   title: "Titel",
   subtitle: "Untertitel",
+  recipient: "Adressat",
   date: "Datum",
   name: "Name",
   role: "Funktion",
@@ -123,6 +125,7 @@ const refreshPreflight = bindPreflight({
   layout: () => pdf.layoutWarnings(),
   locate: (id, code) => {
     const field = { "hard-blank": "-break-mode", "no-image": "-picture-file", "missing-asset": "-picture-file", "no-credit": "-credit", "no-alt": "-alt", "logo-alt": "-logo-alt-0", "missing-logo": "-logo-file" }[code];
+    if (code === "credits-hidden") { $("document-settings").click(); $("design-credits").focus(); return; }
     const block = id ? $("block-" + id) : undefined;
     if (code === "flow-split") {
       const flow = block?.querySelector(".block-flow");
@@ -513,7 +516,9 @@ controls.title.addEventListener("change", () => {
   }
 });
 const documentDialog = $("document-dialog");
+const printControls = bindPrintSettings();
 $("document-settings").addEventListener("click", () => {
+  printControls.fill(project.settings.print);
   const { enabled, headings, exceptions } = project.settings.hyphenation;
   $("hyphen-enabled").checked = enabled;
   $("hyphen-headings").checked = headings;
@@ -525,16 +530,21 @@ $("document-settings").addEventListener("click", () => {
 $("document-cancel").addEventListener("click", () => documentDialog.close());
 $("document-form").addEventListener("submit", (event) => {
   event.preventDefault();
+  const print = printControls.read();
+  if (!print) return;
   try {
-    const before = project.settings.hyphenation;
+    const before = project.settings;
     const next = {
-      ...before,
-      enabled: $("hyphen-enabled").checked,
-      headings: $("hyphen-headings").checked,
-      exceptions: parseExceptions($("hyphen-exceptions").value),
+      print,
+      hyphenation: {
+        ...before.hyphenation,
+        enabled: $("hyphen-enabled").checked,
+        headings: $("hyphen-headings").checked,
+        exceptions: parseExceptions($("hyphen-exceptions").value),
+      },
     };
     if (JSON.stringify(before) !== JSON.stringify(next)) {
-      mutate(readDossier({ ...project, settings: { ...project.settings, hyphenation: next } }), { redraw: false });
+      mutate(readDossier({ ...project, settings: next }), { redraw: false });
     }
     documentDialog.close();
   } catch (error) {

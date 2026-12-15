@@ -1,3 +1,4 @@
+import { printPalette } from "./dossier-design.mjs";
 import { printableBudget } from "./dossier-budget.mjs";
 import { readDossier } from "./dossier-model.mjs";
 
@@ -16,13 +17,18 @@ export function pdfData(project, { deferHyphenation = false } = {}) {
       Boolean(block.runs?.some((r) => r.text?.trim())) ||
       Boolean(block.items?.some((item) => item.some((r) => r.text?.trim()))) ||
       Boolean(block.rows?.some((row) => row.some((cell) => cell.trim()))) ||
-      ["title", "name", "role", "subtitle", "date", "caption", "credit"].some(
+      ["title", "name", "role", "subtitle", "date", "recipient", "caption", ...(model.settings.print.showCredits ? ["credit"] : [])].some(
         (k) => block[k]?.trim(),
       ),
   );
   if (!printable)
     throw new Error("Füge einen Inhalt hinzu, bevor du ein PDF erstellst.");
-  const data = { title: model.title, blocks: model.blocks };
+  const { accent, pageNumbers, showCredits } = model.settings.print;
+  const data = {
+    title: model.title,
+    blocks: model.blocks,
+    print: { palette: printPalette(accent).palette, pageNumbers, showCredits },
+  };
   if (deferHyphenation) data.hyphenation = model.settings.hyphenation;
   else applyPdfExceptions(model.blocks, model.settings.hyphenation);
   if (

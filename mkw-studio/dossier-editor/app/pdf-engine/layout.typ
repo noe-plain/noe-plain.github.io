@@ -1,5 +1,7 @@
 #import "theme.typ": design, sheet-angle, cover-content, display-heading, identity-label, running-number
 #let doc = json("dossier.json")
+#let print = doc.at("print", default: (:))
+#let color(key) = if "palette" in print { rgb(print.palette.at(key)) } else { design.colors.at(key) }
 #let front = doc.blocks.first(default: (:))
 #let separate-cover = cover-content(front)
 #set document(title: doc.title)
@@ -8,7 +10,7 @@
   margin: design.page.margin,
   background: context {
     if not separate-cover or counter(page).get().first() != 1 {
-      place(top + left, sheet-angle)
+      place(top + left, sheet-angle(color("angle")))
     }
   },
   header: context {
@@ -16,16 +18,16 @@
   },
   footer: context {
     if separate-cover and counter(page).get().first() == 1 { align(right, identity-label) }
-    else { align(center, running-number) }
+    else if print.at("pageNumbers", default: true) { align(center, running-number) }
   },
 )
 #set text(font: design.body.font, size: design.body.size, fill: design.colors.ink, lang: "de", region: "CH", hyphenate: false)
 #set par(justify: true, linebreaks: "optimized", leading: design.body.leading, spacing: design.body.spacing)
 #let ink = design.colors.ink
-#let accent = design.colors.accent
+#let accent = color("accent")
 #let styled-heading(it, sticky: true) = {
   let size = design.heading.sizes.at(calc.min(3, it.level) - 1)
-  block(sticky: sticky, below: design.heading.after, display-heading(it.body, size))
+  block(sticky: sticky, below: design.heading.after, display-heading(it.body, size, ink: accent))
 }
 #show heading: styled-heading
 
@@ -61,11 +63,11 @@
     block(breakable: false, {
       align(center, image(img.path, width: width, height: width / img.ratio, fit: "contain", alt: b.alt))
       if b.at("caption", default: "").trim() != "" { text(size: design.image.caption, b.caption); parbreak() }
-      if b.credit.trim() != "" { text(size: design.image.credit, b.credit); parbreak() }
+      if print.at("showCredits", default: true) and b.credit.trim() != "" { text(size: design.image.credit, b.credit); parbreak() }
     })
   } else {
     if b.at("caption", default: "").trim() != "" { text(size: design.image.caption, b.caption); parbreak() }
-    if b.credit.trim() != "" { text(size: design.image.credit, b.credit); parbreak() }
+    if print.at("showCredits", default: true) and b.credit.trim() != "" { text(size: design.image.credit, b.credit); parbreak() }
   }
 }
 
@@ -84,6 +86,8 @@
         }
         line(length: design.cover.rule, stroke: (paint: accent, thickness: design.cover.rule-stroke))
         if b.subtitle.trim() != "" { parbreak(); text(size: design.cover.subtitle, b.subtitle) }
+        let recipient = b.at("recipient", default: "").trim()
+        if recipient != "" { parbreak(); text(size: design.cover.recipient, recipient) }
         if b.date.trim() != "" { parbreak(); text(size: design.cover.date, fill: accent, b.date) }
         if "pdfImage" in b { parbreak(); v(design.cover.gap); placed-image(b) }
       })
@@ -117,8 +121,8 @@
         if rows.len() > 0 {
           table(
             columns: (1fr, design.table.amount), align: (left, right), inset: design.table.inset,
-            stroke: design.table.stroke + design.colors.border,
-            fill: (x, y) => if y == 0 { design.colors.panel },
+            stroke: design.table.stroke + color("border"),
+            fill: (x, y) => if y == 0 { color("panel") },
             table.header(strong[Position], strong[Betrag CHF]),
             ..rows.flatten().map(c => text(c)),
           )
@@ -140,8 +144,8 @@
         columns: b.columns.map(c => 1fr),
         align: (column, row) => if kind == "budget" and column > 0 { right } else { left },
         inset: design.table.inset,
-        stroke: design.table.stroke + design.colors.border,
-        fill: (x, y) => if y == 0 { design.colors.panel },
+        stroke: design.table.stroke + color("border"),
+        fill: (x, y) => if y == 0 { color("panel") },
         table.header(..b.columns.map(c => strong(text(c)))),
         ..b.rows.flatten().map(c => text(c)),
       )

@@ -1,3 +1,4 @@
+import { readPrintSettings } from "./dossier-design.mjs";
 import { readFinance } from "./dossier-budget.mjs";
 /** Portable dossier data. No DOM, persistence or layout dependencies. */
 export const VERSION = 1;
@@ -18,7 +19,7 @@ const has = (v, key) => Object.hasOwn(v, key);
 const idRE = /^[A-Za-z0-9_-]{1,80}$/;
 const digestRE = /^[a-f0-9]{64}$/;
 const structures = Object.freeze({
-  cover: { text: ["title", "subtitle", "date", "caption", "credit", "alt"], media: true },
+  cover: { text: ["title", "subtitle", "date", "recipient", "caption", "credit", "alt"], media: true },
   paragraph: { rich: true },
   heading: { rich: true, level: true },
   bullets: { items: true },
@@ -254,6 +255,7 @@ export function readDossier(input) {
     language: enumValue(input.language ?? locale, [locale]),
     recipe: enumValue(input.recipe ?? "blank", ["blank", "short", "full"]),
     settings: {
+      print: readPrintSettings(settings.print),
       hyphenation: {
         enabled: bool(hyphen.enabled, true),
         minWord: integer(hyphen.minWord ?? 7, 4, 30),

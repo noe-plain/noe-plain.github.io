@@ -10,6 +10,8 @@ export function preflight(project, hasAsset, layout = null) {
   )) {
     add("warning", "title", "Gib dem Dossier oder der Titelseite einen Titel.");
   }
+  if (project.settings?.print?.showCredits === false && project.blocks.some((b) => b.credit?.trim()))
+    add("hint", "credits-hidden", "Im PDF fehlen die ausgeblendeten Bildnachweise. Schalte sie für die Weitergabe bei Bedarf wieder ein.");
   if (!project.blocks.length)
     add("hint", "empty", "Füge einen Abschnitt hinzu.");
   for (const [i, b] of project.blocks.entries()) {

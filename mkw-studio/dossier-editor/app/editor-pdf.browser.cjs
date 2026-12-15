@@ -201,6 +201,128 @@ const types = {
       console.log("PASS editor PDF with Swiss dictionary, no-break exception, lazy same-origin assets and missing dictionary fallback");
       return;
     }
+    if (process.env.TEST_PRINT_SETTINGS) {
+      const { decodeDossier } = await import("./dossier-file.mjs");
+      const fixture = join(temp, "Druckoptionen.dossier");
+      let model = newDossier("short");
+      model = readDossier({ ...model, title: "Farb- und Satzprobe" });
+      const cover = model.blocks.find((b) => b.type === "cover");
+      const summary = model.blocks.find((b) => b.type === "summary");
+      model = changeBlock(model, { kind:"update", id:cover.id, patch:{title:"Konzertförderung"} });
+      model = changeBlock(model, { kind:"update", id:summary.id, patch:{
+        title:"Programm und Vermittlung",
+        runs:[{text:"Programm lesen", href:"https://example.org/programm"}, {text:" mit dem Kammerorchester."}],
+      }});
+      model = changeBlock(model, {kind:"add", block:{type:"image", caption:"Bildlegende der Probe", credit:"Bildnachweis Testfotografie"}});
+      await writeFile(fixture, new Uint8Array(await (await encodeDossier(model)).arrayBuffer()));
+      browser = await playwright[process.env.MKW_TEST_BROWSER || "chromium"].launch({
+        executablePath:process.env.BROWSER_PATH,
+      });
+      const context = await browser.newContext({ acceptDownloads:true, viewport:{width:390,height:800} });
+      const origin = "http://127.0.0.1:" + server.address().port;
+      const page = await context.newPage();
+      page.on("console", (message) => { if (message.type() === "warning") console.log(message.text()); });
+      page.on("dialog", (dialog) => dialog.accept());
+      await page.goto(origin + prefix + "index.html");
+      await page.locator("#file").setInputFiles(fixture);
+      const recipient = page.locator("#block-" + cover.id).getByLabel("Adressat", {exact:true});
+      await recipient.fill("An die Musikförderung");
+      await recipient.press("Tab");
+      const picture = page.locator("#blocks > li").last().getByLabel("Bild auswählen");
+      const png = Buffer.from(await page.evaluate(async () => {
+        const surface = new OffscreenCanvas(160, 100);
+        const ctx = surface.getContext("2d");
+        ctx.fillStyle = "#495e55";
+        ctx.fillRect(0, 0, surface.width, surface.height);
+        return [...new Uint8Array(await (await surface.convertToBlob()).arrayBuffer())];
+      }));
+      await picture.setInputFiles({name:"Druckmotiv.png",mimeType:"image/png",buffer:png});
+      await page.locator("#blocks > li").last().locator("img").waitFor();
+      await page.locator("#pdf-summary").click();
+
+      const download = page.locator("#pdf-download"), openPdf = page.locator("#pdf-open");
+      async function getPDF(name) {
+        await download.waitFor({timeout:15000});
+        const href = await download.getAttribute("href");
+        assert.equal(href, await openPdf.getAttribute("href"));
+        const [saved] = await Promise.all([page.waitForEvent("download"), download.click()]);
+        const path = join(temp, name + ".pdf");
+        await saved.saveAs(path);
+        assert.deepEqual(await readFile(path), Buffer.from(await page.evaluate(async (ref) =>
+          [...new Uint8Array(await (await fetch(ref)).arrayBuffer())], href)));
+        const getText = (n) => execFileSync("pdftotext", ["-f",String(n),"-l",String(n),"-layout",path,"-"], {encoding:"utf8"});
+        const ppm = execFileSync("pdftoppm", ["-f","2","-l","2","-scale-to","768",path], {maxBuffer:4*1024*1024});
+        const header = /^P6\s+(\d+)\s+(\d+)\s+255\n/.exec(ppm.subarray(0,100).toString("ascii"));
+        assert.ok(header);
+        const pixels = ppm.subarray(header[0].length);
+        const count = (hex) => {
+          const [r,g,b] = hex.slice(1).match(/../g).map((x)=>parseInt(x,16));
+          let num = 0;
+          for (let n=0;n<pixels.length;n+=3)
+            if (Math.abs(pixels[n]-r)<=1 && Math.abs(pixels[n+1]-g)<=1 && Math.abs(pixels[n+2]-b)<=1) num++;
+          return num;
+        };
+        return {href, path, cover:getText(1), author:getText(2), count};
+      }
+      let standard = await getPDF("standard");
+      assert.match(standard.cover, /An die Musikförderung/);
+      assert.doesNotMatch(standard.cover, /^\s*1\s*$/m);
+      assert.match(standard.author, /^\s*2\s*$/m);
+      assert.match(standard.author, /Bildnachweis Testfotografie/);
+      assert.match(standard.author, /Bildlegende der Probe/);
+      assert.ok(standard.count("#28523a") > 20 && standard.count("#edf2ed") > 1000);
+
+      await page.getByRole("button",{name:"Dokumenteinstellungen"}).click();
+      const dialog = page.getByRole("dialog",{name:"Dokumenteinstellungen"});
+      const color = dialog.getByLabel("Akzentfarbe (Hex)");
+      await color.fill("#FDF3AB");
+      await dialog.getByRole("button",{name:"Übernehmen"}).click();
+      await dialog.getByText(/Diese Farbe ist zu hell/).waitFor();
+      assert.equal(await openPdf.getAttribute("href"), standard.href);
+      assert.equal(await color.getAttribute("aria-invalid"), "true");
+      await dialog.getByLabel("Farbvorschlag").selectOption("#792e43");
+      assert.equal(await color.inputValue(), "#792E43");
+      await dialog.getByLabel("Seitenzahlen anzeigen").uncheck();
+      await dialog.getByLabel("Bildnachweise anzeigen").uncheck();
+      await dialog.getByRole("button",{name:"Übernehmen"}).click();
+      let variant = await getPDF("angepasst");
+      const { printPalette } = await import("./dossier-design.mjs");
+      const burgundy = printPalette("#792e43").palette;
+      assert.ok(variant.count(burgundy.accent)>20 && variant.count(burgundy.angle)>1000);
+      assert.equal(variant.count("#28523a"),0);
+      assert.doesNotMatch(variant.author, /Bildnachweis Testfotografie|^\s*2\s*$/m);
+      assert.match(variant.author, /Bildlegende der Probe/);
+      assert.match(execFileSync("pdfinfo",["-url",variant.path],{encoding:"utf8"}), /example\.org\/programm/);
+      await page.locator("#preflight-summary").click();
+      const hint = page.getByRole("button",{name:/ausgeblendeten Bildnachweise/});
+      await hint.click();
+      assert.equal(await dialog.getByLabel("Bildnachweise anzeigen").evaluate((f)=>f===document.activeElement),true);
+      await dialog.getByRole("button",{name:"Standardfarbe"}).click();
+      assert.equal(await color.inputValue(),"#28523A");
+      await dialog.getByRole("button",{name:"Abbrechen"}).click();
+
+      const [saved] = await Promise.all([page.waitForEvent("download"), page.locator("#save").click()]);
+      const savedFile = await saved.path();
+      const fromFile = await decodeDossier(new Blob([await readFile(savedFile)]));
+      assert.deepEqual(fromFile.model.settings.print,{accent:"#792e43",pageNumbers:false,showCredits:false});
+      assert.equal(fromFile.model.blocks.find((b)=>b.type==="image").credit,"Bildnachweis Testfotografie");
+      assert.equal(fromFile.model.blocks[0].recipient,"An die Musikförderung");
+      await page.locator("#undo").click();
+      standard = await getPDF("rueckgaengig");
+      assert.match(standard.author, /^\s*2\s*$/m);
+      assert.match(standard.author, /Bildnachweis Testfotografie/);
+      assert.ok(standard.count("#28523a") > 20);
+      await page.locator("#file").setInputFiles(savedFile);
+      await page.waitForFunction((href) => {
+        const current = document.querySelector("#pdf-open").getAttribute("href");
+        return current && current !== href;
+      }, standard.href);
+      variant = await getPDF("wiederoeffnet");
+      assert.doesNotMatch(variant.author, /Bildnachweis Testfotografie|^\s*2\s*$/m);
+      assert.ok(variant.count(burgundy.accent)>20);
+      console.log("PASS print settings, real PDF colour pixels, cover recipient, credits/folio toggles, contrast rejection, undo and reopen");
+      return;
+    }
     if (process.env.TEST_PAGINATION) {
       browser = await playwright[process.env.MKW_TEST_BROWSER || "chromium"].launch({
         executablePath: process.env.BROWSER_PATH,
