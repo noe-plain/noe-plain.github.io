@@ -95,10 +95,19 @@ const assert = require("node:assert/strict"),
         }
       }, c.values);
       const bytes = await html();
+      const output = bytes.toString("utf8");
+      assert.match(output, /font-size:12pt;line-height:15pt;/);
+      assert.doesNotMatch(output, /font-size:12px;/);
+      // The historical fixture fixes the exact layout, markup and all links.
+      // Only the intended size units differ from that byte-for-byte snapshot.
+      const classic = output.replaceAll(
+        "font-size:12pt;line-height:15pt;",
+        "font-size:12px;line-height:15px;",
+      );
       assert.equal(
-        crypto.createHash("sha256").update(bytes).digest("hex"),
+        crypto.createHash("sha256").update(classic).digest("hex"),
         c.htmlSha256,
-        c.name + ": exact classic signature HTML",
+        c.name + ": exact classic signature HTML except size units",
       );
       assert.equal(
         await preview.locator("table").first().getAttribute("width"),
@@ -112,10 +121,10 @@ const assert = require("node:assert/strict"),
         .locator("#signature")
         .evaluate((target) =>
           [...target.querySelectorAll("td, a, strong")].every(
-            (element) => getComputedStyle(element).fontSize === "12px",
+            (element) => getComputedStyle(element).fontSize === "16px",
           ),
         ),
-      "All exported signature text, including the greeting, is 12 px",
+      "All signature text, including the greeting, renders 12 pt (16 CSS px)",
     );
     assert.deepEqual(
       await preview.locator("#signature tr").evaluateAll((rows) =>

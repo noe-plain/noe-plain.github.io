@@ -237,7 +237,7 @@
       phone = phoneHTML(),
       social = (index, label = links[index][0]) =>
         a(geturl("s" + index) || links[index][1], label),
-      rowStyle = `${font}font-size:12px;line-height:15px;overflow-wrap:anywhere;word-wrap:break-word;`;
+      rowStyle = `${font}font-size:12pt;line-height:15pt;overflow-wrap:anywhere;word-wrap:break-word;`;
     return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${signatureWidth}" style="width:${signatureWidth}px;max-width:100%;table-layout:fixed;border-collapse:collapse;${rowStyle}background-color:#ffffff;">
       ${greetingName ? `<tr><td style="${rowStyle}padding:0 0 16px;">Liebe Grüsse<br>${esc(greetingName)}</td></tr>` : ""}
       <tr><td style="padding:0 0 14px;">${a(website, `<img src="${esc(l)}" width="160" alt="Musikkollegium Winterthur" style="display:block;width:160px;height:auto;border:0;">`)}</td></tr>
