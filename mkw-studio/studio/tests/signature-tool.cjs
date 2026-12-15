@@ -99,14 +99,20 @@ const assert = require("node:assert/strict"),
       }, c.values);
       const bytes = await html();
       const output = bytes.toString("utf8");
-      assert.match(output, /font-size:12pt;line-height:15pt;/);
+      const greetingStyles =
+        output.match(/font-size:12pt;line-height:15pt;/g) || [];
+      assert.equal(greetingStyles.length, c.values.greetingName.trim() ? 1 : 0);
+      assert.equal(
+        (output.match(/font-size:10pt;line-height:13pt;/g) || []).length,
+        3,
+      );
       assert.doesNotMatch(output, /font-size:12px;/);
       // The historical fixture fixes the exact layout, markup and all links.
       // Only the intended type units, display width and footer copy differ from the snapshot.
       assert.match(output, /<table[^>]+width="480"[^>]+style="width:480px;/);
       const classic = output
         .replaceAll(
-          "font-size:12pt;line-height:15pt;",
+          /font-size:(?:12pt;line-height:15pt|10pt;line-height:13pt);/g,
           "font-size:12px;line-height:15px;",
         )
         .replaceAll('width="480"', 'width="420"')
@@ -129,14 +135,20 @@ const assert = require("node:assert/strict"),
     for (const c of contract.cases) await checkContract(c);
     await checkContract(contract.cases[0]);
     assert(
-      await preview
-        .locator("#signature")
-        .evaluate((target) =>
-          [...target.querySelectorAll("td, a, strong")].every(
-            (element) => getComputedStyle(element).fontSize === "16px",
-          ),
-        ),
-      "All signature text, including the greeting, renders 12 pt (16 CSS px)",
+      await preview.locator("#signature table").evaluate((table) => {
+        const pointSize = (el) =>
+          (parseFloat(getComputedStyle(el).fontSize) * 3) / 4;
+        const row = table.rows[0];
+        const textAfterLogo = [...table.rows]
+          .slice(2)
+          .flatMap((r) => [...r.querySelectorAll("td, a, strong")]);
+        return (
+          pointSize(row.cells[0]) === 12 &&
+          textAfterLogo.length > 0 &&
+          textAfterLogo.every((el) => Math.abs(pointSize(el) - 10) < 0.01)
+        );
+      }),
+      "The greeting renders at 12 pt and contact and footer text at 10 pt",
     );
     assert.deepEqual(
       await preview.locator("#signature tr").evaluateAll((rows) =>
@@ -179,7 +191,9 @@ const assert = require("node:assert/strict"),
           [...footer.querySelectorAll("a")].every(
             (link) => link.getBoundingClientRect().right <= rect.right + 1,
           ) &&
-          Math.abs(footer.getBoundingClientRect().height - 44) < 1
+          Math.abs(
+            footer.getBoundingClientRect().height - ((2 * 13 * 4) / 3 + 4),
+          ) < 1
         );
       }),
       "The newsletter and social links occupy exactly two lines at 480px",
@@ -415,6 +429,7 @@ const assert = require("node:assert/strict"),
       });
       assert.match(clipboard, /Mia Muster/);
       assert.match(clipboard, /width="480"/);
+      assert.match(clipboard, /font-size:10pt;line-height:13pt;/);
       assert(
         /href="https:\/\/instagram\.com\/?"/.test(clipboard),
         "Instagram link in actual HTML clipboard",
