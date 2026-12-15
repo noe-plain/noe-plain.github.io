@@ -24,3 +24,13 @@ Der Chromium-Test lädt eine echte Projektdatei herunter und öffnet sie wieder,
 schliesst und öffnet den Tab, liest den Entwurf erneut und prüft konkurrierende
 Schreibzugriffe und «Entwurf löschen». Der Node-Test verifiziert Mediendeduplikation
 und die Ablehnung beschädigter Einträge. Es gibt noch keine veröffentlichte UI.
+
+«Projekt herunterladen» startet den Download mit dem Projekttitel.
+Unter «Dateioptionen» ändert «Speichern unter» nur den Dateinamen. «Dossier
+duplizieren» lädt eine eigenständige Projektdatei mit neuer Dokument-ID
+herunter; erst beim Öffnen dieser Datei wechselst du in die Kopie. Ein
+Download ersetzt keine bestehende Datei automatisch, und JavaScript erhält
+keine Bestätigung, ob der Browser ihn tatsächlich abgeschlossen hat. Darum
+bleibt bei nicht gesichertem Browserentwurf die Schliesswarnung aktiv, auch
+nach dem Start eines Downloads. Cloud-Speicherung und Schreiben in eine
+verknüpfte Datei sind nicht Teil dieses Speichermodus.

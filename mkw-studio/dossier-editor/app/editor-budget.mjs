@@ -57,7 +57,7 @@ export function budgetFields(target, block, { current, patch, error }) {
     const label = el("label", name),
       input = el("input");
     label.htmlFor = input.id = id;
-    input.value = value;
+    input.value = input.dataset.savedValue = value;
     input.maxLength = money ? 25 : 250;
     if (money) input.inputMode = "decimal";
     input.addEventListener("change", () => {
@@ -66,7 +66,7 @@ export function budgetFields(target, block, { current, patch, error }) {
         const next = money ? parseCHF(input.value) : input.value;
         if (commit(next)) {
           value = money ? formatCHF(next, false) : next;
-          input.value = value;
+          input.value = input.dataset.savedValue = value;
         } else input.value = previous;
       } catch (err) {
         input.value = previous;

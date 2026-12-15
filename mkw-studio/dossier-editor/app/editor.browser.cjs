@@ -43,7 +43,7 @@ const mime = { html: "text/html", css: "text/css", mjs: "text/javascript" };
     await page.getByRole("button", { name: /^Kurzdossier/ }).click();
     await page.locator("#title").fill("Spendenprojekt");
     await page.locator("#title").press("Tab");
-    assert.equal(await page.locator("#blocks li").count(), 4);
+    assert.equal(await page.locator("#blocks li").count(), 4, errors.join("\n"));
     await page.getByRole("button", { name: "Hinzufügen" }).click();
     const last = page.locator("#blocks li").last();
     await last
@@ -73,7 +73,7 @@ const mime = { html: "text/html", css: "text/css", mjs: "text/javascript" };
       /Absatz/,
     );
     await page.getByRole("button", { name: "Absatz entfernen" }).click();
-    assert.equal(await page.locator("#blocks li").count(), 4);
+    assert.equal(await page.locator("#blocks li").count(), 4, errors.join("\n"));
     await page.getByRole("button", { name: "Rückgängig" }).click();
     await page.getByText("Entwurf in diesem Browser gespeichert.").waitFor();
     assert.equal(
@@ -221,6 +221,54 @@ const mime = { html: "text/html", css: "text/css", mjs: "text/javascript" };
       expenses: [{ label: "Proben", cents: 120000 }],
       requested: 90000,
     });
+    const { decodeDossier } = await import("./dossier-file.mjs");
+    const read = async (download) =>
+      (await decodeDossier(new Blob([await readFile(await download.path())]))).model;
+    const original = await read(richDownload);
+    await page.locator("#project-options").click();
+    await page.getByLabel("Dateiname", { exact: true }).fill("Archiv.dossier");
+    const [named] = await Promise.all([
+      page.waitForEvent("download"), page.getByRole("button", { name: "Speichern unter" }).click(),
+    ]);
+    assert.equal(named.suggestedFilename(), "Archiv.dossier");
+    assert.deepEqual(await read(named), original);
+    await page.locator("#project-options").click();
+    await page.getByLabel("Dateiname", { exact: true }).fill("Dossier für den Herbst");
+    const [copy] = await Promise.all([
+      page.waitForEvent("download"), page.getByRole("button", { name: "Dossier duplizieren" }).click(),
+    ]);
+    const copied = await read(copy);
+    assert.equal(copy.suggestedFilename(), "Dossier für den Herbst.dossier");
+    assert.notEqual(copied.id, original.id);
+    assert.equal(copied.title, "Dossier für den Herbst");
+    assert.deepEqual(copied.blocks, original.blocks);
+    assert.equal(await page.locator("#title").inputValue(), original.title);
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.locator("#file").setInputFiles(await copy.path());
+    await page.waitForFunction(() => document.querySelector("#title").value === "Dossier für den Herbst");
+
+    const unsafe = await browser.newContext({ acceptDownloads: true });
+    await unsafe.addInitScript(() => Object.defineProperty(window, "indexedDB", { value: undefined }));
+    const offline = await unsafe.newPage();
+    await offline.goto(origin + prefix + "index.html");
+    await offline.getByText("Der Browserentwurf konnte nicht geöffnet werden.", { exact: false }).waitFor();
+    const warns = (tab) => tab.evaluate(() => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    });
+    assert.equal(await warns(offline), false);
+    await offline.locator("#file").setInputFiles(await named.path());
+    await offline.waitForFunction((title) => document.querySelector("#title").value === title, original.title);
+    assert.equal(await warns(offline), false, "opening a durable file isn't an edit");
+    await offline.locator("#title").fill("Nicht abgesichert");
+    assert.equal(await warns(offline), true);
+    const [backup] = await Promise.all([
+      offline.waitForEvent("download"), offline.locator("#save").click(),
+    ]);
+    assert.equal((await read(backup)).title, "Nicht abgesichert");
+    assert.equal(await warns(offline), true, "download initiation does not confirm durable storage");
+    await unsafe.close();
     assert.deepEqual(errors, []);
     console.log(
       "PASS recipes, plain text, document outline, move/remove/undo/redo, mobile width, rich text / both breaks, list, budget, download/reopen and restore",

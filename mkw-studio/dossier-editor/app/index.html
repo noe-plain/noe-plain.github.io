@@ -17,12 +17,13 @@
         <button id="save" class="primary" type="button" disabled>
           Projekt herunterladen
         </button>
+        <button id="project-options" type="button" disabled>Dateioptionen</button>
         <input id="file" type="file" accept=".dossier" hidden />
       </div>
     </header>
     <p id="status" class="status" role="status" aria-live="polite"></p>
     <main>
-      <section id="start" aria-labelledby="welcome">
+      <section id="start" aria-labelledby="welcome" inert>
         <h2 id="welcome">Ein Dossier beginnen</h2>
         <p>
           Die Vorschläge geben dir eine Struktur. Du kannst alle Abschnitte
@@ -106,6 +107,19 @@
         </aside>
       </div>
     </main>
+    <dialog id="file-options-dialog" aria-labelledby="file-options-title">
+      <h2 id="file-options-title">Dateioptionen</h2>
+      <form id="file-options-form">
+        <label for="project-filename">Dateiname</label>
+        <input id="project-filename" type="text" maxlength="110" required aria-describedby="file-options-help" />
+        <p id="file-options-help" class="hint">Der Browser lädt eine .dossier-Datei herunter. Eine Kopie startet ein eigenständiges Dossier; dein offener Entwurf bleibt wie er ist.</p>
+        <div class="actions">
+          <button id="file-options-cancel" type="button">Abbrechen</button>
+          <button type="submit" value="copy">Dossier duplizieren</button>
+          <button type="submit" value="save" class="primary">Speichern unter</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="document-dialog" aria-labelledby="document-title">
       <h2 id="document-title">Dokumenteinstellungen</h2>
       <form id="document-form">
@@ -128,6 +142,7 @@
         Der neue Entwurf ersetzt den aktuellen im Browser. Lade das aktuelle
         Projekt vorher herunter, wenn du es behalten möchtest.
       </p>
+      <p id="replace-warning" class="status" data-error hidden>Der aktuelle Entwurf enthält nicht gesicherte Änderungen.</p>
       <form method="dialog" class="actions">
         <button value="cancel" autofocus>Abbrechen</button>
         <button value="confirm" id="confirm-new">Neues Dossier wählen</button>

@@ -1,3 +1,4 @@
+import { copyProject, projectFilename } from "./dossier-save.mjs";
 import { formatExceptions, parseExceptions } from "./dossier-hyphen.mjs";
 import { emptyFinance } from "./dossier-budget.mjs";
 import { imageFields } from "./editor-media.mjs";
@@ -77,6 +78,7 @@ let ready = false,
 const undo = [],
   redo = [],
   previewUrls = [];
+const editedFields = new Set();
 const currentMedia = (model = project) =>
   new Map(model.assets.map(({ hash }) => [hash, assets.get(hash)]));
 const pdf = bindPdf({
@@ -119,13 +121,15 @@ function button(text, action, label = text) {
 }
 function syncButtons() {
   controls.workspace.inert = busy;
-  controls.save.disabled = !project || busy || !ready;
+  controls.start.inert = busy || !ready;
+  $("project-options").disabled = controls.save.disabled = !project || busy || !ready;
   controls.open.disabled = controls.new.disabled = busy || !ready;
   controls.undo.disabled = !undo.length || busy;
   controls.redo.disabled = !redo.length || busy;
 }
 function scheduleSave() {
   const expectedState = ++state;
+  syncUnloadProtection();
   pdf.onChange(project);
   if (!canAutosave) return;
   status("Entwurf wird gespeichert …");
@@ -136,6 +140,7 @@ function scheduleSave() {
     try {
       ({ revision } = await saveDraft(revision, model, media));
       persisted = expectedState;
+      syncUnloadProtection();
       if (expectedState === state)
         status("Entwurf in diesem Browser gespeichert.");
     } catch (error) {
@@ -257,6 +262,7 @@ function render(focus) {
   controls.title.value = project.title;
   controls.title.dataset.savedValue = project.title;
   controls.blocks.replaceChildren();
+  syncUnloadProtection();
   for (const url of previewUrls.splice(0)) URL.revokeObjectURL(url);
   project.blocks.forEach((block, index) => {
     const li = element("li");
@@ -480,6 +486,7 @@ controls.redo.addEventListener("click", () => step(redo, undo));
 controls.new.addEventListener("click", () => {
   if (project) {
     controls["new-dialog"].returnValue = "";
+    $("replace-warning").hidden = persisted === state && !uncommittedField();
     controls["new-dialog"].showModal();
   } else controls.start.querySelector("button").focus();
 });
@@ -513,7 +520,9 @@ controls.file.addEventListener("change", async () => {
   if (
     project &&
     !window.confirm(
-      "Die geöffnete Datei ersetzt den aktuellen Browserentwurf. Möchtest du fortfahren?",
+      persisted < state || uncommittedField()
+        ? "Der aktuelle Entwurf enthält nicht gesicherte Änderungen. Trotzdem eine andere Datei öffnen?"
+        : "Die geöffnete Datei ersetzt den aktuellen Browserentwurf. Möchtest du fortfahren?",
     )
   )
     return;
@@ -524,6 +533,9 @@ controls.file.addEventListener("change", async () => {
     await pending;
     busy = false;
     replace(next.model, next.assets);
+    // A valid input file is already a durable copy of this exact state.
+    persisted = state;
+    syncUnloadProtection();
   } catch (error) {
     status(error.message, true);
   } finally {
@@ -531,41 +543,82 @@ controls.file.addEventListener("change", async () => {
     syncButtons();
   }
 });
-controls.save.addEventListener("click", async () => {
+const fileOptions = $("file-options-dialog");
+const filename = $("project-filename");
+$("project-options").addEventListener("click", () => {
+  filename.value = projectFilename(project.title).slice(0, -".dossier".length);
+  fileOptions.showModal();
+  filename.select();
+});
+$("file-options-cancel").addEventListener("click", () => fileOptions.close());
+$("file-options-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const duplicate = event.submitter?.value === "copy";
+  const fileTitle = filename.value;
+  fileOptions.close();
+  void downloadProject(fileTitle, duplicate);
+});
+controls.save.addEventListener("click", () => downloadProject(project.title));
+
+async function downloadProject(fileTitle, duplicate = false) {
+  if (!project || busy) return;
+  const field = uncommittedField();
+  if (field) {
+    field.focus();
+    status("Prüfe zuerst die markierte Eingabe. Sie ist noch nicht gespeichert.", true);
+    return;
+  }
   busy = true;
   syncButtons();
   try {
-    const snapshot = state,
-      name = project.title.trim().replace(/[<>:"/\\|?*\x00-\x1f]/g, "-");
-    const file = await encodeDossier(project, currentMedia());
+    const model = duplicate ? copyProject(project, fileTitle) : project;
+    const file = await encodeDossier(model, currentMedia());
     const href = URL.createObjectURL(file),
       link = element("a");
     link.href = href;
-    link.download = (name || "Dossier") + ".dossier";
+    link.download = projectFilename(duplicate ? model.title : fileTitle);
     link.click();
     setTimeout(() => URL.revokeObjectURL(href), 15000);
-    persisted = Math.max(persisted, snapshot);
-    status("Projektdatei heruntergeladen.");
+    // A download request is not proof that the browser finished writing a file.
+    status(duplicate
+      ? "Download der Kopie gestartet. Dein aktueller Entwurf bleibt offen."
+      : "Download der Projektdatei gestartet.");
   } catch (error) {
     status(error.message, true);
   } finally {
     busy = false;
     syncButtons();
   }
-});
-addEventListener("beforeunload", (event) => {
-  const active = document.activeElement;
-  if (
-    persisted < state ||
-    (controls.workspace.contains(active) &&
-      active.value !== undefined &&
-      active.dataset.savedValue !== undefined &&
-      active.value !== active.dataset.savedValue)
-  ) {
+}
+function uncommittedField() {
+  let first;
+  for (const field of editedFields) {
+    if (!field.isConnected || field.value === field.dataset.savedValue)
+      editedFields.delete(field);
+    else first ??= field;
+  }
+  return first;
+}
+function warnBeforeUnload(event) {
+  if (persisted < state || uncommittedField()) {
     event.preventDefault();
     event.returnValue = true;
   }
-});
+}
+let unloadProtection = false;
+function syncUnloadProtection() {
+  const needed = persisted < state || Boolean(uncommittedField());
+  if (needed === unloadProtection) return;
+  unloadProtection = needed;
+  if (needed) addEventListener("beforeunload", warnBeforeUnload);
+  else removeEventListener("beforeunload", warnBeforeUnload);
+}
+for (const event of ["input", "change"])
+  controls.workspace.addEventListener(event, ({ target }) => {
+    if (target.dataset.savedValue === undefined) return;
+    editedFields.add(target);
+    queueMicrotask(syncUnloadProtection);
+  });
 syncButtons();
 try {
   const draft = await loadDraft();
