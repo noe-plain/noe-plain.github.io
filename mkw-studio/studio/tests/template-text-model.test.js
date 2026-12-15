@@ -154,3 +154,24 @@ test("all built-in Designer templates supply named formats for three paragraphs 
     assert.deepEqual(object, before);
   }
 });
+
+test("signature banner has three Regular paragraph roles and an optional empty image credit", () => {
+  const template = require("../static/templates/mkw-e-mail-signatur.json");
+  const formats = model.formats(template);
+  assert.deepEqual(
+    formats.map(({ name, character }) => [
+      name,
+      character.size,
+      character.font,
+    ]),
+    [
+      ["Übertitel", 29, "Replica LL Regular"],
+      ["Titel", 58, "Replica LL Regular"],
+      ["Untertitel", 24, "Replica LL Regular"],
+    ],
+  );
+  const credit = template.carousel.objects.find(
+    ({ id }) => id === "banner-credit",
+  );
+  assert.equal(credit.text, "");
+});

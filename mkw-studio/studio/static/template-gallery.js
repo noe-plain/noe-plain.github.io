@@ -265,6 +265,21 @@ const MKWTemplateGallery = (() => {
           : `<section class="template-content-group" aria-labelledby="template-group-${g.key}"><h3 id="template-group-${g.key}">${g.title}</h3>${body}</section>`;
       })
       .join("");
+    if (t.id === "mkw-e-mail-signatur") {
+      const label = document.createElement("label");
+      label.className = "check";
+      const toggle = document.createElement("input");
+      toggle.id = "templateBannerLogo";
+      toggle.type = "checkbox";
+      toggle.checked = values["banner-logo"]?.visible !== false;
+      toggle.onchange = () => {
+        for (const id of ["banner-logo", "banner-logo-gradient"])
+          (values[id] ??= {}).visible = toggle.checked;
+        livePreview.changed();
+      };
+      label.append(toggle, " MKW-Logo anzeigen");
+      $("#templateLayers").prepend(label);
+    }
   }
   async function upload(input, id, channel) {
     const file = input.files[0];

@@ -361,6 +361,7 @@
     };
     for (const o of objects) {
       const value = Object.hasOwn(values, o.id) ? values[o.id] : {};
+      if (typeof value.visible === "boolean") o.visible = value.visible;
       if (o.type === "text") {
         if (
           ["text", "characterStyles", "textStyles", "textAnchor"].some((key) =>

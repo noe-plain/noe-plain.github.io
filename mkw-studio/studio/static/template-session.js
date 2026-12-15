@@ -48,7 +48,7 @@ const MKWTemplates = (() => {
   ];
   builtIns.push({
     id: "mkw-e-mail-signatur",
-    url: "static/templates/mkw-e-mail-signatur.json?v=7ab29cf057cd",
+    url: "static/templates/mkw-e-mail-signatur.json?v=3218b4995022",
     name: "MKW – E-Mail-Signatur",
     description: "Konzertbanner mit Foto, Titel und Termin.",
     w: 840,

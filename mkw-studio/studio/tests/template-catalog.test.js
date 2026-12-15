@@ -110,3 +110,24 @@ test("filled body paragraphs retain Harriet and newly added paragraphs inherit t
   assert.equal(result.textStyles.at(-1).size, 44);
   text.validate(result, new Set(["Replica LL", "Harriet Regular"]));
 });
+
+test("banner visibility drafts disable the logo and its contrast gradient without changing the original", () => {
+  const banner = read("mkw-e-mail-signatur");
+  const values = {
+    "banner-logo": { visible: false },
+    "banner-logo-gradient": { visible: false },
+  };
+  let i = 0;
+  const { carousel } = model.instantiate(banner, {
+    name: "Ohne Logo",
+    values,
+    uid: () => "test-" + ++i,
+  });
+  for (const name of ["MKW-Logo", "Verlauf hinter dem Logo"]) {
+    assert.equal(carousel.objects.find((o) => o.name === name).visible, false);
+    assert.equal(
+      banner.carousel.objects.find((o) => o.name === name).visible,
+      true,
+    );
+  }
+});

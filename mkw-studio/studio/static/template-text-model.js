@@ -119,6 +119,7 @@
     ["mkw-nahe-am-orchester", [0, 1, null]],
     ["mkw-konzertauftakt", [0, 1, 3]],
     ["mkw-bilder-slider", [0, 1, null]],
+    ["mkw-e-mail-signatur", [0, 1, 2]],
   ]);
 
   function paragraphFormat(object, p) {

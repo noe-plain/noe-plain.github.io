@@ -37,6 +37,28 @@ module.exports = async (browser, base) => {
         mimeType: "image/png",
         buffer: Buffer.from(photo, "base64"),
       });
+    const toggle = designer.getByRole("checkbox", {
+      name: "MKW-Logo anzeigen",
+    });
+    assert.equal(await toggle.isChecked(), true);
+    await toggle.uncheck();
+    assert.equal(await toggle.isChecked(), false);
+    await toggle.check();
+    const credit = designer.getByRole("textbox", {
+      name: "Text: Bildnachweis (optional)",
+    });
+    assert.equal(
+      await credit.inputValue(),
+      "",
+      "credits must default to blank",
+    );
+    const formatSelect = designer.locator(
+      '[data-template-layer="auftakt-5"] [data-template-format]',
+    );
+    await formatSelect.focus();
+    const formats = await formatSelect.locator("option").allTextContents();
+    assert.deepEqual(formats.slice(1, 4), ["Übertitel", "Titel", "Untertitel"]);
+    await credit.fill("© Fotografin Beispiel");
     await designer.locator("#templateCreate").click();
     try {
       await designer
@@ -52,6 +74,13 @@ module.exports = async (browser, base) => {
       () => p.carousel.objects.find(({ type }) => type === "text").font,
     );
     assert.equal(titleFont, "Replica LL Regular");
+    const authoredCredit = await designer.evaluate(
+      () =>
+        p.carousel.objects.find(
+          ({ name }) => name === "Bildnachweis (optional)",
+        )?.text,
+    );
+    assert.equal(authoredCredit, "© Fotografin Beispiel");
     const logo = await designer.evaluate(() => {
       const logo = p.carousel.objects.find(({ type }) => type === "logo");
       return (
@@ -103,6 +132,24 @@ module.exports = async (browser, base) => {
     assert(
       whiteLogoPixels > 40,
       "the transferred JPEG contains the white logo",
+    );
+    const whiteCreditPixels = await banner.evaluate(async (img) => {
+      await img.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0);
+      const pixels = ctx.getImageData(420, 327, 386, 23).data;
+      let white = 0;
+      for (let i = 0; i < pixels.length; i += 4)
+        if (pixels[i] > 225 && pixels[i + 1] > 225 && pixels[i + 2] > 225)
+          white++;
+      return white;
+    });
+    assert(
+      whiteCreditPixels > 20,
+      "the transferred JPEG contains the supplied credit",
     );
     await signature
       .locator("#url")
