@@ -1,3 +1,4 @@
+import { emptyFinance } from "./dossier-budget.mjs";
 import { imageFields } from "./editor-media.mjs";
 import { importRaster } from "./dossier-media.mjs";
 import { bindPdf } from "./editor-pdf.mjs";
@@ -388,7 +389,15 @@ controls.add.addEventListener("click", () => {
     mutate(
       changeBlock(
         project,
-        { kind: "add", block: { type: controls["block-type"].value } },
+        {
+          kind: "add",
+          block: {
+            type: controls["block-type"].value,
+            ...(controls["block-type"].value === "budget"
+              ? { finance: emptyFinance() }
+              : {}),
+          },
+        },
         () => id,
       ),
       { focus: id },
@@ -423,7 +432,19 @@ controls["new-dialog"].addEventListener("close", () => {
 });
 controls.start.addEventListener("click", (event) => {
   const recipe = event.target.closest("[data-recipe]")?.dataset.recipe;
-  if (recipe && ready && !busy) replace(newDossier(recipe));
+  if (recipe && ready && !busy) {
+    const fresh = newDossier(recipe);
+    replace(
+      readDossier({
+        ...fresh,
+        blocks: fresh.blocks.map((b) =>
+          b.type === "budget"
+            ? { id: b.id, type: b.type, finance: emptyFinance() }
+            : b,
+        ),
+      }),
+    );
+  }
 });
 controls.open.addEventListener("click", () => controls.file.click());
 controls.file.addEventListener("change", async () => {

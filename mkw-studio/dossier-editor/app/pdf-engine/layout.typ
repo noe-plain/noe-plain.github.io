@@ -73,6 +73,30 @@
       if kind == "bullets" { list(..entries) }
       else { enum(..entries) }
     }
+  } else if kind == "budget" and "finance" in b {
+    if b.pdfBudget != none {
+      let budget = b.pdfBudget
+      heading(level: 2, text(if b.title.trim() == "" { "Budget" } else { b.title }))
+      for (caption, rows, total) in (
+        ("Einnahmen", budget.income, budget.incomeTotal),
+        ("Ausgaben", budget.expenses, budget.expenseTotal),
+      ) {
+        heading(level: 3, text(caption))
+        if rows.len() > 0 {
+          table(
+            columns: (1fr, 33mm), align: (left, right), inset: 7pt,
+            stroke: 0.35pt + rgb("#ccc6d3"),
+            table.header(strong[Position], strong[Betrag CHF]),
+            ..rows.flatten().map(c => text(c)),
+          )
+        }
+        align(right, strong(text("Total " + caption + ": " + total)))
+      }
+      block(breakable: false, {
+        strong(text("Finanzierungsbedarf: " + budget.financialNeed))
+        if budget.requested != "" { linebreak(); text("Beantragter Förderbetrag: " + budget.requested) }
+      })
+    }
   } else if kind == "table" or kind == "budget" {
     if b.rows.len() > 0 {
       let title = b.at("title", default: "").trim()

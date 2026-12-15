@@ -147,10 +147,31 @@ const mime = { html: "text/html", css: "text/css", mjs: "text/javascript" };
     await page.locator("#block-type").selectOption("budget");
     await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
     const budget = page.locator("#blocks > li").last();
-    await budget.getByRole("button", { name: "Zeile hinzufügen" }).click();
-    await budget.getByLabel("Zeile 1, Spalte 1").fill("Proben");
-    await budget.getByLabel("Zeile 1, Spalte 2").fill("1’200");
-    await budget.getByLabel("Zeile 1, Spalte 2").press("Tab");
+    const expenses = budget.getByRole("group", {
+      name: "Ausgaben",
+      exact: true,
+    });
+    await expenses.getByRole("button", { name: "Position hinzufügen" }).click();
+    await expenses
+      .getByLabel("Position 1 – Ausgaben", { exact: true })
+      .fill("Proben");
+    await expenses.getByLabel("Betrag CHF 1 – Ausgaben").fill("1’200");
+    await expenses.getByLabel("Betrag CHF 1 – Ausgaben").press("Tab");
+    const income = budget.getByRole("group", {
+      name: "Einnahmen",
+      exact: true,
+    });
+    await income.getByText("Aus Excel einfügen").click();
+    await income
+      .getByLabel("Position und Betrag aus zwei Spalten – Einnahmen")
+      .fill("Position\tBetrag CHF\nTickets\t200.50");
+    await income.getByRole("button", { name: "Positionen übernehmen" }).click();
+    await budget.getByLabel("Beantragter Förderbetrag (CHF)").fill("900");
+    await budget.getByLabel("Beantragter Förderbetrag (CHF)").press("Tab");
+    assert.match(
+      await budget.locator(".budget-summary").textContent(),
+      /CHF 999.50/,
+    );
     await page.getByText("Entwurf in diesem Browser gespeichert.").waitFor();
     assert.equal(
       await page.evaluate(() => document.documentElement.scrollWidth),
@@ -170,8 +191,8 @@ const mime = { html: "text/html", css: "text/css", mjs: "text/javascript" };
       "Orchester",
     );
     assert.equal(
-      await budget.getByLabel("Zeile 1, Spalte 2").inputValue(),
-      "1’200",
+      await budget.getByLabel("Betrag CHF 1 – Ausgaben").inputValue(),
+      "1’200.00",
     );
     page.once("dialog", (dialog) => dialog.accept());
     await page.locator("#file").setInputFiles(richPath);
@@ -195,9 +216,11 @@ const mime = { html: "text/html", css: "text/css", mjs: "text/javascript" };
     assert.deepEqual(authored.find(({ type }) => type === "bullets").items, [
       [{ text: "Konzertbesuch" }],
     ]);
-    assert.deepEqual(authored.find(({ type }) => type === "budget").rows, [
-      ["Proben", "1’200"],
-    ]);
+    assert.deepEqual(authored.find(({ type }) => type === "budget").finance, {
+      income: [{ label: "Tickets", cents: 20050 }],
+      expenses: [{ label: "Proben", cents: 120000 }],
+      requested: 90000,
+    });
     assert.deepEqual(errors, []);
     console.log(
       "PASS recipes, plain text, document outline, move/remove/undo/redo, mobile width, rich text / both breaks, list, budget, download/reopen and restore",

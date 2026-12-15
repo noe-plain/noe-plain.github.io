@@ -1,3 +1,4 @@
+import { printableBudget } from "./dossier-budget.mjs";
 import { readDossier } from "./dossier-model.mjs";
 
 import { pdfRaster } from "./dossier-media.mjs";
@@ -9,8 +10,11 @@ export function pdfData(project) {
       "Dieses Dossier enthält Logos. Der PDF-Export dafür ist noch nicht verfügbar. Die Projektdatei behält alle Bilder.",
     );
   }
+  for (const block of model.blocks)
+    if (block.finance) block.pdfBudget = printableBudget(block.finance);
   const printable = model.blocks.some(
     (block) =>
+      Boolean(block.pdfBudget) ||
       Boolean(block.image) ||
       Boolean(block.runs?.some((r) => r.text?.trim())) ||
       Boolean(block.items?.some((item) => item.some((r) => r.text?.trim()))) ||

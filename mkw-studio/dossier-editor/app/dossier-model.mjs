@@ -1,3 +1,4 @@
+import { readFinance } from "./dossier-budget.mjs";
 /** Portable dossier data. No DOM, persistence or layout dependencies. */
 export const VERSION = 1;
 export const DESIGN_VERSION = 1;
@@ -141,7 +142,13 @@ export function readBlock(input) {
   if (schema.media) out.image = media(optional(input.image, null));
   if (schema.items)
     out.items = limitArray(optional(input.items, []), 500, rich);
-  if (schema.table) {
+  if (type === "budget" && input.finance !== undefined) {
+    if (input.rows?.length)
+      issue(
+        "Ein Budget kann nicht gleichzeitig alte und berechnete Zeilen enthalten.",
+      );
+    out.finance = readFinance(input.finance);
+  } else if (schema.table) {
     const heading = tabular(
       optional(
         input.columns,

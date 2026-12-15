@@ -359,6 +359,44 @@ const types = {
     await page.waitForFunction(
       () => document.querySelectorAll(".image-crop img").length === 2,
     );
+    await page.locator("#block-type").selectOption("budget");
+    await page.locator("#add").click();
+    const budget = page.locator("#blocks > li").last();
+    for (const [name, text] of [
+      ["Einnahmen", "Beiträge\t1’000"],
+      ["Ausgaben", "Produktion\t1’800.50"],
+    ]) {
+      const group = budget.getByRole("group", { name, exact: true });
+      await group.getByText("Aus Excel einfügen").click();
+      await group
+        .getByLabel("Position und Betrag aus zwei Spalten – " + name)
+        .fill(text);
+      await group
+        .getByRole("button", { name: "Positionen übernehmen" })
+        .click();
+    }
+    const ask = budget.getByLabel("Beantragter Förderbetrag (CHF)");
+    await ask.fill("750");
+    await ask.press("Tab");
+    try {
+      await download.waitFor({ timeout: 16000 });
+    } catch (error) {
+      throw Error(await page.locator("#pdf-status").textContent(), {
+        cause: error,
+      });
+    }
+    const [financePdf] = await Promise.all([
+      page.waitForEvent("download"),
+      download.click(),
+    ]);
+    const financeFile = join(temp, "finances.pdf");
+    await financePdf.saveAs(financeFile);
+    const financeText = execFileSync("pdftotext", [financeFile, "-"], {
+      encoding: "utf8",
+    });
+    assert.match(financeText, /Finanzierungsbedarf: CHF 800\.50/);
+    assert.match(financeText, /Beantragter Förderbetrag: CHF 750\.00/);
+    assert.match(financeText, /Vermittlung 64/);
     assert.deepEqual(external, []);
     console.log(
       "PASS real browser A4 PDF, preview/download parity, searchable type, soft/hard breaks, 64 budget rows, links, recompile, no external requests",

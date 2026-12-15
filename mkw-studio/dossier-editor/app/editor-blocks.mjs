@@ -1,3 +1,4 @@
+import { budgetFields } from "./editor-budget.mjs";
 import { richField } from "./editor-rich.mjs";
 
 export function structuredFields(target, block, { current, patch, error }) {
@@ -103,6 +104,7 @@ export function structuredFields(target, block, { current, patch, error }) {
     add.disabled = block.items.length >= 500;
     target.append(add);
   }
+  if (block.finance) budgetFields(target, block, { current, patch, error });
   if (block.columns) {
     const wrapper = el("div", undefined, "editor-table");
     wrapper.setAttribute("role", "region");
