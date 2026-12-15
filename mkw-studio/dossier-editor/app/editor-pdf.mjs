@@ -1,8 +1,10 @@
+import { bindPdfViewer } from "./editor-pdf-viewer.mjs";
 import { makePdfWorker } from "./dossier-pdf.mjs";
 
 export function bindPdf({
   details,
-  frame,
+  openPdf,
+  viewerControls,
   profile,
   download,
   retry,
@@ -11,6 +13,7 @@ export function bindPdf({
   media,
 }) {
   const engine = makePdfWorker();
+  const viewer = bindPdfViewer(viewerControls);
   let model,
     working = false,
     url,
@@ -27,8 +30,9 @@ export function bindPdf({
     download.removeAttribute("href");
   }
   function clearPreview() {
-    frame.hidden = true;
-    frame.removeAttribute("src");
+    viewer.clear();
+    openPdf.hidden = true;
+    openPdf.removeAttribute("href");
     holdDownload();
     if (url) URL.revokeObjectURL(url);
     url = null;
@@ -68,12 +72,13 @@ export function bindPdf({
         "Dossier";
       const old = url;
       url = URL.createObjectURL(pdf);
-      frame.src = url;
+      openPdf.href = url;
       if (old) URL.revokeObjectURL(old);
       download.href = url;
       download.download =
         title + (chosen === "mail" ? " – E-Mail" : "") + ".pdf";
-      frame.hidden = download.hidden = false;
+      openPdf.hidden = download.hidden = false;
+      void viewer.show(pdf);
       view = version;
       const size = new Intl.NumberFormat("de-CH", {
         maximumFractionDigits: 1,

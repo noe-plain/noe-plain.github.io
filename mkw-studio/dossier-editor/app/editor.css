@@ -307,13 +307,42 @@ dialog::backdrop {
   font-weight: 650;
   min-height: 44px;
 }
-.pdf-panel iframe {
-  display: block;
-  width: 100%;
-  height: min(68vh, 48rem);
-  min-height: 19rem;
+.pdf-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+  margin-block: 0.5rem;
+}
+.pdf-navigation :is(button, select) {
+  min-block-size: 44px;
+}
+.pdf-navigation button {
+  min-inline-size: 44px;
+}
+.pdf-navigation select {
+  inline-size: auto;
+  min-inline-size: 0;
+}
+#pdf-pages {
+  flex: 1 1 8rem;
+}
+.pdf-paper {
+  block-size: clamp(19rem, 62vh, 46rem);
+  overflow: auto;
   border: 1px solid var(--line);
-  margin-top: 0.55rem;
+  background: var(--wash);
+}
+.pdf-paper canvas {
+  display: block;
+  margin-inline: auto;
+  background: #fff;
+}
+#pdf-open {
+  display: inline-flex;
+  min-block-size: 44px;
+  align-items: center;
+  margin-inline-start: 0.75rem;
 }
 .pdf-download {
   display: inline-flex;

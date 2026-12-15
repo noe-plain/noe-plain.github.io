@@ -2,7 +2,8 @@
   "dependencies": {
     "@myriaddreamin/typst-ts-web-compiler": "0.7.0",
     "@myriaddreamin/typst.ts": "0.7.0",
-    "esbuild": "0.25.12"
+    "esbuild": "0.25.12",
+    "pdfjs-dist": "6.5.438"
   },
   "name": "mkw-dossier-wasm-benchmark",
   "private": true,

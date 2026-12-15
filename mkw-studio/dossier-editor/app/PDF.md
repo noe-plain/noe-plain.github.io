@@ -1,6 +1,6 @@
 # Lokale PDF-Vorschau – technischer Zwischenstand
 
-Die Vorschau im Editor und die Download-Schaltfläche verwenden **dieselbe PDF-Datei**. Die Engine läuft in einem separaten Web Worker und startet erst beim Aufklappen der Vorschau. Das A4-Layout liegt in `pdf-engine/layout.typ`. Projekttexte werden separat als validierte JSON-Daten übergeben und nie in Typst-Quellcode umgewandelt. Solange Bilder und Logos noch nicht unterstützt werden, lehnt die Vorschau entsprechende Projekte ausdrücklich ab. Die Projektdatei bleibt speicherbar.
+Die Vorschau im Editor und die Download-Schaltfläche verwenden **dieselbe PDF-Datei**. Die Engine läuft in einem separaten Web Worker und startet erst beim Aufklappen der Vorschau. Das A4-Layout liegt in `pdf-engine/layout.typ`. Projekttexte werden separat als validierte JSON-Daten übergeben und nie in Typst-Quellcode umgewandelt. Rasterbilder werden wie unten beschrieben eingebunden. Kann das PDF oder ein Bild nicht verarbeitet werden, bleibt die Projektdatei speicherbar.
 
 ## Lokaler Build und Test
 
@@ -12,16 +12,23 @@ Der synthetische Chromium-Test ergibt vier A4-Seiten, 64 Budgetzeilen, wiederhol
 
 ## Noch nicht produktionsreif
 
-Offen: Bild- und Logoausgabe für die unterstützten Bildtypen, Bildausschnitte und Credits, zwei begründete Exportprofile, Brand-Typografie und Verteilrechte, Schweizer Trennmuster plus Ausnahmen, Satzkontrolle und Browserabnahme ausserhalb Chromium. Der PDF-Viewer ist zurzeit der jeweilige Browser-Viewer; eigene Navigation, Zoom und barrierearme Alternative sind noch nicht implementiert. DejaVu dient als offene Testschrift. Die Build-Notices und die Einbindung des Worker-Artefakts in das Produktions-Hosting müssen vor der Veröffentlichung freigegeben und getestet werden.
+Offen: Logo-Workflow, Brand-Typografie und Verteilrechte, Schweizer Trennmuster plus Ausnahmen, Satzkontrolle und Browserabnahme ausserhalb Chromium. DejaVu dient als offene Testschrift. Die Build-Notices und die Einbindung des Worker-Artefakts in das Produktions-Hosting müssen vor der Veröffentlichung freigegeben und getestet werden.
 
 ## Rasterbilder auf dem Testzweig
 - Bild-, Bild-mit-Text- und Porträtblöcke unterstützen Dateiauswahl, Einzelbild-Drop und Wiederverwendung aus dem Dossier.  
 - SHA-256 dedupliziert die Originale. Dateiformat und Rastergrenzen werden vor dem Dekodieren geprüft. SVG und animiertes WebP werden nicht als neue Bilder angenommen. Ausschnitte verwenden Originalformat, 16:9, Quadrat oder 3:4 mit horizontaler und vertikaler Position.
 - Der PDF-Satz übernimmt Rasterbilder samt Ausschnitt und Alternativtext aus lokalen, temporären Worker-Dateien. Legende und Nachweis bleiben Text. Die Exportkopie ist je nach Profil auf 1000 oder 3000 px lange Kante begrenzt; im Projekt bleibt das Original unangetastet.
 - Der Chromium-Exporttest verwendet dasselbe synthetische WebP zweimal, prüft unterschiedliche Bildmasse per `pdfimages`, sichtbare Legende, Fokus im wieder geöffneten Projekt, unveränderte Originalbytes und genau einen Medieneintrag.
-- Offen: Logo-Workflow, zwei Qualitätsprofile, Markengestaltung, Feinabstimmung und breite Browserabnahme. Noch keine Produktionsversion.
+- Offen: Logo-Workflow, Markengestaltung, Feinabstimmung und breite Browserabnahme. Noch keine Produktionsversion.
 
 ## Zwei Qualitätsprofile
 - **Kleine Datei für E-Mail:** bis 1000 px lange Kante, kompakter JPEG für vollständig deckende Raster. Transparenz bleibt als PNG erhalten.
 - **Hohe Bildqualität:** bis 3000 px lange Kante ohne Hochrechnung. PNG und WebP bleiben im PDF verlustfrei codierte Raster; JPEG wird mit höherer Qualität neu codiert. Dies ist kein PDF/X- oder CMYK-Druckprofil.
 - Keine Änderung an Schrift, Text, Seitenformat, Absatzsatz oder Bildgrösse im Dokument. Vom aktiven Profil stammen dieselben Bytes in Vorschau und Download. Während einer Aktualisierung bleibt der vorherige Stand sichtbar und ist ausdrücklich als solcher gekennzeichnet; der Download ist erst für den neuen Stand verfügbar.
+
+
+## A4-Viewer
+
+- Der Viewer verwendet [PDF.js 6.5.438](https://github.com/mozilla/pdf.js/releases/tag/v6.5.438) aus dem fest gepinnten Paket und wird erst beim ersten fertigen PDF geladen. Build und Worker kommen lokal aus demselben Paket. Der kompatiblere Legacy-Build bringt beispielsweise für Chromium 145 die notwendige `Math.sumPrecise`-Ergänzung mit. Die Apache-2.0-Lizenz wird neben den generierten Assets abgelegt; Produktionsnotices bleiben separat vor der Veröffentlichung zu prüfen.
+- [PDF.js Display API](https://mozilla.github.io/pdf.js/examples/) liest die vom Typst-Worker bereits erzeugten Bytes. Keine zweite Satzimplementierung, kein externer Viewer, keine Dokumentaktionen, keine Fremdschriften. Nur die aktuelle Seite wird gerendert. Schnelle Navigation bricht veraltete Renderaufträge ab; bei neuem Satz bleiben Seitenposition und Zoom im selben Dossier erhalten, soweit die Seite weiterhin existiert.
+- Das Auswahlfeld listet die wirklichen Seiten im erzeugten PDF, dazu gibt es Zurück/Weiter und vier Zoomstufen. Die kleine Vorschau verwendet eine Canvas-Darstellung; zum Markieren, Suchen oder Folgen von PDF-Links dient «Im PDF-Reader öffnen». Der Download bleibt auch verfügbar, wenn der eingebettete Viewer nicht startet. Direkter Sprung vom Editorblock zu seiner gesetzten Position, grafische Miniaturen und zugängliche Textschicht sind offen.

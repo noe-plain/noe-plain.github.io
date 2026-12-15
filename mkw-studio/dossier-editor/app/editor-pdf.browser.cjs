@@ -22,7 +22,7 @@ const types = {
     try {
       const path = new URL(req.url, "http://localhost").pathname;
       if (
-        !/^\/(dossier-editor\/app\/(?:pdf-engine\/(?:runtime\/)?)?[a-zA-Z0-9.-]+\.(html|mjs|css|typ|wasm|ttf)|studio\/static\/mkw-zip\/[a-z0-9-]+\.mjs)$/.test(
+        !/^\/(dossier-editor\/app\/(?:pdf-engine\/(?:runtime\/(?:viewer\/)?)?)?[a-zA-Z0-9.-]+\.(html|mjs|css|typ|wasm|ttf)|studio\/static\/mkw-zip\/[a-z0-9-]+\.mjs)$/.test(
           path,
         )
       )
@@ -101,19 +101,22 @@ const types = {
     ].launch({ executablePath: process.env.BROWSER_PATH });
     const context = await browser.newContext({ acceptDownloads: true });
     const page = await context.newPage(),
-      external = [];
+      external = [],
+      viewerAssets = [];
     const origin = "http://127.0.0.1:" + server.address().port;
     page.on("console", (msg) => {
       if (msg.type() === "warning") console.log(msg.text());
     });
     page.on("request", (request) => {
       const url = request.url();
+      if (url.includes("/runtime/viewer/")) viewerAssets.push(url);
       if (!url.startsWith(origin + "/") && !url.startsWith("blob:"))
         external.push(url);
     });
     await page.goto(origin + prefix + "index.html");
     await page.getByRole("button", { name: "Datei öffnen" }).isEnabled();
-    assert.equal(await page.locator("#pdf-frame").getAttribute("src"), null);
+    assert.equal(await page.locator("#pdf-open").getAttribute("href"), null);
+    assert.deepEqual(viewerAssets, [], "no viewer asset is loaded on startup");
     await page.locator("#file").setInputFiles(fixture);
     await page.waitForFunction(
       () => document.querySelector("#title").value === "Satzlauf Konzert",
@@ -128,7 +131,7 @@ const types = {
         { cause: e },
       );
     }
-    const url = await page.locator("#pdf-frame").getAttribute("src");
+    const url = await page.locator("#pdf-open").getAttribute("href");
     assert.equal(await download.getAttribute("href"), url);
     const [result] = await Promise.all([
       page.waitForEvent("download"),
@@ -151,6 +154,36 @@ const types = {
     assert.match(pdfinfo, /Title:\s+Satzlauf Konzert/);
     assert.match(pdfinfo, /Page size:.*A4/);
     assert.equal(Number(pdfinfo.match(/^Pages:\s+(\d+)$/m)?.[1]), 4);
+    const canvas = page.locator("#pdf-canvas");
+    const viewer = page.locator("#pdf-viewer");
+    await canvas.locator("xpath=self::*[@data-page='1']").waitFor();
+    assert.equal(await page.locator("#pdf-pages option").count(), 4);
+    assert.deepEqual(
+      viewerAssets.map((url) => new URL(url).pathname.split("/").pop()).sort(),
+      ["pdf.mjs", "pdf.worker.mjs"],
+    );
+    assert.equal(await page.locator("#pdf-prev").isDisabled(), true);
+    const firstInk = await canvas.evaluate((c) => {
+      const pixels = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+      return pixels.some((v, i) => i % 4 !== 3 && v < 100);
+    });
+    assert.equal(firstInk, true, "canvas is drawn, not a blank placeholder");
+    await page.getByRole("button", { name: "Nächste PDF-Seite" }).click();
+    await canvas.locator("xpath=self::*[@data-page='2']").waitFor();
+    await page.getByRole("combobox", { name: "PDF-Seitenübersicht" }).selectOption("4");
+    await canvas.locator("xpath=self::*[@data-page='4']").waitFor();
+    assert.equal(await page.locator("#pdf-next").isDisabled(), true);
+    const fit = (await canvas.boundingBox()).width;
+    await page.getByRole("combobox", { name: "Zoom der PDF-Vorschau" }).selectOption("1.5");
+    await page.waitForFunction((before) => document.querySelector("#pdf-canvas").clientWidth > before * 2, fit);
+    assert.equal(await viewer.isVisible(), true);
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "zoom scrolls inside the PDF panel, not the page");
+    await page.setViewportSize({ width: 1440, height: 980 });
+    await page.getByRole("combobox", { name: "Zoom der PDF-Vorschau" }).selectOption("fit");
+    await page.getByRole("combobox", { name: "PDF-Seitenübersicht" }).selectOption("2");
+    await canvas.locator("xpath=self::*[@data-page='2']").waitFor();
+
     const fullText = execFileSync("pdftotext", ["-layout", file, "-"], {
       encoding: "utf8",
     });
@@ -189,15 +222,16 @@ const types = {
     await page.locator("#title").fill("Neuer Titel im PDF");
     await page.locator("#title").press("Tab");
     await page.waitForFunction((ref) => {
-      const frame = document.querySelector("#pdf-frame");
+      const frame = document.querySelector("#pdf-open");
       return Boolean(
-        frame.getAttribute("src") && frame.getAttribute("src") !== ref,
+        frame.getAttribute("href") && frame.getAttribute("href") !== ref,
       );
     }, url);
     assert.equal(
       await download.getAttribute("download"),
       "Neuer Titel im PDF.pdf",
     );
+    await canvas.locator("xpath=self::*[@data-page='2']").waitFor();
     const addImage = async (type) => {
       await page.locator("#block-type").selectOption(type);
       await page.locator("#add").click();
@@ -238,7 +272,7 @@ const types = {
       .selectOption({ label: "Testmotiv.webp" });
     await second.getByLabel("Bildformat").selectOption("wide");
     await download.waitFor({ timeout: 16000 });
-    const imgURL = await page.locator("#pdf-frame").getAttribute("src");
+    const imgURL = await page.locator("#pdf-open").getAttribute("href");
     assert.equal(await download.getAttribute("href"), imgURL);
     const [picturePdf] = await Promise.all([
       page.waitForEvent("download"),
@@ -259,8 +293,8 @@ const types = {
       select.value = "mail";
       select.dispatchEvent(new Event("change", { bubbles: true }));
       return {
-        stillVisible: !document.querySelector("#pdf-frame").hidden,
-        previousLink: document.querySelector("#pdf-frame").getAttribute("src"),
+        stillVisible: !document.querySelector("#pdf-open").hidden,
+        previousLink: document.querySelector("#pdf-open").getAttribute("href"),
         downloadable: !document.querySelector("#pdf-download").hidden,
         status: document.querySelector("#pdf-status").textContent,
       };
@@ -276,7 +310,7 @@ const types = {
         cause: error,
       });
     }
-    const mailURL = await page.locator("#pdf-frame").getAttribute("src");
+    const mailURL = await page.locator("#pdf-open").getAttribute("href");
     assert.notEqual(mailURL, imgURL);
     assert.equal(await download.getAttribute("href"), mailURL);
     const [mail] = await Promise.all([
@@ -398,6 +432,22 @@ const types = {
     assert.match(financeText, /Beantragter Förderbetrag: CHF 750\.00/);
     assert.match(financeText, /Vermittlung 64/);
     assert.deepEqual(external, []);
+    const fallback = await browser.newPage({ acceptDownloads: true });
+    await fallback.route("**/runtime/viewer/pdf.mjs", (route) => route.abort());
+    await fallback.goto(origin + prefix + "index.html");
+    await fallback.locator("#file").setInputFiles(fixture);
+    await fallback.waitForFunction(
+      () => document.querySelector("#title").value === "Satzlauf Konzert",
+    );
+    await fallback.getByText("PDF-Vorschau", { exact: true }).click();
+    await fallback.getByText("Die Vorschau ist nicht verfügbar.", { exact: false }).waitFor();
+    const fallbackLink = fallback.locator("#pdf-download");
+    await fallbackLink.waitFor();
+    assert.equal(
+      await fallbackLink.getAttribute("href"),
+      await fallback.locator("#pdf-open").getAttribute("href"),
+    );
+    await fallback.close();
     console.log(
       "PASS real browser A4 PDF, preview/download parity, searchable type, soft/hard breaks, 64 budget rows, links, recompile, no external requests",
     );

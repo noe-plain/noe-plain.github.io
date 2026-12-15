@@ -83,11 +83,24 @@
             <a class="pdf-download" id="pdf-download" hidden
               >PDF herunterladen</a
             >
-            <iframe
-              id="pdf-frame"
-              title="PDF-Vorschau des Dossiers"
-              hidden
-            ></iframe>
+            <a id="pdf-open" target="_blank" rel="noopener" hidden>Im PDF-Reader öffnen</a>
+            <div id="pdf-viewer" hidden>
+              <div class="pdf-navigation" role="group" aria-label="PDF-Seitennavigation">
+                <button id="pdf-prev" type="button" aria-label="Vorherige PDF-Seite">‹</button>
+                <select id="pdf-pages" aria-label="PDF-Seitenübersicht"></select>
+                <button id="pdf-next" type="button" aria-label="Nächste PDF-Seite">›</button>
+                <select id="pdf-zoom" aria-label="Zoom der PDF-Vorschau">
+                  <option value="fit">Ganze Seite</option>
+                  <option value="1">100 %</option>
+                  <option value="1.5">150 %</option>
+                  <option value="2">200 %</option>
+                </select>
+              </div>
+              <div id="pdf-paper" class="pdf-paper" tabindex="0" role="region" aria-label="PDF-Seite">
+                <canvas id="pdf-canvas" role="img" aria-label="PDF-Seite"></canvas>
+              </div>
+            </div>
+            <p class="hint" role="status" id="pdf-viewer-status"></p>
           </details>
         </aside>
       </div>

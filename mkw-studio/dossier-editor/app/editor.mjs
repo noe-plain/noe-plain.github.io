@@ -80,7 +80,17 @@ const currentMedia = (model = project) =>
   new Map(model.assets.map(({ hash }) => [hash, assets.get(hash)]));
 const pdf = bindPdf({
   details: $("pdf-panel"),
-  frame: $("pdf-frame"),
+  openPdf: $("pdf-open"),
+  viewerControls: {
+    root: $("pdf-viewer"),
+    surface: $("pdf-paper"),
+    canvas: $("pdf-canvas"),
+    previous: $("pdf-prev"),
+    next: $("pdf-next"),
+    pages: $("pdf-pages"),
+    zoom: $("pdf-zoom"),
+    status: $("pdf-viewer-status"),
+  },
   profile: $("pdf-profile"),
   download: $("pdf-download"),
   retry: $("pdf-retry"),

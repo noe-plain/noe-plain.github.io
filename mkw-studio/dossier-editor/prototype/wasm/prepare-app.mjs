@@ -42,3 +42,15 @@ await build({
   target: "es2022",
   outfile: fileURLToPath(new URL("worker.mjs", out)),
 });
+
+// Keep the viewer and its worker on the same origin and at the same version.
+// Only the display/parse layers are used; no generic viewer or scripting sandbox.
+const pdfjs = new URL("node_modules/pdfjs-dist/", dir);
+const viewer = new URL("viewer/", out);
+await mkdir(viewer, { recursive: true });
+for (const [src, dst] of [
+  ["LICENSE", "LICENSE.txt"],
+  ["legacy/build/pdf.min.mjs", "pdf.mjs"],
+  ["legacy/build/pdf.worker.min.mjs", "pdf.worker.mjs"],
+])
+  await copyFile(new URL(src, pdfjs), new URL(dst, viewer));
