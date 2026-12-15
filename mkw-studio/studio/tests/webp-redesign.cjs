@@ -3,7 +3,7 @@ const fs = require("node:fs/promises");
 const http = require("node:http");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
-const { launch } = require("./browser.cjs");
+const { launch, artifact } = require("./browser.cjs");
 const basePath = path.resolve(__dirname, "..", "..");
 
 (async () => {
@@ -22,6 +22,7 @@ const basePath = path.resolve(__dirname, "..", "..");
         ".css": "text/css",
         ".js": "text/javascript",
         ".otf": "font/otf",
+        ".svg": "image/svg+xml",
       }[path.extname(file)];
       const bytes = await fs.readFile(file);
       res.writeHead(200, mime ? { "Content-Type": mime } : {});
@@ -34,10 +35,11 @@ const basePath = path.resolve(__dirname, "..", "..");
   const browser = await launch();
   try {
     const home = `http://127.0.0.1:${server.address().port}/mkw-studio/`;
-    const page = await browser.newPage({
+    const context = await browser.newContext({
       viewport: { width: 390, height: 760 },
       acceptDownloads: true,
     });
+    const page = await context.newPage();
     const errors = [],
       foreign = [],
       codecRequests = [];
@@ -61,6 +63,43 @@ const basePath = path.resolve(__dirname, "..", "..");
     await page
       .getByRole("heading", { name: "Bilder in WebP umwandeln" })
       .waitFor();
+    const theme = page.locator("#themeToggle");
+    const header = page.locator(".hub-header .hub-brand");
+    assert.equal(await header.getAttribute("href"), "../");
+    assert.match(await header.locator("img").getAttribute("src"), /-pos\.svg$/);
+    await page.waitForFunction(
+      () => document.querySelector("#hubLogo")?.naturalWidth > 0,
+    );
+    await theme.focus();
+    await theme.press("Enter");
+    assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+    assert.match(await header.locator("img").getAttribute("src"), /-neg\.svg$/);
+    assert.equal(
+      await theme.getAttribute("aria-label"),
+      "Helle Darstellung verwenden",
+    );
+    const family = await page.context().newPage();
+    try {
+      await family.goto(home + "signaturgenerator/");
+      assert.equal(
+        await family.locator("html").getAttribute("data-theme"),
+        "dark",
+      );
+      await family.locator("#themeToggle").click();
+      await page.waitForFunction(
+        () => document.documentElement.dataset.theme === "light",
+      );
+    } finally {
+      await family.close();
+    }
+    assert.match(await header.locator("img").getAttribute("src"), /-pos\.svg$/);
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      true,
+    );
+    await page.screenshot({ path: artifact("webp-material-entry-mobile.png") });
     assert.equal(await page.getByRole("complementary").isVisible(), false);
     const toolsJump = page.getByRole("link", { name: "Grösse & Ausschnitt" });
     assert.equal(await toolsJump.isVisible(), false);
@@ -98,6 +137,25 @@ const basePath = path.resolve(__dirname, "..", "..");
     await exportButton.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Bilder exportieren" });
     await dialog.waitFor();
+    const appearance = await dialog.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return {
+        radius: style.borderTopLeftRadius,
+        surface: style.backgroundColor,
+        hasTheme: Boolean(
+          getComputedStyle(document.documentElement)
+            .getPropertyValue("--md-sys-color-surface-container-high")
+            .trim(),
+        ),
+      };
+    });
+    assert.equal(appearance.radius, "28px");
+    assert.equal(appearance.hasTheme, true);
+    assert.notEqual(appearance.surface, "rgb(36, 42, 52)");
+    await page.screenshot({
+      path: artifact("webp-material-export-mobile.png"),
+    });
+
     assert.match(
       await dialog.locator(".export-name").textContent(),
       /test-bild.*\.webp/i,
@@ -155,6 +213,7 @@ const basePath = path.resolve(__dirname, "..", "..");
       .waitFor();
     assert(await exportButton.isEnabled());
     await page.setViewportSize({ width: 1440, height: 950 });
+    await page.screenshot({ path: artifact("webp-material-desktop.png") });
     assert.equal(await toolsJump.isVisible(), false);
     await page.getByRole("button", { name: "Grösse ändern" }).click();
     await page.locator("#targetWidth").fill("600 ÷ 2");
@@ -162,10 +221,19 @@ const basePath = path.resolve(__dirname, "..", "..");
     assert.equal(await page.locator("#targetWidth").inputValue(), "300");
     await page.locator("#targetHeight").fill("1200 ÷ 0");
     await page.locator("#targetHeight").press("Enter");
-    assert.equal(await page.locator("#targetHeight").getAttribute("aria-invalid"), "true");
-    assert(await exportButton.isDisabled(), "Invalid dimensions block the export step");
+    assert.equal(
+      await page.locator("#targetHeight").getAttribute("aria-invalid"),
+      "true",
+    );
+    assert(
+      await exportButton.isDisabled(),
+      "Invalid dimensions block the export step",
+    );
     await page.locator("#targetHeight").press("Escape");
-    assert.equal(await page.locator("#targetHeight").getAttribute("aria-invalid"), null);
+    assert.equal(
+      await page.locator("#targetHeight").getAttribute("aria-invalid"),
+      null,
+    );
     await page.locator("#targetHeight").fill("300 × 2");
     await page.locator("#targetHeight").press("Tab");
     assert.equal(await page.locator("#targetHeight").inputValue(), "600");
@@ -201,7 +269,9 @@ const basePath = path.resolve(__dirname, "..", "..");
       ]);
     }
     await page.locator("#closeExport:enabled").click();
-    await page.getByRole("link", { name: "Zur Toolübersicht" }).click();
+    await page
+      .getByRole("link", { name: "Toolübersicht", exact: true })
+      .click();
     await page.waitForURL(home);
     assert.deepEqual(errors, []);
     assert.deepEqual(foreign, []);
