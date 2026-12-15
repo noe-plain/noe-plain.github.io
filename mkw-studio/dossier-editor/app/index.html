@@ -23,6 +23,12 @@
     </header>
     <p id="status" class="status" role="status" aria-live="polite"></p>
     <main>
+      <details class="offline-options">
+        <summary>Offline verwenden</summary>
+        <p class="hint">Für die Vorbereitung lädt der Browser die App und die PDF-Funktion einmalig herunter (rund 32 MB). Dossiers bleiben auf diesem Gerät.</p>
+        <button id="offline-prepare" type="button" disabled>Offline bereitstellen</button>
+        <p id="offline-status" class="hint" role="status"></p>
+      </details>
       <section id="start" aria-labelledby="welcome" inert>
         <h2 id="welcome">Ein Dossier beginnen</h2>
         <p>

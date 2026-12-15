@@ -12,6 +12,7 @@ const types = {
   html: "text/html",
   css: "text/css",
   mjs: "text/javascript",
+  js: "text/javascript",
   typ: "text/plain",
   wasm: "application/wasm",
   dic: "application/octet-stream",
@@ -19,25 +20,32 @@ const types = {
 };
 (async () => {
   const temp = await mkdtemp(join(tmpdir(), "dossier-pdf-"));
+  let corruptUpdate = false, unavailable = false, called = [];
   const server = createServer(async (req, res) => {
     try {
       const path = new URL(req.url, "http://localhost").pathname;
+      called.push(path);
+      if (unavailable) return res.writeHead(503).end();
       if (
-        !/^\/(dossier-editor\/app\/(?:pdf-engine\/(?:runtime\/(?:viewer\/)?)?)?[a-zA-Z0-9.-]+\.(html|mjs|css|typ|wasm|ttf|dic)|studio\/static\/mkw-zip\/[a-z0-9-]+\.mjs)$/.test(
+        !/^\/(dossier-editor\/app\/(?:pdf-engine\/(?:runtime\/(?:viewer\/)?)?)?[a-zA-Z0-9.-]+\.(html|mjs|js|css|typ|wasm|ttf|dic)|studio\/static\/mkw-zip\/[a-z0-9-]+\.mjs)$/.test(
           path,
         )
       )
         return res.writeHead(404).end();
-      const bytes = await readFile(resolve(root, "." + path));
+      let bytes = await readFile(resolve(root, "." + path));
+      if (corruptUpdate && path.endsWith("/offline-worker.js"))
+        bytes = Buffer.from(bytes.toString("utf8").replace(/"version":"[a-f0-9]+"/, '"version":"corrupt-update-test"'));
+      if (corruptUpdate && path.endsWith("/editor.css"))
+        bytes = Buffer.concat([bytes, Buffer.from("/* integrity mismatch */")]);
       res
-        .writeHead(200, { "Content-Type": types[path.split(".").at(-1)] })
+        .writeHead(200, { "Content-Type": types[path.split(".").at(-1)], "Cache-Control": "no-store" })
         .end(bytes);
     } catch {
       res.writeHead(404).end();
     }
   });
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
-  let browser;
+  let browser, offlineContext;
   try {
     const { newDossier, changeBlock, readDossier } = await import(
       "./dossier-model.mjs"
@@ -48,6 +56,88 @@ const types = {
       () => pdfData(newDossier("blank")),
       /Füge einen Inhalt hinzu/,
     );
+    if (process.env.TEST_OFFLINE_PDF) {
+      const restart = () => playwright.chromium.launchPersistentContext(join(temp, "chrome-profile"), {
+        executablePath: process.env.BROWSER_PATH, acceptDownloads: true,
+      });
+      offlineContext = await restart();
+      let page = offlineContext.pages()[0];
+      const origin = "http://127.0.0.1:" + server.address().port;
+      await page.goto(origin + prefix + "index.html");
+      await page.getByRole("button", { name: /^Kurzdossier/ }).click();
+      await page.locator("#title").fill("Offline-Prüfung");
+      await page.locator("#title").press("Tab");
+      const titleCover = page.locator("#blocks li").first().getByLabel("Titel", { exact: true });
+      await titleCover.fill("Offline-Prüfung");
+      await titleCover.press("Tab");
+      await page.getByText("Entwurf in diesem Browser gespeichert.").waitFor();
+      assert.ok(!called.some((file) => /offline-worker|compiler.wasm/.test(file)), "No eager offline downloads");
+      await page.getByText("Offline verwenden", { exact: true }).click();
+      await page.locator("#offline-prepare").click();
+      await page.locator("#offline-status").filter({ hasText: "Offline bereit." }).waitFor({ timeout: 30000 });
+      const old = await page.evaluate(async () =>
+        (await caches.keys()).find((key) => key.startsWith("dossier-editor:")));
+      assert.ok(old);
+      const initial = await page.evaluate(async (key) => (await (await caches.open(key)).keys()).map(({ url }) => url), old);
+      assert.ok(initial.some((url) => url.endsWith("/pdf-engine/runtime/compiler.wasm")));
+      assert.equal(initial.some((url) => /Offline-Pr|\.dossier$/.test(url)), false);
+      await page.evaluate(async () => {
+        const registration = await navigator.serviceWorker.getRegistration();
+        window.rejectedPack = new Promise((ok, fail) => {
+          const timer = setTimeout(() => fail(Error("Update did not finish.")), 30000);
+          registration.addEventListener("updatefound", () => {
+            const worker = registration.installing;
+            worker.addEventListener("statechange", () => {
+              if (worker.state === "redundant") { clearTimeout(timer); ok(true); }
+              else if (worker.state === "installed") { clearTimeout(timer); fail(Error("Corrupt pack installed.")); }
+            });
+          }, { once: true });
+        });
+      });
+      corruptUpdate = true;
+      await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
+      assert.equal(await page.evaluate(() => window.rejectedPack), true);
+      assert.equal(await page.evaluate(async (key) => (await caches.keys()).includes(key), old), true);
+      corruptUpdate = false;
+      unavailable = true;
+      await offlineContext.close();
+      offlineContext = await restart();
+      await offlineContext.setOffline(true);
+      page = offlineContext.pages()[0];
+      const failures = [];
+      page.on("pageerror", (error) => failures.push(error.message));
+      page.on("requestfailed", (request) => failures.push(request.url() + " " + request.failure()?.errorText));
+      await page.goto(origin + prefix + "index.html");
+      try {
+        await page.getByText("Letzter Entwurf aus diesem Browser geöffnet.").waitFor({ timeout: 10000 });
+      } catch (error) {
+        throw Error(JSON.stringify({ failures, body: await page.locator("body").innerText(), called: called.slice(-10) }), { cause: error });
+      }
+      assert.equal(await page.locator("#title").inputValue(), "Offline-Prüfung");
+      await page.locator("#pdf-summary").click();
+      const pdfLink = page.locator("#pdf-download");
+      page.on("console", (msg) => { if (msg.type() !== "log") failures.push(msg.text()); });
+      try {
+        await pdfLink.waitFor({ timeout: 15000 });
+        await page.locator('#pdf-canvas[aria-label="Seite 1 von 1"][data-page="1"]').waitFor({ timeout: 15000 });
+      } catch (error) {
+        throw Error(JSON.stringify({ failures, pdf: await page.locator("#pdf-status").textContent(), viewer: await page.locator("#pdf-viewer-status").textContent(), called: called.slice(-10) }), { cause: error });
+      }
+      const [pdf] = await Promise.all([page.waitForEvent("download"), pdfLink.click()]);
+      const pdfPath = join(temp, "offline.pdf");
+      await pdf.saveAs(pdfPath);
+      assert.match(execFileSync("pdftotext", [pdfPath, "-"], { encoding: "utf8" }), /Offline-Prüfung/);
+      const [project] = await Promise.all([page.waitForEvent("download"), page.locator("#save").click()]);
+      const projectPath = join(temp, "offline.dossier");
+      await project.saveAs(projectPath);
+      const { decodeDossier } = await import("./dossier-file.mjs");
+      const reopened = await decodeDossier(new Blob([await readFile(projectPath)]));
+      assert.equal(reopened.model.title, "Offline-Prüfung");
+      await offlineContext.close();
+      offlineContext = null;
+      console.log("PASS opt-in offline install, corrupt update rejected, offline browser restart, IndexedDB, PDF viewer and editable download");
+      return;
+    }
     if (process.env.TEST_SWISS_PDF) {
       const model = readDossier({
         ...newDossier("blank"),
@@ -621,6 +711,7 @@ const types = {
       "PASS real browser A4 PDF, preview/download parity, searchable type, soft/hard breaks, 64 budget rows, links, recompile, no external requests",
     );
   } finally {
+    if (offlineContext) await offlineContext.close();
     if (browser) await browser.close();
     server.close();
     await rm(temp, { recursive: true, force: true });

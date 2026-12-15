@@ -1,3 +1,4 @@
+import { prepareOffline } from "./prepare-offline.mjs";
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, rm } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -73,3 +74,5 @@ for (const [src, dst] of [
   ["legacy/build/pdf.worker.min.mjs", "pdf.worker.mjs"],
 ])
   await copyFile(new URL(src, pdfjs), new URL(dst, viewer));
+
+await prepareOffline(new URL("../", app), swissLocal);

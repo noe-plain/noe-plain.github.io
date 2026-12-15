@@ -1,3 +1,4 @@
+import { bindOffline } from "./editor-offline.mjs";
 import { logoFields } from "./editor-logos.mjs";
 import { bindPreflight } from "./editor-preflight.mjs";
 import { copyProject, projectFilename } from "./dossier-save.mjs";
@@ -18,6 +19,7 @@ import { decodeDossier, encodeDossier } from "./dossier-file.mjs";
 import { loadDraft, saveDraft } from "./dossier-drafts.mjs";
 
 const $ = (id) => document.getElementById(id);
+bindOffline($("offline-prepare"), $("offline-status"));
 const controls = Object.fromEntries(
   [
     "start",

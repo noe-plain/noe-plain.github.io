@@ -470,3 +470,8 @@ dialog::backdrop {
 .logo-list img { display: block; width: 8rem; height: 3rem; object-fit: contain; object-position: left center; }
 .logo-list p { overflow-wrap: anywhere; }
 .logo-list button { margin-block-start: 0.5rem; }
+
+.offline-options { margin-block-end: 1.2rem; }
+.offline-options summary { cursor: pointer; font-weight: 650; }
+.offline-options .hint { max-width: 55ch; }
+.offline-options .hint:empty { display: none; }
