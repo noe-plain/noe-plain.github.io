@@ -14,5 +14,5 @@ node prepare-app.mjs
 cd ../../app
 manifest=pdf-engine/runtime/release.sha256
 rm -f -- "$manifest"
-find pdf-engine/runtime -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > "$manifest"
+find pdf-engine/runtime -type f ! -path "$manifest" -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > "$manifest"
 sha256sum --check --quiet "$manifest"

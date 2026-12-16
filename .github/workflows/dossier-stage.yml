@@ -48,7 +48,7 @@ jobs:
           apt-get install -y --no-install-recommends poppler-utils fonts-dejavu-core fonts-dejavu-extra
           npm ci --prefix mkw-studio/studio --ignore-scripts
           npm ci --prefix mkw-studio/dossier-editor/prototype/wasm --ignore-scripts
-      - name: Build exactly the static assets and test the Hub entry
+      - name: Verify the runtime manifest and test the Hub entry
         working-directory: mkw-studio/dossier-editor
         run: |
           bash prototype/wasm/prepare-release.sh
