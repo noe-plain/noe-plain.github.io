@@ -309,7 +309,7 @@ export function changeBlock(
       if (operation.id !== undefined && index < 0)
         issue("Einfügeposition nicht gefunden.");
       items.splice(
-        operation.id === undefined ? items.length : index + 1,
+        operation.atStart === true ? 0 : operation.id === undefined ? items.length : index + 1,
         0,
         readBlock({ ...operation.block, id: makeID() }),
       );

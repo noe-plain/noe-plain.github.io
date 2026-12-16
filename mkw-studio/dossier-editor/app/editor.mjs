@@ -1,3 +1,4 @@
+import { arrangeIcon, bindArrange, moveIndex } from "./editor-arrange.mjs";
 import { bindPrintSettings } from "./editor-design.mjs";
 import { flowFields } from "./editor-flow.mjs";
 import { bindPaste } from "./editor-paste.mjs";
@@ -38,8 +39,6 @@ const controls = Object.fromEntries(
     "file",
     "blocks",
     "outline",
-    "block-type",
-    "add",
     "undo",
     "redo",
     "status",
@@ -191,7 +190,7 @@ const refreshPreflight = bindPreflight({
     }
     const target = id
       ? ((field ? $(id + field) : undefined) ?? block)
-      : code === "empty" ? $("block-type") : controls.title;
+      : code === "empty" ? $("element-picker").querySelector("summary") : controls.title;
     const visible = target?.getClientRects().length ? target : block;
     visible?.focus();
     visible?.scrollIntoView({ block: "nearest" });
@@ -377,6 +376,7 @@ async function importMedia(file, blockId, commit) {
     commit(imported);
 }
 function render(focus) {
+  cancelArrange();
   controls.start.hidden = Boolean(project);
   controls.workspace.hidden = !project;
   syncButtons();
@@ -384,20 +384,21 @@ function render(focus) {
   controls.title.value = project.title;
   controls.title.dataset.savedValue = project.title;
   controls.blocks.replaceChildren();
+  controls.blocks.toggleAttribute("data-empty", project.blocks.length === 0);
   syncUnloadProtection();
   for (const url of previewUrls.splice(0)) URL.revokeObjectURL(url);
   project.blocks.forEach((block, index) => {
     const li = element("li");
     li.id = "block-" + block.id;
     li.tabIndex = -1;
+    li.dataset.blockId = block.id;
+    li.dataset.blockIndex = index;
+    li.setAttribute("aria-labelledby", li.id + "-heading");
     const head = element("div", undefined, "block-head"),
       actions = element("div", undefined, "actions");
     const caption = names[block.type];
     const move = (delta) =>
-      edit(
-        { kind: "move", id: block.id, index: index + delta },
-        { focus: block.id },
-      );
+      moveBlock(block.id, index + delta + Number(delta > 0));
     const up = button("↑", () => move(-1), caption + " nach oben verschieben");
     const down = button(
       "↓",
@@ -439,13 +440,29 @@ function render(focus) {
               focus:
                 project.blocks[index + 1]?.id ??
                 project.blocks[index - 1]?.id ??
-                "add",
+                "element-tools",
             },
           ),
         caption + " entfernen",
       ),
     );
-    head.append(element("h3", index + 1 + ". " + caption), actions);
+    const title = element("h3", index + 1 + ". " + caption);
+    title.id = li.id + "-heading";
+    const grip = element("span", undefined, "block-grip");
+    grip.draggable = true;
+    grip.dataset.blockGrip = "";
+    grip.title = "Block verschieben";
+    grip.setAttribute("aria-hidden", "true");
+    grip.append(arrangeIcon("grip"));
+    const sectionIcon = element("span", undefined, "block-icon");
+    sectionIcon.append(arrangeIcon(block.type));
+    const [duplicate, remove] = [...actions.children].slice(2);
+    for (const [control, icon] of [[duplicate, "duplicate"], [remove, "remove"]]) {
+      control.title = control.textContent;
+      control.replaceChildren(arrangeIcon(icon));
+    }
+    actions.classList.add("block-controls");
+    head.append(grip, sectionIcon, title, actions);
     li.append(head);
     const body = element("div", undefined, "fields");
     for (const [key, label] of Object.entries(fields))
@@ -523,7 +540,8 @@ function render(focus) {
     controls.blocks.append(li);
   });
   renderOutline();
-  if (focus) ($(focus) ?? $("block-" + focus))?.focus();
+  if (focus === "element-tools") $("element-picker").querySelector("summary").focus();
+  else if (focus) ($(focus) ?? $("block-" + focus))?.focus();
 }
 function replace(model, media = new Map()) {
   project = model;
@@ -533,35 +551,53 @@ function replace(model, media = new Map()) {
   controls.title.focus();
   scheduleSave();
 }
-for (const type of blockTypes) {
-  const option = element("option", names[type]);
-  option.value = type;
-  controls["block-type"].append(option);
+function canArrange() {
+  if (!project || busy) return false;
+  const invalid = uncommittedField();
+  if (!invalid) return true;
+  status("Korrigiere zuerst die ungültige Eingabe.", true);
+  invalid.focus();
+  return false;
 }
-controls["block-type"].value = "paragraph";
-controls.add.addEventListener("click", () => {
+function addBlock(type, slot = project?.blocks.length) {
+  if (!canArrange() || !blockTypes.includes(type)) return;
   const id = crypto.randomUUID();
   try {
-    mutate(
-      changeBlock(
-        project,
-        {
-          kind: "add",
-          block: {
-            type: controls["block-type"].value,
-            ...(controls["block-type"].value === "budget"
-              ? { finance: emptyFinance() }
-              : {}),
-          },
-        },
-        () => id,
-      ),
-      { focus: id },
-    );
+    const next = changeBlock(project, {
+      kind: "add",
+      ...(slot > 0 ? { id: project.blocks[slot - 1].id } : { atStart: true }),
+      block: { type, ...(type === "budget" ? { finance: emptyFinance() } : {}) },
+    }, () => id);
+    assertProjectTextSize(next);
+    mutate(next, { focus: id });
   } catch (error) {
     status(error.message, true);
   }
+}
+function moveBlock(id, slot) {
+  if (!canArrange()) return;
+  const source = project.blocks.findIndex((block) => block.id === id),
+    index = moveIndex(project.blocks.length, source, slot);
+  if (index === null) return;
+  edit({ kind: "move", id, index }, { focus: id });
+}
+const cancelArrange = bindArrange({
+  tools: $("element-tools"), list: controls.blocks, names,
+  identity: () => busy ? null : project?.id,
+  add: addBlock, move: moveBlock,
 });
+if (matchMedia("(max-width: 42rem)").matches) $("element-picker").open = false;
+for (const [id, icon] of Object.entries({
+  undo: "undo", redo: "redo", "find-open": "find",
+  "document-settings": "settings", "fonts-open": "title",
+  "preview-jump": "preview", "paste-open": "paste",
+})) {
+  const control = $(id), label = control.textContent.trim();
+  control.setAttribute("aria-label", label);
+  control.title = label;
+  control.classList.add("workspace-action");
+  control.replaceChildren(arrangeIcon(icon));
+}
 controls.title.addEventListener("change", () => {
   try {
     mutate(readDossier({ ...project, title: controls.title.value }), {

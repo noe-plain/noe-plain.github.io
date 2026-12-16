@@ -7,6 +7,7 @@ import {
   sliceRuns,
 } from "./dossier-rich.mjs";
 
+import { arrangeIcon } from "./editor-arrange.mjs";
 import { clipboardRuns, readClipboard } from "./dossier-paste.mjs";
 
 export function richField({ id, label, runs, onCommit, onError }) {
@@ -24,7 +25,7 @@ export function richField({ id, label, runs, onCommit, onError }) {
   const hint = el(
     "small",
     "Text markieren zum Formatieren. Umschalt + Enter fügt einen Zeilenumbruch ein.",
-    "hint",
+    "visually-hidden",
   );
   const linkRow = el("div", undefined, "rich-link");
   const linkInput = el("input");
@@ -160,11 +161,18 @@ export function richField({ id, label, runs, onCommit, onError }) {
       input.focus();
     }),
   );
-  bar.append(
-    action("Fett", () => applyMark("bold")),
-    action("Kursiv", () => applyMark("italic")),
-    action("Link", openLink),
-  );
+  const bold = action("Fett", () => applyMark("bold"));
+  const italic = action("Kursiv", () => applyMark("italic"));
+  const link = action("Link", openLink);
+  for (const [button, content] of [
+    [bold, el("strong", "B")], [italic, el("i", "I")], [link, arrangeIcon("link")],
+  ]) {
+    button.title = button.textContent;
+    button.setAttribute("aria-label", button.textContent);
+    content.setAttribute("aria-hidden", "true");
+    button.replaceChildren(content);
+  }
+  bar.append(bold, italic, link);
   input.addEventListener("select", readSelection);
   input.addEventListener("keyup", readSelection);
   input.addEventListener("pointerup", readSelection);

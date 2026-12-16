@@ -31,10 +31,6 @@
       </details>
       <section id="start" aria-labelledby="welcome" inert>
         <h2 id="welcome">Ein Dossier beginnen</h2>
-        <p>
-          Die Vorschläge geben dir eine Struktur. Du kannst alle Abschnitte
-          ändern.
-        </p>
         <div class="recipes">
           <button type="button" data-recipe="short">
             <strong>Kurzdossier</strong
@@ -50,7 +46,13 @@
         </div>
       </section>
       <div id="workspace" class="workspace" hidden>
-        <section aria-labelledby="content-heading">
+        <aside class="element-rail" aria-label="Werkzeuge">
+          <details id="element-picker" open>
+            <summary>Elemente</summary>
+            <div id="element-tools" class="element-tools"></div>
+          </details>
+        </aside>
+        <section class="editor-content" aria-labelledby="content-heading">
           <h2 id="content-heading">Inhalt</h2>
           <label for="title">Dossiertitel</label>
           <input
@@ -59,30 +61,23 @@
             type="text"
             placeholder="Noch ohne Titel"
           />
-          <div class="actions tools">
-            <button id="undo" type="button" disabled>Rückgängig</button>
-            <button id="redo" type="button" disabled>Wiederholen</button>
-            <button id="find-open" type="button" disabled>Suchen und ersetzen</button>
+          <div class="work-toolbar">
+            <div class="actions tools" role="group" aria-label="Bearbeiten">
+              <button id="undo" type="button" disabled>Rückgängig</button>
+              <button id="redo" type="button" disabled>Wiederholen</button>
+              <button id="find-open" type="button" disabled>Suchen und ersetzen</button>
+              <button id="paste-open" type="button" disabled>Abschnitte aus Zwischenablage</button>
+            </div>
+            <div class="actions document-actions" role="group" aria-label="Dokument">
+              <button id="document-settings" type="button">Dokumenteinstellungen</button>
+              <button id="fonts-open" type="button">Schriften fürs PDF</button>
+              <button id="preview-jump" type="button" aria-controls="pdf-panel">Zur PDF-Vorschau</button>
+            </div>
           </div>
-          <div class="actions document-actions">
-            <button id="document-settings" type="button">Dokumenteinstellungen</button>
-            <button id="fonts-open" type="button">Schriften fürs PDF</button>
-            <button id="preview-jump" type="button" aria-controls="pdf-panel">Zur PDF-Vorschau</button>
-          </div>
-          <p class="hint">In der PDF-Vorschau lädst du das fertige Dossier herunter. Mit der Projektdatei kannst du es später weiterbearbeiten.</p>
-          <ol id="blocks" class="blocks"></ol>
-          <div class="actions paste-tools">
-            <button id="paste-open" type="button" disabled>Abschnitte aus Zwischenablage</button>
-          </div>
-          <div class="add">
-            <label for="block-type">Neuer Abschnitt</label>
-            <select id="block-type"></select>
-            <button type="button" id="add">Hinzufügen</button>
-          </div>
+          <ol id="blocks" class="blocks" aria-label="Dossier-Blöcke"></ol>
         </section>
         <aside class="outline" aria-labelledby="outline-heading">
-          <h2 id="outline-heading">Dokumentübersicht</h2>
-          <p class="hint">Die Reihenfolge deiner Abschnitte.</p>
+          <h2 id="outline-heading">Übersicht</h2>
           <ol id="outline"></ol>
           <details id="preflight-panel" class="preflight">
             <summary id="preflight-summary">Dokumentprüfung</summary>

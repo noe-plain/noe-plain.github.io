@@ -22,6 +22,11 @@ const types = {
   ttf: "font/ttf",
   otf: "font/otf",
 };
+async function addTool(page, type) {
+  if ((await page.locator("#element-picker").getAttribute("open")) === null)
+    await page.locator("#element-picker > summary").click();
+  await page.locator(`[data-block-tool="${type}"]`).click();
+}
 (async () => {
   const temp = await mkdtemp(join(tmpdir(), "dossier-pdf-"));
   let studioFontsUnavailable = false, corruptUpdate = false, unavailable = false, called = [];
@@ -464,8 +469,7 @@ const types = {
         return { name, mimeType:"image/png", buffer };
       }
       async function add(type) {
-        await page.locator("#block-type").selectOption(type);
-        await page.locator("#add").click();
+        await addTool(page, type);
         return page.locator("#blocks > li").last();
       }
       const low = await add("image");
@@ -972,8 +976,7 @@ const types = {
     );
     await canvas.locator("xpath=self::*[@data-page='2']").waitFor();
     const addImage = async (type) => {
-      await page.locator("#block-type").selectOption(type);
-      await page.locator("#add").click();
+      await addTool(page, type);
       return page.locator("#blocks > li").last();
     };
     const raster = await page.evaluate(async () => {
@@ -1132,8 +1135,7 @@ const types = {
     await page.waitForFunction(
       () => document.querySelectorAll(".image-crop img").length === 2,
     );
-    await page.locator("#block-type").selectOption("budget");
-    await page.locator("#add").click();
+    await addTool(page, "budget");
     const budget = page.locator("#blocks > li").last();
     for (const [name, text] of [
       ["Einnahmen", "Beiträge\t1’000"],
@@ -1229,8 +1231,7 @@ const types = {
     await coverBlock.locator(".image-crop img").waitFor();
     assert.equal(await coverBlock.getByLabel("Bildformat").count(),0);
     await coverBlock.getByLabel("Horizontaler Ausschnitt").press("End");
-    await page.locator("#block-type").selectOption("partners");
-    await page.locator("#add").click();
+    await addTool(page, "partners");
     const partners = page.getByRole("region", { name: "Partnerlogos" });
     await partners.getByLabel("Bild als Logo wiederverwenden").selectOption({ label: "Testmotiv.png" });
     const logoName = partners.getByLabel("Name des Partners im Alternativtext");

@@ -7,6 +7,11 @@ const playwright = require("playwright");
 const root = resolve(__dirname, "../..");
 const prefix = "/dossier-editor/app/";
 const mime = { html: "text/html", css: "text/css", mjs: "text/javascript" };
+async function addTool(page, type) {
+  if ((await page.locator("#element-picker").getAttribute("open")) === null)
+    await page.locator("#element-picker > summary").click();
+  await page.locator(`[data-block-tool="${type}"]`).click();
+}
 (async () => {
   const server = createServer(async (req, res) => {
     try {
@@ -32,6 +37,57 @@ const mime = { html: "text/html", css: "text/css", mjs: "text/javascript" };
       process.env.MKW_TEST_BROWSER || "chromium"
     ].launch({ executablePath: process.env.BROWSER_PATH });
     const origin = "http://127.0.0.1:" + server.address().port;
+    const arrange = await browser.newPage({ viewport: { width: 1280, height: 1550 } });
+    const arrangeErrors = [];
+    arrange.on("pageerror", (error) => arrangeErrors.push(error.message));
+    await arrange.goto(origin + prefix + "index.html");
+    await arrange.getByRole("button", { name: /^Leeres Dossier/ }).click();
+    const cards = arrange.locator("#blocks > li");
+    const tool = (type) => arrange.locator(`[data-block-tool="${type}"]`);
+    await tool("heading").dragTo(arrange.locator("#blocks"));
+    assert.equal(await cards.count(), 1);
+    await tool("paragraph").click();
+    const headings = () => cards.locator("h3").allTextContents();
+    assert.deepEqual(await headings(), ["1. Überschrift", "2. Absatz"]);
+    await cards.last().getByLabel("Text", { exact: true }).fill("Dieser Inhalt bleibt erhalten.");
+    await cards.last().getByLabel("Text", { exact: true }).press("Tab");
+    async function drag(source, target, offsetY = 22) {
+      await target.scrollIntoViewIfNeeded();
+      await source.scrollIntoViewIfNeeded();
+      const from = await source.boundingBox(), into = await target.boundingBox();
+      const x = from.x + from.width / 2, y = from.y + from.height / 2;
+      await arrange.mouse.move(x, y);
+      await arrange.mouse.down();
+      await arrange.mouse.move(x + 8, y, { steps: 4 });
+      await arrange.mouse.move(into.x + 25, into.y + offsetY, { steps: 12 });
+      await arrange.mouse.move(into.x + 26, into.y + offsetY);
+      await arrange.mouse.up();
+    }
+    await drag(tool("quote"), cards.first());
+    assert.deepEqual(await headings(), ["1. Zitat", "2. Überschrift", "3. Absatz"]);
+    const firstID = await cards.first().getAttribute("data-block-id");
+    await drag(cards.last().locator("[data-block-grip]"), cards.first());
+    assert.deepEqual(await headings(), ["1. Absatz", "2. Zitat", "3. Überschrift"]);
+    assert.equal(await cards.first().getByLabel("Text", { exact: true }).inputValue(), "Dieser Inhalt bleibt erhalten.");
+    assert.equal(await cards.nth(1).getAttribute("data-block-id"), firstID);
+    await arrange.getByRole("button", { name: "Rückgängig" }).click();
+    assert.deepEqual(await headings(), ["1. Zitat", "2. Überschrift", "3. Absatz"]);
+    await arrange.getByRole("button", { name: "Wiederholen" }).click();
+    assert.deepEqual(await headings(), ["1. Absatz", "2. Zitat", "3. Überschrift"]);
+    await arrange.getByText("Entwurf in diesem Browser gespeichert.").waitFor();
+    await arrange.reload();
+    await arrange.getByText("Letzter Entwurf aus diesem Browser geöffnet.").waitFor();
+    assert.deepEqual(await headings(), ["1. Absatz", "2. Zitat", "3. Überschrift"]);
+    for (const width of [1280, 820, 390]) {
+      await arrange.setViewportSize({ width, height: 850 });
+      assert.equal(await arrange.evaluate(() => document.documentElement.scrollWidth), width);
+    }
+    assert.deepEqual(arrangeErrors, []);
+    await arrange.setViewportSize({ width: 1380, height: 910 });
+    await arrange.evaluate(() => window.scrollTo(0, 0));
+    if (process.env.DOSSIER_UI_SCREENSHOT)
+      await arrange.screenshot({ path: process.env.DOSSIER_UI_SCREENSHOT });
+    await arrange.close();
     const context = await browser.newContext({
       acceptDownloads: true,
       viewport: { width: 390, height: 800 },
@@ -44,7 +100,7 @@ const mime = { html: "text/html", css: "text/css", mjs: "text/javascript" };
     await page.locator("#title").fill("Spendenprojekt");
     await page.locator("#title").press("Tab");
     assert.equal(await page.locator("#blocks li").count(), 4, errors.join("\n"));
-    await page.getByRole("button", { name: "Hinzufügen" }).click();
+    await addTool(page, "paragraph");
     const last = page.locator("#blocks li").last();
     await last
       .getByLabel("Text", { exact: true })
@@ -138,14 +194,12 @@ const mime = { html: "text/html", css: "text/css", mjs: "text/javascript" };
       "Orchester",
     );
 
-    await page.locator("#block-type").selectOption("bullets");
-    await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
+    await addTool(page, "bullets");
     const list = page.locator("#blocks > li").last();
     await list.getByRole("button", { name: "Eintrag hinzufügen" }).click();
     await list.getByLabel("Eintrag 1", { exact: true }).fill("Konzertbesuch");
     await list.getByLabel("Eintrag 1", { exact: true }).press("Tab");
-    await page.locator("#block-type").selectOption("budget");
-    await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
+    await addTool(page, "budget");
     const budget = page.locator("#blocks > li").last();
     const expenses = budget.getByRole("group", {
       name: "Ausgaben",
@@ -223,8 +277,7 @@ const mime = { html: "text/html", css: "text/css", mjs: "text/javascript" };
     });
     await page.locator("#preflight-summary").click();
     await page.locator("#preflight-counts").getByText("Bei diesen Prüfungen sind keine Probleme aufgefallen.").waitFor();
-    await page.locator("#block-type").selectOption("image");
-    await page.locator("#add").click();
+    await addTool(page, "image");
     const checkImage = page.getByRole("button", { name: "Füge ein Bild hinzu oder entferne den leeren Bildplatz." });
     await checkImage.click();
     const imageBlock = page.locator("#blocks li").last();

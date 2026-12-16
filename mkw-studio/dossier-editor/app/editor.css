@@ -197,16 +197,6 @@ dialog {
 .recipes span {
   color: var(--muted);
 }
-.add {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 0.45rem;
-}
-.add label {
-  grid-column: 1 / -1;
-  margin: 0;
-}
 dialog {
   max-width: min(30rem, calc(100% - 2rem));
   color: var(--ink);
@@ -560,4 +550,243 @@ dialog::backdrop {
     grid-column: 1 / -1;
     justify-self: start;
   }
+}
+
+/* Studio workspace – Material 3 surface roles; document/PDF colours are separate. */
+:root {
+  --ink: #20252d;
+  --muted: #566173;
+  --page: #f0f2f5;
+  --paper: #fcfcfd;
+  --line: #cdd3dd;
+  --accent: #274fbf;
+  --accent-hover: #183cab;
+  --wash: #dde8ff;
+  --outline: #737f91;
+  --surface-low: #f6f7f9;
+  --workspace: #e9ecf0;
+}
+.bar {
+  background: var(--surface-low);
+}
+.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.workspace {
+  grid-template-columns: clamp(11rem, 16vw, 14rem) minmax(0, 1.55fr) minmax(15rem, 1fr);
+  gap: 0.9rem;
+}
+.workspace > * {
+  min-width: 0;
+  padding: clamp(0.8rem, 1.35vw, 1.3rem);
+}
+.workspace .editor-content {
+  background: var(--workspace);
+}
+.element-rail {
+  position: sticky;
+  top: 1rem;
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  background: var(--surface-low);
+}
+.element-rail summary {
+  font-size: 1.08rem;
+  font-weight: 680;
+  min-height: 38px;
+  cursor: pointer;
+}
+.element-rail .hint {
+  font-size: 0.825rem;
+  line-height: 1.42;
+  margin-block: 0.15rem 1rem;
+}
+.element-tools section + section {
+  border-top: 1px solid var(--line);
+  padding-top: 0.65rem;
+  margin-top: 0.65rem;
+}
+.element-tools h3 {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 650;
+  margin: 0 0 0.35rem 0.45rem;
+}
+.tool-rows {
+  display: grid;
+  gap: 0.18rem;
+}
+.tool-rows button {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid transparent;
+  background: transparent;
+  text-align: start;
+  font-size: 0.875rem;
+  line-height: 1.2;
+}
+.tool-rows button:hover {
+  background: var(--wash);
+}
+.tool-rows button:active {
+  cursor: grabbing;
+}
+.tool-rows svg, .block-icon svg, .block-grip svg, .block-controls svg {
+  flex: none;
+  display: block;
+  pointer-events: none;
+}
+.blocks {
+  display: grid;
+  gap: 0.9rem;
+}
+.blocks[data-empty] {
+  min-height: 5rem;
+  place-items: center;
+  padding: 0.75rem;
+  border: 1px dashed var(--outline);
+  border-radius: 0.75rem;
+  color: var(--muted);
+}
+.blocks[data-empty]::before {
+  content: "Ziehe ein Element hierhin";
+}
+.blocks > li {
+  position: relative;
+  padding: 0.85rem clamp(0.65rem, 1.4vw, 1.2rem);
+  border: 1px solid var(--line);
+  border-radius: 0.85rem;
+  background: var(--paper);
+}
+.blocks > li:focus-within {
+  border-color: var(--outline);
+}
+.blocks > li[data-dragging] {
+  opacity: 0.55;
+}
+.blocks > li[data-drop-edge]::after {
+  content: "";
+  position: absolute;
+  height: 4px;
+  border-radius: 9px;
+  background: var(--accent);
+  inset-inline: 0;
+  pointer-events: none;
+}
+.blocks > li[data-drop-edge="before"]::after { top: -0.5rem; }
+.blocks > li[data-drop-edge="after"]::after { bottom: -0.5rem; }
+.blocks[data-drop-end] {
+  border-color: var(--accent);
+  background: var(--wash);
+}
+.block-head {
+  display: grid;
+  grid-template-columns: 1.7rem 2.25rem minmax(2rem, 1fr) auto;
+  gap: 0.38rem;
+  align-items: center;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid var(--line);
+}
+.block-head h3 {
+  overflow-wrap: anywhere;
+}
+.block-icon,
+.block-grip,
+.block-controls button {
+  display: grid;
+  place-items: center;
+}
+.block-icon {
+  min-height: 36px;
+  border-radius: 10px;
+  background: var(--wash);
+  color: var(--accent);
+}
+.block-grip {
+  min-height: 44px;
+  color: var(--muted);
+  cursor: grab;
+}
+.block-grip:active { cursor: grabbing; }
+.block-controls {
+  justify-content: flex-end;
+  gap: 0.1rem;
+  flex-wrap: nowrap;
+}
+.block-head .block-controls button {
+  width: 36px;
+  min-height: 44px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+.block-head .block-controls button:hover:not(:disabled) {
+  background: var(--wash);
+}
+@media (max-width: 63rem) {
+  .workspace {
+    grid-template-columns: minmax(10.5rem, 0.38fr) minmax(0, 1fr);
+  }
+  .workspace > .outline {
+    grid-column: 2;
+    position: static;
+    max-height: none;
+  }
+}
+@media (max-width: 42rem) {
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+  .workspace > .outline { grid-column: auto; }
+  .element-rail { position: static; max-height: none; }
+  .tool-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tool-rows button { overflow-wrap: anywhere; }
+  .block-head {
+    grid-template-columns: 1.55rem 2.05rem minmax(0, 1fr);
+  }
+  .block-controls { grid-column: 1 / -1; }
+  .block-head .block-controls button { width: 44px; }
+}
+.editor-content .document-actions {
+  margin-block-start: 0.45rem;
+}
+.workspace-action {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+  border-radius: 100px;
+  background: var(--surface-low);
+}
+.workspace-action:hover:not(:disabled) {
+  background: var(--wash);
+}
+.editor-content .paste-tools {
+  margin: 0;
+}
+.work-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.8rem;
+  margin-block-start: 0.7rem;
+  align-items: center;
+}
+.work-toolbar .actions {
+  gap: 0.3rem;
+  margin-block-start: 0;
+}
+.rich-actions button {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
