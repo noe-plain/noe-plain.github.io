@@ -430,7 +430,12 @@ const { launch, artifact } = require("./browser.cjs");
     const setupHelp = page.getByRole("link", { name: "Hilfe zum MKW-Setup" });
     // Keep the keyboard action scoped to the actual link. The previous
     // dialog reports close and restores its old trigger asynchronously.
-    await setupHelp.press("Enter");
+    await setupHelp.scrollIntoViewIfNeeded();
+    await setupHelp.focus();
+    await page.waitForFunction(
+      () => document.activeElement?.dataset.studioHelpAnchor === "mkw-setup",
+    );
+    await page.keyboard.press("Enter");
     await wikiDialog.waitFor({ state: "visible" });
     try {
       await page.waitForFunction(() => {
