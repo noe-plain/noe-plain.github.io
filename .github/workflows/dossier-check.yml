@@ -1,0 +1,79 @@
+name: Dossier Editor checks
+on:
+  push:
+    branches: [codex/mkw-dossier-editor]
+    paths:
+      - ".github/workflows/dossier-check.yml"
+      - "mkw-studio/dossier-editor/**"
+      - "mkw-studio/studio/static/mkw-zip/**"
+      - "mkw-studio/studio/package-lock.json"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dossier-test-branch
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    name: Dossier – ${{ matrix.browser }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+      MKW_TEST_BROWSER: ${{ matrix.browser }}
+      NODE_PATH: ${{ github.workspace }}/mkw-studio/studio/node_modules
+    defaults:
+      run:
+        shell: bash
+        working-directory: mkw-studio/dossier-editor/app
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            mkw-studio/studio/package-lock.json
+            mkw-studio/dossier-editor/prototype/wasm/package-lock.json
+      - name: Install PDF test tools and open fonts
+        working-directory: .
+        run: |
+          apt-get update -q
+          apt-get install -y --no-install-recommends poppler-utils fonts-dejavu-core fonts-liberation
+      - name: Install pinned dependencies and prepare local PDF engine
+        run: |
+          npm ci --prefix ../../studio --ignore-scripts
+          npm ci --prefix ../prototype/wasm --ignore-scripts
+          test "$(node -p 'require("playwright/package.json").version')" = 1.58.2
+          node ../prototype/wasm/prepare-app.mjs
+      - name: Model and project file tests
+        if: matrix.browser == 'chromium'
+        run: node --test dossier-*.test.mjs
+      - name: Editor and local drafts
+        run: |
+          node editor.browser.cjs
+          node dossier-drafts.browser.cjs
+      - name: Beginner flow and long A4 PDF
+        run: |
+          TEST_BEGINNER_PDF=1 node editor-pdf.browser.cjs
+          TEST_LONG_PDF=1 node editor-pdf.browser.cjs
+      - name: Complete Chromium PDF checks
+        if: matrix.browser == 'chromium'
+        run: |
+          node editor-pdf.browser.cjs
+          TEST_PRINT_SETTINGS=1 node editor-pdf.browser.cjs
+          TEST_PAGINATION=1 node editor-pdf.browser.cjs
+          TEST_IMAGE_PPI=1 node editor-pdf.browser.cjs
+          TEST_BRAND_COVER=1 node editor-pdf.browser.cjs
+          DOSSIER_TEST_FONT_DIR=/usr/share/fonts/truetype/liberation TEST_LOCAL_FONTS=1 node editor-pdf.browser.cjs
+          TEST_OFFLINE_PDF=1 node editor-pdf.browser.cjs
