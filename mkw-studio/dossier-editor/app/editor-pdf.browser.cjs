@@ -16,6 +16,8 @@ const types = {
   typ: "text/plain",
   wasm: "application/wasm",
   dic: "application/octet-stream",
+  pat: "application/octet-stream",
+  txt: "text/plain",
   svg: "image/svg+xml",
   ttf: "font/ttf",
   otf: "font/otf",
@@ -29,7 +31,7 @@ const types = {
       called.push(path);
       if (unavailable || (studioFontsUnavailable && path.includes("/static/fonts/"))) return res.writeHead(503).end();
       if (
-        !/^\/(dossier-editor\/app\/(?:pdf-engine\/(?:runtime\/(?:viewer\/)?)?)?[a-zA-Z0-9.-]+\.(html|mjs|js|css|typ|wasm|ttf|dic|svg)|studio\/static\/fonts\/(?:ReplicaLL-[A-Za-z]+|Harriet[A-Za-z0-9-]+)\.otf|studio\/static\/mkw-zip\/[a-z0-9-]+\.mjs)$/.test(
+        !/^\/(dossier-editor\/app\/(?:pdf-engine\/(?:runtime\/(?:viewer\/)?)?)?[a-zA-Z0-9.-]+\.(html|mjs|js|css|typ|wasm|ttf|dic|pat|txt|svg)|studio\/static\/fonts\/(?:ReplicaLL-[A-Za-z]+|Harriet[A-Za-z0-9-]+)\.otf|studio\/static\/mkw-zip\/[a-z0-9-]+\.mjs)$/.test(
           path,
         )
       )
@@ -374,6 +376,7 @@ const types = {
       return;
     }
     if (process.env.TEST_SWISS_PDF) {
+      const reformed = Boolean(process.env.DOSSIER_REFORMED_PATTERNS_DIR);
       const model = readDossier({
         ...newDossier("blank"),
         title: "Schweizer Satzprobe",
@@ -392,7 +395,7 @@ const types = {
       const origin = "http://127.0.0.1:" + server.address().port;
       const assets = new Set(), external = [];
       page.on("request", (r) => {
-        if (/dech\.wasm|hyph-de-ch\.dic/.test(r.url())) assets.add(new URL(r.url()).pathname);
+        if (/dech\.wasm|hyph-de-ch\.dic|dehyph-reformed\.pat/.test(r.url())) assets.add(new URL(r.url()).pathname);
         if (!r.url().startsWith(origin + "/") && !r.url().startsWith("blob:")) external.push(r.url());
       });
       await page.goto(origin + prefix + "index.html");
@@ -422,7 +425,7 @@ const types = {
       assert.match(physicalLines, /Konzert(?:ver(?:an)?)?[-‐\u00ad]+[^\S\n]*\n\s*(?:veran|an|stal)/);
       assert.match(physicalLines, /Aus(?:wer(?:tungs)?)?[-‐\u00ad]+[^\S\n]*\n\s*(?:wer|tungs|ge)/);
       assert.match(physicalLines, /Schiff(?:fahrt|[-‐\u00ad]+[^\S\n]*\n\s*fahrt)/);
-      assert.equal(assets.size, 2);
+      assert.equal(assets.size, reformed ? 1 : 2);
       await page.locator("#document-settings").click();
       await page.getByLabel("Trennausnahmen", { exact: true }).fill("Musikvermittlung");
       await page.getByRole("button", { name: "Übernehmen", exact: true }).click();
@@ -431,7 +434,7 @@ const types = {
       assert.doesNotMatch(guarded, /Musik(?:ver|vermitt)?[-‐\u00ad]+/);
       assert.deepEqual(external, []);
       const degraded = await browser.newPage({ acceptDownloads: true });
-      await degraded.route("**/hyph-de-ch.dic", (route) => route.abort());
+      await degraded.route(reformed ? "**/dehyph-reformed.pat" : "**/hyph-de-ch.dic", (route) => route.abort());
       await degraded.goto(origin + prefix + "index.html");
       await degraded.locator("#file").setInputFiles(file);
       await degraded.waitForFunction(() => document.querySelector("#title").value === "Schweizer Satzprobe");

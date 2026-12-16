@@ -85,3 +85,11 @@ jobs:
         run: |
           DOSSIER_STUDIO_FONTS=1 node ../prototype/wasm/prepare-app.mjs
           TEST_STUDIO_FONTS=1 node editor-pdf.browser.cjs
+      - name: Verify reformed Swiss hyphenation and local fallback
+        if: matrix.browser == 'chromium'
+        run: |
+          export DOSSIER_REFORMED_PATTERNS_DIR="$(mktemp -d)"
+          bash ../prototype/wasm/fetch-reformed-patterns.sh "$DOSSIER_REFORMED_PATTERNS_DIR"
+          DOSSIER_STUDIO_FONTS=1 node ../prototype/wasm/prepare-app.mjs
+          node --test dossier-patterns.test.mjs
+          TEST_SWISS_PDF=1 node editor-pdf.browser.cjs

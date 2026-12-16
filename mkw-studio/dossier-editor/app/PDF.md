@@ -119,3 +119,23 @@ ein Durchlauf): Projekt 4,16 MB, Import bis der letzte Abschnitt sichtbar war
 E-Mail-Profil direkt danach: 0,62 MB / 0,84 s. Das sind keine Geräte-Benchmarks,
 und die zweite Messung nutzt die bereits geladene Satzengine. Die Laufzeiten
 sind bewusst keine harten Testschwellen.
+
+### Reformierte Trennmuster als veröffentlichungsfähige Alternative
+
+[CTAN Dehyph-exptl 1.0](https://ctan.org/tex-archive/language/hyphenation/dehyph-exptl)
+bezeichnet genau `dehyphn-x-2024-02-28.pat` als Muster für die reformierte
+Orthografie 2006 in Deutschland, Österreich **und der Schweiz**. Nur die
+unveränderte MIT-Datendatei und ihr `LICENSE.data`-Hinweis werden hierfür
+genutzt, keine TeX-Loader oder Dokumentation. Die Lizenz und der Dateikopf
+nennen dieselben Urheber. Der Build prüft beide Byte-Hashes, kopiert sie zum
+PDF-Modul und nimmt beide in das Offline-Paket auf. Die bisherige
+LibreOffice/WASM-Option bleibt ein separater lokaler Vergleich.
+
+Der Worker liest nur den Musterblock und berechnet mögliche Trennstellen
+über Gewichtungen. Manuelle Trenn- und Nichttrenn-Ausnahmen gehen vor.
+Er verändert weder die Originalwörter im Projekt noch Links. Kein Dienst
+wird beim Satz angerufen. `DOSSIER_REFORMED_PATTERNS_DIR=/pfad` bei
+`prepare-app.mjs` und `TEST_SWISS_PDF=1 node editor-pdf.browser.cjs`
+wählen und prüfen diese Variante. `node --test dossier-patterns.test.mjs`
+prüft mit demselben Pfad auch typische Schweizer Komposita. Bei fehlenden
+oder nicht verifizierbaren Daten bleibt der manuelle Modus sichtbar.

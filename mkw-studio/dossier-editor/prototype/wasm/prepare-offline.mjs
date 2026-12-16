@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 
-export async function prepareOffline(app, swissLocal, brandLocal) {
+export async function prepareOffline(app, swissLocal, brandLocal, reformLocal) {
   const entry = (name) => new URL(name, app);
   const source = await readFile(entry("offline-runtime.template.js"), "utf8");
   const top = (await readdir(app, { withFileTypes: true }))
@@ -18,6 +18,7 @@ export async function prepareOffline(app, swissLocal, brandLocal) {
       "DejaVuSerif-Bold.ttf", "DejaVuSerif-Italic.ttf", "DejaVuSerif-BoldItalic.ttf",
       "viewer/pdf.mjs", "viewer/pdf.worker.mjs",
       ...(brandLocal ? ["brand-positive.svg", "brand-negative.svg"] : []),
+      ...(reformLocal ? ["dehyph-reformed.pat", "Dehyph-Reformed-LICENSE.txt"] : []),
       ...(swissLocal ? ["dech.wasm", "hyph-de-ch.dic"] : []),
     ].map((file) => "pdf-engine/runtime/" + file),
     zip + "zip-reader.mjs",

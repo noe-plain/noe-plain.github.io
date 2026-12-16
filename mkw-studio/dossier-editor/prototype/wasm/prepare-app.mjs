@@ -53,6 +53,20 @@ for (const [env, name] of optional) {
   if (swissLocal) await copyFile(process.env[env], target);
   else await rm(target, { force: true });
 }
+const reformSource = process.env.DOSSIER_REFORMED_PATTERNS_DIR;
+const reformFiles = [
+  ["dehyphn-x-2024-02-28.pat", "dehyph-reformed.pat", "e6cdda0e47efa1daf1673ed4737e75c826f6c0c2a074f021a28c2fb076ad64d6"],
+  ["LICENSE.data", "Dehyph-Reformed-LICENSE.txt", "f545c5ff406ae0c3013eae9916f47d44ebeccb40f8e44b631db78b769953abb4"],
+];
+if (reformSource) {
+  for (const [src, , hash] of reformFiles)
+    if (createHash("sha256").update(await readFile(join(reformSource, src))).digest("hex") !== hash)
+      throw new Error("Reformed patterns and their licence must match upstream bytes.");
+}
+for (const [src, dst] of reformFiles) {
+  if (reformSource) await copyFile(join(reformSource, src), new URL(dst, out));
+  else await rm(new URL(dst, out), { force:true });
+}
 const brandLocal = await prepareBrand(out);
 await build({
   entryPoints: [fileURLToPath(new URL("worker-entry.mjs", app))],
@@ -61,6 +75,7 @@ await build({
   define: {
     __DOSSIER_SWISS_LOCAL__: JSON.stringify(swissLocal),
     __DOSSIER_BRAND_LOCAL__: JSON.stringify(brandLocal),
+    __DOSSIER_REFORMED_PATTERNS__: JSON.stringify(Boolean(reformSource)),
     __DOSSIER_STUDIO_FONTS__: JSON.stringify(process.env.DOSSIER_STUDIO_FONTS === "1"),
   },
   platform: "browser",
@@ -81,4 +96,4 @@ for (const [src, dst] of [
 ])
   await copyFile(new URL(src, pdfjs), new URL(dst, viewer));
 
-await prepareOffline(new URL("../", app), swissLocal, brandLocal);
+await prepareOffline(new URL("../", app), swissLocal, brandLocal, Boolean(reformSource));

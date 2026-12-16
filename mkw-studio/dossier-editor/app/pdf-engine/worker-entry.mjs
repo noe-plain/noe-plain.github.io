@@ -1,3 +1,4 @@
+import { prepareHyphenationPatterns } from "../dossier-patterns.mjs";
 import { fontInfo } from "../dossier-fonts.mjs";
 import { applyPdfExceptions } from "../dossier-hyphen.mjs";
 import { openProbe } from "../../prototype/hyphen-wasm/probe-loader.mjs";
@@ -81,6 +82,14 @@ async function hashMatches(bytes, hash) {
 }
 function openSwiss() {
   return (swiss ??= (async () => {
+    if (__DOSSIER_REFORMED_PATTERNS__) {
+      const response = await fetch(new URL("dehyph-reformed.pat", self.location.href), {redirect:"error",signal:AbortSignal.timeout(6000)});
+      if (!response.ok || Number(response.headers.get("content-length")) > 300_000) throw new Error("Trennmuster nicht verfügbar.");
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.length !== 274301 || !await hashMatches(bytes, "e6cdda0e47efa1daf1673ed4737e75c826f6c0c2a074f021a28c2fb076ad64d6"))
+        throw new Error("Trennmuster nicht verifiziert.");
+      return prepareHyphenationPatterns(new TextDecoder("utf-8", {fatal:true}).decode(bytes));
+    }
     const [code, data] = await Promise.all(
       ["dech.wasm", "hyph-de-ch.dic"].map(async (file) => {
         const response = await fetch(new URL(file, self.location.href), {
@@ -101,10 +110,11 @@ async function prepareText(model) {
   const settings = model.hyphenation;
   delete model.hyphenation;
   if (!settings.enabled) return "off";
-  const engine = __DOSSIER_SWISS_LOCAL__ ? await openSwiss() : null;
+  const configured = __DOSSIER_REFORMED_PATTERNS__ || __DOSSIER_SWISS_LOCAL__;
+  const engine = configured ? await openSwiss() : null;
   if (!engine) {
     applyPdfExceptions(model.blocks, settings);
-    return __DOSSIER_SWISS_LOCAL__ ? "unavailable" : "manual";
+    return configured ? "unavailable" : "manual";
   }
   // A failed optional engine must never corrupt the manual fallback.
   const copy = structuredClone(model.blocks);
@@ -113,7 +123,7 @@ async function prepareText(model) {
     model.blocks = copy;
     return "swiss";
   } catch {
-    engine.close();
+    engine.close?.();
     swiss = Promise.resolve(null);
     applyPdfExceptions(model.blocks, settings);
     return "unavailable";
