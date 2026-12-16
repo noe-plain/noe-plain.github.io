@@ -341,12 +341,15 @@ const {
     hub.on("pageerror", (e) => errors.push(e.message));
     const hubURL = `http://127.0.0.1:${server.address().port}/mkw-studio/`;
     await hub.goto(hubURL);
-    assert.deepEqual(
-      await hub.locator(".tool-card").evaluateAll((cards) =>
-        cards.map((card) => card.dataset.tool).sort(),
-      ),
-      ["dossier-editor", "signaturgenerator", "studio", "webp-konverter"],
-    );
+    async function assertHubCards() {
+      assert.deepEqual(
+        await hub.locator(".tool-card").evaluateAll((cards) =>
+          cards.map((card) => card.dataset.tool).sort(),
+        ),
+        ["dossier-editor", "signaturgenerator", "studio", "webp-konverter"],
+      );
+    }
+    await assertHubCards();
     assert.equal(
       await hub.locator('[data-tool="dossier-editor"] a').getAttribute("href"),
       "./dossier-editor/app/",
@@ -419,7 +422,7 @@ const {
     await hub.keyboard.press("Enter");
     await hub.waitForURL(hubURL);
     await hub.locator("#toolsGrid .tool-card").first().waitFor();
-    assert.equal(await hub.locator(".tool-card").count(), 3);
+    await assertHubCards();
     assert.equal(await hub.locator("html").getAttribute("data-theme"), "dark");
     assert.deepEqual(errors, []);
     console.log(
