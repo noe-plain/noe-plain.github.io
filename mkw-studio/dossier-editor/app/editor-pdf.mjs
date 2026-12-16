@@ -12,6 +12,7 @@ export function bindPdf({
   current,
   media,
   onLayoutChange = () => {},
+  onFontsChange = () => {},
 }) {
   const engine = makePdfWorker();
   const viewer = bindPdfViewer(viewerControls);
@@ -24,7 +25,7 @@ export function bindPdf({
     anchor,
     positions = new Map(),
     layout = null,
-    fonts = {},
+    fonts,
     requested = 0;
   function setStatus(text, error = false) {
     message.textContent = text;
@@ -96,11 +97,12 @@ export function bindPdf({
     const chosen = profile.value;
     setStatus("PDF wird lokal erstellt …" + previous());
     try {
-      const { blob: pdf, positions: anchors, hyphenation, layout: report } = await engine.build(snapshot, media(), chosen, fonts);
+      const { blob: pdf, positions: anchors, hyphenation, studio, layout: report } = await engine.build(snapshot, media(), chosen, fonts);
       if (!details.open || version !== requested) return;
       const title =
         snapshot.title.trim().replace(/[<>:"/\\|?*\x00-\x1f]/g, "-") ||
         "Dossier";
+      onFontsChange(studio, fonts);
       const old = url;
       url = URL.createObjectURL(pdf);
       openPdf.href = url;

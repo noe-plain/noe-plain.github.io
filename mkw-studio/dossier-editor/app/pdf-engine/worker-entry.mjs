@@ -1,3 +1,4 @@
+import { fontInfo } from "../dossier-fonts.mjs";
 import { applyPdfExceptions } from "../dossier-hyphen.mjs";
 import { openProbe } from "../../prototype/hyphen-wasm/probe-loader.mjs";
 import { createTypstCompiler } from "@myriaddreamin/typst.ts/compiler";
@@ -14,12 +15,36 @@ async function fetchLocal(path) {
     );
   return response;
 }
-function initialize(localFonts = []) {
+const studioFaceList = [
+  ["ReplicaLL-Regular.otf", "Replica LL"],
+  ["ReplicaLL-Bold.otf", "Replica LL"],
+  ["Harrietv2Text-Regular.otf", "Harriet v2 Text"],
+  ["HarrietText-Bold.otf", "Harriet Text"],
+  ["HarrietText-BoldItalic.otf", "Harriet Text"],
+];
+async function loadStudioFonts(wanted) {
+  if (!wanted || !__DOSSIER_STUDIO_FONTS__) return { faces:[], studio:"off" };
+  try {
+    const faces = await Promise.all(studioFaceList.map(async ([file, family]) => {
+      const url = new URL("../../../../studio/static/fonts/" + file, self.location.href);
+      if (url.origin !== self.location.origin) throw new Error("Falsche Schriftquelle.");
+      const response = await fetch(url, { redirect:"error", signal:AbortSignal.timeout(6000) });
+      if (!response.ok || Number(response.headers.get("content-length")) > 5 * 1024 ** 2)
+        throw new Error("Studio-Schrift nicht verfügbar.");
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (fontInfo(bytes).family !== family) throw new Error("Studio-Schrift stimmt nicht überein.");
+      return bytes;
+    }));
+    return {faces,studio:"active"};
+  } catch { return {faces:[],studio:"unavailable"}; }
+}
+function initialize(localFonts = [], useStudioFonts = false) {
   return (ready ??= (async () => {
     const compiler = createTypstCompiler();
-    const [layout, theme, ...fonts] = await Promise.all([
+    const [layout, theme, studioFonts, ...fonts] = await Promise.all([
       fetchLocal("../layout.typ").then((r) => r.text()),
       fetchLocal("../theme.typ").then((r) => r.text()),
+      loadStudioFonts(useStudioFonts),
       ...[
         "DejaVuSans.ttf",
         "DejaVuSans-Bold.ttf",
@@ -35,7 +60,7 @@ function initialize(localFonts = []) {
     ]);
     await compiler.init({
       getModule: () => new URL("compiler.wasm", self.location.href).href,
-      beforeBuild: [loadFonts([...localFonts, ...fonts], { assets: false })],
+      beforeBuild: [loadFonts([...localFonts, ...studioFonts.faces, ...fonts], { assets: false })],
     });
     compiler.addSource(layoutPath, layout);
     compiler.addSource("/theme.typ", theme);
@@ -45,7 +70,7 @@ function initialize(localFonts = []) {
         compiler.mapShadow("/" + file, new Uint8Array(await (await fetchLocal(file)).arrayBuffer()));
       }
     }
-    return compiler;
+    return {compiler, studio:studioFonts.studio};
   })());
 }
 
@@ -99,7 +124,11 @@ let pending = Promise.resolve();
 self.addEventListener("message", ({ data }) => {
   pending = pending.then(async () => {
     try {
-      const compiler = await initialize(data.pdfFonts);
+      const {compiler, studio} = await initialize(data.pdfFonts,data.useStudioFonts);
+      if (studio === "active") {
+        data.model.fonts = { heading:"Replica LL", body:"Harriet v2 Text" };
+        data.model.studioHarriet = "Harriet Text";
+      }
       const hyphenation = await prepareText(data.model);
       data.model.brandLogo = __DOSSIER_BRAND_LOCAL__;
       try {
@@ -129,7 +158,7 @@ self.addEventListener("message", ({ data }) => {
           },
         );
         const bytes = new Uint8Array(result).buffer;
-        self.postMessage({ id: data.id, bytes, positions, layout, hyphenation }, [bytes]);
+        self.postMessage({ id: data.id, bytes, positions, layout, hyphenation, studio }, [bytes]);
       } finally {
         compiler.unmapShadow(dataPath);
         for (const item of data.rasters) compiler.unmapShadow(item.path);

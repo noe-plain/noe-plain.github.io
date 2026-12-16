@@ -58,7 +58,11 @@ await build({
   entryPoints: [fileURLToPath(new URL("worker-entry.mjs", app))],
   nodePaths: [fileURLToPath(new URL("node_modules/", dir))],
   bundle: true,
-  define: { __DOSSIER_SWISS_LOCAL__: JSON.stringify(swissLocal), __DOSSIER_BRAND_LOCAL__: JSON.stringify(brandLocal) },
+  define: {
+    __DOSSIER_SWISS_LOCAL__: JSON.stringify(swissLocal),
+    __DOSSIER_BRAND_LOCAL__: JSON.stringify(brandLocal),
+    __DOSSIER_STUDIO_FONTS__: JSON.stringify(process.env.DOSSIER_STUDIO_FONTS === "1"),
+  },
   platform: "browser",
   format: "esm",
   target: "es2022",

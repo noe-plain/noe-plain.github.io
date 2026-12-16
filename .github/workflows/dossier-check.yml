@@ -49,7 +49,7 @@ jobs:
         working-directory: .
         run: |
           apt-get update -q
-          apt-get install -y --no-install-recommends poppler-utils fonts-dejavu-core fonts-liberation
+          apt-get install -y --no-install-recommends poppler-utils fonts-dejavu-core fonts-dejavu-extra fonts-liberation
       - name: Install pinned dependencies and prepare local PDF engine
         run: |
           npm ci --prefix ../../studio --ignore-scripts
@@ -75,5 +75,12 @@ jobs:
           TEST_PAGINATION=1 node editor-pdf.browser.cjs
           TEST_IMAGE_PPI=1 node editor-pdf.browser.cjs
           TEST_BRAND_COVER=1 node editor-pdf.browser.cjs
-          DOSSIER_TEST_FONT_DIR=/usr/share/fonts/truetype/liberation TEST_LOCAL_FONTS=1 node editor-pdf.browser.cjs
+          lib_font="$(find /usr/share/fonts/truetype -name LiberationSans-Regular.ttf -print -quit)"
+          test -n "$lib_font"
+          DOSSIER_TEST_FONT_DIR="$(dirname "$lib_font")" TEST_LOCAL_FONTS=1 node editor-pdf.browser.cjs
           TEST_OFFLINE_PDF=1 node editor-pdf.browser.cjs
+      - name: Reuse licensed Studio font source locally
+        if: matrix.browser == 'chromium'
+        run: |
+          DOSSIER_STUDIO_FONTS=1 node ../prototype/wasm/prepare-app.mjs
+          TEST_STUDIO_FONTS=1 node editor-pdf.browser.cjs

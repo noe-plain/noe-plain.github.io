@@ -51,13 +51,13 @@ export function makePdfWorker() {
     worker = null;
     if (active) finish(null, new Error(message));
   }
-  function finish(bytes, error, positions, hyphenation, layout) {
+  function finish(bytes, error, positions, hyphenation, layout, studio) {
     const request = active;
     if (!request) return;
     active = null;
     clearTimeout(request.timeout);
     if (error) request.reject(error);
-    else request.resolve({ blob: new Blob([bytes], { type: "application/pdf" }), positions, hyphenation, layout });
+    else request.resolve({ blob: new Blob([bytes], { type: "application/pdf" }), positions, hyphenation, layout, studio });
   }
   function ensureWorker() {
     if (worker) return;
@@ -84,12 +84,12 @@ export function makePdfWorker() {
         new TextDecoder().decode(data.bytes.slice(0, 5)) !== "%PDF-"
       ) {
         stop("Die lokale Engine hat keine gültige PDF-Datei geliefert.");
-      } else finish(data.bytes, null, data.positions, data.hyphenation, data.layout);
+      } else finish(data.bytes, null, data.positions, data.hyphenation, data.layout, data.studio);
     });
   }
   return {
     reset() { generation++; stop("Der Schriftsatz wurde geändert."); },
-    async build(project, media, profile, fonts = {}) {
+    async build(project, media, profile, fonts) {
       const version = generation;
       const model = pdfData(project, { deferHyphenation: true });
       if (active) throw new Error("Ein PDF wird bereits erstellt.");
@@ -137,8 +137,8 @@ export function makePdfWorker() {
         }
       }
       if (version !== generation) throw new Error("Der Schriftsatz wurde geändert.");
-      const pdfFonts = worker ? undefined : [fonts.heading, fonts.body].flatMap((slot) => slot?.faces ?? []);
-      model.fonts = Object.fromEntries(["heading", "body"].flatMap((name) => fonts[name] ? [[name, fonts[name].family]] : []));
+      const pdfFonts = worker ? undefined : [fonts?.heading, fonts?.body].flatMap((slot) => slot?.faces ?? []);
+      model.fonts = Object.fromEntries(["heading", "body"].flatMap((name) => fonts?.[name] ? [[name, fonts[name].family]] : []));
       ensureWorker();
       return new Promise((resolve, reject) => {
         const id = ++nextId;
@@ -156,7 +156,7 @@ export function makePdfWorker() {
         };
         try {
           worker.postMessage(
-            { id, model, rasters, pdfFonts },
+            { id, model, rasters, pdfFonts, useStudioFonts: fonts === undefined },
             rasters.map((r) => r.bytes.buffer),
           );
         } catch {

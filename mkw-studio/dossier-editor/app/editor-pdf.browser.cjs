@@ -18,17 +18,18 @@ const types = {
   dic: "application/octet-stream",
   svg: "image/svg+xml",
   ttf: "font/ttf",
+  otf: "font/otf",
 };
 (async () => {
   const temp = await mkdtemp(join(tmpdir(), "dossier-pdf-"));
-  let corruptUpdate = false, unavailable = false, called = [];
+  let studioFontsUnavailable = false, corruptUpdate = false, unavailable = false, called = [];
   const server = createServer(async (req, res) => {
     try {
       const path = new URL(req.url, "http://localhost").pathname;
       called.push(path);
-      if (unavailable) return res.writeHead(503).end();
+      if (unavailable || (studioFontsUnavailable && path.includes("/static/fonts/"))) return res.writeHead(503).end();
       if (
-        !/^\/(dossier-editor\/app\/(?:pdf-engine\/(?:runtime\/(?:viewer\/)?)?)?[a-zA-Z0-9.-]+\.(html|mjs|js|css|typ|wasm|ttf|dic|svg)|studio\/static\/mkw-zip\/[a-z0-9-]+\.mjs)$/.test(
+        !/^\/(dossier-editor\/app\/(?:pdf-engine\/(?:runtime\/(?:viewer\/)?)?)?[a-zA-Z0-9.-]+\.(html|mjs|js|css|typ|wasm|ttf|dic|svg)|studio\/static\/fonts\/(?:ReplicaLL-[A-Za-z]+|Harriet[A-Za-z0-9-]+)\.otf|studio\/static\/mkw-zip\/[a-z0-9-]+\.mjs)$/.test(
           path,
         )
       )
@@ -57,6 +58,48 @@ const types = {
       () => pdfData(newDossier("blank")),
       /Füge einen Inhalt hinzu/,
     );
+    if (process.env.TEST_STUDIO_FONTS) {
+      browser = await playwright[process.env.MKW_TEST_BROWSER || "chromium"].launch({
+        executablePath:process.env.BROWSER_PATH,
+      });
+      const context = await browser.newContext({ acceptDownloads:true });
+      const page = await context.newPage();
+      page.on("console", msg => { if (msg.type() === "warning") console.log(msg.text()); });
+      const url = "http://127.0.0.1:" + server.address().port + prefix + "index.html";
+      const fixture = join(temp, "font-styles.dossier");
+      const project = readDossier({...newDossier("blank"),title:"Satzprobe",blocks:[
+        {id:"cover",type:"cover",title:"Satzprobe",subtitle:"Vier Schnitte"},
+        {id:"styles",type:"summary",title:"Überschrift",runs:[
+          {text:"Text regular. "},{text:"Text bold.",bold:true},
+          {break:"paragraph"},{text:"Kursive Hervorhebung.",italic:true},
+        ]},
+      ]});
+      await writeFile(fixture, new Uint8Array(await (await encodeDossier(project)).arrayBuffer()));
+      for (const offline of [false,true]) {
+        const got = called.length;
+        studioFontsUnavailable = offline;
+        await page.goto(url);
+        await page.locator("#file").setInputFiles(fixture);
+        await page.locator("#block-styles").waitFor();
+        assert.equal(called.slice(got).some(p=>p.includes("/static/fonts/")),false,"Fonts loaded only with PDF");
+        await page.locator("#preview-jump").click();
+        const d=page.locator("#pdf-download");
+        await d.waitFor({timeout:18000});
+        const [file]=await Promise.all([page.waitForEvent("download"),d.click()]);
+        const fonts=execFileSync("pdffonts",[await file.path()],{encoding:"utf8"});
+        if (offline) {
+          assert.match(fonts,/DejaVu/);
+          assert.match(await page.locator("#pdf-font-status").textContent(),/nicht verfügbar/);
+        } else {
+          for(const name of ["ReplicaLL-Bold","Harrietv2Text-Regular","HarrietText-Bold","HarrietText-BoldItalic"])
+            assert.match(fonts,new RegExp(name + ".*yes\\s+yes"),fonts);
+          assert.match(await page.locator("#pdf-font-status").textContent(),/Studio/);
+          assert.equal(new Set(called.slice(got).filter(p=>p.includes("/static/fonts/"))).size,5);
+        }
+      }
+      console.log("PASS real Studio OTFs loaded without installation; Replica LL and all three Harriet cuts embedded; missing source falls back");
+      return;
+    }
     if (process.env.TEST_LOCAL_FONTS) {
       const familyDir = process.env.DOSSIER_TEST_FONT_DIR || "/usr/share/fonts/truetype/liberation";
       browser = await playwright[process.env.MKW_TEST_BROWSER || "chromium"].launch({

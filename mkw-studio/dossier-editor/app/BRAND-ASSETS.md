@@ -49,3 +49,21 @@ Reset und dass kein Fremdrequest/Upload erfolgt. Das Ergebnis ist **keine
 Abnahme von Replica LL oder Harriet Text V2** und keine Freigabe, Fontdateien
 zu verteilen. Dateiauswahl auf einem zugelassenen Arbeitsgerät erst nach
 geklärter browserbasierter Nutzung und PDF-Einbettung.
+
+### Bestehende Schriftanbindung des Studios
+
+Der hierfür konfigurierte Build (`DOSSIER_STUDIO_FONTS=1`) verwendet beim
+ersten PDF dieselben vorhandenen, gleichursprünglichen OTF-Dateien wie das
+Studio. Keine neuen Kopien, keine Schriftdateien im Dossier oder im
+Dossier-Repository. Replica LL Regular/Bold für die Titelhierarchie,
+Harriet v2 Text Regular für Fliesstext und die vorhandenen Harriet Text
+Bold/Bold Italic für Hervorhebungen; die Schriftfamilien unterscheiden sich
+in den eingebauten Metadaten und werden nicht umbenannt. Fällt die Quelle
+aus (z. B. offline ohne die OTF-Dateien), wird der PDF-Export mit Ersatzschriften
+fortgesetzt und die Abweichung angezeigt. Nur aktivieren, wenn der
+bestehende lizenzierte Studio-Bestand auch für diesen internen Einsatz
+und die PDF-Einbettung freigegeben ist.
+
+`DOSSIER_STUDIO_FONTS=1 node ../prototype/wasm/prepare-app.mjs`, danach
+`TEST_STUDIO_FONTS=1 node editor-pdf.browser.cjs` prüft die tatsächlichen
+Replica-/Harriet-Teilschriften im PDF und eine nicht erreichbare Schriftquelle.

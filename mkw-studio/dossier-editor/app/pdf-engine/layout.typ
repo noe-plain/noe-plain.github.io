@@ -87,8 +87,18 @@
   else if br == "paragraph" { parbreak() }
   else {
     let body = text(r.text)
-    if r.at("bold", default: false) { body = strong(body) }
-    if r.at("italic", default: false) { body = emph(body) }
+    let bold = r.at("bold", default: false)
+    let italic = r.at("italic", default: false)
+    let alternate = doc.at("studioHarriet", default: none)
+    if alternate != none and (bold or italic) {
+      // Studio ships the Regular from v2; emphasis uses its distinct Harriet
+      // Text family. No Regular face from a different household is inferred.
+      body = text(font: (alternate, base-design.body.font), weight: "bold",
+        style: if italic { "italic" } else { "normal" }, body)
+    } else {
+      if bold { body = strong(body) }
+      if italic { body = emph(body) }
+    }
     if "href" in r { body = link(r.href, text(fill: accent, underline(body))) }
     body
   }

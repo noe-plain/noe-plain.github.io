@@ -113,6 +113,13 @@ const pdf = bindPdf({
   current: () => project,
   media: () => currentMedia(),
   onLayoutChange: () => refreshPreflight(),
+  onFontsChange: (studio, fonts) => {
+    if (fonts) return;
+    $("pdf-font-status").textContent = studio === "active"
+      ? "Schriftsatz: Replica LL – Harriet Text (Studio)"
+      : studio === "unavailable" ? "Studio-Schriften nicht verfügbar. Dieses PDF nutzt Ersatzschriften."
+        : "Schriftsatz: Ersatzschriften";
+  },
 });
 
 $("preview-jump").addEventListener("click", () => {
