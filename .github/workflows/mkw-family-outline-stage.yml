@@ -44,3 +44,5 @@ jobs:
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Make Designer family text outline adjustable'
           git push origin HEAD:refs/heads/codex/mkw-family-outline
           git rev-parse HEAD
+
+# Stage-only; never merge this workflow into Main.
