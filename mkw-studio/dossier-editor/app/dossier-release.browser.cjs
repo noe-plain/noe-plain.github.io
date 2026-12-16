@@ -59,14 +59,17 @@ const server = publicOrigin ? null : createServer(async (req,res) => {
     await page.setViewportSize({ width: 1280, height: 1400 });
     const coverID = await cover.getAttribute("data-block-id");
     const tool = page.locator('[data-block-tool="paragraph"]');
-    await tool.scrollIntoViewIfNeeded();
-    await cover.scrollIntoViewIfNeeded();
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.waitForFunction(() => scrollY === 0);
     const source = await tool.boundingBox(), target = await cover.boundingBox();
     const x = source.x + source.width / 2, y = source.y + source.height / 2;
     await page.mouse.move(x, y);
     await page.mouse.down();
     await page.mouse.move(x + 9, y, { steps: 4 });
-    await page.mouse.move(target.x + 28, target.y + 22, { steps: 12 });
+    await page.mouse.move(target.x + 48, target.y + 20, { steps: 12 });
+    await page.waitForFunction(() =>
+      document.querySelector("#blocks > li:nth-child(2)")?.dataset.dropEdge === "before",
+    );
     await page.mouse.up();
     assert.equal(await cover.getAttribute("data-block-id"), coverID);
     assert.match(await page.locator("#blocks > li").nth(1).locator("h3").textContent(), /Absatz/);
