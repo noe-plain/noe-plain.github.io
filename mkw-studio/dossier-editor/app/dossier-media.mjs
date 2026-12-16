@@ -1,5 +1,7 @@
 import { sha256 } from "../../studio/static/mkw-zip/zip-reader.mjs";
 
+import { coverLayout, photoCrop, mirrorCoverPhoto, contrastRegion, coverInk } from "./dossier-cover.mjs";
+
 export const formats = Object.freeze({
   auto: "Originalformat",
   wide: "Querformat (16:9)",
@@ -130,7 +132,7 @@ const pdfProfiles = Object.freeze({
   high: Object.freeze({ edge: 3000, quality: 0.95, compressOpaque: false }),
 });
 
-export async function pdfRaster(blob, placement, profile = "high") {
+export async function pdfRaster(blob, placement, profile = "high", {cover = false} = {}) {
   if (!Object.hasOwn(pdfProfiles, profile))
     throw new Error("Unbekannte PDF-Qualität.");
   if (!(blob instanceof Blob) || !blob.size || blob.size > maxFile) throw bad();
@@ -138,7 +140,8 @@ export async function pdfRaster(blob, placement, profile = "high") {
   const info = rasterInfo(new Uint8Array(await blob.arrayBuffer()));
   const bitmap = await createImageBitmap(blob);
   try {
-    const { x, y, w, h } = cropRaster(bitmap.width, bitmap.height, placement);
+    const { x, y, w, h } = cover ? photoCrop(bitmap.width, bitmap.height, placement.focus)
+      : cropRaster(bitmap.width, bitmap.height, placement);
     const scale = Math.min(1, options.edge / Math.max(w, h));
     const canvas = new OffscreenCanvas(
       Math.max(1, Math.round(w * scale)),
@@ -148,8 +151,17 @@ export async function pdfRaster(blob, placement, profile = "high") {
       willReadFrequently: options.compressOpaque,
     });
     context.imageSmoothingQuality = "high";
-    context.drawImage(bitmap, x, y, w, h, 0, 0, canvas.width, canvas.height);
-    let opaque = info.mime === "image/jpeg";
+    let coverInks;
+    if (cover) {
+      mirrorCoverPhoto(context, bitmap, placement.focus, canvas);
+      coverInks = Object.fromEntries(["logo", "title", "credit"].map((key) => {
+        const rect = contrastRegion(canvas.width, canvas.height, coverLayout[key], key === "logo" ? coverLayout.contrastMargin : 0);
+        return [key, coverInk(context.getImageData(rect.x, rect.y, rect.w, rect.h).data)];
+      }));
+    } else {
+      context.drawImage(bitmap, x, y, w, h, 0, 0, canvas.width, canvas.height);
+    }
+    let opaque = cover || info.mime === "image/jpeg";
     if (!opaque && options.compressOpaque) {
       const alpha = context.getImageData(
         0,
@@ -174,6 +186,7 @@ export async function pdfRaster(blob, placement, profile = "high") {
       ),
       ext: opaque ? "jpg" : "png",
       pixels: [canvas.width, canvas.height],
+      ...(coverInks ? { coverInks } : {}),
       // The two profiles change sampling, not the page-space aspect ratio.
       ratio: w / h,
     };

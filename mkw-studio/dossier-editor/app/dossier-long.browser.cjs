@@ -126,7 +126,7 @@ module.exports = async function testLongPdf({ browser, url, temp }) {
     const images = poppler("pdfimages", ["-list", pdf]).split("\n").map((s) => s.trim().split(/\s+/)).filter((r) => r[2] === "image");
     assert.equal(images.length, 5);
     const edges = images.map((r) => Math.max(+r[3],+r[4])).sort((a,b) => a-b);
-    assert.deepEqual(edges, profile === "high" ? [2600,3000,3000,3000,3000] : [1000,1000,1000,1000,1000]);
+    assert.deepEqual(edges, profile === "high" ? [2400,2600,3000,3000,3000] : [1000,1000,1000,1000,1000]);
     assert.match(poppler("pdffonts", [pdf]), /DejaVu/);
     assert.match(poppler("pdfinfo", ["-url",pdf]), /https:\/\/example\.org\/kontakt/);
     await page.locator("#pdf-pages").selectOption(String(n));

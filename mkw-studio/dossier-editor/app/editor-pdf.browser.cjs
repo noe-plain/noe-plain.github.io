@@ -16,6 +16,7 @@ const types = {
   typ: "text/plain",
   wasm: "application/wasm",
   dic: "application/octet-stream",
+  svg: "image/svg+xml",
   ttf: "font/ttf",
 };
 (async () => {
@@ -27,7 +28,7 @@ const types = {
       called.push(path);
       if (unavailable) return res.writeHead(503).end();
       if (
-        !/^\/(dossier-editor\/app\/(?:pdf-engine\/(?:runtime\/(?:viewer\/)?)?)?[a-zA-Z0-9.-]+\.(html|mjs|js|css|typ|wasm|ttf|dic)|studio\/static\/mkw-zip\/[a-z0-9-]+\.mjs)$/.test(
+        !/^\/(dossier-editor\/app\/(?:pdf-engine\/(?:runtime\/(?:viewer\/)?)?)?[a-zA-Z0-9.-]+\.(html|mjs|js|css|typ|wasm|ttf|dic|svg)|studio\/static\/mkw-zip\/[a-z0-9-]+\.mjs)$/.test(
           path,
         )
       )
@@ -56,6 +57,86 @@ const types = {
       () => pdfData(newDossier("blank")),
       /Füge einen Inhalt hinzu/,
     );
+    if (process.env.TEST_BRAND_COVER) {
+      browser = await playwright[process.env.MKW_TEST_BROWSER || "chromium"].launch({
+        executablePath:process.env.BROWSER_PATH,
+      });
+      const context = await browser.newContext({ acceptDownloads:true });
+      const page = await context.newPage();
+      page.on("console", (msg) => { if (msg.type() === "warning") console.log(msg.text()); });
+      await page.goto("http://127.0.0.1:" + server.address().port + prefix + "index.html");
+      await page.getByRole("button", {name:/^Kurzdossier/}).click();
+      const cover = page.locator("#blocks > li").first();
+      const title = cover.getByLabel("Titel",{exact:true});
+      await title.fill("Konzert und Vermittlung");
+      await title.press("Tab");
+      for (const [label,value] of [["Untertitel","Musik für Schulklassen"],["Bildnachweis","Fotografie Satzprobe"]]) {
+        const f = cover.getByLabel(label,{exact:true}); await f.fill(value); await f.press("Tab");
+      }
+      const next = page.locator("#blocks > li").nth(1).getByLabel("Text",{exact:true});
+      await next.fill("Text auf der Innenseite."); await next.press("Tab");
+      const imageFile = cover.locator("input[type=file]");
+      async function photo(dark) {
+        const buffer = Buffer.from(await page.evaluate(async (dark) => {
+          const c = new OffscreenCanvas(840,1188), p = c.getContext("2d");
+          p.fillStyle = dark ? "#202528" : "#f2ede7"; p.fillRect(0,0,c.width,c.height);
+          p.fillStyle = dark ? "#343951" : "#ca9f87"; p.fillRect(0,0,420,c.height);
+          return [...new Uint8Array(await (await c.convertToBlob()).arrayBuffer())];
+        }, dark));
+        await imageFile.setInputFiles({name:dark?"Dunkel.png":"Hell.png",mimeType:"image/png",buffer});
+        await cover.locator(".image-crop img").waitFor();
+      }
+      await photo(false);
+      await page.locator("#preview-jump").click();
+      const download = page.locator("#pdf-download");
+      for (const dark of [false,true]) {
+        if (dark) {
+          const previous = await download.getAttribute("href");
+          await photo(true);
+          await page.waitForFunction((previous) => {
+            const a = document.querySelector("#pdf-download");
+            return !a.hidden && a.href !== previous;
+          },previous);
+        }
+        await download.waitFor({timeout:20000});
+        const url = await download.getAttribute("href");
+        assert.equal(url,await page.locator("#pdf-open").getAttribute("href"));
+        const [saving] = await Promise.all([page.waitForEvent("download"),download.click()]);
+        const dest = join(process.env.COVER_OUTPUT || temp,dark?"cover-dark.pdf":"cover-light.pdf");
+        await saving.saveAs(dest);
+        const page1 = (cmd,args) => execFileSync(cmd,[...args,dest,"-"],{encoding:"utf8"});
+        const text = page1("pdftotext",["-f","1","-l","1"]).replace(/\s+/g," ");
+        assert.match(text,/KONZERT UND VERMITTLUNG/);
+        assert.match(text,/Musik für Schulklassen/);
+        assert.match(text,/Fotografie Satzprobe/);
+        assert.doesNotMatch(text,/Innenseite/);
+        const rb = execFileSync("pdftoppm",["-f","1","-l","1","-singlefile","-r","72",dest],{maxBuffer:4*1024*1024});
+        const length = /^P6\s+(\d+)\s+(\d+)\s+255\n/.exec(rb.subarray(0,64).toString("ascii"));
+        assert.ok(length);
+        const [width,height]=length.slice(1).map(Number);
+        const at = (x,y) => [...rb.subarray(length[0].length + 3*(width*y+x), length[0].length + 3*(width*y+x)+3)];
+        const delta = (x,y) => x.reduce((sum,c,i)=>sum+Math.abs(c-y[i]),0);
+        assert.ok(delta(at(1,1),at(width-2,1)) > 25);
+        assert.ok(delta(at(1,1),at(width-2,height-65)) < 16);
+        assert.ok(delta(at(1,1),at(1,height-65)) > 25);
+        let markPixels = 0;
+        for (let y=Math.floor(height*.908); y<height*.970; y++)
+          for(let x=Math.floor(width*.573); x<width*.943; x++){
+            const pixel=at(x,y);
+            if(pixel.every((c)=>dark ? c>244 : c<65)) markPixels++;
+          }
+        assert.ok(markPixels>200, JSON.stringify({markPixels,dark,width,height}));
+        assert.match(execFileSync("pdfinfo",[dest],{encoding:"utf8"}), /^Pages:\s+2$/m);
+      }
+      await page.locator("#preflight-summary").click();
+      await page.locator('[data-issue$=":image-ppi"]').waitFor();
+      if (process.env.DOSSIER_BRAND_POSITIVE_SVG) {
+        assert.ok(called.some((p)=>p.endsWith("brand-positive.svg")));
+        assert.ok(called.some((p)=>p.endsWith("brand-negative.svg")));
+      }
+      console.log("PASS full-page A4 cover, mirrored angle, light/dark wordmark, photo credit, searchable type and effective resolution");
+      return;
+    }
     if (process.env.TEST_BEGINNER_PDF) {
       browser = await playwright[process.env.MKW_TEST_BROWSER || "chromium"].launch({
         executablePath: process.env.BROWSER_PATH,
@@ -1038,7 +1119,8 @@ const types = {
     const coverBlock = page.locator("#blocks li").first();
     await coverBlock.locator("input[type=file]").setInputFiles({ name: "Testmotiv.png", mimeType: "image/png", buffer: alpha });
     await coverBlock.locator(".image-crop img").waitFor();
-    await coverBlock.getByLabel("Bildformat").selectOption("square");
+    assert.equal(await coverBlock.getByLabel("Bildformat").count(),0);
+    await coverBlock.getByLabel("Horizontaler Ausschnitt").press("End");
     await page.locator("#block-type").selectOption("partners");
     await page.locator("#add").click();
     const partners = page.getByRole("region", { name: "Partnerlogos" });
@@ -1051,7 +1133,7 @@ const types = {
     const assetPath = join(temp, "cover-and-logos.pdf");
     await assetPdf.saveAs(assetPath);
     const assetListing = execFileSync("pdfimages", ["-list", assetPath], { encoding: "utf8" });
-    assert.match(assetListing, /^\s*1\s+\d+\s+image\s+120\s+120/m);
+    assert.match(assetListing, /^\s*1\s+\d+\s+image\s+85\s+120/m);
     assert.match(assetListing, /image\s+240\s+120/);
     assert.match(assetListing, /smask\s+240\s+120/);
     assert.match(execFileSync("pdftotext", [assetPath, "-"], { encoding: "utf8" }), /Partner/);
@@ -1062,7 +1144,8 @@ const types = {
     const cover = assetModel.model.blocks.find((b) => b.type === "cover");
     const logos = assetModel.model.blocks.find((b) => b.type === "partners").logos;
     assert.equal(assetModel.assets.size, 1);
-    assert.equal(cover.image.format, "square");
+    assert.equal(cover.image.format, "auto");
+    assert.equal(cover.image.focus.x,1);
     assert.deepEqual(logos, [{ asset: cover.image.asset, alt: "Testpartner" }]);
     assert.deepEqual(Buffer.from(await assetModel.assets.get(cover.image.asset).arrayBuffer()), alpha);
     await coverBlock.getByRole("button", { name: "Titelseite duplizieren" }).click();

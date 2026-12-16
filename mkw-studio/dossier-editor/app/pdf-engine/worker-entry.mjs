@@ -39,6 +39,12 @@ function initialize() {
     });
     compiler.addSource(layoutPath, layout);
     compiler.addSource("/theme.typ", theme);
+    if (__DOSSIER_BRAND_LOCAL__) {
+      for (const mode of ["positive", "negative"]) {
+        const file = "brand-" + mode + ".svg";
+        compiler.mapShadow("/" + file, new Uint8Array(await (await fetchLocal(file)).arrayBuffer()));
+      }
+    }
     return compiler;
   })());
 }
@@ -95,6 +101,7 @@ self.addEventListener("message", ({ data }) => {
     try {
       const compiler = await initialize();
       const hyphenation = await prepareText(data.model);
+      data.model.brandLogo = __DOSSIER_BRAND_LOCAL__;
       try {
         // Font and source paths are fixed. User content is exclusively JSON.
         compiler.mapShadow(

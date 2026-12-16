@@ -1,3 +1,4 @@
+import { prepareBrand } from "./prepare-brand.mjs";
 import { prepareOffline } from "./prepare-offline.mjs";
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, rm } from "node:fs/promises";
@@ -52,11 +53,12 @@ for (const [env, name] of optional) {
   if (swissLocal) await copyFile(process.env[env], target);
   else await rm(target, { force: true });
 }
+const brandLocal = await prepareBrand(out);
 await build({
   entryPoints: [fileURLToPath(new URL("worker-entry.mjs", app))],
   nodePaths: [fileURLToPath(new URL("node_modules/", dir))],
   bundle: true,
-  define: { __DOSSIER_SWISS_LOCAL__: JSON.stringify(swissLocal) },
+  define: { __DOSSIER_SWISS_LOCAL__: JSON.stringify(swissLocal), __DOSSIER_BRAND_LOCAL__: JSON.stringify(brandLocal) },
   platform: "browser",
   format: "esm",
   target: "es2022",
@@ -75,4 +77,4 @@ for (const [src, dst] of [
 ])
   await copyFile(new URL(src, pdfjs), new URL(dst, viewer));
 
-await prepareOffline(new URL("../", app), swissLocal);
+await prepareOffline(new URL("../", app), swissLocal, brandLocal);

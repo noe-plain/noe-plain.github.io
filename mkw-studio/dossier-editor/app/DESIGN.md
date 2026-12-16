@@ -33,3 +33,33 @@ ohne Rasterbilder, sowie denselben Export nach Offline-Neustart ab.
 - Seitenzahlen und Bildnachweise sind standardmässig sichtbar; das Titelblatt bleibt unnummeriert. Ausblenden entfernt keine gespeicherten Bildnachweise und ändert die Bildlegenden nicht. Die Dokumentprüfung zeigt die abweichende Ausgabe an. «Adressat» ist ein optionales Feld der Titelseite, nicht des gesamten Briefs.
 - Die Gestaltung wird beim Klick auf «Übernehmen» zusammen gespeichert und lässt sich in einem Schritt rückgängig machen. Abbrechen ändert weder den Entwurf noch seine PDFs. Vorhandene Projekte ohne neue Optionen behalten die ursprüngliche Gestaltung.
 - Reale Ausgabeprüfung: `TEST_PRINT_SETTINGS=1 node editor-pdf.browser.cjs` rendert das tatsächliche PDF, prüft Akzentfarbe und Winkel über Pixelproben, markierbaren Adressaten, native Links, Seitenzahlen und Bildnachweise samt Projekt-Rundlauf.
+
+### Bildtitelseite nach den PDF-Referenzen
+
+Der erste Titelseitenblock mit Foto erhält ein randfüllendes A4-Motiv. Der
+Ausschnitt wird über denselben Fokus wie im Editor gesteuert. Nur innerhalb
+des unteren Winkelbereichs wird dieselbe Bildfläche horizontal gespiegelt;
+Originaldatei, Fokuseinstellung und spätere Bilder werden nicht verändert.
+Der Satz setzt Titel in Versalien, Untertitel, Adressat und Datum links oben,
+Legende und Bildnachweis links unten und die Wortmarke rechts unten.
+Text bleibt auswählbar. Die Titelseite trägt keine Seitenzahl. Ohne Bild bleibt
+die schlichte Texttitelseite bestehen. Aus den gerasterten Vorlagen lassen sich
+Zeilenbild und Grössenverhältnisse, aber keine Schriftmetadaten auslesen.
+
+Die Helligkeitsprobe verwendet den bereits zusammengesetzten Hintergrund im
+Logo-Rechteck plus je 50 px bezogen auf die 1190 px breite Referenzseite.
+Ein Kontrastvergleich über mehrere Helligkeitswerte ist robuster als ein
+einziger Farbmittelwert. Ein Motiv mit hellen und dunklen Flächen unter
+demselben Logo kann dennoch eine andere Ausschnittwahl brauchen.
+Fotos bleiben Raster, die optionale Logo-Datei bleibt Vektor.
+
+Optionaler Build mit den beiden vorab freigegebenen Vektor-Originalen:
+Die lokale AI/PDF-Variante mit `pdftocairo -svg` als Pfade konvertieren,
+dann `DOSSIER_BRAND_POSITIVE_SVG` und `DOSSIER_BRAND_NEGATIVE_SVG` bei
+`prepare-app.mjs` auf die entsprechenden lokalen SVG-Dateien setzen.
+Der Build akzeptiert nur das erwartete monochrome, übereinstimmende
+Pfadpaar und schreibt zwei abgesicherte Vector-Dateien im PDF-Runtime.
+Keine Originaldateien, Referenzdossiers oder proprietären Fontbytes ins Repo.
+Ohne dieses Paket erscheint ein schlichter Textsatz statt der Originalwortmarke.
+`TEST_BRAND_COVER=1 node editor-pdf.browser.cjs` prüft A4, PDF-Text, tatsächliche
+Spiegelung und Farbwahl an PDF-Pixeln sowie den Hinweis zur Bildauflösung.

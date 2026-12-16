@@ -1,3 +1,4 @@
+import { coverLayout } from "./dossier-cover.mjs";
 import { printPalette } from "./dossier-design.mjs";
 import { printableBudget } from "./dossier-budget.mjs";
 import { readDossier } from "./dossier-model.mjs";
@@ -93,14 +94,15 @@ export function makePdfWorker() {
       const rasters = [];
       const reuse = new Map();
       let byteCount = 0;
-      async function prepareImage(placement) {
-        const key = JSON.stringify(placement);
+      async function prepareImage(placement, cover = false) {
+        const key = JSON.stringify([placement, cover]);
         let raster = reuse.get(key);
         if (!raster) {
-          const { bytes, ext, ratio, pixels } = await pdfRaster(
+          const { bytes, ext, ratio, pixels, coverInks } = await pdfRaster(
             media.get(placement.asset),
             placement,
             profile,
+            { cover },
           );
           byteCount += bytes.byteLength;
           if (byteCount > 80 * 1024 ** 2)
@@ -110,14 +112,20 @@ export function makePdfWorker() {
             bytes,
             ratio,
             pixels,
+            coverInks,
           };
           rasters.push(raster);
           reuse.set(key, raster);
         }
-        return { path: raster.path, ratio: raster.ratio, pixels: raster.pixels };
+        return { path: raster.path, ratio: raster.ratio, pixels: raster.pixels, coverInks: raster.coverInks };
       }
-      for (const block of model.blocks) {
-        if (block.image) block.pdfImage = await prepareImage(block.image);
+      for (const [index, block] of model.blocks.entries()) {
+        if (block.image) {
+          if (index === 0 && block.type === "cover") {
+            const image = await prepareImage(block.image, true);
+            model.cover = { image, layout: coverLayout };
+          } else block.pdfImage = await prepareImage(block.image);
+        }
         if (block.logos?.length) {
           block.pdfLogos = [];
           for (const { asset, alt } of block.logos) {

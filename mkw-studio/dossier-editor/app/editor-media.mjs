@@ -1,9 +1,10 @@
+import { coverLayout } from "./dossier-cover.mjs";
 import { formats, ratios } from "./dossier-media.mjs";
 
 export function imageFields(
   parent,
   block,
-  { assets, library, attach, place, change, error, previewUrl },
+  { assets, library, attach, place, change, error, previewUrl, fullPage = false },
 ) {
   const group = document.createElement("section");
   group.className = "image-tools";
@@ -36,7 +37,8 @@ export function imageFields(
   file.addEventListener("change", () => addFile([...file.files]));
   const hint = document.createElement("p");
   hint.className = "hint";
-  hint.textContent = "Oder ziehe ein JPG, PNG oder WebP hierhin.";
+  hint.textContent = fullPage ? "Das Bild füllt die A4-Titelseite. Stelle den Ausschnitt hier ein; den Spiegelwinkel siehst du in der PDF-Vorschau."
+    : "Oder ziehe ein JPG, PNG oder WebP hierhin.";
   group.append(hint);
   group.addEventListener("dragover", (event) => {
     if (event.dataTransfer.types.includes("Files")) event.preventDefault();
@@ -71,7 +73,7 @@ export function imageFields(
     image.src = previewUrl(assets.get(block.image.asset));
     preview.append(image);
     const positioning = (next) => {
-      const ratio = ratios[next.format];
+      const ratio = fullPage ? coverLayout.ratio : ratios[next.format];
       preview.style.aspectRatio = ratio ? String(ratio) : "auto";
       preview.classList.toggle("is-cropped", Boolean(ratio));
       image.style.objectPosition =
@@ -86,7 +88,7 @@ export function imageFields(
     for (const [key, value] of Object.entries(formats))
       format.append(new Option(value, key));
     format.value = block.image.format;
-    group.append(formatLabel, format);
+    if (!fullPage) group.append(formatLabel, format);
     const axes = document.createDocumentFragment();
     let value = block.image;
     const write = (next) => {
@@ -106,7 +108,7 @@ export function imageFields(
       slider.min = "0";
       slider.max = "100";
       slider.value = Math.round(value.focus[axis] * 100);
-      slider.disabled = value.format === "auto";
+      slider.disabled = !fullPage && value.format === "auto";
       label.textContent = axisName;
       label.htmlFor = slider.id;
       slider.addEventListener("input", () =>

@@ -427,6 +427,7 @@ function render(focus) {
         mediaPatch(block.id, { image: placement }, focus, imported);
       };
       imageFields(body, block, {
+        fullPage: project.blocks[0]?.id === block.id && block.type === "cover",
         assets,
         library: project.assets,
         attach: (file) => importMedia(file, block.id, (imported) =>

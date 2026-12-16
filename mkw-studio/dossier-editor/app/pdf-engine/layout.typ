@@ -2,14 +2,47 @@
 #let doc = json("dossier.json")
 #let print = doc.at("print", default: (:))
 #let color(key) = if "palette" in print { rgb(print.palette.at(key)) } else { design.colors.at(key) }
+#let photo-cover = doc.at("cover", default: none)
+#let cover-ink(value) = if value == "white" { white } else { rgb("#231f20") }
+#let cover-at(rect, body) = place(top + left,
+  dx: rect.x * design.page.width,
+  dy: rect.y * design.page.height,
+  block(width: rect.w * design.page.width, body),
+)
+#let cover-background(b, cover) = {
+  let img = cover.image
+  let inks = img.coverInks
+  let layout = cover.layout
+  let page-width = design.page.width
+  let page-height = design.page.height
+  let (px, py) = img.pixels
+  let scale = calc.min(page-width.pt() / px, page-height.pt() / py)
+  [#metadata((id: b.id, role: "image", ppi: 72 / scale))<dossier-raster-ppi>]
+  place(top + left, image(img.path, width: page-width, height: page-height, fit: "cover", alt: b.alt))
+  let brand = if inks.logo == "white" { "/brand-negative.svg" } else { "/brand-positive.svg" }
+  cover-at(layout.logo, if doc.at("brandLogo", default: false) {
+    image(brand, width: 100%, alt: design.folio.label)
+  } else {
+    set par(leading: 0.2em)
+    text(font: design.heading.font, size: 10pt, weight: "bold", fill: cover-ink(inks.logo), [MUSIKKOLLEGIUM#linebreak()WINTERTHUR])
+  })
+  let footer-text = (
+    b.at("caption", default: "").trim(),
+    if print.at("showCredits", default: true) { b.credit.trim() } else { "" },
+  ).filter(value => value != "")
+  if footer-text.len() > 0 {
+    cover-at(layout.credit, text(size: design.image.credit, fill: cover-ink(inks.credit), footer-text.join(" – ")))
+  }
+}
 #let front = doc.blocks.first(default: (:))
-#let separate-cover = cover-content(front)
+#let separate-cover = photo-cover != none or cover-content(front)
 #set document(title: doc.title)
 #set page(
   paper: "a4",
   margin: design.page.margin,
   background: context {
-    if not separate-cover or counter(page).get().first() != 1 {
+    if photo-cover != none and counter(page).get().first() == 1 { cover-background(front, photo-cover) }
+    else if not separate-cover or counter(page).get().first() != 1 {
       place(top + left, sheet-angle(color("angle")))
     }
   },
@@ -17,7 +50,7 @@
     if not separate-cover or counter(page).get().first() != 1 { align(right, identity-label) }
   },
   footer: context {
-    if separate-cover and counter(page).get().first() == 1 { align(right, identity-label) }
+    if separate-cover and counter(page).get().first() == 1 { if photo-cover == none { align(right, identity-label) } }
     else if print.at("pageNumbers", default: true) { align(center, running-number) }
   },
 )
@@ -85,7 +118,29 @@
   let kind = b.type
   if kind == "cover" {
     let title = b.title.trim()
-    if cover-content(b) {
+    if photo-cover != none and b.id == front.id {
+      let rect = photo-cover.layout.title
+      let fill = cover-ink(photo-cover.image.coverInks.title)
+      let main-title = if title == "" { doc.title.trim() } else { title }
+      let size = if main-title.len() > 120 { 21pt } else if main-title.len() > 80 { 27pt } else { design.cover.title }
+      place(top + left,
+        dx: rect.x * design.page.width - design.page.margin.left,
+        dy: rect.y * design.page.height - design.page.margin.top,
+        block(width: rect.w * design.page.width, {
+          set par(leading: 0.26em, spacing: 0.46em, justify: false)
+          [#display-heading(upper(main-title), size, ink: fill)#label("dossier-" + b.id)]
+          for (value, font-size) in (
+            (b.subtitle, design.cover.subtitle),
+            (b.at("recipient", default: ""), design.cover.recipient),
+            (b.date, design.cover.date),
+          ) {
+            if value.trim() != "" { parbreak(); text(font: design.heading.font, size: font-size, fill: fill, value.trim()) }
+          }
+        })
+      )
+      // Reserve a real first page even when all lettering is placed absolutely.
+      v(1pt)
+    } else if cover-content(b) {
       block(below: design.cover.gap, {
         if title != "" {
           [#display-heading(text(title), design.cover.title, ink: ink)#label("dossier-" + b.id)]
