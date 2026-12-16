@@ -57,6 +57,67 @@ const types = {
       () => pdfData(newDossier("blank")),
       /Füge einen Inhalt hinzu/,
     );
+    if (process.env.TEST_LOCAL_FONTS) {
+      const familyDir = process.env.DOSSIER_TEST_FONT_DIR || "/usr/share/fonts/truetype/liberation";
+      browser = await playwright[process.env.MKW_TEST_BROWSER || "chromium"].launch({
+        executablePath:process.env.BROWSER_PATH,
+      });
+      const context = await browser.newContext({ acceptDownloads:true });
+      const page = await context.newPage();
+      const errors = [];
+      page.on("console", msg => { if (msg.type() === "warning") console.log(msg.text()); });
+      const origin = "http://127.0.0.1:" + server.address().port;
+      await context.route("**/*",route => {
+        const r=route.request();
+        if (new URL(r.url()).origin !== origin || r.postData()) {
+          errors.push(r.url());return route.abort();
+        }
+        return route.continue();
+      });
+      await page.goto(origin + prefix + "index.html");
+      await page.getByRole("button",{name:/^Kurzdossier/}).click();
+      await page.locator("#title").fill("Versuch");
+      await page.locator("#title").press("Tab");
+      const heading = page.locator("#blocks > li").first().getByLabel("Titel",{exact:true});
+      await heading.fill("Schriftversuch"); await heading.press("Tab");
+      const body = page.locator("#blocks > li").nth(1).getByLabel("Text",{exact:true});
+      await body.fill("Lokaler Schriftversuch mit ö und Ü."); await body.press("Tab");
+      await page.locator("#preview-jump").click();
+      const download = page.locator("#pdf-download");
+      async function fonts() {
+        await download.waitFor({timeout:15000});
+        assert.equal(await download.getAttribute("href"),await page.locator("#pdf-open").getAttribute("href"));
+        const [file] = await Promise.all([page.waitForEvent("download"),download.click()]);
+        return execFileSync("pdffonts",[await file.path()],{encoding:"utf8"});
+      }
+      assert.match(await fonts(),/DejaVuSerif/);
+      await page.locator("#fonts-open").click();
+      await page.locator("#fonts-heading").setInputFiles(["Regular","Bold"].map(f=>join(familyDir,"LiberationSans-"+f+".ttf")));
+      await page.locator("#fonts-body").setInputFiles(join(familyDir,"LiberationSerif-Regular.ttf"));
+      await page.locator("#fonts-apply").click();
+      assert.equal(await page.locator("#fonts-dialog").evaluate(d=>d.open),true);
+      await page.locator("#fonts-permission").check();
+      await page.locator("#fonts-apply").click();
+      await page.locator("#fonts-dialog").waitFor({state:"hidden"});
+      const active=await fonts();
+      for(const family of ["LiberationSans","LiberationSerif"])
+        assert.match(active,new RegExp(family + ".*yes\\s+yes"),active);
+      assert.match(await page.locator("#pdf-font-status").textContent(),/Liberation Sans – Liberation Serif/);
+      const [saved] = await Promise.all([page.waitForEvent("download"),page.locator("#save").click()]);
+      const { decodeDossier } = await import("./dossier-file.mjs");
+      const savedProject=await decodeDossier(new Blob([await readFile(await saved.path())]));
+      assert.equal(savedProject.assets.size,0);
+      assert.doesNotMatch(JSON.stringify(savedProject.model),/Liberation/);
+      await page.locator("#fonts-open").click();
+      await page.locator("#fonts-remove").click();
+      assert.doesNotMatch(await fonts(),/Liberation/);
+      await page.reload();
+      await page.locator("#title").waitFor();
+      assert.match(await page.locator("#pdf-font-status").textContent(),/Ersatzschriften/);
+      assert.deepEqual(errors,[]);
+      console.log("PASS explicit local PDF font selection, embedded subsets, no uploads, no project persistence, and reset");
+      return;
+    }
     if (process.env.TEST_BRAND_COVER) {
       browser = await playwright[process.env.MKW_TEST_BROWSER || "chromium"].launch({
         executablePath:process.env.BROWSER_PATH,
@@ -155,7 +216,7 @@ const types = {
         ];
         for (const [field,value] of fields) { await field.fill(value); await field.press("Tab"); }
         assert.equal(await page.locator("#pdf-panel").evaluate((d)=>d.open), false);
-        await page.locator("#document-settings").focus();
+        await page.locator("#fonts-open").focus();
         await page.keyboard.press("Tab");
         assert.equal(await page.evaluate(()=>document.activeElement.id),"preview-jump");
         await page.keyboard.press("Enter");

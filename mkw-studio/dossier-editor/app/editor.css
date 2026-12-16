@@ -433,6 +433,8 @@ dialog::backdrop {
 #document-dialog .status:empty {
   display: none;
 }
+#fonts-dialog .font-permission input { width: auto; }
+#fonts-dialog .status { padding-inline: 0; min-height: 0; }
 .document-actions {
   margin-block-start: 0.75rem;
 }

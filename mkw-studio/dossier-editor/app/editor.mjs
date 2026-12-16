@@ -11,6 +11,7 @@ import { emptyFinance } from "./dossier-budget.mjs";
 import { imageFields } from "./editor-media.mjs";
 import { importRaster } from "./dossier-media.mjs";
 import { bindPdf } from "./editor-pdf.mjs";
+import { localFontFamily } from "./dossier-fonts.mjs";
 import { runText } from "./dossier-rich.mjs";
 import { structuredFields } from "./editor-blocks.mjs";
 import {
@@ -121,6 +122,47 @@ $("preview-jump").addEventListener("click", () => {
   summary.scrollIntoView({ block: "start" });
 });
 
+const fontsDialog = $("fonts-dialog");
+const fontsForm = $("fonts-form");
+let fontRequest = 0;
+$("fonts-open").addEventListener("click", () => fontsDialog.showModal());
+$("fonts-cancel").addEventListener("click", () => fontsDialog.close());
+fontsDialog.addEventListener("close", () => {
+  fontRequest++;
+  fontsForm.reset();
+  $("fonts-error").hidden = true;
+  $("fonts-apply").disabled = false;
+});
+function setPdfFonts(fonts) {
+  pdf.setFonts(fonts);
+  const heading = fonts.heading?.family ?? "Ersatzschrift";
+  const body = fonts.body?.family ?? "Ersatzschrift";
+  $("pdf-font-status").textContent = fonts.heading || fonts.body
+    ? "Schriftsatz: " + heading + " – " + body + " (nur dieser Tab)"
+    : "Schriftsatz: Ersatzschriften";
+  fontsDialog.close();
+}
+$("fonts-remove").addEventListener("click", () => setPdfFonts({}));
+fontsForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!$("fonts-permission").checked) return;
+  const version = ++fontRequest;
+  $("fonts-apply").disabled = true;
+  $("fonts-error").hidden = true;
+  try {
+    const [heading, body] = await Promise.all(["fonts-heading","fonts-body"].map(
+      (id) => localFontFamily([...$(id).files]),
+    ));
+    if (!heading && !body) throw new Error("Wähle mindestens eine freigegebene Schriftdatei.");
+    if (version === fontRequest && fontsDialog.open) setPdfFonts({ heading, body });
+  } catch (error) {
+    if (version !== fontRequest || !fontsDialog.open) return;
+    $("fonts-error").textContent = error.message;
+    $("fonts-error").hidden = false;
+  } finally {
+    if (version === fontRequest) $("fonts-apply").disabled = false;
+  }
+});
 const refreshPreflight = bindPreflight({
   panel: $("preflight-panel"),
   summary: $("preflight-summary"),

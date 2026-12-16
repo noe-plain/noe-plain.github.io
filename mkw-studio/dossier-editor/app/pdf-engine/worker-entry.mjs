@@ -14,7 +14,7 @@ async function fetchLocal(path) {
     );
   return response;
 }
-function initialize() {
+function initialize(localFonts = []) {
   return (ready ??= (async () => {
     const compiler = createTypstCompiler();
     const [layout, theme, ...fonts] = await Promise.all([
@@ -35,7 +35,7 @@ function initialize() {
     ]);
     await compiler.init({
       getModule: () => new URL("compiler.wasm", self.location.href).href,
-      beforeBuild: [loadFonts(fonts, { assets: false })],
+      beforeBuild: [loadFonts([...localFonts, ...fonts], { assets: false })],
     });
     compiler.addSource(layoutPath, layout);
     compiler.addSource("/theme.typ", theme);
@@ -99,7 +99,7 @@ let pending = Promise.resolve();
 self.addEventListener("message", ({ data }) => {
   pending = pending.then(async () => {
     try {
-      const compiler = await initialize();
+      const compiler = await initialize(data.pdfFonts);
       const hyphenation = await prepareText(data.model);
       data.model.brandLogo = __DOSSIER_BRAND_LOCAL__;
       try {

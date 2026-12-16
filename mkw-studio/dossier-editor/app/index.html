@@ -66,6 +66,7 @@
           </div>
           <div class="actions document-actions">
             <button id="document-settings" type="button">Dokumenteinstellungen</button>
+            <button id="fonts-open" type="button">Schriften fürs PDF</button>
             <button id="preview-jump" type="button" aria-controls="pdf-panel">Zur PDF-Vorschau</button>
           </div>
           <p class="hint">In der PDF-Vorschau lädst du das fertige Dossier herunter. Mit der Projektdatei kannst du es später weiterbearbeiten.</p>
@@ -99,6 +100,7 @@
                 <option value="high" selected>Hohe Bildqualität</option>
               </select>
             </div>
+            <p id="pdf-font-status" class="hint">Schriftsatz: Ersatzschriften</p>
             <p id="pdf-status" class="hint" role="status"></p>
             <button type="button" id="pdf-retry" hidden>
               Erneut versuchen
@@ -220,6 +222,23 @@
         <div class="actions">
           <button id="document-cancel" type="button">Abbrechen</button>
           <button type="submit" class="primary">Übernehmen</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="fonts-dialog" aria-labelledby="fonts-title">
+      <h2 id="fonts-title">Schriften fürs PDF</h2>
+      <p class="hint">Wähle nur freigegebene Schriften für diese browserbasierte Nutzung und die Einbettung im PDF. Die Dateien bleiben in diesem Tab und werden nicht in der Dossierdatei gespeichert.</p>
+      <form id="fonts-form" class="fields">
+        <label for="fonts-heading">Überschriften – Replica LL</label>
+        <input id="fonts-heading" type="file" multiple accept=".otf,.ttf">
+        <label for="fonts-body">Fliesstext – Harriet Text V2</label>
+        <input id="fonts-body" type="file" multiple accept=".otf,.ttf">
+        <label class="font-permission"><input id="fonts-permission" type="checkbox" required> Für diese Verwendung und die PDF-Einbettung freigegeben</label>
+        <p id="fonts-error" role="alert" class="status" data-error hidden></p>
+        <div class="actions">
+          <button id="fonts-remove" type="button">Ersatzschriften verwenden</button>
+          <button id="fonts-cancel" type="button">Abbrechen</button>
+          <button id="fonts-apply" class="primary" type="submit">Für diesen Tab laden</button>
         </div>
       </form>
     </dialog>

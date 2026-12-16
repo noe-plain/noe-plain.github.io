@@ -45,7 +45,7 @@ export function pdfData(project, { deferHyphenation = false } = {}) {
 export function makePdfWorker() {
   let worker,
     nextId = 0,
-    active;
+    active, generation = 0;
   function stop(message) {
     worker?.terminate();
     worker = null;
@@ -88,7 +88,9 @@ export function makePdfWorker() {
     });
   }
   return {
-    async build(project, media, profile) {
+    reset() { generation++; stop("Der Schriftsatz wurde geändert."); },
+    async build(project, media, profile, fonts = {}) {
+      const version = generation;
       const model = pdfData(project, { deferHyphenation: true });
       if (active) throw new Error("Ein PDF wird bereits erstellt.");
       const rasters = [];
@@ -134,6 +136,9 @@ export function makePdfWorker() {
           }
         }
       }
+      if (version !== generation) throw new Error("Der Schriftsatz wurde geändert.");
+      const pdfFonts = worker ? undefined : [fonts.heading, fonts.body].flatMap((slot) => slot?.faces ?? []);
+      model.fonts = Object.fromEntries(["heading", "body"].flatMap((name) => fonts[name] ? [[name, fonts[name].family]] : []));
       ensureWorker();
       return new Promise((resolve, reject) => {
         const id = ++nextId;
@@ -151,7 +156,7 @@ export function makePdfWorker() {
         };
         try {
           worker.postMessage(
-            { id, model, rasters },
+            { id, model, rasters, pdfFonts },
             rasters.map((r) => r.bytes.buffer),
           );
         } catch {

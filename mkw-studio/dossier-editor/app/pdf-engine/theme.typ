@@ -23,8 +23,8 @@
 #let cover-content(block) = block.at("type", default: "") == "cover" and (
   block.title.trim() != "" or block.subtitle.trim() != "" or block.date.trim() != "" or block.at("recipient", default: "").trim() != "" or "pdfImage" in block
 )
-#let display-heading(body, size, ink: design.colors.accent) = {
-  text(font: design.heading.font, weight: "bold", size: size, fill: ink, body)
+#let display-heading(body, size, ink: design.colors.accent, font: design.heading.font) = {
+  text(font: font, weight: "bold", size: size, fill: ink, body)
 }
 #let identity-label = text(font: design.heading.font, size: design.folio.size,
   fill: design.colors.muted, design.folio.label)

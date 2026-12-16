@@ -24,6 +24,7 @@ export function bindPdf({
     anchor,
     positions = new Map(),
     layout = null,
+    fonts = {},
     requested = 0;
   function setStatus(text, error = false) {
     message.textContent = text;
@@ -95,7 +96,7 @@ export function bindPdf({
     const chosen = profile.value;
     setStatus("PDF wird lokal erstellt …" + previous());
     try {
-      const { blob: pdf, positions: anchors, hyphenation, layout: report } = await engine.build(snapshot, media(), chosen);
+      const { blob: pdf, positions: anchors, hyphenation, layout: report } = await engine.build(snapshot, media(), chosen, fonts);
       if (!details.open || version !== requested) return;
       const title =
         snapshot.title.trim().replace(/[<>:"/\\|?*\x00-\x1f]/g, "-") ||
@@ -153,5 +154,11 @@ export function bindPdf({
   });
   profile.addEventListener("change", () => onChange());
   retry.addEventListener("click", () => render());
-  return { onChange, jumpTo, layoutReport: () => layout };
+  return { onChange, jumpTo, layoutReport: () => layout, setFonts(next) {
+    fonts = next;
+    engine.reset();
+    // Never leave an earlier PDF that used a removed font available to open.
+    clearPreview();
+    onChange();
+  } };
 }

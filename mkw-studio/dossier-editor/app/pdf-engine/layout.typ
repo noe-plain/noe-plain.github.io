@@ -1,5 +1,18 @@
-#import "theme.typ": design, sheet-angle, cover-content, display-heading, identity-label, running-number
+#import "theme.typ": design as base-design, sheet-angle, cover-content, display-heading, identity-label, running-number
 #let doc = json("dossier.json")
+#let local-fonts = doc.at("fonts", default: (:))
+#let font-chain(role) = {
+  let fallback = base-design.at(role).font
+  if role in local-fonts { (local-fonts.at(role), fallback) } else { fallback }
+}
+#let design = (
+  ..base-design,
+  heading: (..base-design.heading, font: font-chain("heading")),
+  body: (..base-design.body, font: font-chain("body")),
+)
+#let doc-heading(body, size, ink: design.colors.accent) = {
+  display-heading(body, size, ink: ink, font: design.heading.font)
+}
 #let print = doc.at("print", default: (:))
 #let color(key) = if "palette" in print { rgb(print.palette.at(key)) } else { design.colors.at(key) }
 #let photo-cover = doc.at("cover", default: none)
@@ -47,7 +60,11 @@
     }
   },
   header: context {
-    if not separate-cover or counter(page).get().first() != 1 { align(right, identity-label) }
+    if not separate-cover or counter(page).get().first() != 1 {
+      align(right, if doc.at("brandLogo", default: false) {
+        image("/brand-positive.svg", width: 60mm, alt: design.folio.label)
+      } else { identity-label })
+    }
   },
   footer: context {
     if separate-cover and counter(page).get().first() == 1 { if photo-cover == none { align(right, identity-label) } }
@@ -60,7 +77,7 @@
 #let accent = color("accent")
 #let styled-heading(it, sticky: true) = {
   let size = design.heading.sizes.at(calc.min(3, it.level) - 1)
-  block(sticky: sticky, below: design.heading.after, display-heading(it.body, size, ink: accent))
+  block(sticky: sticky, below: design.heading.after, doc-heading(it.body, size, ink: accent))
 }
 #show heading: styled-heading
 
@@ -128,7 +145,7 @@
         dy: rect.y * design.page.height - design.page.margin.top,
         block(width: rect.w * design.page.width, {
           set par(leading: 0.26em, spacing: 0.46em, justify: false)
-          [#display-heading(upper(main-title), size, ink: fill)#label("dossier-" + b.id)]
+          [#doc-heading(upper(main-title), size, ink: fill)#label("dossier-" + b.id)]
           for (value, font-size) in (
             (b.subtitle, design.cover.subtitle),
             (b.at("recipient", default: ""), design.cover.recipient),
@@ -143,10 +160,10 @@
     } else if cover-content(b) {
       block(below: design.cover.gap, {
         if title != "" {
-          [#display-heading(text(title), design.cover.title, ink: ink)#label("dossier-" + b.id)]
+          [#doc-heading(text(title), design.cover.title, ink: ink)#label("dossier-" + b.id)]
           parbreak()
         } else if separate-cover and front.id == b.id and doc.title.trim() != "" {
-          [#display-heading(text(doc.title), design.cover.title, ink: ink)#label("dossier-" + b.id)]
+          [#doc-heading(text(doc.title), design.cover.title, ink: ink)#label("dossier-" + b.id)]
           parbreak()
         }
         line(length: design.cover.rule, stroke: (paint: accent, thickness: design.cover.rule-stroke))
