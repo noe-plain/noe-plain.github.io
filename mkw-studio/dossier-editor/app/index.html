@@ -64,7 +64,11 @@
             <button id="redo" type="button" disabled>Wiederholen</button>
             <button id="find-open" type="button" disabled>Suchen und ersetzen</button>
           </div>
-          <button id="document-settings" type="button">Dokumenteinstellungen</button>
+          <div class="actions document-actions">
+            <button id="document-settings" type="button">Dokumenteinstellungen</button>
+            <button id="preview-jump" type="button" aria-controls="pdf-panel">Zur PDF-Vorschau</button>
+          </div>
+          <p class="hint">In der PDF-Vorschau lädst du das fertige Dossier herunter. Mit der Projektdatei kannst du es später weiterbearbeiten.</p>
           <ol id="blocks" class="blocks"></ol>
           <div class="actions paste-tools">
             <button id="paste-open" type="button" disabled>Abschnitte aus Zwischenablage</button>
@@ -84,7 +88,7 @@
             <p id="preflight-counts" class="hint" role="status"></p>
             <ul id="preflight-list"></ul>
             <p id="preflight-layout-status" class="hint"></p>
-            <p class="hint">Prüft Inhalt, Bildangaben und Budget. Satz, Schriften, Bildschärfe und externe Links musst du noch im PDF kontrollieren.</p>
+            <p class="hint">Prüft Inhalt, Bildangaben und Budget. Kontrolliere im PDF zusätzlich den Satz, die Schriften, die sichtbare Bildschärfe und externe Links.</p>
           </details>
           <details id="pdf-panel" class="pdf-panel">
             <summary id="pdf-summary">PDF-Vorschau</summary>

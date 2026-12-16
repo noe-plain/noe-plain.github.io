@@ -56,6 +56,47 @@ const types = {
       () => pdfData(newDossier("blank")),
       /Füge einen Inhalt hinzu/,
     );
+    if (process.env.TEST_BEGINNER_PDF) {
+      browser = await playwright[process.env.MKW_TEST_BROWSER || "chromium"].launch({
+        executablePath: process.env.BROWSER_PATH,
+      });
+      for (const width of [390, 820, 1280]) {
+        const context = await browser.newContext({acceptDownloads:true,viewport:{width,height:780}});
+        const page = await context.newPage();
+        await page.goto("http://127.0.0.1:" + server.address().port + prefix + "index.html");
+        await page.getByRole("button",{name:/^Kurzdossier/}).click();
+        const fields = [
+          [page.getByLabel("Dossiertitel"),"Schulkonzert"],
+          [page.locator("#blocks > li").nth(0).getByLabel("Titel",{exact:true}),"Schulkonzert und Vermittlung"],
+          [page.locator("#blocks > li").nth(1).getByLabel("Text",{exact:true}),"Kinder erleben eine Orchesterprobe."],
+          [page.locator("#blocks > li").nth(2).getByLabel("Text",{exact:true}),"Wir suchen Unterstützung für die Anreise."],
+          [page.locator("#blocks > li").nth(3).getByLabel("Text",{exact:true}),"Kontakt: Orchesterbüro"],
+        ];
+        for (const [field,value] of fields) { await field.fill(value); await field.press("Tab"); }
+        assert.equal(await page.locator("#pdf-panel").evaluate((d)=>d.open), false);
+        await page.locator("#document-settings").focus();
+        await page.keyboard.press("Tab");
+        assert.equal(await page.evaluate(()=>document.activeElement.id),"preview-jump");
+        await page.keyboard.press("Enter");
+        assert.equal(await page.evaluate(()=>document.activeElement.id),"pdf-summary");
+        const download = page.getByRole("link",{name:"PDF herunterladen"});
+        await download.waitFor({timeout:20000});
+        const [saved] = await Promise.all([page.waitForEvent("download"),download.click()]);
+        const output = execFileSync("pdftotext",[await saved.path(),"-"],{encoding:"utf8"});
+        for (const [,value] of fields.slice(1)) assert.ok(output.replace(/\s+/g," ").includes(value),output);
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+        const [project] = await Promise.all([page.waitForEvent("download"),page.locator("#save").click()]);
+        assert.match(project.suggestedFilename(),/\.dossier$/);
+        const fresh = await context.newPage();
+        await fresh.goto("http://127.0.0.1:" + server.address().port + prefix + "index.html");
+        await fresh.locator("#file").setInputFiles(await project.path());
+        await fresh.locator("#blocks > li").nth(3).getByLabel("Text",{exact:true}).waitFor();
+        assert.equal(await fresh.getByLabel("Dossiertitel").inputValue(),"Schulkonzert");
+        await context.close();
+      }
+      console.log("PASS simulated beginner flow: create, type, keyboard to PDF, PDF download and editable file reopen (390/820/1280)");
+      return;
+    }
     if (process.env.TEST_LONG_PDF) {
       browser = await playwright[process.env.MKW_TEST_BROWSER || "chromium"].launch({
         executablePath: process.env.BROWSER_PATH,

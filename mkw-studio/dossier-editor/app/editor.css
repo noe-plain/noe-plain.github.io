@@ -433,8 +433,11 @@ dialog::backdrop {
 #document-dialog .status:empty {
   display: none;
 }
-#document-settings {
-  margin-block-end: 0.8rem;
+.document-actions {
+  margin-block-start: 0.75rem;
+}
+#pdf-summary {
+  scroll-margin-block-start: 1rem;
 }
 
 .preflight {

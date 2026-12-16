@@ -114,6 +114,13 @@ const pdf = bindPdf({
   onLayoutChange: () => refreshPreflight(),
 });
 
+$("preview-jump").addEventListener("click", () => {
+  $("pdf-panel").open = true;
+  const summary = $("pdf-summary");
+  summary.focus({ preventScroll: true });
+  summary.scrollIntoView({ block: "start" });
+});
+
 const refreshPreflight = bindPreflight({
   panel: $("preflight-panel"),
   summary: $("preflight-summary"),
