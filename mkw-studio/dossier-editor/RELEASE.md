@@ -37,3 +37,7 @@ Produktionskonfiguration erstellt und mit einem synthetischen Dossier geprüft.
 Im Paket liegen die MIT-Notice der Trennmuster, die geprüften Runtime-Hashes und
 die zugehörige Offline-Liste. Die verknüpften Hausschriften verwenden die bereits
 vorhandene Studio-Schriftquelle. Der Paketlauf allein veröffentlicht nicht.
+
+Die Gegenprüfung der Tool-Übersicht erwartet die vier konkreten Tool-Karten
+und den Dossier-Pfad. Der Tastaturtest der Studio-Hilfe prüft den Fokus
+am gewählten Link ausdrücklich, bevor Enter ausgelöst wird.
