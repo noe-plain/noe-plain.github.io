@@ -211,7 +211,8 @@ const types = {
         const dest = join(process.env.COVER_OUTPUT || temp,dark?"cover-dark.pdf":"cover-light.pdf");
         await saving.saveAs(dest);
         const page1 = (cmd,args) => execFileSync(cmd,[...args,dest,"-"],{encoding:"utf8"});
-        const text = page1("pdftotext",["-f","1","-l","1"]).replace(/\s+/g," ");
+        // Poppler may expose a discretionary hyphen inside an unbroken word.
+        const text = page1("pdftotext",["-f","1","-l","1"]).replaceAll("\u00ad", "").replace(/\s+/g," ");
         assert.match(text,/KONZERT UND VERMITTLUNG/);
         assert.match(text,/Musik für Schulklassen/);
         assert.match(text,/Fotografie Satzprobe/);
