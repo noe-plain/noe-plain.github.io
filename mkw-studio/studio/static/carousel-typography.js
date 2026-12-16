@@ -218,7 +218,15 @@ function carouselTextInk(runs, ctx, family = false) {
       }
     : null;
 }
-function carouselPaintTextRun(ctx, run, x, y, color, family = false) {
+function carouselPaintTextRun(
+  ctx,
+  run,
+  x,
+  y,
+  color,
+  family = false,
+  outline = null,
+) {
   const horizontal = run.glyphScale ?? 1;
   if (horizontal !== 1) {
     ctx.save();
@@ -229,10 +237,11 @@ function carouselPaintTextRun(ctx, run, x, y, color, family = false) {
   ctx.font = `${run.size}px ${fontFamily(run.font)}`;
   if ("letterSpacing" in ctx) ctx.letterSpacing = run.letterSpacing + "px";
   if (color || run.color) ctx.fillStyle = color || run.color;
-  const outlined = family || run.family;
+  const width = outline?.width ?? MKWFamily.outlineWidth,
+    outlined = width > 0 && (family || run.family);
   if (outlined) {
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = MKWFamily.outline;
+    ctx.lineWidth = width;
+    ctx.strokeStyle = outline?.colour ?? MKWFamily.outline;
     ctx.lineJoin = "round";
     if (!run.familyStrokeOnTop) ctx.strokeText(run.text, x, y);
   }

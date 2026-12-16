@@ -862,8 +862,33 @@
   outline: 2px dashed var(--md-sys-color-primary);
   outline-offset: -2px;
 }
-#paintFamilyText[hidden] {
+#paintFamilyText[hidden],
+#paintFamilyOutline[hidden] {
   display: none;
+}
+#paintFamilyOutline {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  gap: 6px 12px;
+  min-width: 0;
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 8px;
+}
+#paintFamilyOutline label {
+  display: grid;
+  gap: 4px;
+}
+#paintFamilyOutline input {
+  min-height: 36px;
+}
+#paintFamilyOutline input[type="number"] {
+  width: 100%;
+}
+#paintFamilyOutline small {
+  grid-column: 1 / -1;
 }
 /* One compact horizontal toolbar for all Designer tools. */
 .carousel-contextbar #advancedColours {

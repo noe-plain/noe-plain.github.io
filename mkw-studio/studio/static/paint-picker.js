@@ -334,6 +334,7 @@ function studioOpenColourPicker({
   onBegin,
   onFamily = null,
   familyState = null,
+  familyTarget = null,
   isCurrent = () => true,
   position = null,
 }) {
@@ -356,7 +357,15 @@ function studioOpenColourPicker({
     ),
     rect: anchor.getBoundingClientRect(),
     editing: false,
-    adapter: { onChange, onBegin, onFamily, familyState, isCurrent, label },
+    adapter: {
+      onChange,
+      onBegin,
+      onFamily,
+      familyState,
+      familyTarget,
+      isCurrent,
+      label,
+    },
     position,
   };
   studioPicker.hsv = studioRGBToHSV(colour);
@@ -1045,6 +1054,25 @@ function studioCreatePicker() {
     }
     studioRenderPicker();
   };
+  const outline = document.createElement("fieldset");
+  outline.id = "paintFamilyOutline";
+  outline.hidden = true;
+  outline.innerHTML = `<legend>Buchstabenkontur</legend>
+    <label>Farbe <input id="paintFamilyOutlineColour" type="color"></label>
+    <label>Stärke (px) <input id="paintFamilyOutlineWidth" type="number" min="0" max="${MKWFamily.maxOutlineWidth}" step="any" inputmode="decimal"></label>
+    <small>0 = ohne Kontur</small>`;
+  el.append(outline);
+  const colourField = outline.querySelector("#paintFamilyOutlineColour");
+  const widthField = outline.querySelector("#paintFamilyOutlineWidth");
+  colourField.onchange = () => {
+    if (MKWFamily.validOutlineColour(colourField.value))
+      studioSetFamilyOutline("familyOutlineColour", colourField.value);
+  };
+  widthField.onchange = () => {
+    if (MKWFamily.validOutlineWidth(widthField.valueAsNumber))
+      studioSetFamilyOutline("familyOutlineWidth", widthField.valueAsNumber);
+    else studioSyncFamilyOutline();
+  };
   const samplers = document.createElement("div");
   samplers.className = "picker-samplers";
   samplers.setAttribute("role", "group");
@@ -1440,6 +1468,37 @@ function studioFamilyState(state) {
       ? "mixed"
       : !!o.family;
 }
+function studioFamilyOutlineTarget(state) {
+  if (!state || (state.adapter && !state.adapter.isCurrent())) return null;
+  const o = state.adapter ? state.adapter.familyTarget : state.object;
+  return o?.type === "text" &&
+    p.carousel?.objects.includes(o) &&
+    o.campaignRole !== "copyright" &&
+    !carouselObjectLocked(o)
+    ? o
+    : null;
+}
+function studioSyncFamilyOutline() {
+  const o = studioFamilyOutlineTarget(studioPicker),
+    fieldset = $("#paintFamilyOutline");
+  fieldset.hidden = !o || studioFamilyState(studioPicker) === false;
+  if (!o) return;
+  const { colour, width } = MKWFamily.textOutline(o);
+  $("#paintFamilyOutlineColour").value = colour;
+  $("#paintFamilyOutlineWidth").value = width;
+}
+function studioSetFamilyOutline(key, value) {
+  const o = studioFamilyOutlineTarget(studioPicker);
+  if (!o || studioFamilyState(studioPicker) === false) return;
+  const old = MKWFamily.textOutline(o);
+  if ((key === "familyOutlineWidth" ? old.width : old.colour) === value) return;
+  checkpoint();
+  o[key] = value;
+  changed(false);
+  if (carouselUI.editing?.id === o.id)
+    carouselSyncInlineOutline(carouselUI.editing.el, o);
+  studioSyncFamilyOutline();
+}
 function studioRenderPicker(refreshHandles = true) {
   const state = studioPicker;
   if (!state) return;
@@ -1466,6 +1525,7 @@ function studioRenderPicker(refreshHandles = true) {
   const family = studioFamilyState(state),
     familyButton = $("#paintFamilyText");
   familyButton.setAttribute("aria-pressed", String(family));
+  studioSyncFamilyOutline();
   familyButton.querySelector("small").textContent =
     family === "mixed"
       ? "Teilweise aktiv · alle aktivieren"

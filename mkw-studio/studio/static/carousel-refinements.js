@@ -44,7 +44,8 @@ function carouselValidateRefinements(o, c, q) {
     throw Error("Ungültiger Drehwinkel.");
   if (o.uppercase !== undefined && typeof o.uppercase !== "boolean")
     throw Error("Ungültige Textdarstellung.");
-  if (o.type === "text")
+  if (o.type === "text") {
+    MKWFamily.validateTextOutline(o);
     MKWText.validate(
       o,
       new Set([
@@ -57,6 +58,7 @@ function carouselValidateRefinements(o, c, q) {
         ...q.fonts.map((f) => f.role),
       ]),
     );
+  }
   carouselValidateEffects(o.effects);
   if (
     o.folderId &&

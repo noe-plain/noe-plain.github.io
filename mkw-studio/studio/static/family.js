@@ -68,14 +68,45 @@
   const count = (text) => runs(text).filter((r) => r.visible).length;
   const copyrightColor = (color) =>
     String(color).toLowerCase() === "#ffffff" ? "#ffffff" : "#000000";
+  const outline = "#29313d",
+    outlineWidth = 2,
+    maxOutlineWidth = 30;
+  const validOutlineWidth = (value) =>
+    Number.isFinite(value) && value >= 0 && value <= maxOutlineWidth;
+  const validOutlineColour = (value) =>
+    typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
+  function textOutline(o) {
+    return {
+      colour: validOutlineColour(o?.familyOutlineColour)
+        ? o.familyOutlineColour
+        : outline,
+      width: validOutlineWidth(o?.familyOutlineWidth)
+        ? o.familyOutlineWidth
+        : outlineWidth,
+    };
+  }
+  function validateTextOutline(o) {
+    if (
+      (o.familyOutlineColour !== undefined &&
+        !validOutlineColour(o.familyOutlineColour)) ||
+      (o.familyOutlineWidth !== undefined &&
+        !validOutlineWidth(o.familyOutlineWidth))
+    )
+      throw Error("Ungültige Kontur im Familien-Textmodus.");
+  }
   const api = {
     palette,
     defaults,
     runs,
     count,
     copyrightColor,
-    outline: "#29313d",
-    outlineWidth: 2,
+    outline,
+    outlineWidth,
+    maxOutlineWidth,
+    validOutlineWidth,
+    validOutlineColour,
+    textOutline,
+    validateTextOutline,
   };
   if (typeof module !== "undefined") module.exports = api;
   else root.MKWFamily = api;
