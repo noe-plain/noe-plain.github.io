@@ -307,10 +307,15 @@ const mime = { html: "text/html", css: "text/css", mjs: "text/javascript" };
 
     const clip = (target, html, plain) => target.evaluate((control, data) => {
       control.focus();
-      const payload = new DataTransfer();
-      if (data.html) payload.setData("text/html", data.html);
-      payload.setData("text/plain", data.plain);
-      return control.dispatchEvent(new ClipboardEvent("paste", { clipboardData: payload, bubbles: true, cancelable: true }));
+      // Only the transport is simulated. The production handler, parser,
+      // selection, persistence and Undo still run. Firefox strips access to
+      // data in a synthetic ClipboardEvent; the real Chromium paste below is
+      // a separate check and continues to use the OS browser clipboard.
+      const event = new Event("paste", { bubbles:true, cancelable:true });
+      Object.defineProperty(event, "clipboardData", {
+        value: { getData: (mime) => mime === "text/html" ? data.html ?? "" : mime === "text/plain" ? data.plain : "" },
+      });
+      return control.dispatchEvent(event);
     }, {html, plain});
     const inText = excerpt.first().getByLabel("Text", { exact: true });
     const beforePaste = await inText.inputValue();

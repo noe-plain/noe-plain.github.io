@@ -16,6 +16,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  quick:
+    name: Dossier – Schnellcheck
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    defaults:
+      run:
+        working-directory: mkw-studio/dossier-editor/app
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Run model, project file and text tests without installing dependencies
+        run: node --test dossier-*.test.mjs
+
   browser:
     name: Dossier – ${{ matrix.browser }}
     runs-on: ubuntu-24.04
@@ -57,9 +74,6 @@ jobs:
           npm ci --prefix ../prototype/wasm --ignore-scripts
           test "$(node -p 'require("playwright/package.json").version')" = 1.58.2
           node ../prototype/wasm/prepare-app.mjs
-      - name: Model and project file tests
-        if: matrix.browser == 'chromium'
-        run: node --test dossier-*.test.mjs
       - name: Editor and local drafts
         run: |
           node editor.browser.cjs
