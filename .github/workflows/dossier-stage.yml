@@ -21,13 +21,12 @@ jobs:
     permissions:
       contents: write
     env:
-      HOME: /root
       PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
       NODE_PATH: ${{ github.workspace }}/mkw-studio/studio/node_modules
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 0
+          fetch-depth: 80
       - uses: actions/setup-node@v5
         with:
           node-version: "24"
@@ -37,9 +36,11 @@ jobs:
             mkw-studio/dossier-editor/prototype/wasm/package-lock.json
       - name: Integrate the current Main without publishing
         run: |
+          git config --global --add safe.directory "$PWD"
+          git rev-parse --show-toplevel
           git config user.name 'Dossier build'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git fetch origin refs/heads/main:refs/remotes/origin/main
+          git fetch --no-tags --depth=80 origin refs/heads/main:refs/remotes/origin/main
           git merge --no-ff --no-edit origin/main
       - name: Install build and verification dependencies
         run: |
