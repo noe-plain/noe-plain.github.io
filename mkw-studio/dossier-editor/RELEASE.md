@@ -29,3 +29,11 @@ gelieferten Positiv-/Negativvarianten, ohne AI-Originale oder
 Referenzdossiers. `release.sha256` erfasst die erzeugten PDF-Komponenten.
 Eine geänderte App braucht vor Main den entsprechenden neu geprüften
 Runtime-Build; Quellstand und Runtime sind kein austauschbares Paar.
+
+## Erster Veröffentlichungskandidat
+
+Der statische Paketstand `317242c20b42` ist im GitHub-Staging mit
+Produktionskonfiguration erstellt und mit einem synthetischen Dossier geprüft.
+Im Paket liegen die MIT-Notice der Trennmuster, die geprüften Runtime-Hashes und
+die zugehörige Offline-Liste. Die verknüpften Hausschriften verwenden die bereits
+vorhandene Studio-Schriftquelle. Der Paketlauf allein veröffentlicht nicht.
