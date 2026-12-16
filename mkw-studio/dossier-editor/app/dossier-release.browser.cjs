@@ -1,0 +1,84 @@
+const { createServer } = require("node:http");
+const { readFile } = require("node:fs/promises");
+const { execFileSync } = require("node:child_process");
+const { extname, resolve, sep } = require("node:path");
+const assert = require("node:assert/strict");
+const { chromium } = require("playwright");
+
+// With DOSSIER_LIVE_ORIGIN set, run the same synthetic entry-point check on
+// the published site. No account, customer data or writes to the server.
+const publicOrigin = process.env.DOSSIER_LIVE_ORIGIN;
+const workspace = resolve(__dirname, "../../..");
+const mime = {".html":"text/html",".css":"text/css",".js":"text/javascript",
+  ".mjs":"text/javascript",".wasm":"application/wasm",".svg":"image/svg+xml",
+  ".otf":"font/otf",".ttf":"font/ttf",".typ":"text/plain",".pat":"application/octet-stream"};
+const server = publicOrigin ? null : createServer(async (req,res) => {
+  const path = new URL(req.url,"http://localhost").pathname;
+  try {
+    if (!/^\/mkw-studio\/[\w/.-]*$/.test(path))
+      return res.writeHead(403).end();
+    const full = resolve(workspace, "." + path, ...(path.endsWith("/") ? ["index.html"] : []));
+    if (!full.startsWith(workspace + sep + "mkw-studio" + sep))
+      return res.writeHead(403).end();
+    const bytes=await readFile(full);
+    res.writeHead(200, {"content-type":mime[extname(full)] || "application/octet-stream"});
+    res.end(bytes);
+  } catch { if (!res.headersSent) res.writeHead(404); res.end(); }
+});
+
+(async () => {
+  if (server) await new Promise(ok=>server.listen(0,"127.0.0.1",ok));
+  const origin = publicOrigin || `http://127.0.0.1:${server.address().port}`;
+  let browser;
+  try {
+    browser = await chromium.launch({executablePath:process.env.BROWSER_PATH});
+    const page = await browser.newPage({acceptDownloads:true});
+    const requested=[];
+    page.on("request", req=>requested.push(req.url()));
+    page.on("pageerror", e=>console.error(e.message));
+    await page.goto(origin + "/mkw-studio/" + (publicOrigin ? "?dossier-check=" + Date.now() : ""));
+    const links = page.locator("#toolsGrid article");
+    assert.equal(await links.count(),4);
+    for (const tool of ["studio","webp-konverter","signaturgenerator","dossier-editor"])
+      assert.equal(await links.filter({has:page.locator(`a[href*="/${tool}/"]`)}).count(),1,tool);
+    await page.getByRole("link",{name:"Dossier-Editor öffnen"}).click();
+    await page.getByRole("button",{name:/^Kurzdossier/}).click();
+    const title=page.getByLabel("Dossiertitel");
+    await title.fill("Konzert für Schulklassen");
+    await title.press("Tab");
+    const cover=page.locator("#blocks > li").first();
+    const upload=cover.getByLabel("Bild auswählen");
+    const buffer=Buffer.from(await page.evaluate(async () => {
+      const c=new OffscreenCanvas(840,1188),ctx=c.getContext("2d");
+      ctx.fillStyle="#28394b";ctx.fillRect(0,0,840,1188);
+      ctx.fillStyle="#465872";ctx.fillRect(0,0,420,1188);
+      return [...new Uint8Array(await (await c.convertToBlob()).arrayBuffer())];
+    }));
+    await upload.setInputFiles({name:"Testmotiv.png",mimeType:"image/png",buffer});
+    await cover.locator("img").waitFor();
+    const body=page.locator("#blocks > li").nth(1).getByLabel("Text",{exact:true});
+    await body.fill("Vermittlung für Schulklassen und Konzertveranstaltungen.");
+    await body.press("Tab");
+    assert.ok(!requested.some(url=>url.endsWith("compiler.wasm")));
+    await page.getByRole("button",{name:"Zur PDF-Vorschau"}).click();
+    const download=page.getByRole("link",{name:"PDF herunterladen"});
+    await download.waitFor({timeout:25000});
+    assert.equal(await download.getAttribute("href"),await page.locator("#pdf-open").getAttribute("href"));
+    assert.match(await page.locator("#pdf-status").textContent(),/Schweizer Silbentrennung aktiv/);
+    assert.match(await page.locator("#pdf-font-status").textContent(),/Replica LL – Harriet Text/);
+    const [file]=await Promise.all([page.waitForEvent("download"),download.click()]);
+    const f=await file.path();
+    assert.match(execFileSync("pdfinfo",[f],{encoding:"utf8"}),/^Pages:\s+2$/m);
+    assert.match(execFileSync("pdftotext",[f,"-"],{encoding:"utf8"}).replace(/\s+/g," "),/KONZERT FÜR SCHULKLASSEN/);
+    const fonts=execFileSync("pdffonts",[f],{encoding:"utf8"});
+    assert.match(fonts,/ReplicaLL-Bold.*yes\s+yes/);
+    assert.match(fonts,/Harrietv2Text-Regular.*yes\s+yes/);
+    for (const tail of ["compiler.wasm","brand-positive.svg","brand-negative.svg","dehyph-reformed.pat"])
+      assert.ok(requested.some(url=>url.endsWith(tail)),tail);
+    assert.ok(requested.every(url=>new URL(url).origin===origin));
+    console.log("PASS Tool-Übersicht → Dossier → PDF mit Hausschrift, echter Wortmarke und reformierten Trennmustern");
+  } finally {
+    await browser?.close();
+    server?.close();
+  }
+})().catch(e=>{console.error(e);process.exitCode=1});

@@ -29,4 +29,13 @@ window.MKW_TOOLS = [
     status: "available",
     features: ["Konzertbanner", "Outlook", "HTML-Export"],
   },
+  {
+    id: "dossier-editor",
+    name: "Dossier-Editor",
+    description: "Sponsoringdossiers zusammenstellen, lokal speichern und als gesetztes A4-PDF exportieren.",
+    icon: "note_add",
+    path: "./dossier-editor/app/",
+    status: "available",
+    features: ["Vorlagen", "Budget", "PDF-Export"],
+  },
 ];

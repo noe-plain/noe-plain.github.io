@@ -1,0 +1,65 @@
+name: Stage Dossier Pages assets
+on:
+  push:
+    branches: [codex/mkw-dossier-editor]
+    paths: [".github/workflows/dossier-stage.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dossier-stage-test-branch
+  cancel-in-progress: false
+
+jobs:
+  stage:
+    if: github.ref == 'refs/heads/codex/mkw-dossier-editor'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    permissions:
+      contents: write
+    env:
+      HOME: /root
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+      NODE_PATH: ${{ github.workspace }}/mkw-studio/studio/node_modules
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            mkw-studio/studio/package-lock.json
+            mkw-studio/dossier-editor/prototype/wasm/package-lock.json
+      - name: Integrate the current Main without publishing
+        run: |
+          git config user.name 'Dossier build'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch origin refs/heads/main:refs/remotes/origin/main
+          git merge --no-ff --no-edit origin/main
+      - name: Install build and verification dependencies
+        run: |
+          apt-get update -q
+          apt-get install -y --no-install-recommends poppler-utils fonts-dejavu-core fonts-dejavu-extra
+          npm ci --prefix mkw-studio/studio --ignore-scripts
+          npm ci --prefix mkw-studio/dossier-editor/prototype/wasm --ignore-scripts
+      - name: Build exactly the static assets and test the Hub entry
+        working-directory: mkw-studio/dossier-editor
+        run: |
+          bash prototype/wasm/prepare-release.sh
+          node app/dossier-release.browser.cjs
+          TEST_BRAND_COVER=1 node app/editor-pdf.browser.cjs
+      - name: Stage verified runtime on the test branch only
+        run: |
+          git add -f -- mkw-studio/dossier-editor/app/offline-worker.js mkw-studio/dossier-editor/app/pdf-engine/runtime/
+          bad="$(git diff --cached --name-only origin/main | grep -Ev '^(mkw-studio/dossier-editor/|mkw-studio/(index.html|tools.js|main.js)$|_config.yml$|[.]github/workflows/dossier-(check|stage).yml$)' || true)"
+          test -z "$bad"
+          git diff --cached --stat
+          if ! git diff --cached --quiet; then
+            git commit -m "Stage verified Dossier PDF and offline assets"
+          fi
+          git push origin HEAD:refs/heads/codex/mkw-dossier-editor

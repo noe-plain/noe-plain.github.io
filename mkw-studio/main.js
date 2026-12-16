@@ -62,7 +62,9 @@
           ? "Studio öffnen"
           : tool.id === "signaturgenerator"
             ? "Signatur erstellen"
-            : "Konverter öffnen";
+            : tool.id === "dossier-editor"
+              ? "Dossier öffnen"
+              : "Konverter öffnen";
       if (tool.id !== "signaturgenerator")
         link.setAttribute("aria-label", tool.name + " öffnen");
       link.append(symbol("chevron_right"));

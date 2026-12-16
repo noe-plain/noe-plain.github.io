@@ -12,6 +12,10 @@ exclude:
   - mkw-studio/studio/ci
   - mkw-studio/studio/docs
   - mkw-studio/studio/vendor
+  - mkw-studio/dossier-editor/prototype
+  - "mkw-studio/dossier-editor/app/*.browser.cjs"
+  - "mkw-studio/dossier-editor/app/*.test.mjs"
+  - mkw-studio/dossier-editor/app/offline-runtime.template.js
   - node_modules
   - Gemfile
   - Gemfile.lock
