@@ -57,7 +57,12 @@ const assert = require("node:assert/strict"),
     const base = `http://127.0.0.1:${server.address().port}/mkw-studio/`;
     await page.goto(base);
     assert.equal(await page.locator('[data-tool="pdf-editor"]').count(), 0);
-    assert.equal(await page.locator(".tool-card").count(), 3);
+    assert.deepEqual(
+      await page.locator(".tool-card").evaluateAll((cards) =>
+        cards.map((card) => card.dataset.tool).sort(),
+      ),
+      ["dossier-editor", "signaturgenerator", "studio", "webp-konverter"],
+    );
     assert(
       !requests.some((url) => url.includes("/signaturgenerator/")),
       "Hub does not load generator or embedded assets before navigation",
