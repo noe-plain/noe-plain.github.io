@@ -56,6 +56,15 @@ const types = {
       () => pdfData(newDossier("blank")),
       /Füge einen Inhalt hinzu/,
     );
+    if (process.env.TEST_LONG_PDF) {
+      browser = await playwright[process.env.MKW_TEST_BROWSER || "chromium"].launch({
+        executablePath: process.env.BROWSER_PATH,
+      });
+      await require("./dossier-long.browser.cjs")({
+        browser, temp, url: "http://127.0.0.1:" + server.address().port + prefix + "index.html",
+      });
+      return;
+    }
     if (process.env.TEST_OFFLINE_PDF) {
       const restart = () => playwright.chromium.launchPersistentContext(join(temp, "chrome-profile"), {
         executablePath: process.env.BROWSER_PATH, acceptDownloads: true,

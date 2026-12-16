@@ -101,3 +101,21 @@ Die Hinweisschwellen 150 ppi (E-Mail) und 200 ppi (hohe Qualität) sind Produkt-
 zur Fehlersuche, keine Abnahme für Druck oder eine Messung der optischen Schärfe.
 [Adobe zum effektiven PPI und 300 ppi als Druckrichtwert](https://helpx.adobe.com/uk/indesign/desktop/troubleshoot/file-and-output-issues/pixelated-graphics.html)
 und [Typst zum Einpassen von Bildern](https://typst.app/docs/reference/visualize/image/#parameters-fit).
+
+### Belastungsprobe für lange Dossiers
+
+`TEST_LONG_PDF=1 node editor-pdf.browser.cjs` verwendet synthetische Texte
+und vier erzeugte JPEGs mit je 7–9 MP. Der Test erzeugt 45 A4-Seiten durch
+natürlichen Text- und Tabellenfluss: 16 Kapitel, 384 Absätze, 96 Tabellenzeilen,
+80 Kostenpositionen und fünf Bildplatzierungen. Er prüft Textmarker,
+wiederholte Tabellenköpfe, Finanzierungsbedarf, Bildgrössen, eingebettete
+DejaVu-Testschriften, Linkziel, letzte Seite im eingebauten Viewer, identische
+PDF-Bytes für Vorschau und Download sowie den erneuten Projektimport inklusive
+bytegleicher Originalbilder. Netzaufrufe ausserhalb des Testservers schlagen fehl.
+
+Beispielmessung in der Linux-Cloud (Headless Chromium 145.0.7632.6, 1280 × 800,
+ein Durchlauf): Projekt 4,16 MB, Import bis der letzte Abschnitt sichtbar war
+0,19 s. Hohe Qualität kalt: 3,47 MB / 1,98 s bis zum aktiven Downloadlink.
+E-Mail-Profil direkt danach: 0,62 MB / 0,84 s. Das sind keine Geräte-Benchmarks,
+und die zweite Messung nutzt die bereits geladene Satzengine. Die Laufzeiten
+sind bewusst keine harten Testschwellen.
