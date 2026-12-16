@@ -19,6 +19,8 @@ import {
   appendBlocks,
   assertProjectTextSize,
   blockTypes,
+  blockInsertionSlot,
+  bodyStart,
   changeBlock,
   newDossier,
   readDossier,
@@ -405,8 +407,9 @@ function render(focus) {
       () => move(1),
       caption + " nach unten verschieben",
     );
-    up.disabled = index === 0;
-    down.disabled = index === project.blocks.length - 1;
+    const firstBody = bodyStart(project.blocks);
+    up.disabled = index <= firstBody;
+    down.disabled = index < firstBody || index === project.blocks.length - 1;
     actions.append(
       up,
       down,
@@ -449,10 +452,16 @@ function render(focus) {
     const title = element("h3", index + 1 + ". " + caption);
     title.id = li.id + "-heading";
     const grip = element("span", undefined, "block-grip");
-    grip.dataset.blockGrip = "";
-    grip.title = "Block verschieben";
+    if (index >= firstBody) {
+      grip.dataset.blockGrip = "";
+      grip.title = "Block verschieben";
+      grip.append(arrangeIcon("grip"));
+    } else {
+      grip.classList.add("is-fixed");
+      grip.title = "Titelseite bleibt vorn";
+      grip.append(arrangeIcon("pin"));
+    }
     grip.setAttribute("aria-hidden", "true");
-    grip.append(arrangeIcon("grip"));
     const sectionIcon = element("span", undefined, "block-icon");
     sectionIcon.append(arrangeIcon(block.type));
     const [duplicate, remove] = [...actions.children].slice(2);
@@ -562,6 +571,7 @@ function addBlock(type, slot = project?.blocks.length) {
   if (!canArrange() || !blockTypes.includes(type)) return;
   const id = crypto.randomUUID();
   try {
+    slot = blockInsertionSlot(project.blocks, type, slot);
     const next = changeBlock(project, {
       kind: "add",
       ...(slot > 0 ? { id: project.blocks[slot - 1].id } : { atStart: true }),
@@ -576,13 +586,18 @@ function addBlock(type, slot = project?.blocks.length) {
 function moveBlock(id, slot) {
   if (!canArrange()) return;
   const source = project.blocks.findIndex((block) => block.id === id),
-    index = moveIndex(project.blocks.length, source, slot);
+    start = bodyStart(project.blocks);
+  if (source < start) return;
+  const index = moveIndex(project.blocks.length, source, Math.max(start, slot));
   if (index === null) return;
   edit({ kind: "move", id, index }, { focus: id });
 }
 const cancelArrange = bindArrange({
   tools: $("element-tools"), list: controls.blocks, names,
   identity: () => busy ? null : project?.id,
+  placement: (operation, slot) => operation.type
+    ? blockInsertionSlot(project.blocks, operation.type, slot)
+    : Math.max(bodyStart(project.blocks), slot),
   add: addBlock, move: moveBlock,
 });
 if (matchMedia("(max-width: 42rem)").matches) $("element-picker").open = false;

@@ -294,6 +294,12 @@ export function appendBlocks(project, blocks, makeID = () => crypto.randomUUID()
   assertProjectTextSize(next);
   return next;
 }
+// The first cover is the only block rendered as a full-bleed title page.
+export const bodyStart = (items) => Number(items[0]?.type === "cover");
+export function blockInsertionSlot(items, type, slot) {
+  const start = bodyStart(items);
+  return type === "cover" && !start ? 0 : Math.max(start, slot);
+}
 export function changeBlock(
   project,
   operation,
@@ -309,7 +315,8 @@ export function changeBlock(
       if (operation.id !== undefined && index < 0)
         issue("Einfügeposition nicht gefunden.");
       items.splice(
-        operation.atStart === true ? 0 : operation.id === undefined ? items.length : index + 1,
+        blockInsertionSlot(items, operation.block.type,
+          operation.atStart === true ? 0 : operation.id === undefined ? items.length : index + 1),
         0,
         readBlock({ ...operation.block, id: makeID() }),
       );
@@ -330,8 +337,10 @@ export function changeBlock(
       items.splice(index, 1);
       break;
     case "move": {
-      const target = integer(operation.index, 0, items.length - 1);
-      items.splice(target, 0, items.splice(index, 1)[0]);
+      const start = bodyStart(items);
+      const target = Math.max(start, integer(operation.index, 0, items.length - 1));
+      if (index >= start && target !== index)
+        items.splice(target, 0, items.splice(index, 1)[0]);
       break;
     }
     default:

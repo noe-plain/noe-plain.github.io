@@ -28,6 +28,7 @@ const paths = {
   contact: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="m4 7 8 6 8-6"/>',
   partners: '<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M3 20v-2a5 4 0 0 1 10 0v2m2-6a5 4 0 0 1 6 4v2"/>',
   grip: '<path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01" stroke-width="3"/>',
+  pin: '<path d="m9 4 7 2-1 4 2 4-1 1-5-2-2 2-1-1 1-5-2-2zm3 10-3 7"/>',
   undo: '<path d="m9 5-5 5 5 5M4 10h10a5 5 0 0 1 0 10h-3"/>',
   redo: '<path d="m15 5 5 5-5 5m5-5H10a5 5 0 0 0 0 10h3"/>',
   find: '<circle cx="10" cy="10" r="5"/><path d="m14 14 5 5"/>',
@@ -51,7 +52,7 @@ export function arrangeIcon(type) {
   return svg;
 }
 
-export function bindArrange({ tools, list, names, add, move, identity }) {
+export function bindArrange({ tools, list, names, add, move, identity, placement }) {
   let drag = null, marker = null, frame = 0, suppressClick = null;
   function unmark() {
     marker?.removeAttribute("data-drop-edge");
@@ -69,7 +70,7 @@ export function bindArrange({ tools, list, names, add, move, identity }) {
     owner.removeAttribute("data-dragging");
     if (grip.hasPointerCapture(pointer)) grip.releasePointerCapture(pointer);
   }
-  function target(x, y) {
+  function rawTarget(x, y) {
     const hit = document.elementFromPoint(x, y);
     if (!hit || !list.contains(hit)) return null;
     const card = hit.closest("[data-block-id]");
@@ -90,6 +91,16 @@ export function bindArrange({ tools, list, names, add, move, identity }) {
     const after = y >= rect.top + rect.height / 2;
     return { card, edge: after ? "after" : "before",
       slot: Number(card.dataset.blockIndex) + Number(after) };
+  }
+  function target(x, y) {
+    const drop = rawTarget(x, y);
+    if (!drop) return null;
+    const slot = placement(drag.operation, drop.slot);
+    if (slot === drop.slot) return drop;
+    const next = list.children[slot];
+    return next
+      ? { card: next, edge: "before", slot }
+      : { card: list.lastElementChild, edge: "after", slot };
   }
   function paint() {
     if (!drag?.active) return;

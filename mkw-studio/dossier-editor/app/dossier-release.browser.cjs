@@ -56,6 +56,23 @@ const server = publicOrigin ? null : createServer(async (req,res) => {
     }));
     await upload.setInputFiles({name:"Testmotiv.png",mimeType:"image/png",buffer});
     await cover.locator("img").waitFor();
+    await page.setViewportSize({ width: 1280, height: 1400 });
+    const coverID = await cover.getAttribute("data-block-id");
+    const tool = page.locator('[data-block-tool="paragraph"]');
+    await tool.scrollIntoViewIfNeeded();
+    await cover.scrollIntoViewIfNeeded();
+    const source = await tool.boundingBox(), target = await cover.boundingBox();
+    const x = source.x + source.width / 2, y = source.y + source.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 9, y, { steps: 4 });
+    await page.mouse.move(target.x + 28, target.y + 22, { steps: 12 });
+    await page.mouse.up();
+    assert.equal(await cover.getAttribute("data-block-id"), coverID);
+    assert.match(await page.locator("#blocks > li").nth(1).locator("h3").textContent(), /Absatz/);
+    await page.getByRole("button", { name: "Rückgängig" }).click();
+    assert.equal(await cover.getAttribute("data-block-id"), coverID);
+
     const body=page.locator("#blocks > li").nth(1).getByLabel("Text",{exact:true});
     await body.fill("Vermittlung für Schulklassen und Konzertveranstaltungen.");
     await body.press("Tab");
@@ -69,7 +86,7 @@ const server = publicOrigin ? null : createServer(async (req,res) => {
     const [file]=await Promise.all([page.waitForEvent("download"),download.click()]);
     const f=await file.path();
     assert.match(execFileSync("pdfinfo",[f],{encoding:"utf8"}),/^Pages:\s+2$/m);
-    assert.match(execFileSync("pdftotext",[f,"-"],{encoding:"utf8"}).replace(/\s+/g," "),/KONZERT FÜR SCHULKLASSEN/);
+    assert.match(execFileSync("pdftotext",["-f","1","-l","1",f,"-"],{encoding:"utf8"}).replace(/\s+/g," "),/KONZERT FÜR SCHULKLASSEN/);
     const fonts=execFileSync("pdffonts",[f],{encoding:"utf8"});
     assert.match(fonts,/ReplicaLL-Bold.*yes\s+yes/);
     assert.match(fonts,/Harrietv2Text-Regular.*yes\s+yes/);

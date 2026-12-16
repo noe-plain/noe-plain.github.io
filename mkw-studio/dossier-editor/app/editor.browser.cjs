@@ -87,6 +87,24 @@ async function addTool(page, type) {
     await arrange.evaluate(() => window.scrollTo(0, 0));
     if (process.env.DOSSIER_UI_SCREENSHOT)
       await arrange.screenshot({ path: process.env.DOSSIER_UI_SCREENSHOT });
+    await arrange.locator("#new").click();
+    await arrange.locator("#confirm-new").click();
+    await arrange.getByRole("button", { name: /^Kurzdossier/ }).click();
+    await cards.first().getByLabel("Titel", { exact: true }).fill("Titelseite bleibt");
+    await cards.first().getByLabel("Titel", { exact: true }).press("Tab");
+    const coverID = await cards.first().getAttribute("data-block-id");
+    assert.equal(await cards.first().locator("[data-block-grip]").count(), 0);
+    assert.equal(await cards.first().getByRole("button", { name: "Titelseite nach unten verschieben" }).isDisabled(), true);
+    assert.equal(await cards.nth(1).getByRole("button", { name: "Kurzbeschrieb nach oben verschieben" }).isDisabled(), true);
+    await arrange.setViewportSize({ width: 1280, height: 1550 });
+    await drag(tool("quote"), cards.first());
+    assert.deepEqual((await headings()).slice(0, 3), ["1. Titelseite", "2. Zitat", "3. Kurzbeschrieb"]);
+    await arrange.getByRole("button", { name: "Rückgängig" }).click();
+    assert.deepEqual((await headings()).slice(0, 2), ["1. Titelseite", "2. Kurzbeschrieb"]);
+    await arrange.getByText("Entwurf in diesem Browser gespeichert.").waitFor();
+    await arrange.reload();
+    await arrange.getByText("Letzter Entwurf aus diesem Browser geöffnet.").waitFor();
+    assert.equal(await cards.first().getAttribute("data-block-id"), coverID);
     await arrange.close();
     const context = await browser.newContext({
       acceptDownloads: true,

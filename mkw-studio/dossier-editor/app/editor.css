@@ -805,3 +805,5 @@ dialog::backdrop {
 .blocks[data-arranging], .element-tools:has([data-dragging]) {
   user-select: none;
 }
+
+.block-grip.is-fixed { cursor: default; }
