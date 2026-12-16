@@ -44,13 +44,6 @@ async function addTool(page, type) {
     await arrange.getByRole("button", { name: /^Leeres Dossier/ }).click();
     const cards = arrange.locator("#blocks > li");
     const tool = (type) => arrange.locator(`[data-block-tool="${type}"]`);
-    await tool("heading").dragTo(arrange.locator("#blocks"));
-    assert.equal(await cards.count(), 1);
-    await tool("paragraph").click();
-    const headings = () => cards.locator("h3").allTextContents();
-    assert.deepEqual(await headings(), ["1. Überschrift", "2. Absatz"]);
-    await cards.last().getByLabel("Text", { exact: true }).fill("Dieser Inhalt bleibt erhalten.");
-    await cards.last().getByLabel("Text", { exact: true }).press("Tab");
     async function drag(source, target, offsetY = 22) {
       await target.scrollIntoViewIfNeeded();
       await source.scrollIntoViewIfNeeded();
@@ -63,6 +56,13 @@ async function addTool(page, type) {
       await arrange.mouse.move(into.x + 26, into.y + offsetY);
       await arrange.mouse.up();
     }
+    await drag(tool("heading"), arrange.locator("#blocks"));
+    assert.equal(await cards.count(), 1);
+    await tool("paragraph").click();
+    const headings = () => cards.locator("h3").allTextContents();
+    assert.deepEqual(await headings(), ["1. Überschrift", "2. Absatz"]);
+    await cards.last().getByLabel("Text", { exact: true }).fill("Dieser Inhalt bleibt erhalten.");
+    await cards.last().getByLabel("Text", { exact: true }).press("Tab");
     await drag(tool("quote"), cards.first());
     assert.deepEqual(await headings(), ["1. Zitat", "2. Überschrift", "3. Absatz"]);
     const firstID = await cards.first().getAttribute("data-block-id");

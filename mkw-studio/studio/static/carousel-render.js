@@ -31,7 +31,11 @@ function carouselPaintBounds(o, includeCampaignShadow = false) {
       ? LOGO_SHADOW_PADDING + 4
       : ["image", "logo"].includes(o.type)
         ? 0
-        : carouselVisualPadding(o) + carouselEffectValue(o, "blur") * 3;
+        : carouselVisualPadding(o) +
+          carouselEffectValue(o, "blur") * 3 +
+          (o.type === "text"
+            ? Math.max(0, (o.familyOutlineWidth ?? 0) / 2)
+            : 0);
   return { x: b.x - pad, y: b.y - pad, w: b.w + 2 * pad, h: b.h + 2 * pad };
 }
 function carouselClipFrames(ctx, frames) {
@@ -330,7 +334,8 @@ async function carouselPaint(
       ctx.textBaseline = "top";
       ctx.textAlign = "left";
       const layout = carouselTextLayout(o, ctx),
-        offset = carouselTextOffset(o, layout);
+        offset = carouselTextOffset(o, layout),
+        outline = MKWFamily.textOutline(o);
       for (const line of layout.lines) {
         for (const run of line.runs) {
           carouselPaintTextRun(
@@ -340,6 +345,7 @@ async function carouselPaint(
             line.y + run.dy + offset,
             studioPaintRGBA(run.color || o.color, o.textAlpha ?? 1),
             !!o.campaignFamily,
+            outline,
           );
         }
       }

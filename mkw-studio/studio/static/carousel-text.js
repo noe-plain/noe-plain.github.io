@@ -675,13 +675,19 @@ function carouselWrapText(text, width, measure) {
   return parts;
 }
 
+function carouselSyncInlineOutline(el, o) {
+  const effective = p.campaign ? MKWCampaignUI.decorate(o) : o,
+    { colour, width } = MKWFamily.textOutline(effective),
+    stroke = `${width * carouselZoom}px ${colour}`;
+  el.style.setProperty("--family-inline-outline", stroke);
+  el.style.webkitTextStroke = effective.campaignFamily ? stroke : "";
+}
+
 function carouselFormatEditable(el, o) {
   if (p.campaign) o = MKWCampaignUI.decorate(o);
   el.style.fontKerning = o.familyStrokeOnTop ? "none" : "";
   el.style.paintOrder = o.familyStrokeOnTop ? "fill stroke" : "";
-  el.style.webkitTextStroke = o.campaignFamily
-    ? `${2 * carouselZoom}px ${MKWFamily.outline}`
-    : "";
+  carouselSyncInlineOutline(el, o);
   const layout = carouselTextLayout(o),
     paragraphs = o.text.split("\n");
   el.innerHTML = paragraphs

@@ -236,6 +236,9 @@ const MKWPSD = (() => {
   function needsTextReference(o, layout) {
     return (
       o.familyStrokeOnTop ||
+      ((o.familyOutlineColour !== undefined ||
+        o.familyOutlineWidth !== undefined) &&
+        layout.lines.some((line) => line.runs.some((run) => run.family))) ||
       carouselHasEffects(o) ||
       layout.lines.some((line) => line.justification || line.opticalAlign) ||
       o.textStyles?.some(

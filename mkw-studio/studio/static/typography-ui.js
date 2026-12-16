@@ -654,6 +654,10 @@ const MKWTypography = (() => {
           ? null
           : (enabled) => character({ family: enabled }, false, scopes),
         familyState: () => familyState(null, scopes),
+        familyTarget:
+          !owner.post && !owner.copyright && owner.targets.length === 1
+            ? o
+            : null,
         isCurrent: () => current === owner && host.isConnected,
         onChange: (value) =>
           character(

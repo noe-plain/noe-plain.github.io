@@ -449,7 +449,6 @@ function render(focus) {
     const title = element("h3", index + 1 + ". " + caption);
     title.id = li.id + "-heading";
     const grip = element("span", undefined, "block-grip");
-    grip.draggable = true;
     grip.dataset.blockGrip = "";
     grip.title = "Block verschieben";
     grip.setAttribute("aria-hidden", "true");

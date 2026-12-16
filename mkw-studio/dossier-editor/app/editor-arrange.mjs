@@ -52,59 +52,32 @@ export function arrangeIcon(type) {
 }
 
 export function bindArrange({ tools, list, names, add, move, identity }) {
-  let drag = null, marker = null;
-  function clear() {
+  let drag = null, marker = null, frame = 0, suppressClick = null;
+  function unmark() {
     marker?.removeAttribute("data-drop-edge");
     marker = null;
     list.removeAttribute("data-drop-end");
+  }
+  function clear() {
+    unmark();
+    cancelAnimationFrame(frame);
+    frame = 0;
     list.removeAttribute("data-arranging");
-    drag?.owner.removeAttribute("data-dragging");
+    if (!drag) return;
+    const { grip, owner, pointer } = drag;
     drag = null;
+    owner.removeAttribute("data-dragging");
+    if (grip.hasPointerCapture(pointer)) grip.releasePointerCapture(pointer);
   }
-  function start(event, owner, operation) {
-    if (!event.dataTransfer || !identity()) return;
-    clear();
-    drag = { owner, operation, context: identity() };
-    event.dataTransfer.effectAllowed = operation.type ? "copy" : "move";
-    // Safari and Firefox require drag data. The actual payload is scoped
-    // to this editor and kept in memory; external text is never interpreted.
-    event.dataTransfer.setData("text/plain", "Dossier-Editor");
-    owner.setAttribute("data-dragging", "");
-    list.setAttribute("data-arranging", "");
-  }
-  for (const [label, types] of toolGroups) {
-    const section = document.createElement("section");
-    const heading = document.createElement("h3");
-    heading.textContent = label;
-    const rows = document.createElement("div");
-    rows.className = "tool-rows";
-    for (const type of types) {
-      const tool = document.createElement("button");
-      tool.type = "button";
-      tool.draggable = true;
-      tool.dataset.blockTool = type;
-      tool.append(arrangeIcon(type), document.createTextNode(names[type]));
-      tool.addEventListener("click", () => add(type));
-      tool.addEventListener("dragstart", (event) => start(event, tool, { type }));
-      rows.append(tool);
-    }
-    section.append(heading, rows);
-    tools.append(section);
-  }
-  list.addEventListener("dragstart", (event) => {
-    const handle = event.target.closest?.("[data-block-grip]");
-    if (!handle) return;
-    const card = handle.closest("[data-block-id]");
-    start(event, card, { id: card.dataset.blockId });
-    event.dataTransfer?.setDragImage(card, 24, 20);
-  });
-  function target(event) {
-    const card = event.target.closest?.("[data-block-id]");
+  function target(x, y) {
+    const hit = document.elementFromPoint(x, y);
+    if (!hit || !list.contains(hit)) return null;
+    const card = hit.closest("[data-block-id]");
     if (!card || card.parentElement !== list) {
       let low = 0, high = list.children.length;
       while (low < high) {
         const middle = Math.floor((low + high) / 2);
-        if (list.children[middle].getBoundingClientRect().bottom < event.clientY)
+        if (list.children[middle].getBoundingClientRect().bottom < y)
           low = middle + 1;
         else high = middle;
       }
@@ -114,34 +87,112 @@ export function bindArrange({ tools, list, names, add, move, identity }) {
         : { card: list.lastElementChild, edge: "after", slot: low };
     }
     const rect = card.getBoundingClientRect();
-    const after = event.clientY >= rect.top + rect.height / 2;
+    const after = y >= rect.top + rect.height / 2;
     return { card, edge: after ? "after" : "before",
       slot: Number(card.dataset.blockIndex) + Number(after) };
   }
-  list.addEventListener("dragover", (event) => {
-    if (!drag || drag.context !== identity()) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = drag.operation.type ? "copy" : "move";
-    const { card, edge } = target(event);
-    if (card !== marker) marker?.removeAttribute("data-drop-edge");
-    marker = card;
-    if (card) card.dataset.dropEdge = edge;
-    else list.setAttribute("data-drop-end", "");
-  });
-  list.addEventListener("dragleave", (event) => {
-    if (list.contains(event.relatedTarget)) return;
-    marker?.removeAttribute("data-drop-edge");
-    marker = null;
-    list.removeAttribute("data-drop-end");
-  });
-  list.addEventListener("drop", (event) => {
-    if (!drag || drag.context !== identity()) return;
-    event.preventDefault();
-    const { slot } = target(event), { operation } = drag;
+  function paint() {
+    if (!drag?.active) return;
+    const drop = target(drag.x, drag.y);
+    if (drop?.card !== marker) unmark();
+    marker = drop?.card ?? null;
+    if (marker) marker.dataset.dropEdge = drop.edge;
+    else list.toggleAttribute("data-drop-end", Boolean(drop));
+  }
+  function tick() {
+    frame = 0;
+    if (!drag?.active) return;
+    const { x, y } = drag, rect = list.getBoundingClientRect();
+    const delta = y < 42 ? -12 : y > innerHeight - 42 ? 12 : 0;
+    if (delta && x >= rect.left && x <= rect.right) {
+      const before = scrollY;
+      window.scrollBy(0, delta);
+      if (scrollY !== before) frame = requestAnimationFrame(tick);
+    }
+    paint();
+  }
+  function start(event, grip, owner, operation) {
+    if (event.button !== 0 || !event.isPrimary || !identity()) return;
     clear();
-    if (operation.type) add(operation.type, slot);
-    else move(operation.id, slot);
+    suppressClick = null;
+    drag = { grip, owner, operation, pointer: event.pointerId, context: identity(),
+      startX: event.clientX, startY: event.clientY, active: false };
+    grip.setPointerCapture(event.pointerId);
+  }
+  function update(event) {
+    if (event.pointerId !== drag?.pointer) return;
+    if (drag.context !== identity()) return clear();
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+    if (!drag.active) {
+      if (Math.hypot(drag.x - drag.startX, drag.y - drag.startY) < 8) return;
+      drag.active = true;
+      drag.owner.setAttribute("data-dragging", "");
+      list.setAttribute("data-arranging", "");
+      if (drag.operation.type) suppressClick = drag.owner;
+    }
+    if (!frame) frame = requestAnimationFrame(tick);
+  }
+  function finish(event) {
+    if (event.pointerId !== drag?.pointer) return;
+    const { operation } = drag;
+    const drop = drag.active && drag.context === identity()
+      ? target(event.clientX, event.clientY)
+      : null;
+    clear();
+    if (!drop) return;
+    if (operation.type) add(operation.type, drop.slot);
+    else move(operation.id, drop.slot);
+  }
+  for (const [label, types] of toolGroups) {
+    const section = document.createElement("section");
+    const heading = document.createElement("h3");
+    heading.textContent = label;
+    const rows = document.createElement("div");
+    rows.className = "tool-rows";
+    for (const type of types) {
+      const tool = document.createElement("button");
+      const icon = document.createElement("span");
+      icon.className = "tool-drag-hit";
+      icon.append(arrangeIcon(type));
+      tool.type = "button";
+      tool.dataset.blockTool = type;
+      tool.append(icon, document.createTextNode(names[type]));
+      tool.addEventListener("click", (event) => {
+        if (suppressClick === tool && event.detail !== 0) {
+          suppressClick = null;
+          return;
+        }
+        add(type);
+      });
+      tool.addEventListener("pointerdown", (event) => {
+        suppressClick = null;
+        // On touchscreens the icon is the grip; the rest of the rail can scroll.
+        if (event.pointerType === "touch" && !icon.contains(event.target)) return;
+        start(event, tool, tool, { type });
+      });
+      rows.append(tool);
+    }
+    section.append(heading, rows);
+    tools.append(section);
+  }
+  list.addEventListener("pointerdown", (event) => {
+    const handle = event.target.closest?.("[data-block-grip]");
+    if (!handle) return;
+    const card = handle.closest("[data-block-id]");
+    start(event, handle, card, { id: card.dataset.blockId });
   });
-  document.addEventListener("dragend", clear);
+  document.addEventListener("pointermove", update);
+  document.addEventListener("pointerup", finish);
+  document.addEventListener("pointercancel", (event) => {
+    if (event.pointerId === drag?.pointer) clear();
+  });
+  document.addEventListener("lostpointercapture", (event) => {
+    if (event.pointerId === drag?.pointer) clear();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && drag) clear();
+  });
+  window.addEventListener("blur", clear);
   return clear;
 }
