@@ -7,7 +7,7 @@
   const maxSpreadPages = 10;
   const spreadGap = 72;
 
-  function plan(pages, { join = false } = {}) {
+  function plan(pages, { join = false, mixed = false } = {}) {
     if (!Array.isArray(pages) || !pages.length)
       throw new Error("IDML braucht mindestens eine Seite.");
 
@@ -38,13 +38,14 @@
       if (
         join === true &&
         sameRun &&
-        page.width === previous.width &&
-        page.height === previous.height &&
+        (mixed === true ||
+          (page.width === previous.width && page.height === previous.height)) &&
         previousSpread.pages.length < maxSpreadPages
       ) {
         const x = previousSpread.width;
         previousSpread.pages.push({ page, index, x, y: 0 });
         previousSpread.width += page.width;
+        previousSpread.height = Math.max(previousSpread.height, page.height);
         continue;
       }
 

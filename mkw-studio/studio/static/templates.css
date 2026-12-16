@@ -177,6 +177,9 @@
   gap: 12px;
   min-width: 0;
 }
+.template-layer[hidden] {
+  display: none;
+}
 .template-layer-heading {
   display: flex;
   gap: 10px;

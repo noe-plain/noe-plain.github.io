@@ -76,8 +76,9 @@ const assert = require("node:assert/strict"),
       "https://www.instagram.com/musikkollegiumwinterthur/",
     );
     assert.equal(await page.locator("#personName").inputValue(), "");
+    assert.equal(await page.locator("#signatureSize").textContent(), "480 px");
     assert.equal(await page.locator("#url").inputValue(), "");
-    assert.equal(await preview.locator('img[width="420"]').count(), 0);
+    assert.equal(await preview.locator('img[width="480"]').count(), 0);
     async function html() {
       const event = page.waitForEvent("download");
       await page.locator("#save").click();
@@ -98,44 +99,64 @@ const assert = require("node:assert/strict"),
       }, c.values);
       const bytes = await html();
       const output = bytes.toString("utf8");
-      assert.match(output, /font-size:12pt;line-height:15pt;/);
+      const greetingStyles =
+        output.match(/font-size:12pt;line-height:15pt;/g) || [];
+      assert.equal(greetingStyles.length, c.values.greetingName.trim() ? 1 : 0);
+      assert.equal(
+        (output.match(/font-size:10pt;line-height:13pt;/g) || []).length,
+        3,
+      );
       assert.doesNotMatch(output, /font-size:12px;/);
       // The historical fixture fixes the exact layout, markup and all links.
-      // Only the intended size units differ from that byte-for-byte snapshot.
-      const classic = output.replaceAll(
-        "font-size:12pt;line-height:15pt;",
-        "font-size:12px;line-height:15px;",
-      );
-      assert.doesNotMatch(output, /meet-milena/);
+      // Only the intended type units, display width and footer copy differ from the snapshot.
+      assert.match(output, /<table[^>]+width="480"[^>]+style="width:480px;/);
+      const classic = output
+        .replaceAll(
+          /font-size:(?:12pt;line-height:15pt|10pt;line-height:13pt);/g,
+          "font-size:12px;line-height:15px;",
+        )
+        .replaceAll('width="480"', 'width="420"')
+        .replaceAll("width:480px", "width:420px")
+        .replace(" und<br>folgen Sie uns auf ", " und folgen Sie uns auf ")
+        .replace(">Youtube</a>", ">YouTube</a>");
+      assert.match(output, /Newsletter<\/a> und<br>folgen Sie uns auf /);
+      assert.doesNotMatch(output, /MKW auf |meet-milena/);
       if (!c.values.hosted)
         assert.doesNotMatch(output, /Aktueller Konzerttipp/);
       assert.equal(
         crypto.createHash("sha256").update(classic).digest("hex"),
         c.htmlSha256,
-        c.name + ": exact signature HTML except size units",
+        c.name +
+          ": exact signature HTML except type units, width and footer copy",
       );
       assert.equal(
         await preview.locator("table").first().getAttribute("width"),
-        "420",
+        "480",
       );
     }
     for (const c of contract.cases) await checkContract(c);
     await checkContract(contract.cases[0]);
     assert(
-      await preview
-        .locator("#signature")
-        .evaluate((target) =>
-          [...target.querySelectorAll("td, a, strong")].every(
-            (element) => getComputedStyle(element).fontSize === "16px",
-          ),
-        ),
-      "All signature text, including the greeting, renders 12 pt (16 CSS px)",
+      await preview.locator("#signature table").evaluate((table) => {
+        const pointSize = (el) =>
+          (parseFloat(getComputedStyle(el).fontSize) * 3) / 4;
+        const row = table.rows[0];
+        const textAfterLogo = [...table.rows]
+          .slice(2)
+          .flatMap((r) => [...r.querySelectorAll("td, a, strong")]);
+        return (
+          pointSize(row.cells[0]) === 12 &&
+          textAfterLogo.length > 0 &&
+          textAfterLogo.every((el) => Math.abs(pointSize(el) - 10) < 0.01)
+        );
+      }),
+      "The greeting renders at 12 pt and contact and footer text at 10 pt",
     );
     assert.deepEqual(
       await preview.locator("#signature tr").evaluateAll((rows) =>
         rows.map((row) => ({
           logo: Boolean(row.querySelector('img[width="160"]')),
-          banner: Boolean(row.querySelector('img[width="420"]')),
+          banner: Boolean(row.querySelector('img[width="480"]')),
           text: row.textContent.trim().replace(/\s+/g, " "),
         })),
       ),
@@ -150,7 +171,7 @@ const assert = require("node:assert/strict"),
         {
           logo: false,
           banner: false,
-          text: "Bleiben Sie informiert mit unserem Newsletter und folgen Sie uns auf Facebook, Instagram, YouTube und Spotify.",
+          text: "Bleiben Sie informiert mit unserem Newsletter undfolgen Sie uns auf Facebook, Instagram, Youtube und Spotify.",
         },
       ],
     );
@@ -158,18 +179,26 @@ const assert = require("node:assert/strict"),
       await preview.locator("#signature table").evaluate((table) => {
         const rect = table.getBoundingClientRect();
         const footer = table.rows[table.rows.length - 1].cells[0];
+        const positions = [...footer.querySelectorAll("a")].map(
+          (link) => link.getBoundingClientRect().top,
+        );
         return (
-          rect.width === 420 &&
+          new Set(positions).size === 2 &&
+          positions[0] < positions[1] &&
+          positions.slice(1).every((top) => top === positions[1]) &&
+          rect.width === 480 &&
           [...table.querySelectorAll("td")].every(
             (cell) => cell.scrollWidth <= rect.width + 1,
           ) &&
           [...footer.querySelectorAll("a")].every(
             (link) => link.getBoundingClientRect().right <= rect.right + 1,
           ) &&
-          footer.getBoundingClientRect().height >= 30
+          Math.abs(
+            footer.getBoundingClientRect().height - ((2 * 13 * 4) / 3 + 4),
+          ) < 1
         );
       }),
-      "The legacy footer wraps within the signature width",
+      "The newsletter and social links occupy exactly two lines at 480px",
     );
     await page.locator("#linkSettings > summary").click();
     const newsletter = page.locator("#s0");
@@ -230,7 +259,7 @@ const assert = require("node:assert/strict"),
       assert.equal(colour.bg, "rgb(255, 255, 255)");
       assert.equal(colour.fg, "rgb(17, 17, 17)");
       assert.equal(colour.font, "Arial, Helvetica, sans-serif");
-      assert.equal(colour.width, 420);
+      assert.equal(colour.width, 480);
       await page.waitForFunction(
         () =>
           !document.documentElement.classList.contains("studio-theme-changing"),
@@ -314,6 +343,7 @@ const assert = require("node:assert/strict"),
       x.fillRect(0, 0, 1200, 400);
       return c.toDataURL("image/png").split(",")[1];
     });
+    await page.locator("#url").fill("");
     await page.locator("#file").setInputFiles({
       name: "concert.png",
       mimeType: "image/png",
@@ -327,11 +357,11 @@ const assert = require("node:assert/strict"),
     assert.equal(await page.locator("#url").inputValue(), "");
     assert(await page.locator("#copy").isDisabled());
     await page.locator("#url").fill("https://example.org/konzert-neu");
-    const banner = preview.locator('img[width="420"]');
+    const banner = preview.locator('img[width="480"]');
     await banner.evaluate((e) => e.decode());
     assert.equal(
       await banner.evaluate((e) => e.getBoundingClientRect().height),
-      140,
+      160,
     );
     const src = await banner.getAttribute("src");
     await page.locator("#file").setInputFiles({
@@ -365,9 +395,23 @@ const assert = require("node:assert/strict"),
     await page.waitForFunction(() =>
       document.getElementById("info").textContent.includes("drop-banner.png"),
     );
-    assert.equal(await page.locator("#url").inputValue(), "");
-    assert(await page.locator("#copy").isDisabled());
-    await page.locator("#url").fill("https://example.org/konzert-neu");
+    assert.equal(
+      await page.locator("#url").inputValue(),
+      "https://example.org/konzert-neu",
+    );
+    assert(await page.locator("#copy").isEnabled());
+    await page.locator("#file").setInputFiles({
+      name: "ersatz.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(data, "base64"),
+    });
+    await page.waitForFunction(() =>
+      document.getElementById("info").textContent.includes("ersatz.png"),
+    );
+    assert.equal(
+      await page.locator("#url").inputValue(),
+      "https://example.org/konzert-neu",
+    );
     assert(await page.locator("#copy").isEnabled());
     await page.locator("#linkSettings > summary").click();
     await page.locator("#logoFile").setInputFiles({
@@ -401,7 +445,9 @@ const assert = require("node:assert/strict"),
         return await items[0].getType("text/html").then((b) => b.text());
       });
       assert.match(clipboard, /Mia Muster/);
-      assert.match(clipboard, /width="420"/);
+      assert.match(clipboard, /width="480"/);
+      assert.match(clipboard, /font-size:10pt;line-height:13pt;/);
+      assert.match(clipboard, /Newsletter<\/a> und<br>folgen Sie uns auf /);
       assert(
         /href="https:\/\/instagram\.com\/?"/.test(clipboard),
         "Instagram link in actual HTML clipboard",
@@ -475,7 +521,7 @@ const assert = require("node:assert/strict"),
       );
       assert.equal(
         await preview.locator("table").first().getAttribute("width"),
-        "420",
+        "480",
       );
       if (width === 320) {
         const track = page.getByRole("region", {
@@ -535,7 +581,7 @@ const assert = require("node:assert/strict"),
     );
     assert.deepEqual(errors, []);
     console.log(
-      "PASS signature hub integration, exact classic HTML contracts, theme-isolated 420px preview, phones/privacy/deletion/CSP/XSS/Instagram, validation, image uploads/failure, HTML download, clipboard/manual fallback, help focus, axe and responsive layout",
+      "PASS signature hub integration, exact classic HTML contracts, theme-isolated 480px preview, phones/privacy/deletion/CSP/XSS/Instagram, validation, image uploads/failure, HTML download, clipboard/manual fallback, help focus, axe and responsive layout",
     );
   } finally {
     await browser.close();

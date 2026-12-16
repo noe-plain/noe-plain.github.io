@@ -218,7 +218,9 @@
     );
   }
   const font = "font-family:Arial,Helvetica,sans-serif;color:#111111;";
-  const signatureWidth = 420;
+  const signatureWidth = 480;
+  $("preview").width = signatureWidth;
+  $("signatureSize").textContent = signatureWidth + " px";
   const website = "https://www.musikkollegium.ch/";
   const a = (url, text, colour = "#0563c1") =>
     `<a href="${esc(url)}" style="color:${colour};text-decoration:underline;">${text}</a>`;
@@ -234,13 +236,15 @@
       phone = phoneHTML(),
       social = (index, label = links[index][0]) =>
         a(geturl("s" + index) || links[index][1], label),
-      rowStyle = `${font}font-size:12pt;line-height:15pt;overflow-wrap:anywhere;word-wrap:break-word;`;
+      wrapStyle = "overflow-wrap:anywhere;word-wrap:break-word;",
+      greetingStyle = `${font}font-size:12pt;line-height:15pt;${wrapStyle}`,
+      rowStyle = `${font}font-size:10pt;line-height:13pt;${wrapStyle}`;
     return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${signatureWidth}" style="width:${signatureWidth}px;max-width:100%;table-layout:fixed;border-collapse:collapse;${rowStyle}background-color:#ffffff;">
-      ${greetingName ? `<tr><td style="${rowStyle}padding:0 0 16px;">Liebe Grüsse<br>${esc(greetingName)}</td></tr>` : ""}
+      ${greetingName ? `<tr><td style="${greetingStyle}padding:0 0 16px;">Liebe Grüsse<br>${esc(greetingName)}</td></tr>` : ""}
       <tr><td style="padding:0 0 14px;">${a(website, `<img src="${esc(l)}" width="160" alt="Musikkollegium Winterthur" style="display:block;width:160px;height:auto;border:0;">`)}</td></tr>
       <tr><td style="${rowStyle}padding:0 0 18px;">${contact}${season ? " (" + esc(season) + ")" : ""}${contact || season ? "<br>" : ""}Rychenbergstrasse 94 | CH-8400 Winterthur<br>${phone ? phone + "<br>" : ""}<strong>${a(website, "www.musikkollegium.ch")}</strong></td></tr>
       ${b && (url || localPreview) ? `<tr><td style="padding:0;">${a(url || "#", `<img src="${esc(b)}" width="${signatureWidth}" alt="Aktueller Konzerttipp – Musikkollegium Winterthur" style="display:block;width:${signatureWidth}px;max-width:100%;height:auto;border:0;">`)}</td></tr>` : ""}
-      <tr><td style="${rowStyle}padding:4px 0 0;"><strong>Bleiben Sie informiert mit unserem ${social(0)} und folgen Sie uns auf ${social(2)}, ${social(1)}, ${social(3)} und ${social(4)}.</strong></td></tr>
+      <tr><td style="${rowStyle}padding:4px 0 0;"><strong>Bleiben Sie informiert mit unserem ${social(0)} und<br>folgen Sie uns auf ${social(2)}, ${social(1)}, ${social(3, "Youtube")} und ${social(4)}.</strong></td></tr>
     </table>`;
   }
   function fieldError(id, message) {
@@ -359,7 +363,6 @@
       banner = data;
       ratio = c.width / c.height;
       $("hosted").value = "";
-      $("url").value = "";
       $("info").textContent =
         file.name +
         " – " +
@@ -381,7 +384,7 @@
     try {
       await read(f, l);
       signatureStatus(
-        l
+        l || geturl("url")
           ? "Bild übernommen."
           : "Bild übernommen. Bitte die Konzert-URL eintragen.",
       );
@@ -432,12 +435,20 @@
           false,
           true,
         );
+        const hasConcertURL = Boolean(geturl("url"));
         signatureStatus(
-          "Neuer Konzertbanner übernommen. Bitte die Konzert-URL eintragen.",
+          hasConcertURL
+            ? "Neuer Konzertbanner übernommen. Konzert-URL beibehalten."
+            : "Neuer Konzertbanner übernommen. Bitte die Konzert-URL eintragen.",
         );
         $("status").dataset.error = "false";
-        $("url").focus({ preventScroll: true });
-        channel.postMessage({ kind: "result", id: data.id, ok: true });
+        if (!hasConcertURL) $("url").focus({ preventScroll: true });
+        channel.postMessage({
+          kind: "result",
+          id: data.id,
+          ok: true,
+          hasConcertURL,
+        });
       } catch {
         channel.postMessage({ kind: "result", id: data.id, ok: false });
       } finally {

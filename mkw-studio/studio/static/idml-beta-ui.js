@@ -2,8 +2,9 @@
 // Only this controller is in the regular editor. IDML drawing and packaging
 // load on demand and do not use the editor's global save/busy state.
 const idmlRendererURL = "static/studio-idml.mjs?v=5c2480a56d73";
-const idmlWorkerURL = "static/idml-pack-worker.js?v=da010815a391";
-function idmlPack(document, signal) {
+const idmlObjectRendererURL = "static/studio-idml-objects.mjs?v=ac14a4558a46";
+const idmlWorkerURL = "static/idml-pack-worker.js?v=d85c3f70643b";
+function idmlPack(document, signal, projectArchive) {
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {
     const worker = new Worker(idmlWorkerURL);
@@ -42,7 +43,9 @@ function idmlPack(document, signal) {
     worker.onmessageerror = () =>
       finish(reject, Error("Die IDML-Daten konnten nicht übertragen werden."));
     try {
-      worker.postMessage(document);
+      if (projectArchive)
+        worker.postMessage({ document, projectArchive }, [projectArchive]);
+      else worker.postMessage(document);
     } catch (error) {
       finish(reject, error);
     }
@@ -58,6 +61,31 @@ function studioIDMLControls(dialog) {
   const button = host.querySelector("#saveIDML"),
     cancel = host.querySelector("#idmlCancel"),
     status = host.querySelector("#idmlBetaStatus");
+  // The rebuilt Beta is explicit. The previous export remains available
+  // as a separate choice, never as an automatic raster fallback.
+  const preview = button.cloneNode(true);
+  preview.id = "saveIDMLObjects";
+  preview.setAttribute("aria-labelledby", "idmlObjectsTitle idmlObjectsTag");
+  preview.setAttribute("aria-describedby", "idmlObjectsHint");
+  const title = preview.querySelector("strong");
+  title.id = "idmlObjectsTitle";
+  const tag = preview.querySelector(".idml-beta-tag");
+  tag.id = "idmlObjectsTag";
+  const hint = preview.querySelector("small");
+  hint.id = "idmlObjectsHint";
+  hint.textContent =
+    "ZIP mit bearbeitbarem IDML und MKW-Projekt. Keine gerasterten Slides.";
+  button.querySelector("strong").textContent = "IDML – bisheriger Export";
+  button.querySelector("small").textContent =
+    "Kann Elemente als Bild übernehmen.";
+  button.before(preview);
+  const controls = [button, preview];
+  const setRunning = (running) => {
+    for (const control of controls)
+      if (running) control.setAttribute("aria-disabled", "true");
+      else control.removeAttribute("aria-disabled");
+    cancel.hidden = !running;
+  };
   let job;
   const notice = (message, error = false) => {
     status.textContent = message;
@@ -67,8 +95,7 @@ function studioIDMLControls(dialog) {
     const previous = job;
     job = null;
     previous?.abort();
-    button.removeAttribute("aria-disabled");
-    cancel.hidden = true;
+    setRunning(false);
     notice(message);
   }
   cancel.onclick = () =>
@@ -76,7 +103,7 @@ function studioIDMLControls(dialog) {
   dialog.addEventListener("close", () => {
     if (!dialog.open) cancelJob();
   });
-  button.onclick = async () => {
+  async function start(objectMode = false) {
     if (job || !p.carousel || !dialog.open) return;
     const controller = new AbortController(),
       { signal } = controller;
@@ -92,38 +119,74 @@ function studioIDMLControls(dialog) {
       : 0;
     const join = $("#idmlJoinSpreads")?.checked === true;
     const base = saveFileName("idml").replace(/(?:\.idml)+$/i, "");
-    const name = `${base}${rowIndex ? "_R" + String(rowIndex).padStart(2, "0") : ""}.idml`;
+    const suffix = rowIndex ? "_R" + String(rowIndex).padStart(2, "0") : "";
+    const name = `${base}${suffix}${objectMode ? "_IDML-Beta.zip" : ".idml"}`;
     job = controller;
-    button.setAttribute("aria-disabled", "true");
-    cancel.hidden = false;
+    setRunning(true);
     notice(
       "IDML wird vorbereitet … Du kannst weiterhin speichern oder andere Formate exportieren.",
     );
     try {
       const snapshot = MKWProjectAssets.capture(p);
-      const { prepareStudioIDML } = await import(
-        new URL(idmlRendererURL, document.baseURI).href
-      );
-      const file = await prepareStudioIDML(
-        snapshot,
-        base,
-        (message) => {
-          if (job === controller) notice(message);
-        },
-        row?.ids,
-        join,
-        signal,
-      );
+      const progress = (message) => {
+        if (job === controller) notice(message);
+      };
+      let file;
+      if (objectMode) {
+        const [{ prepareObjectIDML }] = await Promise.all([
+          import(new URL(idmlObjectRendererURL, document.baseURI).href),
+          document.fonts.ready,
+        ]);
+        signal.throwIfAborted();
+        const documentPlan = await prepareObjectIDML(snapshot, base, {
+          pageIds: row?.ids,
+          join,
+          signal,
+          progress,
+        });
+        file = { document: documentPlan, pages: documentPlan.pages.length };
+      } else {
+        const { prepareStudioIDML } = await import(
+          new URL(idmlRendererURL, document.baseURI).href
+        );
+        file = await prepareStudioIDML(
+          snapshot,
+          base,
+          progress,
+          row?.ids,
+          join,
+          signal,
+        );
+      }
       signal.throwIfAborted();
-      const bytes = await idmlPack(file.document, signal);
+      let projectArchive;
+      if (objectMode) {
+        progress("Die vollständige MKW-Datei wird für das ZIP vorbereitet …");
+        const project = await MKWProjectFile.encodeZip(snapshot);
+        signal.throwIfAborted();
+        if (project.size > 128 * 1024 * 1024)
+          throw Error(
+            "Die vollständige MKW-Datei ist zu gross für das IDML-ZIP (maximal 128 MB).",
+          );
+        projectArchive = await project.arrayBuffer();
+      }
+      const bytes = await idmlPack(file.document, signal, projectArchive);
       if (job !== controller || !dialog.open || p.projectId !== projectId)
         return;
       download(
         new Blob([bytes], {
-          type: "application/vnd.adobe.indesign-idml-package",
+          type: objectMode
+            ? "application/zip"
+            : "application/vnd.adobe.indesign-idml-package",
         }),
         name,
       );
+      if (objectMode) {
+        notice(
+          `IDML-Objekt-Export heruntergeladen: ${file.pages} Seite(n) und vollständige MKW-Datei im ZIP.`,
+        );
+        return;
+      }
       const limitations = file.rasterReasons.length
         ? ` Als Bild erhalten: ${file.rasterReasons.join(", ")}.`
         : "";
@@ -145,10 +208,11 @@ function studioIDMLControls(dialog) {
     } finally {
       if (job === controller) {
         job = null;
-        button.removeAttribute("aria-disabled");
-        cancel.hidden = true;
+        setRunning(false);
       }
     }
-  };
+  }
+  button.onclick = () => start();
+  preview.onclick = () => start(true);
   return host;
 }

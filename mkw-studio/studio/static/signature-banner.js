@@ -38,7 +38,7 @@ const MKWSignatureBanner = (() => {
       channel.onmessage = ({ data }) => {
         if (data?.kind !== "result" || data.id !== id) return;
         release();
-        if (data.ok === true) resolve();
+        if (data.ok === true) resolve(data.hasConcertURL === true);
         else
           reject(
             Error(
@@ -83,9 +83,11 @@ const MKWSignatureBanner = (() => {
       )
         return;
       if (direct) {
-        await transfer(blob);
+        const hasConcertURL = await transfer(blob);
         notice(
-          "Konzertbanner übernommen. Jetzt im Signatur-Tab die Konzert-URL eintragen.",
+          hasConcertURL
+            ? "Konzertbanner übernommen. Konzert-URL beibehalten."
+            : "Konzertbanner übernommen. Jetzt im Signatur-Tab die Konzert-URL eintragen.",
         );
       } else {
         download(blob, MKW.projectName(p.meta) + "-Konzertbanner.jpg");

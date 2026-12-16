@@ -17,13 +17,15 @@
         })[c],
     );
   }
+  const crcTable = Uint32Array.from({ length: 256 }, (_, index) => {
+    let crc = index;
+    for (let bit = 0; bit < 8; bit++)
+      crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+    return crc;
+  });
   function crc32(bytes) {
     let crc = 0xffffffff;
-    for (const byte of bytes) {
-      crc ^= byte;
-      for (let bit = 0; bit < 8; bit++)
-        crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
-    }
+    for (const byte of bytes) crc = (crc >>> 8) ^ crcTable[(crc ^ byte) & 255];
     return (crc ^ 0xffffffff) >>> 0;
   }
   function zip(files) {
@@ -33,7 +35,8 @@
       centralLength = 0;
     for (const [name, content] of files) {
       const path = encoder.encode(name),
-        data = encoder.encode(content),
+        data =
+          content instanceof Uint8Array ? content : encoder.encode(content),
         crc = crc32(data);
       const local = new Uint8Array(30 + path.length),
         view = new DataView(local.buffer);
@@ -102,10 +105,24 @@
     const pair = `${x} ${y}`;
     return `<PathPointType Anchor="${pair}" LeftDirection="${pair}" RightDirection="${pair}"/>`;
   };
-  function frameGlow(glow) {
-    return glow
-      ? `<TransparencySetting><OuterGlowSetting Applied="true" BlendMode="Normal" Opacity="${glow.opacity}" Size="${glow.size}" Spread="0" Noise="0" EffectColor="${fillReference(glow.color)}"/></TransparencySetting>`
+  function transparency(glow, blend) {
+    const layer =
+      blend && (blend.opacity !== 100 || blend.mode !== "Normal")
+        ? `<BlendingSetting BlendMode="${blend.mode}" Opacity="${blend.opacity}"/>`
+        : "";
+    const halo = glow
+      ? `<OuterGlowSetting Applied="true" BlendMode="Normal" Opacity="${glow.opacity}" Size="${glow.size}" Spread="0" Noise="0" EffectColor="${fillReference(glow.color)}"/>`
       : "";
+    return layer || halo
+      ? `<TransparencySetting>${layer}${halo}</TransparencySetting>`
+      : "";
+  }
+  function pageItemTransform(x, y, rotation = 0) {
+    if (!rotation) return `1 0 0 1 ${x} ${y}`;
+    const angle = (rotation * Math.PI) / 180,
+      cos = Number(Math.cos(angle).toFixed(10)),
+      sin = Number(Math.sin(angle).toFixed(10));
+    return `${cos} ${sin} ${-sin} ${cos} ${x} ${y}`;
   }
   function graphicFrame(
     {
@@ -121,8 +138,10 @@
       dy,
       name = "MKW-IDML-Pruefgrafik.png",
       polygon,
+      rotation,
       basis,
       glow,
+      blend,
       format,
     },
     suffix,
@@ -137,7 +156,7 @@
         format === "psd"
           ? "$ID/Photoshop"
           : "$ID/Portable Network Graphics (PNG)";
-    return `<${element} Self="u${element}${suffix}" ItemLayer="uLayer" ContentType="GraphicType" ItemTransform="1 0 0 1 ${x} ${y}" FillColor="Swatch/None" StrokeColor="Swatch/None" StrokeWeight="0"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties><Image Self="uImage${suffix}" ImageTypeName="${graphicType}" Space="$ID/#Links_RGB" ActualPpi="72 72" ItemTransform="${basis ? basis.join(" ") : `${scale} 0 0 ${scale}`} ${dx} ${dy}"><Properties><Contents><![CDATA[${base64}]]></Contents><GraphicBounds Left="0" Top="0" Right="${width}" Bottom="${height}"/></Properties><Link Self="uLink${suffix}" LinkResourceURI="file:/${xml(name)}" LinkResourceFormat="${graphicType}" StoredState="Embedded" CanEmbed="true" CanUnembed="true" ImportPolicy="NoAutoImport" ExportPolicy="NoAutoExport"/></Image>${frameGlow(glow)}</${element}>`;
+    return `<${element} Self="u${element}${suffix}" ItemLayer="uLayer" ContentType="GraphicType" ItemTransform="${pageItemTransform(x, y, rotation)}" FillColor="Swatch/None" StrokeColor="Swatch/None" StrokeWeight="0"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties><Image Self="uImage${suffix}" ImageTypeName="${graphicType}" Space="$ID/#Links_RGB" ActualPpi="72 72" ItemTransform="${basis ? basis.join(" ") : `${scale} 0 0 ${scale}`} ${dx} ${dy}"><Properties><Contents><![CDATA[${base64}]]></Contents><GraphicBounds Left="0" Top="0" Right="${width}" Bottom="${height}"/></Properties><Link Self="uLink${suffix}" LinkResourceURI="file:/${xml(name)}" LinkResourceFormat="${graphicType}" StoredState="Embedded" CanEmbed="true" CanUnembed="true" ImportPolicy="NoAutoImport" ExportPolicy="NoAutoExport"/></Image>${transparency(glow, blend)}</${element}>`;
   }
   function validateGraphic(graphic, size) {
     if (graphic === undefined) return undefined;
@@ -242,11 +261,12 @@
     const placement = gradient
       ? ` GradientFillAngle="${gradient.angle}" GradientFillLength="${gradient.length}" GradientFillStart="${gradient.start.join(" ")}"`
       : "";
-    return `<${element} Self="u${element}${suffix}" ItemLayer="uLayer" ContentType="Unassigned" ItemTransform="1 0 0 1 ${item.x} ${item.y}" FillColor="${fill}"${placement} StrokeColor="Swatch/None" StrokeWeight="0"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties>${
-      gradient && (gradient.opacity !== 100 || gradient.blend !== "Normal")
-        ? `<TransparencySetting><BlendingSetting BlendMode="${gradient.blend}" Opacity="${gradient.opacity}"/></TransparencySetting>`
-        : frameGlow(item.glow)
-    }</${element}>`;
+    return `<${element} Self="u${element}${suffix}" ItemLayer="uLayer" ContentType="Unassigned" ItemTransform="${pageItemTransform(item.x, item.y, item.rotation)}" FillColor="${fill}"${placement} StrokeColor="Swatch/None" StrokeWeight="0"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties>${transparency(
+      item.glow,
+      gradient
+        ? { opacity: gradient.opacity, mode: gradient.blend }
+        : item.blend,
+    )}</${element}>`;
   }
   function pathShape(item, suffix) {
     const element = item.contours[0].open ? "GraphicLine" : "Polygon";
@@ -256,7 +276,7 @@
           `<GeometryPathType PathOpen="${open}"><PathPointArray>${points.map(({ anchor, left, right }) => `<PathPointType Anchor="${anchor.join(" ")}" LeftDirection="${left.join(" ")}" RightDirection="${right.join(" ")}"/>`).join("")}</PathPointArray></GeometryPathType>`,
       )
       .join("");
-    return `<${element} Self="uPath${suffix}" ItemLayer="uLayer" ContentType="Unassigned" ItemTransform="1 0 0 1 ${item.x} ${item.y}" FillColor="${item.color ? fillReference(item.color) : "Swatch/None"}" StrokeColor="${item.stroke ? fillReference(item.stroke.color) : "Swatch/None"}" StrokeWeight="${item.stroke?.weight ?? 0}"${item.stroke ? ` EndCap="${item.stroke.cap}" EndJoin="${item.stroke.join}" MiterLimit="4"` : ""}><Properties><PathGeometry>${geometry}</PathGeometry></Properties></${element}>`;
+    return `<${element} Self="uPath${suffix}" ItemLayer="uLayer" ContentType="Unassigned" ItemTransform="1 0 0 1 ${item.x} ${item.y}" FillColor="${item.color ? fillReference(item.color) : "Swatch/None"}" StrokeColor="${item.stroke ? fillReference(item.stroke.color) : "Swatch/None"}" StrokeWeight="${item.stroke?.weight ?? 0}"${item.stroke ? ` EndCap="${item.stroke.cap}" EndJoin="${item.stroke.join}" MiterLimit="4"` : ""}><Properties><PathGeometry>${geometry}</PathGeometry></Properties>${transparency(null, item.blend)}</${element}>`;
   }
   function studioPage(page, index, dx = 0, dy = 0) {
     const { width, height, items } = page,
@@ -280,7 +300,7 @@
                   k === paragraph.runs.length - 1
                     ? "<Br/>"
                     : "";
-                return `<CharacterStyleRange FontStyle="${xml(run.fontStyle)}" PointSize="${run.size}" Tracking="${run.tracking}" BaselineShift="${run.baselineShift}" Underline="${run.underline}" StrikeThru="${run.strike}" FillColor="${fillReference(run.color)}"><Properties><AppliedFont type="string">${xml(run.fontFamily)}</AppliedFont><Leading type="unit">${run.leading}</Leading></Properties><Content>${xml(run.text)}</Content>${end}</CharacterStyleRange>`;
+                return `<CharacterStyleRange FontStyle="${xml(run.fontStyle)}" PointSize="${run.size}" Tracking="${run.tracking}" BaselineShift="${run.baselineShift}" Underline="${run.underline}" StrikeThru="${run.strike}"${run.capitalization === "AllCaps" ? ' Capitalization="AllCaps"' : ""} FillColor="${fillReference(run.color)}"><Properties><AppliedFont type="string">${xml(run.fontFamily)}</AppliedFont><Leading type="unit">${run.leading}</Leading></Properties><Content>${xml(run.text)}</Content>${end}</CharacterStyleRange>`;
               })
               .join("");
             return `<ParagraphStyleRange Justification="${paragraph.justification}" SpaceBefore="${paragraph.spaceBefore}" SpaceAfter="${paragraph.spaceAfter}">${runs}</ParagraphStyleRange>`;
@@ -299,7 +319,7 @@
           position(item.w, 0),
         ].join("");
       stories.push({ storyId, storyPath, story });
-      return `<TextFrame Self="uFrame${suffix}" ItemLayer="uLayer" ParentStory="${storyId}" PreviousTextFrame="n" NextTextFrame="n" ContentType="TextType" ItemTransform="1 0 0 1 ${item.x} ${item.y}"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties></TextFrame>`;
+      return `<TextFrame Self="uFrame${suffix}" ItemLayer="uLayer" ParentStory="${storyId}" PreviousTextFrame="n" NextTextFrame="n" ContentType="TextType" ItemTransform="${pageItemTransform(item.x, item.y, item.rotation)}"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties>${transparency(null, item.blend)}</TextFrame>`;
     });
     const elements = [],
       spreadArtwork = [],
@@ -357,7 +377,7 @@
     );
     return { spread, spreadPath, stories: pages.flatMap((p) => p.stories) };
   }
-  function documentPackage(name, pages, join = false) {
+  function documentPackage(name, pages, join = false, mixed = false) {
     validateName(name);
     // InDesign seeds a blank document from this preference before reading
     // the declared spreads. A value above 1 can prepend surplus blank pages.
@@ -368,7 +388,7 @@
             ? (typeof module === "object"
                 ? require("./idml-spread-layout.js")
                 : root.MKWIDMLSpreadLayout
-              ).plan(pages, { join })
+              ).plan(pages, { join, mixed })
             : pages.map((page, index) => ({
                 y: page.y,
                 pages: [{ page, index, x: 0, y: 0 }],
@@ -496,7 +516,7 @@
     return documentPackage(name, layout);
   }
   // Separate from the native-validated reference constructors: keep their bytes stable.
-  function studioDocument({ name, pages, join = false }) {
+  function studioDocument({ name, pages, join = false, mixed = false }) {
     if (!Array.isArray(pages) || !pages.length || pages.length > 100)
       throw Error("Für IDML sind 1 bis 100 Seiten pro Datei möglich.");
     const sizes = pages.map((page) => ({
@@ -504,15 +524,15 @@
       rowId: page.rowId,
       rowIndex: page.rowIndex,
     }));
-    const spreadWidths = new Map();
+    const spreadByStart = new Map();
     if (join) {
       const layout =
         typeof module === "object"
           ? require("./idml-spread-layout.js")
           : root.MKWIDMLSpreadLayout;
-      for (const spread of layout.plan(sizes, { join: true }))
+      for (const spread of layout.plan(sizes, { join: true, mixed }))
         if (spread.pages[0].page.rowId)
-          spreadWidths.set(spread.pages[0].index, spread.width);
+          spreadByStart.set(spread.pages[0].index, spread);
     }
     let y = 0,
       base64Total = 0,
@@ -524,6 +544,16 @@
       const items = Array.from(page.items, (item) => {
         if (!item) throw Error("Ungültiges IDML-Element.");
         const { kind, x, y, w, h } = item;
+        if (
+          item.blend !== undefined &&
+          (!item.blend ||
+            !["Normal", "Multiply", "Screen"].includes(item.blend.mode) ||
+            !Number.isFinite(item.blend.opacity) ||
+            item.blend.opacity <= 0 ||
+            item.blend.opacity > 100)
+        )
+          throw Error("Ungültige IDML-Transparenz.");
+
         const group = item.group;
         if (
           group !== undefined &&
@@ -537,17 +567,18 @@
         )
           throw Error("Ungültige IDML-Gruppe.");
         const role = item.spreadRole;
-        const spreadWidth =
-          role === "artwork" ? spreadWidths.get(pageIndex) : undefined;
+        const spread =
+          role === "artwork" ? spreadByStart.get(pageIndex) : undefined;
         if (
           (role !== undefined && !["artwork", "decoration"].includes(role)) ||
-          (role === "artwork" && !spreadWidth)
+          (role === "artwork" && !spread)
         )
           throw Error("Ungültige IDML-Druckbogenposition.");
-        const allowedWidth = spreadWidth ?? size.width;
+        const allowedWidth = spread?.width ?? size.width;
+        const allowedHeight = spread?.height ?? size.height;
         // An unclipped glowing angle on a single page can extend onto the
         // pasteboard. The page edge, not a newly cut path, clips the output.
-        const bleed = spreadWidth
+        const bleed = spread
           ? 3000
           : pages.length === 1 &&
               item.allowPageEdge === true &&
@@ -555,19 +586,36 @@
               item.glow
             ? 3000
             : 0;
+        const rotation = item.rotation ?? 0;
+        if (
+          !Number.isFinite(rotation) ||
+          Math.abs(rotation) > 360 ||
+          (rotation &&
+            (!["rect", "image", "text"].includes(kind) || item.gradient))
+        )
+          throw Error("Ungültige IDML-Rahmendrehung.");
+        const radians = (rotation * Math.PI) / 180,
+          xs = [0, w * Math.cos(radians)],
+          ys = [0, w * Math.sin(radians)],
+          offsetX = -h * Math.sin(radians),
+          offsetY = h * Math.cos(radians),
+          left = x + Math.min(...xs) + Math.min(0, offsetX),
+          right = x + Math.max(...xs) + Math.max(0, offsetX),
+          top = y + Math.min(...ys) + Math.min(0, offsetY),
+          bottom = y + Math.max(...ys) + Math.max(0, offsetY);
         if (
           ![x, y, w, h].every(Number.isFinite) ||
-          x < -bleed ||
-          y < -bleed ||
+          left < -(bleed + (rotation ? 0.001 : 0)) ||
+          top < -(bleed + (rotation ? 0.001 : 0)) ||
           w <= 0 ||
           h <= 0 ||
           (bleed &&
-            (x >= allowedWidth ||
-              y >= size.height ||
-              x + w <= 0 ||
-              y + h <= 0)) ||
-          x + w > allowedWidth + bleed + 0.001 ||
-          y + h > size.height + bleed + 0.001
+            (left >= allowedWidth ||
+              top >= allowedHeight ||
+              right <= 0 ||
+              bottom <= 0)) ||
+          right > allowedWidth + bleed + 0.001 ||
+          bottom > allowedHeight + bleed + 0.001
         )
           throw Error("Ein IDML-Rahmen liegt ausserhalb der Seite.");
         if (kind === "text") {
@@ -593,11 +641,18 @@
                 paragraph.runs.length > 100
               )
                 throw Error("Ungültiger IDML-Absatz.");
+              const blank = paragraph.blank === true;
+              if (
+                (paragraph.blank !== undefined &&
+                  typeof paragraph.blank !== "boolean") ||
+                (blank && paragraph.runs.length !== 1)
+              )
+                throw Error("Ungültiger leerer IDML-Absatz.");
               for (const run of paragraph.runs) {
                 if (
                   !run ||
                   typeof run.text !== "string" ||
-                  !run.text ||
+                  (blank ? run.text !== "" : !run.text) ||
                   run.text.length > 10000 ||
                   /[\x00-\x1f\x7f]/.test(run.text) ||
                   ![run.fontFamily, run.fontStyle].every(
@@ -617,6 +672,8 @@
                   run.leading > 3000 ||
                   Math.abs(run.tracking) > 1000 ||
                   Math.abs(run.baselineShift) > 300 ||
+                  (run.capitalization !== undefined &&
+                    run.capitalization !== "AllCaps") ||
                   ![run.underline, run.strike].every(
                     (v) => typeof v === "boolean",
                   )
@@ -870,6 +927,8 @@
         ...item,
         group: page.items[index].group,
         spreadRole: page.items[index].spreadRole,
+        blend: page.items[index].blend,
+        rotation: page.items[index].rotation,
       }));
       const next = {
         ...size,
@@ -881,9 +940,35 @@
       y += size.height + 72;
       return next;
     });
-    return documentPackage(name, prepared, join === true);
+    return documentPackage(name, prepared, join === true, mixed === true);
+  }
+  function editableArchive(idml, project) {
+    if (
+      !(idml instanceof Uint8Array) ||
+      !(project instanceof Uint8Array) ||
+      ![idml, project].every(
+        (bytes) =>
+          bytes.length >= 22 &&
+          bytes[0] === 0x50 &&
+          bytes[1] === 0x4b &&
+          bytes[2] === 0x03 &&
+          bytes[3] === 0x04,
+      )
+    )
+      throw Error(
+        "IDML und MKW konnten nicht als ZIP-Dateien bestätigt werden.",
+      );
+    if (idml.length + project.length > 128 * 1024 * 1024)
+      throw Error(
+        "Das ZIP mit der vollständigen MKW-Datei ist zu gross (maximal 128 MB).",
+      );
+    return zip([
+      ["Layout.idml", idml],
+      ["Projekt.mkw", project],
+    ]);
   }
   const api = Object.freeze({
+    editableArchive,
     emptyPage,
     oneTextFrame,
     textFramePerPage,

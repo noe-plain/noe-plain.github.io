@@ -165,8 +165,8 @@ test("signature banner has three Regular paragraph roles and an optional empty i
       character.font,
     ]),
     [
-      ["Übertitel", 29, "Replica LL Regular"],
-      ["Titel", 58, "Replica LL Regular"],
+      ["Übertitel", 30, "Replica LL Regular"],
+      ["Titel", 60, "Replica LL Regular"],
       ["Untertitel", 24, "Replica LL Regular"],
     ],
   );
@@ -174,4 +174,15 @@ test("signature banner has three Regular paragraph roles and an optional empty i
     ({ id }) => id === "banner-credit",
   );
   assert.equal(credit.text, "");
+  const objects = template.carousel.objects;
+  const shape = objects.find(({ id }) => id === "banner-badge-shape");
+  const text = objects.find(({ id }) => id === "banner-badge-text");
+  assert.equal(shape.shapeKind, "ellipse");
+  assert.equal(shape.folderId, text.folderId);
+  assert.equal(shape.visible, true);
+  assert.equal(text.visible, true);
+  assert.equal(
+    template.carousel.folders.find(({ id }) => id === shape.folderId).visible,
+    false,
+  );
 });

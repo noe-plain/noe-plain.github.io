@@ -3,6 +3,7 @@
   "use strict";
   const fonts = new Map([
     ["Arial", ["Arial", "Regular"]],
+    ["Georgia", ["Georgia", "Regular"]],
     ["Replica LL", ["Replica LL", "Bold"]],
     ["Replica LL Regular", ["Replica LL", "Regular"]],
     ["Replica LL Light", ["Replica LL", "Light"]],
@@ -51,7 +52,6 @@
       // Preserve authored paragraphs. InDesign can compose wraps using the
       // original characters and ranges instead of baked-in Canvas line breaks.
       if (
-        !text ||
         invalidText.test(text) ||
         !line ||
         !Object.hasOwn(align, line.align) ||
@@ -63,12 +63,52 @@
             !finite(row.leading, 1, 4000) ||
             !finite(row.width, 0, o.w) ||
             !Array.isArray(row.runs) ||
-            !row.runs.length ||
+            (text.length > 0 && !row.runs.length) ||
             row.runs.length > 100,
         ) ||
         lines.map((row) => row.raw).join("") !== text
       )
         return null;
+      const spaceBefore = paragraph?.spaceBefore ?? 0;
+      const spaceAfter = paragraph?.spaceAfter ?? 0;
+      if (!finite(spaceBefore, 0, 4000) || !finite(spaceAfter, 0, 4000))
+        return null;
+      const meta = {
+        justification: align[line.align],
+        spaceBefore: pt(spaceBefore),
+        spaceAfter: pt(spaceAfter),
+      };
+      if (text === "") {
+        const face = fonts.get(o.font);
+        const color = o.color;
+        if (
+          lines.length !== 1 ||
+          !face ||
+          !finite(line.size, 6, 400) ||
+          !/^#[0-9a-f]{6}$/i.test(color ?? "")
+        )
+          return null;
+        paragraphs.push({
+          ...meta,
+          blank: true,
+          runs: [
+            {
+              text: "",
+              fontFamily: face[0],
+              fontStyle: face[1],
+              size: pt(line.size),
+              color: color.toLowerCase(),
+              leading: pt(line.leading),
+              tracking: 0,
+              baselineShift: 0,
+              underline: false,
+              strike: false,
+            },
+          ],
+        });
+        offset++;
+        continue;
+      }
       const exactLine =
         lines.length === 1 && line.runs.map((r) => r.raw).join("") === text;
       const styles = exactLine
@@ -81,17 +121,26 @@
       let lineEnd = offset + line.raw.length;
       for (const run of styles) {
         const face = fonts.get(run.font);
+        // Keep authored case in the story and apply InDesign's native All Caps.
+        // Expanding glyphs (e.g. ß → SS) can differ between text engines.
+        const nativeCaps = !!run.uppercase;
+        const expected =
+          nativeCaps && typeof run.raw === "string"
+            ? run.raw.toLocaleUpperCase("de-CH")
+            : run.raw;
         if (
           !face ||
-          run.text !== run.raw ||
+          run.text !== expected ||
           !run.raw ||
+          (nativeCaps && expected.length !== run.raw.length) ||
           run.family ||
           run.familyStrokeOnTop ||
           run.virtualHyphen ||
           run.start !== cursor ||
           run.end !== cursor + run.raw.length ||
           run.raw !== o.text.slice(run.start, run.end) ||
-          (run.script && run.script !== "normal") ||
+          (run.script &&
+            !["normal", "superscript", "subscript"].includes(run.script)) ||
           !finite(run.size, 6, 400) ||
           !finite(run.tracking ?? 0, -1000, 1000) ||
           !finite(run.rise ?? 0, -400, 400) ||
@@ -118,22 +167,14 @@
             baselineShift: pt(run.rise ?? 0),
             underline: !!run.underline,
             strike: !!run.strike,
+            ...(nativeCaps ? { capitalization: "AllCaps" } : {}),
           });
           start = end;
         }
         cursor = run.end;
       }
       if (cursor !== offset + text.length) return null;
-      const spaceBefore = paragraph?.spaceBefore ?? 0;
-      const spaceAfter = paragraph?.spaceAfter ?? 0;
-      if (!finite(spaceBefore, 0, 4000) || !finite(spaceAfter, 0, 4000))
-        return null;
-      paragraphs.push({
-        justification: align[line.align],
-        spaceBefore: pt(spaceBefore),
-        spaceAfter: pt(spaceAfter),
-        runs,
-      });
+      paragraphs.push({ ...meta, runs });
       offset += text.length + 1;
     }
     return lineIndex === layout.lines.length ? paragraphs : null;
