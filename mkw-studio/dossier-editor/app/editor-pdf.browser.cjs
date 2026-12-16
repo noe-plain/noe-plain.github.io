@@ -196,7 +196,8 @@ const types = {
           id: "swiss-table",
           type: "table",
           columns: ["A", "B", "C", "D", "E"],
-          rows: [["Musikvermittlung", "", "", "", ""]],
+          rows: ["Musikvermittlung", "Konzertveranstaltung", "Auswertungsgespräch", "Schifffahrt"]
+            .map((word) => [word, "", "", "", ""]),
         }],
       });
       const file = join(temp, "schweizer-satz.dossier");
@@ -232,6 +233,10 @@ const types = {
       const mode = "Schweizer Silbentrennung aktiv.";
       const automatic = await capture("automatic.pdf", mode);
       assert.match(automatic.replace(/(?<=\p{L})\u00ad(?=\p{L})/gu, ""), /Musik(?:ver|vermitt)?[-‐\u00ad]+[^\S\n]*\n\s*(?:vermittlung|mittlung|lung)/);
+      const physicalLines = automatic.replace(/(?<=\p{L})\u00ad(?=\p{L})/gu, "");
+      assert.match(physicalLines, /Konzert(?:ver(?:an)?)?[-‐\u00ad]+[^\S\n]*\n\s*(?:veran|an|stal)/);
+      assert.match(physicalLines, /Aus(?:wer(?:tungs)?)?[-‐\u00ad]+[^\S\n]*\n\s*(?:wer|tungs|ge)/);
+      assert.match(physicalLines, /Schiff(?:fahrt|[-‐\u00ad]+[^\S\n]*\n\s*fahrt)/);
       assert.equal(assets.size, 2);
       await page.locator("#document-settings").click();
       await page.getByLabel("Trennausnahmen", { exact: true }).fill("Musikvermittlung");
