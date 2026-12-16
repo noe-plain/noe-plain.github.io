@@ -341,7 +341,16 @@ const {
     hub.on("pageerror", (e) => errors.push(e.message));
     const hubURL = `http://127.0.0.1:${server.address().port}/mkw-studio/`;
     await hub.goto(hubURL);
-    assert.equal(await hub.locator(".tool-card").count(), 3);
+    assert.deepEqual(
+      await hub.locator(".tool-card").evaluateAll((cards) =>
+        cards.map((card) => card.dataset.tool).sort(),
+      ),
+      ["dossier-editor", "signaturgenerator", "studio", "webp-konverter"],
+    );
+    assert.equal(
+      await hub.locator('[data-tool="dossier-editor"] a').getAttribute("href"),
+      "./dossier-editor/app/",
+    );
     assert.equal(await hub.locator('[data-tool="pdf-editor"]').count(), 0);
     assert.equal(
       await hub
@@ -351,7 +360,7 @@ const {
     );
     assert.match(
       await hub.locator("#toolAvailability").textContent(),
-      /3 verfügbar/,
+      /4 verfügbar/,
     );
     assert.match(
       await hub.locator('[data-tool="webp-konverter"]').textContent(),
