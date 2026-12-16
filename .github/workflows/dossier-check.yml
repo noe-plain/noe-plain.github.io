@@ -5,6 +5,10 @@ on:
     paths:
       - ".github/workflows/dossier-check.yml"
       - "mkw-studio/dossier-editor/**"
+      - "mkw-studio/index.html"
+      - "mkw-studio/main.js"
+      - "mkw-studio/tools.js"
+      - "mkw-studio/studio/tests/workspace-entry.cjs"
       - "mkw-studio/studio/static/mkw-zip/**"
       - "mkw-studio/studio/package-lock.json"
 
