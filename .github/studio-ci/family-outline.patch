@@ -1,0 +1,429 @@
+diff --git a/mkw-studio/studio/static/family.js b/mkw-studio/studio/static/family.js
+--- a/mkw-studio/studio/static/family.js
++++ b/mkw-studio/studio/static/family.js
+@@ -68,14 +68,45 @@
+   const count = (text) => runs(text).filter((r) => r.visible).length;
+   const copyrightColor = (color) =>
+     String(color).toLowerCase() === "#ffffff" ? "#ffffff" : "#000000";
++  const outline = "#29313d",
++    outlineWidth = 2,
++    maxOutlineWidth = 30;
++  const validOutlineWidth = (value) =>
++    Number.isFinite(value) && value >= 0 && value <= maxOutlineWidth;
++  const validOutlineColour = (value) =>
++    typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
++  function textOutline(o) {
++    return {
++      colour: validOutlineColour(o?.familyOutlineColour)
++        ? o.familyOutlineColour
++        : outline,
++      width: validOutlineWidth(o?.familyOutlineWidth)
++        ? o.familyOutlineWidth
++        : outlineWidth,
++    };
++  }
++  function validateTextOutline(o) {
++    if (
++      (o.familyOutlineColour !== undefined &&
++        !validOutlineColour(o.familyOutlineColour)) ||
++      (o.familyOutlineWidth !== undefined &&
++        !validOutlineWidth(o.familyOutlineWidth))
++    )
++      throw Error("Ungültige Kontur im Familien-Textmodus.");
++  }
+   const api = {
+     palette,
+     defaults,
+     runs,
+     count,
+     copyrightColor,
+-    outline: "#29313d",
+-    outlineWidth: 2,
++    outline,
++    outlineWidth,
++    maxOutlineWidth,
++    validOutlineWidth,
++    validOutlineColour,
++    textOutline,
++    validateTextOutline,
+   };
+   if (typeof module !== "undefined") module.exports = api;
+   else root.MKWFamily = api;
+diff --git a/mkw-studio/studio/static/carousel-refinements.js b/mkw-studio/studio/static/carousel-refinements.js
+--- a/mkw-studio/studio/static/carousel-refinements.js
++++ b/mkw-studio/studio/static/carousel-refinements.js
+@@ -44,7 +44,8 @@
+     throw Error("Ungültiger Drehwinkel.");
+   if (o.uppercase !== undefined && typeof o.uppercase !== "boolean")
+     throw Error("Ungültige Textdarstellung.");
+-  if (o.type === "text")
++  if (o.type === "text") {
++    MKWFamily.validateTextOutline(o);
+     MKWText.validate(
+       o,
+       new Set([
+@@ -57,6 +58,7 @@
+         ...q.fonts.map((f) => f.role),
+       ]),
+     );
++  }
+   carouselValidateEffects(o.effects);
+   if (
+     o.folderId &&
+diff --git a/mkw-studio/studio/static/carousel-typography.js b/mkw-studio/studio/static/carousel-typography.js
+--- a/mkw-studio/studio/static/carousel-typography.js
++++ b/mkw-studio/studio/static/carousel-typography.js
+@@ -218,7 +218,15 @@
+       }
+     : null;
+ }
+-function carouselPaintTextRun(ctx, run, x, y, color, family = false) {
++function carouselPaintTextRun(
++  ctx,
++  run,
++  x,
++  y,
++  color,
++  family = false,
++  outline = null,
++) {
+   const horizontal = run.glyphScale ?? 1;
+   if (horizontal !== 1) {
+     ctx.save();
+@@ -229,10 +237,11 @@
+   ctx.font = `${run.size}px ${fontFamily(run.font)}`;
+   if ("letterSpacing" in ctx) ctx.letterSpacing = run.letterSpacing + "px";
+   if (color || run.color) ctx.fillStyle = color || run.color;
+-  const outlined = family || run.family;
++  const width = outline?.width ?? MKWFamily.outlineWidth,
++    outlined = width > 0 && (family || run.family);
+   if (outlined) {
+-    ctx.lineWidth = 2;
+-    ctx.strokeStyle = MKWFamily.outline;
++    ctx.lineWidth = width;
++    ctx.strokeStyle = outline?.colour ?? MKWFamily.outline;
+     ctx.lineJoin = "round";
+     if (!run.familyStrokeOnTop) ctx.strokeText(run.text, x, y);
+   }
+diff --git a/mkw-studio/studio/static/carousel-render.js b/mkw-studio/studio/static/carousel-render.js
+--- a/mkw-studio/studio/static/carousel-render.js
++++ b/mkw-studio/studio/static/carousel-render.js
+@@ -31,7 +31,11 @@
+       ? LOGO_SHADOW_PADDING + 4
+       : ["image", "logo"].includes(o.type)
+         ? 0
+-        : carouselVisualPadding(o) + carouselEffectValue(o, "blur") * 3;
++        : carouselVisualPadding(o) +
++          carouselEffectValue(o, "blur") * 3 +
++          (o.type === "text"
++            ? Math.max(0, (o.familyOutlineWidth ?? 0) / 2)
++            : 0);
+   return { x: b.x - pad, y: b.y - pad, w: b.w + 2 * pad, h: b.h + 2 * pad };
+ }
+ function carouselClipFrames(ctx, frames) {
+@@ -330,7 +334,8 @@
+       ctx.textBaseline = "top";
+       ctx.textAlign = "left";
+       const layout = carouselTextLayout(o, ctx),
+-        offset = carouselTextOffset(o, layout);
++        offset = carouselTextOffset(o, layout),
++        outline = MKWFamily.textOutline(o);
+       for (const line of layout.lines) {
+         for (const run of line.runs) {
+           carouselPaintTextRun(
+@@ -340,6 +345,7 @@
+             line.y + run.dy + offset,
+             studioPaintRGBA(run.color || o.color, o.textAlpha ?? 1),
+             !!o.campaignFamily,
++            outline,
+           );
+         }
+       }
+diff --git a/mkw-studio/studio/static/carousel-text.js b/mkw-studio/studio/static/carousel-text.js
+--- a/mkw-studio/studio/static/carousel-text.js
++++ b/mkw-studio/studio/static/carousel-text.js
+@@ -675,13 +675,19 @@
+   return parts;
+ }
+ 
++function carouselSyncInlineOutline(el, o) {
++  const effective = p.campaign ? MKWCampaignUI.decorate(o) : o,
++    { colour, width } = MKWFamily.textOutline(effective),
++    stroke = `${width * carouselZoom}px ${colour}`;
++  el.style.setProperty("--family-inline-outline", stroke);
++  el.style.webkitTextStroke = effective.campaignFamily ? stroke : "";
++}
++
+ function carouselFormatEditable(el, o) {
+   if (p.campaign) o = MKWCampaignUI.decorate(o);
+   el.style.fontKerning = o.familyStrokeOnTop ? "none" : "";
+   el.style.paintOrder = o.familyStrokeOnTop ? "fill stroke" : "";
+-  el.style.webkitTextStroke = o.campaignFamily
+-    ? `${2 * carouselZoom}px ${MKWFamily.outline}`
+-    : "";
++  carouselSyncInlineOutline(el, o);
+   const layout = carouselTextLayout(o),
+     paragraphs = o.text.split("\n");
+   el.innerHTML = paragraphs
+diff --git a/mkw-studio/studio/static/inline-text.js b/mkw-studio/studio/static/inline-text.js
+--- a/mkw-studio/studio/static/inline-text.js
++++ b/mkw-studio/studio/static/inline-text.js
+@@ -41,13 +41,14 @@
+     return result;
+   }
+   function runs(o, runs, zoom) {
++    const { colour, width } = MKWFamily.textOutline(o);
+     return runs
+       .map((run) => {
+         const top =
+           run.dy +
+           carouselTypeBaseline(carouselMeasureContext, run.font, run.size) -
+           domBaseline(run.font) * run.size;
+-        return `<span ${run.empty ? 'data-empty-run="true"' : ""} data-script="${run.script || "normal"}" ${run.virtualHyphen ? 'class="discretionary-hyphen" aria-hidden="true" contenteditable="false"' : ""} style="position:absolute;white-space:pre;left:${run.x * zoom}px;top:${top * zoom}px;font-family:${esc(fontFamily(run.font).replaceAll('"', "'"))};font-size:${run.size * zoom}px;line-height:1;letter-spacing:${run.letterSpacing * zoom}px;transform:scaleX(${run.glyphScale || 1});transform-origin:0 0;text-transform:${run.uppercase ? "uppercase" : "none"};color:${esc(run.color || o.color)};-webkit-text-stroke:${run.family ? `${2 * zoom}px ${MKWFamily.outline}` : "0 transparent"};text-decoration:${[run.underline ? "underline" : "", run.strike ? "line-through" : ""].filter(Boolean).join(" ") || "none"}">${run.empty ? '<br data-placeholder="true">' : esc(run.raw)}</span>`;
++        return `<span ${run.empty ? 'data-empty-run="true"' : ""} data-script="${run.script || "normal"}" ${run.virtualHyphen ? 'class="discretionary-hyphen" aria-hidden="true" contenteditable="false"' : ""} style="position:absolute;white-space:pre;left:${run.x * zoom}px;top:${top * zoom}px;font-family:${esc(fontFamily(run.font).replaceAll('"', "'"))};font-size:${run.size * zoom}px;line-height:1;letter-spacing:${run.letterSpacing * zoom}px;transform:scaleX(${run.glyphScale || 1});transform-origin:0 0;text-transform:${run.uppercase ? "uppercase" : "none"};color:${esc(run.color || o.color)};-webkit-text-stroke:${run.family ? `var(--family-inline-outline, ${width * zoom}px ${colour})` : "0 transparent"};text-decoration:${[run.underline ? "underline" : "", run.strike ? "line-through" : ""].filter(Boolean).join(" ") || "none"}">${run.empty ? '<br data-placeholder="true">' : esc(run.raw)}</span>`;
+       })
+       .join("");
+   }
+diff --git a/mkw-studio/studio/static/psd-editable.js b/mkw-studio/studio/static/psd-editable.js
+--- a/mkw-studio/studio/static/psd-editable.js
++++ b/mkw-studio/studio/static/psd-editable.js
+@@ -236,6 +236,9 @@
+   function needsTextReference(o, layout) {
+     return (
+       o.familyStrokeOnTop ||
++      ((o.familyOutlineColour !== undefined ||
++        o.familyOutlineWidth !== undefined) &&
++        layout.lines.some((line) => line.runs.some((run) => run.family))) ||
+       carouselHasEffects(o) ||
+       layout.lines.some((line) => line.justification || line.opticalAlign) ||
+       o.textStyles?.some(
+diff --git a/mkw-studio/studio/static/typography-ui.js b/mkw-studio/studio/static/typography-ui.js
+--- a/mkw-studio/studio/static/typography-ui.js
++++ b/mkw-studio/studio/static/typography-ui.js
+@@ -654,6 +654,10 @@
+           ? null
+           : (enabled) => character({ family: enabled }, false, scopes),
+         familyState: () => familyState(null, scopes),
++        familyTarget:
++          !owner.post && !owner.copyright && owner.targets.length === 1
++            ? o
++            : null,
+         isCurrent: () => current === owner && host.isConnected,
+         onChange: (value) =>
+           character(
+diff --git a/mkw-studio/studio/static/paint-picker.js b/mkw-studio/studio/static/paint-picker.js
+--- a/mkw-studio/studio/static/paint-picker.js
++++ b/mkw-studio/studio/static/paint-picker.js
+@@ -334,6 +334,7 @@
+   onBegin,
+   onFamily = null,
+   familyState = null,
++  familyTarget = null,
+   isCurrent = () => true,
+   position = null,
+ }) {
+@@ -356,7 +357,15 @@
+     ),
+     rect: anchor.getBoundingClientRect(),
+     editing: false,
+-    adapter: { onChange, onBegin, onFamily, familyState, isCurrent, label },
++    adapter: {
++      onChange,
++      onBegin,
++      onFamily,
++      familyState,
++      familyTarget,
++      isCurrent,
++      label,
++    },
+     position,
+   };
+   studioPicker.hsv = studioRGBToHSV(colour);
+@@ -1044,6 +1053,25 @@
+       }
+     }
+     studioRenderPicker();
++  };
++  const outline = document.createElement("fieldset");
++  outline.id = "paintFamilyOutline";
++  outline.hidden = true;
++  outline.innerHTML = `<legend>Buchstabenkontur</legend>
++    <label>Farbe <input id="paintFamilyOutlineColour" type="color"></label>
++    <label>Stärke (px) <input id="paintFamilyOutlineWidth" type="number" min="0" max="${MKWFamily.maxOutlineWidth}" step="any" inputmode="decimal"></label>
++    <small>0 = ohne Kontur</small>`;
++  el.append(outline);
++  const colourField = outline.querySelector("#paintFamilyOutlineColour");
++  const widthField = outline.querySelector("#paintFamilyOutlineWidth");
++  colourField.onchange = () => {
++    if (MKWFamily.validOutlineColour(colourField.value))
++      studioSetFamilyOutline("familyOutlineColour", colourField.value);
++  };
++  widthField.onchange = () => {
++    if (MKWFamily.validOutlineWidth(widthField.valueAsNumber))
++      studioSetFamilyOutline("familyOutlineWidth", widthField.valueAsNumber);
++    else studioSyncFamilyOutline();
+   };
+   const samplers = document.createElement("div");
+   samplers.className = "picker-samplers";
+@@ -1440,6 +1468,37 @@
+       ? "mixed"
+       : !!o.family;
+ }
++function studioFamilyOutlineTarget(state) {
++  if (!state || (state.adapter && !state.adapter.isCurrent())) return null;
++  const o = state.adapter ? state.adapter.familyTarget : state.object;
++  return o?.type === "text" &&
++    p.carousel?.objects.includes(o) &&
++    o.campaignRole !== "copyright" &&
++    !carouselObjectLocked(o)
++    ? o
++    : null;
++}
++function studioSyncFamilyOutline() {
++  const o = studioFamilyOutlineTarget(studioPicker),
++    fieldset = $("#paintFamilyOutline");
++  fieldset.hidden = !o || studioFamilyState(studioPicker) === false;
++  if (!o) return;
++  const { colour, width } = MKWFamily.textOutline(o);
++  $("#paintFamilyOutlineColour").value = colour;
++  $("#paintFamilyOutlineWidth").value = width;
++}
++function studioSetFamilyOutline(key, value) {
++  const o = studioFamilyOutlineTarget(studioPicker);
++  if (!o || studioFamilyState(studioPicker) === false) return;
++  const old = MKWFamily.textOutline(o);
++  if ((key === "familyOutlineWidth" ? old.width : old.colour) === value) return;
++  checkpoint();
++  o[key] = value;
++  changed(false);
++  if (carouselUI.editing?.id === o.id)
++    carouselSyncInlineOutline(carouselUI.editing.el, o);
++  studioSyncFamilyOutline();
++}
+ function studioRenderPicker(refreshHandles = true) {
+   const state = studioPicker;
+   if (!state) return;
+@@ -1466,6 +1525,7 @@
+   const family = studioFamilyState(state),
+     familyButton = $("#paintFamilyText");
+   familyButton.setAttribute("aria-pressed", String(family));
++  studioSyncFamilyOutline();
+   familyButton.querySelector("small").textContent =
+     family === "mixed"
+       ? "Teilweise aktiv · alle aktivieren"
+diff --git a/mkw-studio/studio/static/paint-picker.css b/mkw-studio/studio/static/paint-picker.css
+--- a/mkw-studio/studio/static/paint-picker.css
++++ b/mkw-studio/studio/static/paint-picker.css
+@@ -862,8 +862,33 @@
+   outline: 2px dashed var(--md-sys-color-primary);
+   outline-offset: -2px;
+ }
+-#paintFamilyText[hidden] {
++#paintFamilyText[hidden],
++#paintFamilyOutline[hidden] {
+   display: none;
++}
++#paintFamilyOutline {
++  display: grid;
++  grid-template-columns: auto minmax(0, 1fr);
++  align-items: end;
++  gap: 6px 12px;
++  min-width: 0;
++  margin: 8px 0 0;
++  padding: 8px 12px;
++  border: 1px solid var(--md-sys-color-outline-variant);
++  border-radius: 8px;
++}
++#paintFamilyOutline label {
++  display: grid;
++  gap: 4px;
++}
++#paintFamilyOutline input {
++  min-height: 36px;
++}
++#paintFamilyOutline input[type="number"] {
++  width: 100%;
++}
++#paintFamilyOutline small {
++  grid-column: 1 / -1;
+ }
+ /* One compact horizontal toolbar for all Designer tools. */
+ .carousel-contextbar #advancedColours {
+diff --git a/mkw-studio/studio/tests/family-text-colour.cjs b/mkw-studio/studio/tests/family-text-colour.cjs
+--- a/mkw-studio/studio/tests/family-text-colour.cjs
++++ b/mkw-studio/studio/tests/family-text-colour.cjs
+@@ -127,6 +127,61 @@
+       assert.equal(applied.last, undefined);
+       assert(new Set(applied.colors.slice(0, 5)).size >= 4);
+       assert.equal(applied.history, source.history + 3);
++      if (mode === "carousel") {
++        const width = page.locator("#paintFamilyOutlineWidth"),
++          colour = page.locator("#paintFamilyOutlineColour");
++        assert.equal(await width.inputValue(), "2");
++        assert.equal(await colour.inputValue(), "#29313d");
++        await width.fill("6.5");
++        await width.press("Tab");
++        await colour.fill("#286755");
++        assert.deepEqual(
++          await page.evaluate(() => {
++            const o = carouselSelected()[0],
++              outline = MKWFamily.textOutline(o),
++              { runs } = carouselTypeRuns(o, o.text, 0, o.size, carouselMeasureContext),
++              strokes = [],
++              ctx = { strokeText() { strokes.push([this.strokeStyle, this.lineWidth]); }, fillText() {} };
++            for (const run of runs) carouselPaintTextRun(ctx, run, 0, 0, null, false, outline);
++            const archived = snapshot().carousel.objects.find((item) => item.id === o.id);
++            return { outline, strokes, saved: MKWFamily.textOutline(archived) };
++          }),
++          {
++            outline: { colour: "#286755", width: 6.5 },
++            strokes: Array.from({ length: 5 }, () => ["#286755", 6.5]),
++            saved: { colour: "#286755", width: 6.5 },
++          },
++        );
++        const actualOutlinePixels = async () =>
++          page.evaluate(async () => {
++            const o = carouselSelected()[0],
++              ctx = makeCanvas(1000, 550).getContext("2d", { willReadFrequently: true });
++            await carouselPaint(ctx, null, 1, true, null, [o]);
++            const pixels = ctx.getImageData(0, 0, 1000, 550).data;
++            let count = 0;
++            for (let n = 0; n < pixels.length; n += 4)
++              if (pixels[n] === 40 && pixels[n + 1] === 103 &&
++                  pixels[n + 2] === 85 && pixels[n + 3] === 255) count++;
++            return count;
++          });
++        assert(await actualOutlinePixels() > 100, "Export renderer paints the chosen contour.");
++        const savedOutline = await page.evaluate(async () => {
++          const q = MKWProjectAssets.hydrate(
++            await MKWProjectFile.decode(await MKWProjectFile.encode(snapshot())),
++          );
++          validate(q);
++          validateCarousel(q);
++          return MKWFamily.textOutline(q.carousel.objects.find(
++            (o) => o.id === carouselSelected()[0].id,
++          ));
++        });
++        assert.deepEqual(savedOutline, { colour: "#286755", width: 6.5 });
++        await width.fill("0");
++        await width.press("Tab");
++        assert.equal(await page.evaluate(() => MKWFamily.textOutline(carouselSelected()[0]).width), 0);
++        assert.equal(await actualOutlinePixels(), 0, "A zero width removes the contour.");
++      }
++
+       await page.locator("#paintClose").click();
+       await page.evaluate(() => {
+         const o = p.carousel ? carouselSelected()[0] : board().elements.title;
+@@ -179,6 +234,12 @@
+       });
+       assert(valid);
+       await page.screenshot({ path: artifact("family-text-" + mode + ".png") });
++      if (mode === "carousel") {
++        await page.evaluate(() => undo());
++        assert.equal(await page.evaluate(() => MKWFamily.textOutline(carouselSelected()[0]).width), 6.5);
++        await page.evaluate(() => undo());
++        await page.evaluate(() => undo());
++      }
+       await page.evaluate(() => undo());
+       assert(
+         await page.evaluate(() => {

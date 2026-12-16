@@ -1,0 +1,46 @@
+name: Prepare Designer family text outline
+on:
+  push:
+    branches: [codex/mkw-family-outline-stage]
+    paths: [.github/workflows/mkw-family-outline-stage.yml, .github/studio-ci/family-outline.patch]
+permissions:
+  contents: write
+concurrency:
+  group: mkw-family-outline-stage
+  cancel-in-progress: true
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Apply the reviewed source patch on Main
+        run: |
+          cp .github/studio-ci/family-outline.patch "$RUNNER_TEMP/family-outline.patch"
+          git fetch --depth=6 origin main
+          git checkout --detach FETCH_HEAD
+          git apply --index --check "$RUNNER_TEMP/family-outline.patch"
+          git apply --index "$RUNNER_TEMP/family-outline.patch"
+      - name: Rebuild and test
+        working-directory: mkw-studio/studio
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+          npm test
+          npm run format:check
+          npx playwright install --with-deps chromium firefox
+          MKW_TEST_BROWSER=chromium npm run test:browser -- family-text-colour inline-fidelity row-psd row-export
+          MKW_TEST_BROWSER=firefox npm run test:browser -- family-text-colour inline-fidelity
+      - name: Save the built revision to the test branch only
+        run: |
+          git add mkw-studio/studio/index.html mkw-studio/studio/static/editor.bundle.js mkw-studio/studio/static/editor.bundle.js.map mkw-studio/studio/static/editor.bundle.css
+          git diff --exit-code
+          git diff --cached --check
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Make Designer family text outline adjustable'
+          git push origin HEAD:refs/heads/codex/mkw-family-outline
+          git rev-parse HEAD
