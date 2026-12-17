@@ -1226,6 +1226,14 @@ async function checkDocument(page) {
         .getByRole("button", { name: "Positionen übernehmen" })
         .click();
     }
+    const firstHeader = budget.getByLabel("Erster Budget-Spaltentitel – Einnahmen", { exact: true });
+    const secondHeader = budget.getByLabel("Zweiter Budget-Spaltentitel – Ausgaben", { exact: true });
+    assert.equal(await firstHeader.inputValue(), "Position");
+    assert.equal(await secondHeader.inputValue(), "Betrag CHF");
+    await firstHeader.fill("Budgetposten"); await firstHeader.press("Tab");
+    await secondHeader.fill("In Franken"); await secondHeader.press("Tab");
+    assert.equal(await budget.getByLabel("Erster Budget-Spaltentitel – Ausgaben", { exact: true }).inputValue(), "Budgetposten");
+    assert.equal(await budget.getByLabel("Zweiter Budget-Spaltentitel – Einnahmen", { exact: true }).inputValue(), "In Franken");
     const ask = budget.getByLabel("Beantragter Förderbetrag (CHF)");
     await ask.fill("750");
     await ask.press("Tab");
@@ -1245,6 +1253,8 @@ async function checkDocument(page) {
     const financeText = execFileSync("pdftotext", [financeFile, "-"], {
       encoding: "utf8",
     }).replaceAll("\u00ad", "");
+    assert.equal((financeText.match(/Budgetposten/g) ?? []).length, 2);
+    assert.equal((financeText.match(/In Franken/g) ?? []).length, 2);
     assert.match(financeText, /Finanzierungsbedarf: CHF 800\.50/);
     assert.match(financeText, /Beantragter Förderbetrag: CHF 750\.00/);
     assert.match(financeText, /Vermittlung\s+64/);

@@ -1,4 +1,6 @@
 import {
+  budgetHeaders,
+  budgetHeaderLimit,
   budgetLimit,
   budgetSummary,
   formatCHF,
@@ -139,6 +141,7 @@ export function budgetFields(target, block, {
     });
     return container;
   }
+  const headerEditors = [[], []];
   for (const [key, name] of groups) {
     const set = el("fieldset"),
       local = block.id + "-" + key;
@@ -148,12 +151,31 @@ export function budgetFields(target, block, {
     const table = el("table");
     table.setAttribute("aria-label", name);
     const head = table.createTHead().insertRow();
-    for (const label of ["Position", "Betrag CHF", ""]) {
-      const cell = el("th", label);
+    budgetHeaders(block.finance).forEach((value, column) => {
+      const cell = el("th"), input = el("input");
       cell.scope = "col";
-      if (!label) cell.setAttribute("aria-label", "Aktionen");
+      input.type = "text";
+      input.id = local + "-header-" + column;
+      input.className = "budget-heading-input";
+      input.setAttribute("aria-label", (column === 0 ? "Erster" : "Zweiter") + " Budget-Spaltentitel – " + name);
+      input.maxLength = budgetHeaderLimit;
+      input.value = input.dataset.savedValue = value;
+      headerEditors[column].push(input);
+      input.addEventListener("change", () => {
+        const headers = budgetHeaders(current().finance);
+        headers[column] = input.value;
+        if (apply({ headers })) {
+          const next = budgetHeaders(current().finance)[column];
+          for (const peer of headerEditors[column]) peer.value = peer.dataset.savedValue = next;
+        } else input.value = input.dataset.savedValue;
+      });
+      cell.append(input);
       head.append(cell);
-    }
+    });
+    const controls = el("th");
+    controls.scope = "col";
+    controls.setAttribute("aria-label", "Aktionen");
+    head.append(controls);
     const body = table.createTBody();
     const rows = block.finance[key];
     rows.forEach((row, i) => {
@@ -217,7 +239,7 @@ export function budgetFields(target, block, {
     entry.placeholder = "Zwei kopierte Spalten hier einfügen";
     const submit = action("Positionen übernehmen", () => {
       try {
-        const imported = parseBudgetPaste(entry.value);
+        const imported = parseBudgetPaste(entry.value, budgetHeaders(current().finance));
         const list = current().finance[key];
         apply({ [key]: [...list, ...imported] }, local + "-pos-" + list.length);
       } catch (err) {

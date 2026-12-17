@@ -97,3 +97,18 @@ test("simple two-column Excel paste is validated all at once", () => {
   assert.throws(() => parseBudgetPaste("A\t1\nB\tnicht erfasst"), /Zeile 2/);
   assert.throws(() => parseBudgetPaste("A\t1\t2"), /zwei Spalten/);
 });
+
+test("custom shared budget headers persist, fall back and print without changing CHF totals", () => {
+  const finance = { ...emptyFinance(), expenses: [{ label: "Saal", cents: 22050 }] };
+  const block = readBlock({ id:"budget", type:"budget", finance });
+  assert.equal(block.finance.headers, undefined);
+  assert.deepEqual(printableBudget(block.finance).headers, ["Position","Betrag CHF"]);
+  const custom = readBlock({ id:"budget", type:"budget", finance: { ...finance, headers: ["  Posten  ","  "] } });
+  assert.deepEqual(custom.finance.headers, ["Posten","Betrag CHF"]);
+  assert.deepEqual(printableBudget(custom.finance).headers, custom.finance.headers);
+  assert.equal(printableBudget(custom.finance).expenseTotal, "CHF 220.50");
+  assert.throws(()=>readBlock({ id:"budget", type:"budget", finance:{ ...finance, headers:["A"] }}), /Spaltentitel/);
+  assert.throws(()=>readBlock({ id:"budget", type:"budget", finance:{ ...finance, headers:["A".repeat(81),"CHF"] }}), /Spaltentitel/);
+  assert.deepEqual(parseBudgetPaste("Posten\tIn Franken\nTransport\t10",["Posten","In Franken"]), [{label:"Transport",cents:1000}]);
+  assert.deepEqual(parseBudgetPaste("Transport\t10",["Transport","10"]), [{label:"Transport",cents:1000}]);
+});

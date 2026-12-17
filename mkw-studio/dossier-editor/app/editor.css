@@ -275,7 +275,8 @@ dialog::backdrop {
   text-align: start;
   border-bottom: 1px solid var(--line);
 }
-.editor-table th { background: var(--wash); }
+.editor-table th { background: transparent; }
+.editor-table thead th { border-bottom-color: var(--outline); }
 .editor-table :is(td, th) input {
   border: 0;
   border-radius: 0;
@@ -340,8 +341,6 @@ dialog::backdrop {
 .pdf-paper {
   block-size: clamp(24rem, 76dvh, 63rem);
   overflow: auto;
-  border: 1px solid var(--line);
-  background: var(--wash);
 }
 .pdf-paper canvas {
   display: block;
@@ -471,7 +470,7 @@ dialog::backdrop {
 }
 .logo-tools { display: grid; gap: 0.35rem; }
 .logo-list { list-style: none; padding: 0; display: grid; gap: 0.8rem; }
-.logo-list li { padding: 0.75rem; border: 1px solid var(--line); }
+.logo-list li { padding-block: 0.65rem 0.25rem; border-block-start: 1px solid var(--line); }
 .logo-list img { display: block; width: 8rem; height: 3rem; object-fit: contain; object-position: left center; }
 .logo-list p { overflow-wrap: anywhere; }
 .logo-list button { margin-block-start: 0.5rem; }
@@ -612,8 +611,28 @@ main, body > .status { max-width: 112rem; padding-inline: clamp(0.75rem, 2.4vw, 
   min-width: 0;
   padding: clamp(0.8rem, 1.35vw, 1.3rem);
 }
-.workspace .editor-content {
-  background: var(--workspace);
+/* Blocks are the editor's only cards. Keep the workspace itself unboxed. */
+.workspace > :is(.editor-content, .pdf-panel, .workspace-views) {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.workspace > .editor-content {
+  padding-inline: 0;
+}
+.workspace > .pdf-panel {
+  padding-inline: clamp(0.15rem, 0.5vw, 0.45rem);
+}
+.workspace[data-layout]:is([data-layout="wide"], [data-layout="single"]) > :is(.element-rail, .output-tools) {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.workspace[data-layout]:is([data-layout="wide"], [data-layout="single"]) > .element-rail {
+  border-inline-end: 1px solid var(--line);
+}
+.workspace[data-layout]:is([data-layout="wide"], [data-layout="single"]) > .output-tools {
+  border-inline-start: 1px solid var(--line);
 }
 .element-rail {
   position: sticky;
@@ -910,7 +929,6 @@ main, body > .status { max-width: 112rem; padding-inline: clamp(0.75rem, 2.4vw, 
   max-block-size: 17rem;
   overflow: auto;
   padding: 3px;
-  background: var(--surface-low);
 }
 .printed-lines button {
   inline-size: 100%;
@@ -1000,6 +1018,9 @@ main, body > .status { max-width: 112rem; padding-inline: clamp(0.75rem, 2.4vw, 
   gap: 0.5rem;
   min-block-size: 3.25rem;
   padding: 0.15rem 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--page);
   pointer-events: none;
 }
 .rail-openers button {
@@ -1052,7 +1073,7 @@ main, body > .status { max-width: 112rem; padding-inline: clamp(0.75rem, 2.4vw, 
 .workspace[data-layout] > .pdf-panel { overflow: auto; }
 .workspace[data-layout] .pdf-paper {
   block-size: clamp(22rem, calc(100dvh - var(--rail-start) - 8rem), 61rem);
-  background: var(--workspace); border-radius: 0.65rem;
+  background: var(--workspace);
 }
 .workspace[data-layout]:is([data-layout="overlay"],[data-layout="tabs"]) > :is(.element-rail,.output-tools) {
   position: fixed; z-index: 24; inset-block-start: var(--rail-start);
@@ -1155,3 +1176,19 @@ main, body > .status { max-width: 112rem; padding-inline: clamp(0.75rem, 2.4vw, 
   padding: 0.2rem;
   scroll-padding-block: 0.25rem;
 }
+
+/* Inline budget header editing, aligned with the two actual data columns. */
+.budget-table thead .budget-heading-input {
+  min-block-size: 38px;
+  padding: 0.35rem 0.4rem;
+  border: 1px solid transparent;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 700;
+}
+.budget-table thead .budget-heading-input:is(:focus,:hover) {
+  border-color: var(--line);
+}
+.budget-table th:nth-child(2) .budget-heading-input { text-align: end; }
+.budget-table thead th:not(:last-child):has(.budget-heading-input) { padding-block: 0.15rem; }

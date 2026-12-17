@@ -1,5 +1,17 @@
 // Amounts are integer Rappen; no locale-dependent conversion to floating point.
 export const budgetLimit = 500;
+export const budgetHeaderLimit = 80;
+const defaultHeaders = Object.freeze(["Position", "Betrag CHF"]);
+export function budgetHeaders(finance) {
+  if (finance?.headers === undefined) return [...defaultHeaders];
+  if (!Array.isArray(finance.headers) || finance.headers.length !== 2)
+    throw new TypeError("Ein Budget benötigt zwei Spaltentitel.");
+  return finance.headers.map((value, i) => {
+    if (typeof value !== "string" || value.length > budgetHeaderLimit || /[\r\n\t]/.test(value))
+      throw new TypeError("Ungültiger Budget-Spaltentitel.");
+    return value.trim() || defaultHeaders[i];
+  });
+}
 const maxAmount = 99999999999;
 const amountError = () =>
   new TypeError("Gib einen positiven CHF-Betrag an, z. B. 1’250.50.");
@@ -53,7 +65,9 @@ function validRows(rows) {
 export function readFinance(value) {
   if (!value || typeof value !== "object")
     throw new TypeError("Ungültiges Budget.");
+  const headers = budgetHeaders(value);
   return {
+    ...(headers.some((header, i) => header !== defaultHeaders[i]) ? { headers } : {}),
     income: validRows(value.income),
     expenses: validRows(value.expenses),
     requested: amount(value.requested),
@@ -81,7 +95,7 @@ export function budgetSummary(value) {
   };
 }
 
-export function parseBudgetPaste(input) {
+export function parseBudgetPaste(input, headers = defaultHeaders) {
   if (input.length > 150000)
     throw new TypeError("Die eingefügte Tabelle ist zu gross.");
   const lines = input
@@ -100,8 +114,9 @@ export function parseBudgetPaste(input) {
     const [label, value] = cells;
     if (
       index === 0 &&
-      /^position$/i.test(label) &&
-      /^(betrag(?:\s+chf)?|chf)$/i.test(value)
+      ((/^position$/i.test(label) && /^(betrag(?:\s+chf)?|chf)$/i.test(value)) ||
+        (!/^[\d.,’' ]+$/.test(value) && cells.every((cell, col) =>
+          cell.toLocaleLowerCase("de-CH") === headers[col].toLocaleLowerCase("de-CH"))))
     )
       continue;
     try {
@@ -136,6 +151,7 @@ export function printableBudget(finance) {
   if (!income.length && !expenses.length && summary.requested === null)
     return null;
   return {
+    headers: budgetHeaders(finance),
     income,
     expenses,
     incomeTotal: formatCHF(summary.income),

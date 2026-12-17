@@ -317,7 +317,7 @@
             columns: (1fr, design.table.amount), align: (left, right), inset: design.table.inset,
             stroke: design.table.stroke + color("border"),
             fill: (x, y) => if y == 0 { color("panel") },
-            table.header(strong[Position], strong[Betrag CHF]),
+            table.header(..budget.headers.map(heading => strong(text(heading)))),
             ..rows.flatten().map(c => text(c)),
           )
         }
