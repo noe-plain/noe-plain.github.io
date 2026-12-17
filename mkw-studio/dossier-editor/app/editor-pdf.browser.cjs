@@ -1081,12 +1081,16 @@ async function addTool(page, type) {
         stillVisible: !document.querySelector("#pdf-open").hidden,
         previousLink: document.querySelector("#pdf-open").getAttribute("href"),
         downloadable: !document.querySelector("#pdf-download").hidden,
+        downloadLink: document.querySelector("#pdf-download").getAttribute("href"),
+        previewVisible: !document.querySelector("#pdf-viewer").hidden,
         status: document.querySelector("#pdf-status").textContent,
       };
     });
-    assert.equal(stale.stillVisible, true);
-    assert.equal(stale.previousLink, imgURL);
+    assert.equal(stale.stillVisible, false);
+    assert.equal(stale.previousLink, null);
     assert.equal(stale.downloadable, false);
+    assert.equal(stale.downloadLink, null);
+    assert.equal(stale.previewVisible, true);
     assert.match(stale.status, /vorherigen Stand/);
     try {
       await download.waitFor({ timeout: 18000 });
@@ -1215,6 +1219,25 @@ async function addTool(page, type) {
     assert.match(financeText, /Finanzierungsbedarf: CHF 800\.50/);
     assert.match(financeText, /Beantragter Förderbetrag: CHF 750\.00/);
     assert.match(financeText, /Vermittlung\s+64/);
+    const currentFinanceUrl = await download.getAttribute("href");
+    const amount = budget.getByLabel("Betrag CHF 1 – Ausgaben");
+    await amount.fill("");
+    await amount.press("Tab");
+    const status = page.locator("#pdf-status");
+    await status.filter({ hasText: "Ergänze im Budget" }).waitFor();
+    assert.match(await status.textContent(), /vorherigen Stand/);
+    for (const action of [page.locator("#pdf-download"), page.locator("#pdf-open")]) {
+      assert.equal(await action.isVisible(), false);
+      assert.equal(await action.getAttribute("href"), null);
+    }
+    assert.equal(await page.locator("#pdf-viewer").isVisible(), true);
+    await amount.fill("1800.50");
+    await amount.press("Tab");
+    await download.waitFor();
+    const restored = await download.getAttribute("href");
+    assert.ok(restored && restored !== currentFinanceUrl);
+    assert.equal(await page.locator("#pdf-open").getAttribute("href"), restored);
+
     const hyphenFixture = join(temp, "Trennung.dossier");
     const hyphenModel = readDossier({
       ...newDossier("blank"),

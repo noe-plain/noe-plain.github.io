@@ -32,15 +32,16 @@ export function bindPdf({
     message.toggleAttribute("data-error", error);
     retry.hidden = !error;
   }
-  function holdDownload() {
-    download.hidden = true;
-    download.removeAttribute("href");
+  function holdExports() {
+    // Keep the prior canvas available as a marked preview, not as an export.
+    for (const link of [download, openPdf]) {
+      link.hidden = true;
+      link.removeAttribute("href");
+    }
   }
   function clearPreview() {
     viewer.clear();
-    openPdf.hidden = true;
-    openPdf.removeAttribute("href");
-    holdDownload();
+    holdExports();
     if (url) URL.revokeObjectURL(url);
     url = null;
     view = loaded = null;
@@ -102,7 +103,7 @@ export function bindPdf({
     const version = ++requested;
     layout = null;
     onLayoutChange();
-    holdDownload();
+    holdExports();
     if (model) {
       setStatus("PDF wird vorbereitet …" + previous());
       timer = setTimeout(() => render(version), 650);
