@@ -1,4 +1,4 @@
-import { ensureFirstCover, newDossier, readDossier } from "./dossier-model.mjs";
+import { ensureFirstCover, newDossier, readDossier, readRichRuns } from "./dossier-model.mjs";
 
 const defaultsKey = "mkw-dossier-project-defaults-v1";
 const maxDefaultsLength = 48_000;
@@ -32,9 +32,34 @@ export function writeProjectDefaults(storage, settings) {
   }
 }
 
-export function projectFromRecipe(recipe, settings, makeID) {
+const contactDefaultKey = "mkw-dossier-contact-default-v1";
+const maxContactDefaultLength = 32_000;
+
+export function readContactDefault(storage) {
+  try {
+    const value = (storage ?? globalThis.localStorage)?.getItem(contactDefaultKey);
+    if (typeof value === "string" && value.length <= maxContactDefaultLength) return readRichRuns(JSON.parse(value));
+  } catch { /* Invalid or inaccessible local data does not prevent editing. */ }
+  return [];
+}
+
+export function saveContactDefault(runs, storage) {
+  try {
+    const checked = readRichRuns(runs);
+    const value = JSON.stringify(checked.some((run) => run.text?.trim()) ? checked : []);
+    const target = storage ?? globalThis.localStorage;
+    if (!target || value.length > maxContactDefaultLength) return false;
+    target.setItem(contactDefaultKey, value);
+    return true;
+  } catch { return false; }
+}
+
+export function projectFromRecipe(recipe, settings, makeID, contact = []) {
   const model = newDossier(recipe, makeID);
-  return readDossier({ ...model, ...(settings ? { settings } : {}) });
+  const blocks = model.blocks.map((block) => block.type === "contact" && contact.length
+    ? { ...block, runs: contact }
+    : block);
+  return readDossier({ ...model, blocks, ...(settings ? { settings } : {}) });
 }
 
 export function coverTitleForProject(project, cover) {
@@ -54,7 +79,8 @@ export function setCoverTitleInheritance(project, inherit, makeID) {
 
 export function bindProjectUI({
   controls, canEnter, current, replace, download, confirmReplace = () => true,
-  openDefaults, getDefaults = () => readProjectDefaults(), document: doc = globalThis.document,
+  openDefaults, getDefaults = () => readProjectDefaults(), getContactDefault = () => readContactDefault(),
+  document: doc = globalThis.document,
 }) {
   const resume = doc.getElementById("resume-draft");
   const defaults = doc.getElementById("recipe-defaults");
@@ -73,7 +99,7 @@ export function bindProjectUI({
     choosing = true;
     try {
       if (await confirmReplace() && canEnter())
-        replace(projectFromRecipe(recipe, getDefaults()));
+        replace(projectFromRecipe(recipe, getDefaults(), undefined, getContactDefault()));
     } finally {
       choosing = false;
       sync();

@@ -39,3 +39,5 @@ Die beiden Öffner im Arbeitsbereich bleiben auch bei geschlossenen Seitenleiste
 Die beiden Budgetspalten haben für Einnahmen und Ausgaben gemeinsame, direkt im Tabellenkopf bearbeitbare Titel. Die bisherigen Titel «Position» und «Betrag CHF» bleiben Standard, auch für alte Dateien.
 
 Textzellen brechen automatisch um; Enter erzeugt auch im finalen PDF einen gezielten Zeilenumbruch. CHF-Beträge bleiben einzeilig.
+
+**Ihr Kontakt:** Die Büroadresse links ist fest. Die Kontaktperson rechts lässt sich pro Dossier bearbeiten. «Als Vorgabe speichern» übernimmt die Angaben für neue Kontaktblöcke in diesem Browser, ohne bestehende Dossiers zu ändern. Zum Löschen der Vorgabe das Feld leeren und erneut speichern.

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bindProjectUI, coverTitleForProject, projectFromRecipe, readProjectDefaults, renameProject, setCoverTitleInheritance, writeProjectDefaults } from "./editor-project-ui.mjs";
+import { bindProjectUI, coverTitleForProject, projectFromRecipe, readContactDefault, readProjectDefaults, saveContactDefault, renameProject, setCoverTitleInheritance, writeProjectDefaults } from "./editor-project-ui.mjs";
 
 function ids() {
   let i = 0;
@@ -97,4 +97,18 @@ test("start actions retain or explicitly replace the open draft", async () => {
   bindings.sync();
   assert.equal(resume.hidden, true);
   assert.equal(downloadButton.disabled, true);
+});
+
+test("contact defaults are saved locally, copied into new recipes and never rewrite existing documents", () => {
+  const db = storage();
+  const first = [{ text: "Name" }, { break: "soft" }, { text: "team@example.org", href: "mailto:team@example.org" }];
+  assert.equal(saveContactDefault(first, db), true);
+  const next = projectFromRecipe("short", undefined, ids(), readContactDefault(db));
+  assert.deepEqual(next.blocks.at(-1).runs, first);
+  assert.equal(saveContactDefault([{ text: "Andere Person" }], db), true);
+  assert.deepEqual(next.blocks.at(-1).runs, first);
+  assert.equal(projectFromRecipe("full", undefined, ids(), readContactDefault(db)).blocks.at(-1).runs[0].text, "Andere Person");
+  assert.equal(saveContactDefault([{ text: "Unsafe", href: "javascript:unsafe" }], db), false);
+  assert.equal(saveContactDefault([], db), true);
+  assert.deepEqual(readContactDefault(db), []);
 });

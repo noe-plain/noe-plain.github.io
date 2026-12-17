@@ -124,6 +124,18 @@
 
 #let section-heading(b, level, body) = [#heading(level: level, body)#label("dossier-" + b.id)]
 
+#let has-contact(b) = b.title.trim() != "" or b.runs.any(r => r.at("text", default: "").trim() != "")
+#let contact-section(b) = {
+  section-heading(b, 2, text(if b.title.trim() == "" { "Ihr Kontakt" } else { b.title.trim() }))
+  v(4mm)
+  set par(justify: false, leading: 0.23em, spacing: 0.24em)
+  let office = doc.contactOffice
+  grid(columns: (62mm, 1fr), column-gutter: 18mm,
+    [#office.lines.map(text).join(linebreak())#linebreak()#link(office.href, underline(strong(text(office.site))))],
+    rich(b.runs),
+  )
+}
+
 #let titled(b, fallback) = {
   let name = b.at("title", default: "").trim()
   let runs = b.at("runs", default: ())
@@ -370,7 +382,7 @@
   } else if kind == "request" {
     titled(b, "Anliegen")
   } else if kind == "contact" {
-    titled(b, "Kontakt")
+    if has-contact(b) { contact-section(b) }
   } else if kind == "partners" {
     if b.at("pdfLogos", default: ()).len() > 0 {
       let title = b.title.trim()
@@ -405,7 +417,16 @@
   let together = flow.at("keepTogether", default: false)
   let with-next = flow.at("keepWithNext", default: false)
   let multi = b.type in ("table", "budget", "cover")
-  if together and not multi {
+  if b.type == "contact" and b.id == doc.blocks.last().id and has-contact(b) {
+    context {
+      let content = contact-section(b)
+      let natural = measure(block(width: body-width, content))
+      if natural.height < body-height / 2 {
+        v(1fr)
+        block(breakable: false, { content; v(9mm) })
+      } else { content }
+    }
+  } else if together and not multi {
     context {
       let content = block-content(b)
       let natural = measure(block(width: body-width, content))

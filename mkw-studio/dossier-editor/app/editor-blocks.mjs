@@ -1,8 +1,9 @@
 import { tableTextCell } from "./editor-table-cell.mjs";
 import { budgetFields } from "./editor-budget.mjs";
 import { richField } from "./editor-rich.mjs";
+import { contactOffice } from "./dossier-model.mjs";
 
-export function structuredFields(target, block, { current, patch, error, wordProtection, setDraftIssue, getDraftIssue }) {
+export function structuredFields(target, block, { current, patch, error, wordProtection, setDraftIssue, getDraftIssue, rememberContact }) {
   function el(tag, text, className) {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = text;
@@ -36,16 +37,27 @@ export function structuredFields(target, block, { current, patch, error, wordPro
     return group;
   }
   if (block.runs) {
-    target.append(
-      richField({
-        label: "Text",
-        id: block.id + "-runs",
-        runs: block.runs,
-        wordProtection,
-        onCommit: (runs) => patch({ runs }, false),
-        onError: error,
-      }),
-    );
+    const field = richField({
+      label: block.type === "contact" ? "Kontaktperson" : "Text",
+      id: block.id + "-runs",
+      runs: block.runs,
+      wordProtection,
+      onCommit: (runs) => patch({ runs }, false),
+      onError: error,
+    });
+    if (block.type === "contact") {
+      const address = el("address");
+      for (const line of contactOffice.lines) address.append(el("div", line));
+      const site = el("a", contactOffice.site);
+      site.href = contactOffice.href;
+      address.append(site);
+      const person = el("div"), columns = el("div", undefined, "contact-columns");
+      const save = button("Als Vorgabe speichern", () => rememberContact(current().runs));
+      save.className = "contact-default";
+      person.append(field, save);
+      columns.append(address, person);
+      target.append(columns);
+    } else target.append(field);
   }
   if (block.level !== undefined) {
     const label = el("label", "Ebene der Überschrift"),

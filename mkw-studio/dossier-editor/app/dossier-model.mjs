@@ -10,6 +10,11 @@ export function assertProjectTextSize(project) {
   if (new TextEncoder().encode(JSON.stringify(project)).byteLength > maxProjectJSONBytes)
     issue("Der Text würde die maximale Projektgrösse überschreiten.");
 }
+export const contactOffice = Object.freeze({
+  lines: Object.freeze(["Musikkollegium Winterthur", "Rychenbergstrasse 94", "8400 Winterthur"]),
+  site: "www.musikkollegium.ch",
+  href: "https://www.musikkollegium.ch/",
+});
 const locale = "de-CH";
 const issue = (message) => {
   throw new TypeError(message);
@@ -128,7 +133,7 @@ export function safeLink(value) {
   }
 }
 
-function rich(value) {
+export function readRichRuns(value) {
   return limitArray(value, 1500, (run) => {
     if (!object(run)) issue("Ungültiger Textabschnitt.");
     if (run.break === "soft") return { break: "soft" };
@@ -173,12 +178,12 @@ export function readBlock(input) {
     out = { id: checkedID(input.id), type };
   for (const key of schema.text ?? [])
     out[key] = text(optional(input[key], ""), 1000);
-  if (schema.rich) out.runs = rich(optional(input.runs, []));
+  if (schema.rich) out.runs = readRichRuns(optional(input.runs, []));
   if (type === "table") out.showHeader = bool(input.showHeader, true);
   if (schema.level) out.level = integer(optional(input.level, 2), 1, 3);
   if (schema.media) out.image = media(optional(input.image, null));
   if (schema.items)
-    out.items = limitArray(optional(input.items, []), 500, rich);
+    out.items = limitArray(optional(input.items, []), 500, readRichRuns);
   if (type === "budget" && input.finance !== undefined) {
     if (input.rows?.length)
       issue(

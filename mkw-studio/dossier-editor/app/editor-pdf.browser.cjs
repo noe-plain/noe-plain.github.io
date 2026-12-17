@@ -282,7 +282,7 @@ async function checkDocument(page) {
           [page.locator("#blocks > li").nth(0).getByLabel("Titel",{exact:true}),"Schulkonzert und Vermittlung"],
           [page.locator("#blocks > li").nth(1).getByLabel("Text",{exact:true}),"Kinder erleben eine Orchesterprobe."],
           [page.locator("#blocks > li").nth(2).getByLabel("Text",{exact:true}),"Wir suchen Unterstützung für die Anreise."],
-          [page.locator("#blocks > li").nth(3).getByLabel("Text",{exact:true}),"Kontakt: Orchesterbüro"],
+          [page.locator("#blocks > li").nth(3).getByLabel("Kontaktperson",{exact:true}),"Kontakt: Orchesterbüro"],
         ];
         for (const [field,value] of fields) { await field.fill(value); await field.press("Tab"); }
         assert.equal(await page.locator("#pdf-panel").isVisible(), width >= 912);
@@ -297,6 +297,23 @@ async function checkDocument(page) {
         await download.waitFor({timeout:20000});
         const [saved] = await Promise.all([page.waitForEvent("download"),download.click()]);
         const output = execFileSync("pdftotext",[await saved.path(),"-"],{encoding:"utf8"});
+        const contactLayout = execFileSync("pdftotext", ["-layout", await saved.path(), "-"], {encoding:"utf8"}).replaceAll("\u00ad", "");
+        assert.match(contactLayout, /Musikkollegium Winterthur {5,}Kontakt: Orchesterbüro/);
+        assert.match(contactLayout, /IHR KONTAKT/);
+        const boxes = execFileSync("pdftotext", ["-f", "2", "-l", "2", "-bbox", await saved.path(), "-"], {encoding:"utf8"});
+        const contactPosition = [...boxes.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)"[^>]*>KONTAKT<\/word>/g)].at(-1);
+        assert.ok(contactPosition && Number(contactPosition[2]) > 650, "Contact starts near the bottom of the last page");
+        if (width === 1280) {
+          await page.getByRole("button", {name:"Als Vorgabe speichern"}).click();
+          const nextContext = await browser.newContext({storageState: await context.storageState()});
+          const next = await nextContext.newPage();
+          await next.goto(page.url());
+          const recipe = next.getByRole("button", {name:/^Kurzdossier/});
+          assert.equal(await recipe.locator("span").evaluate((el) => getComputedStyle(el).fontWeight), "400");
+          await recipe.click();
+          assert.equal(await next.getByLabel("Kontaktperson", {exact:true}).inputValue(), "Kontakt: Orchesterbüro");
+          await nextContext.close();
+        }
         for (const [,value] of fields.slice(1)) assert.ok(output.replace(/\u00ad/g,"").replace(/\s+/g," ").includes(value),output);
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
         const [project] = await Promise.all([page.waitForEvent("download"),saveProject(page)]);
@@ -304,7 +321,7 @@ async function checkDocument(page) {
         const fresh = await context.newPage();
         await fresh.goto("http://127.0.0.1:" + server.address().port + prefix + "index.html");
         await fresh.locator("#file").setInputFiles(await project.path());
-        await fresh.locator("#blocks > li").nth(3).getByLabel("Text",{exact:true}).waitFor();
+        await fresh.locator("#blocks > li").nth(3).getByLabel("Kontaktperson",{exact:true}).waitFor();
         assert.equal(await fresh.getByLabel("Projektname", { exact:true }).inputValue(),"Schulkonzert");
         await context.close();
       }

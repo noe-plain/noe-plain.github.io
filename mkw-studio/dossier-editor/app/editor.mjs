@@ -1,7 +1,7 @@
 import { bindShell } from "./editor-shell.mjs";
 import { bindOutline, outlineBlockTitle } from "./editor-outline.mjs";
 import { bindImageDrop } from "./editor-image-drop.mjs";
-import { bindProjectUI, coverTitleForProject, readProjectDefaults, renameProject, setCoverTitleInheritance, writeProjectDefaults } from "./editor-project-ui.mjs";
+import { bindProjectUI, coverTitleForProject, readContactDefault, readProjectDefaults, saveContactDefault, renameProject, setCoverTitleInheritance, writeProjectDefaults } from "./editor-project-ui.mjs";
 import { arrangeIcon, bindArrange, moveIndex } from "./editor-arrange.mjs";
 import { bindPrintSettings } from "./editor-design.mjs";
 import { flowFields } from "./editor-flow.mjs";
@@ -628,6 +628,11 @@ function render(focus) {
           },
         ),
       error: (message) => status(message, true),
+      rememberContact: (runs) => {
+        if (!canArrange()) return;
+        if (!saveContactDefault(runs)) status("Die Kontaktvorgabe konnte auf diesem Gerät nicht gespeichert werden.", true);
+        else status(runText(runs).trim() ? "Kontaktperson als Vorgabe gespeichert." : "Kontaktvorgabe entfernt.");
+      },
     });
     if (Object.hasOwn(block, "image")) {
       const select = (hash, focus, imported) => {
@@ -723,6 +728,7 @@ function canArrange() {
 function addBlock(type, slot = project?.blocks.length) {
   if (!canArrange() || !(blockTypes.includes(type) || Object.hasOwn(dossierToolNames, type))) return;
   const block = createDossierBlock(type);
+  if (block.type === "contact") block.runs = readContactDefault();
   if (type === "cover" && bodyStart(project.blocks)) {
     $(project.blocks[0].id + "-title")?.focus();
     return;
