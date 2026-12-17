@@ -309,7 +309,12 @@ export function newDossier(
     id: makeID(),
     title: "",
     recipe,
-    blocks: (recipes[recipe] ?? []).map((type) => ({ id: makeID(), ...createDossierBlock(type) })),
+    blocks: (recipes[recipe] ?? []).map((type) => ({
+      id: makeID(),
+      // The short recipe starts with empty body placeholders. They print
+      // only when filled; a cover-only draft must stay a one-page PDF.
+      ...(recipe === "short" ? { type } : createDossierBlock(type)),
+    })),
   });
 }
 // Apply on entry to the editor, never when merely decoding an old archive.

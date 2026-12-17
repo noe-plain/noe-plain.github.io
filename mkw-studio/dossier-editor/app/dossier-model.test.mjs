@@ -25,6 +25,7 @@ test("The two starter recipes are independent and share the same structured mode
   ]);
   assert.equal(second.blocks[1].title, "Management Summary");
   assert.equal(second.blocks[1].showHeader, false);
+  assert.ok(first.blocks.slice(1).every((block) => !block.title));
   assert.equal(second.settings.hyphenation.headings, false);
   assert.equal(second.language, "de-CH");
   second.blocks[0].title = "Projekt Titel";
