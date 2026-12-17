@@ -10,7 +10,7 @@ export function pdfData(project, { deferHyphenation = false } = {}) {
   const model = readDossier(project);
   for (const block of model.blocks)
     if (block.finance) block.pdfBudget = printableBudget(block.finance);
-  const printable = model.blocks.some(
+  const printable = model.blocks[0]?.type === "cover" || model.blocks.some(
     (block) =>
       Boolean(block.pdfBudget) ||
       Boolean(block.image) ||

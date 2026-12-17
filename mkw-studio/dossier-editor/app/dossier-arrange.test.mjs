@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { moveIndex, toolGroups } from "./editor-arrange.mjs";
-import { blockTypes, changeBlock, newDossier, createDossierBlock, dossierToolNames } from "./dossier-model.mjs";
+import { blockTypes, changeBlock, newDossier, createDossierBlock, dossierToolNames, ensureFirstCover } from "./dossier-model.mjs";
 
 test("each supported block appears in exactly one toolbox group", () => {
   const names = toolGroups.flatMap(([, types]) => types);
@@ -69,4 +69,16 @@ test("PDF caret follows the authored text through PDF page boundaries", async ()
   assert.equal(first.count, comparableText("Klangspuren gehen").length);
   const next = scanTextPage(comparableText("weiter am nächsten Tag. 2"), source, first.count, 25);
   assert.equal(next.index, 25-first.count);
+});
+
+test("legacy editor projects gain a fixed cover once without changing their body", () => {
+  let n = 0;
+  const id = () => "import-" + ++n;
+  const legacy = changeBlock(newDossier("blank", id), { kind: "add", block: { type: "paragraph", runs:[{text:"Bleibt erhalten"}] } }, id);
+  const upgraded = ensureFirstCover(legacy, id);
+  assert.equal(upgraded.blocks[0].type, "cover");
+  assert.deepEqual(upgraded.blocks.slice(1), legacy.blocks);
+  assert.equal(ensureFirstCover(upgraded, id), upgraded);
+  for (const kind of ["delete", "duplicate"])
+    assert.deepEqual(changeBlock(upgraded, { kind, id:upgraded.blocks[0].id }), upgraded);
 });

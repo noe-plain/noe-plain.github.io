@@ -52,7 +52,7 @@
   }
 }
 #let front = doc.blocks.first(default: (:))
-#let separate-cover = photo-cover != none or cover-content(front)
+#let separate-cover = front.at("type", default: "") == "cover"
 #set document(title: doc.title)
 #set page(
   paper: "a4",
@@ -262,13 +262,14 @@
       )
       // Reserve a real first page even when all lettering is placed absolutely.
       v(1pt)
-    } else if cover-content(b) {
+    } else if b.id == front.id or cover-content(b) {
       block(below: design.cover.gap, {
         if title != "" {
           [#doc-heading(text(title), 35pt, ink: ink)#label("dossier-" + b.id)]
           parbreak()
-        } else if separate-cover and front.id == b.id and doc.title.trim() != "" {
-          [#doc-heading(text(doc.title), 35pt, ink: ink)#label("dossier-" + b.id)]
+        } else if separate-cover and front.id == b.id {
+          let fallback = if doc.title.trim() != "" { doc.title } else { "Ohne Titel" }
+          [#doc-heading(text(fallback), 35pt, ink: ink)#label("dossier-" + b.id)]
           parbreak()
         }
         line(length: design.cover.rule, stroke: (paint: accent, thickness: design.cover.rule-stroke))

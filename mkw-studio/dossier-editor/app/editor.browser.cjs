@@ -56,28 +56,33 @@ async function addTool(page, type) {
       await arrange.mouse.move(into.x + 26, into.y + offsetY);
       await arrange.mouse.up();
     }
-    await drag(tool("heading"), arrange.locator("#blocks"));
-    assert.equal(await cards.count(), 1);
+    const cover = cards.first();
+    assert.equal(await cover.getAttribute("data-block-type"), "cover");
+    const firstCoverID = await cover.getAttribute("data-block-id");
+    assert.equal(await cover.locator("[data-block-grip]").count(), 0);
+    await drag(tool("heading"), cover);
+    assert.equal(await cards.count(), 2);
     await tool("paragraph").click();
     const headings = () => cards.locator("h3").allTextContents();
-    assert.deepEqual(await headings(), ["1. Überschrift", "2. Absatz"]);
+    assert.deepEqual(await headings(), ["1. Titelseite", "2. Überschrift", "3. Absatz"]);
     await cards.last().getByLabel("Text", { exact: true }).fill("Dieser Inhalt bleibt erhalten.");
     await cards.last().getByLabel("Text", { exact: true }).press("Tab");
-    await drag(tool("quote"), cards.first());
-    assert.deepEqual(await headings(), ["1. Zitat", "2. Überschrift", "3. Absatz"]);
-    const firstID = await cards.first().getAttribute("data-block-id");
-    await drag(cards.last().locator("[data-block-grip]"), cards.first());
-    assert.deepEqual(await headings(), ["1. Absatz", "2. Zitat", "3. Überschrift"]);
-    assert.equal(await cards.first().getByLabel("Text", { exact: true }).inputValue(), "Dieser Inhalt bleibt erhalten.");
-    assert.equal(await cards.nth(1).getAttribute("data-block-id"), firstID);
+    await drag(tool("quote"), cards.nth(1));
+    assert.deepEqual(await headings(), ["1. Titelseite", "2. Zitat", "3. Überschrift", "4. Absatz"]);
+    const firstBodyID = await cards.nth(1).getAttribute("data-block-id");
+    await drag(cards.last().locator("[data-block-grip]"), cards.nth(1));
+    assert.deepEqual(await headings(), ["1. Titelseite", "2. Absatz", "3. Zitat", "4. Überschrift"]);
+    assert.equal(await cards.nth(1).getByLabel("Text", { exact: true }).inputValue(), "Dieser Inhalt bleibt erhalten.");
+    assert.equal(await cards.nth(2).getAttribute("data-block-id"), firstBodyID);
     await arrange.getByRole("button", { name: "Rückgängig" }).click();
-    assert.deepEqual(await headings(), ["1. Zitat", "2. Überschrift", "3. Absatz"]);
+    assert.deepEqual(await headings(), ["1. Titelseite", "2. Zitat", "3. Überschrift", "4. Absatz"]);
     await arrange.getByRole("button", { name: "Wiederholen" }).click();
-    assert.deepEqual(await headings(), ["1. Absatz", "2. Zitat", "3. Überschrift"]);
+    assert.deepEqual(await headings(), ["1. Titelseite", "2. Absatz", "3. Zitat", "4. Überschrift"]);
     await arrange.getByText("Entwurf in diesem Browser gespeichert.").waitFor();
     await arrange.reload();
     await arrange.getByText("Letzter Entwurf aus diesem Browser geöffnet.").waitFor();
-    assert.deepEqual(await headings(), ["1. Absatz", "2. Zitat", "3. Überschrift"]);
+    assert.deepEqual(await headings(), ["1. Titelseite", "2. Absatz", "3. Zitat", "4. Überschrift"]);
+    assert.equal(await cover.getAttribute("data-block-id"), firstCoverID);
     for (const width of [1280, 820, 390]) {
       await arrange.setViewportSize({ width, height: 850 });
       assert.equal(await arrange.evaluate(() => document.documentElement.scrollWidth), width);
@@ -125,7 +130,8 @@ async function addTool(page, type) {
     await cards.first().getByLabel("Titel", { exact: true }).press("Tab");
     const coverID = await cards.first().getAttribute("data-block-id");
     assert.equal(await cards.first().locator("[data-block-grip]").count(), 0);
-    assert.equal(await cards.first().getByRole("button", { name: "Titelseite nach unten verschieben" }).isDisabled(), true);
+    for (const name of ["Titelseite nach oben verschieben", "Titelseite nach unten verschieben", "Titelseite duplizieren", "Titelseite entfernen"])
+      assert.equal(await cards.first().getByRole("button", { name, exact: true }).count(), 0);
     assert.equal(await cards.nth(1).getByRole("button", { name: "Kurzbeschrieb nach oben verschieben" }).isDisabled(), true);
     await arrange.setViewportSize({ width: 1280, height: 1550 });
     await drag(tool("quote"), cards.first());

@@ -234,7 +234,7 @@ export function readDossier(input) {
     input.designVersion !== DESIGN_VERSION
   )
     issue("Dieses Dossierformat wird nicht unterstützt.");
-  const blockList = limitArray(input.blocks, maxBlocks, readBlock);
+  const blockList = limitArray(input.blocks, maxBlocks + Number(input.blocks?.[0]?.type === "cover"), readBlock);
   if (new Set(blockList.map((b) => b.id)).size !== blockList.length)
     issue("Inhaltsblöcke dürfen keine doppelten IDs haben.");
   const settings = input.settings ?? {};
@@ -312,6 +312,15 @@ export function newDossier(
     blocks: (recipes[recipe] ?? []).map((type) => ({ id: makeID(), ...createDossierBlock(type) })),
   });
 }
+// Apply on entry to the editor, never when merely decoding an old archive.
+export function ensureFirstCover(project, makeID = () => crypto.randomUUID()) {
+  if (project.blocks[0]?.type === "cover") return project;
+  const index = project.blocks.findIndex(({ type }) => type === "cover");
+  const body = [...project.blocks];
+  const cover = index < 0 ? { id: makeID(), type: "cover" } : body.splice(index, 1)[0];
+  return readDossier({ ...project, blocks: [cover, ...body] });
+}
+
 export function appendBlocks(project, blocks, makeID = () => crypto.randomUUID()) {
   if (!Array.isArray(blocks) || blocks.length < 1 || blocks.length > 150)
     issue("Füge höchstens 150 Inhaltsblöcke auf einmal ein.");
@@ -359,9 +368,11 @@ export function changeBlock(
       });
       break;
     case "duplicate":
+      if (index === 0 && bodyStart(items)) return doc;
       items.splice(index + 1, 0, { ...items[index], id: makeID() });
       break;
     case "delete":
+      if (index === 0 && bodyStart(items)) return doc;
       items.splice(index, 1);
       break;
     case "move": {

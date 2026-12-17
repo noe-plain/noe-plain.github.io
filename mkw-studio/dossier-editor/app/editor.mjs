@@ -20,6 +20,7 @@ import {
   blockTypes,
   createDossierBlock,
   dossierToolNames,
+  ensureFirstCover,
   blockInsertionSlot,
   bodyStart,
   changeBlock,
@@ -492,6 +493,7 @@ function render(focus) {
       control.title = control.textContent;
       control.replaceChildren(arrangeIcon(icon));
     }
+    if (index < firstBody) actions.replaceChildren();
     if (block.type !== "pageBreak") {
       const jump = button("Im PDF", () => pdf.jumpTo(block.id));
       jump.dataset.pdfJump = block.id;
@@ -583,7 +585,7 @@ function render(focus) {
   else if (focus) ($(focus) ?? $("block-" + focus))?.focus();
 }
 function replace(model, media = new Map()) {
-  project = model;
+  project = ensureFirstCover(model);
   assets = media;
   undo.length = redo.length = 0;
   render();
@@ -601,6 +603,10 @@ function canArrange() {
 function addBlock(type, slot = project?.blocks.length) {
   if (!canArrange() || !(blockTypes.includes(type) || Object.hasOwn(dossierToolNames, type))) return;
   const block = createDossierBlock(type);
+  if (type === "cover" && bodyStart(project.blocks)) {
+    $(project.blocks[0].id + "-title")?.focus();
+    return;
+  }
   const id = crypto.randomUUID();
   try {
     slot = blockInsertionSlot(project.blocks, block.type, slot);
@@ -914,10 +920,13 @@ for (const event of ["input", "change"])
     queueMicrotask(syncUnloadProtection);
   });
 syncButtons();
+let upgradedCover = false;
 try {
   const draft = await loadDraft();
   if (draft) {
-    ({ model: project, assets, revision } = draft);
+    ({ assets, revision } = draft);
+    project = ensureFirstCover(draft.model);
+    upgradedCover = project !== draft.model;
     status("Letzter Entwurf aus diesem Browser geöffnet.");
   }
 } catch {
@@ -929,5 +938,6 @@ try {
 } finally {
   ready = true;
   render();
-  if (project) pdf.onChange(project);
+  if (upgradedCover) scheduleSave();
+  else if (project) pdf.onChange(project);
 }

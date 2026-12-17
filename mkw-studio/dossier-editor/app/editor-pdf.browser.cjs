@@ -62,7 +62,7 @@ async function addTool(page, type) {
     const { encodeDossier } = await import("./dossier-file.mjs");
     const { pdfData } = await import("./dossier-pdf.mjs");
     assert.throws(
-      () => pdfData(newDossier("blank")),
+      () => pdfData(readDossier({ ...newDossier("blank"), blocks: [] })),
       /Füge einen Inhalt hinzu/,
     );
     if (process.env.TEST_STUDIO_FONTS) {
@@ -663,6 +663,7 @@ async function addTool(page, type) {
         page.on("dialog", (dialog) => dialog.accept());
         await page.locator("#file").setInputFiles(path);
         await page.locator("#block-" + values[0].id).waitFor();
+        assert.equal(await page.locator("#blocks > li").first().getAttribute("data-block-type"), "cover");
         return page;
       }
       async function pdf(page, name) {
@@ -693,17 +694,20 @@ async function addTool(page, type) {
       ];
       const page = await open(base, "umbruch");
       const soft = await pdf(page, "weich");
-      assert.equal(soft.length, 2);
-      assert.match(soft[0], /Erster Seiteninhalt/);
-      assert.match(soft[1], /Zweiter Seiteninhalt/);
+      assert.equal(soft.length, 3);
+      assert.doesNotMatch(soft[0], /Seiteninhalt/);
+      assert.match(soft[1], /Erster Seiteninhalt/);
+      assert.match(soft[2], /Zweiter Seiteninhalt/);
       const type = page.locator("#block-break-b").getByLabel("Art des Seitenumbruchs");
       assert.equal(await type.inputValue(), "soft");
       await page.locator("#block-break-a").getByLabel("Art des Seitenumbruchs").selectOption("hard");
       await type.selectOption("hard");
       const hard = await pdf(page, "hart");
-      assert.equal(hard.length, 3);
-      assert.doesNotMatch(hard[1], /Seiteninhalt/);
-      assert.match(hard[2], /Zweiter Seiteninhalt/);
+      assert.equal(hard.length, 4);
+      assert.doesNotMatch(hard[0], /Seiteninhalt/);
+      assert.match(hard[1], /Erster Seiteninhalt/);
+      assert.doesNotMatch(hard[2], /Seiteninhalt/);
+      assert.match(hard[3], /Zweiter Seiteninhalt/);
       await page.locator("#preflight-summary").click();
       const blankHint = page.getByRole("button", {name: /Zwei erzwungene Umbrüche/});
       await blankHint.click();
@@ -711,10 +715,11 @@ async function addTool(page, type) {
       const [saved] = await Promise.all([page.waitForEvent("download"), page.locator("#save").click()]);
       const { decodeDossier } = await import("./dossier-file.mjs");
       const result = await decodeDossier(new Blob([await readFile(await saved.path())]));
+      assert.deepEqual(result.model.blocks.map(({type}) => type), ["cover", "paragraph", "pageBreak", "pageBreak", "paragraph"]);
       assert.deepEqual(result.model.blocks.filter(({type}) => type === "pageBreak").map(({mode}) => mode), ["hard", "hard"]);
       await page.locator("#undo").click();
       assert.equal(await type.inputValue(), "soft");
-      assert.equal((await pdf(page, "undo")).length, 2);
+      assert.equal((await pdf(page, "undo")).length, 3);
       await page.close();
 
       const lines = (prefix, total) => Array.from({length: total}, (_, i) => [
@@ -727,7 +732,9 @@ async function addTool(page, type) {
       const printed = await pdf(tracking, "tracking");
       const field = tracking.locator("#block-track").getByLabel("Text", { exact: true });
       const wantPage = printed.findIndex((sheet)=>sheet.includes("Klangspur118")) + 1;
-      assert.ok(wantPage > 2);
+      const firstTextPage = printed.findIndex((sheet)=>sheet.includes("Klangspur001")) + 1;
+      assert.equal(firstTextPage, 2, "Page 1 is reserved for the cover");
+      assert.ok(wantPage > firstTextPage + 1);
       const selectAt = async (word) => {
         await field.evaluate((element, marker) => {
           element.focus();
@@ -744,7 +751,7 @@ async function addTool(page, type) {
       await tracking.locator("#pdf-download").waitFor();
       await tracking.locator("#pdf-canvas[data-page='" + wantPage + "']").waitFor();
       await selectAt("Klangspur001");
-      await tracking.locator("#pdf-canvas[data-page='1']").waitFor();
+      await tracking.locator("#pdf-canvas[data-page='" + firstTextPage + "']").waitFor();
       assert.ok(await field.evaluate((element) => document.activeElement === element));
       await tracking.close();
 
@@ -757,7 +764,7 @@ async function addTool(page, type) {
       const pages = await pdf(flow, "fluss");
       const p1 = pages.findIndex((p) => p.includes("Gruppenzeile001"));
       const p2 = pages.findIndex((p) => p.includes("Gruppenzeile008"));
-      assert.ok(p1 > 0, JSON.stringify({p1,p2,head:pages.map(p=>p.slice(0,125))}));
+      assert.ok(p1 > 1, JSON.stringify({p1,p2,head:pages.map(p=>p.slice(0,125))}));
       assert.equal(p1, p2, "A short group stays on one page");
       for (let i=1;i<=72;i++) assert.ok(pages.some((page) => page.includes("Langezeile" + String(i).padStart(3, "0"))));
       assert.notEqual(pages.findIndex((p) => p.includes("Langezeile001")), pages.findIndex((p) => p.includes("Langezeile072")));
@@ -1241,7 +1248,8 @@ async function addTool(page, type) {
       { word: "Musikvermittlung", boundaries: [5] },
       { word: "Orchester", boundaries: [] },
     ]);
-    assert.equal(hyphenSavedModel.blocks[0].rows[0][0], "Musikvermittlung");
+    assert.equal(hyphenSavedModel.blocks[0].type, "cover");
+    assert.equal(hyphenSavedModel.blocks.find(({ id }) => id === "exception-table").rows[0][0], "Musikvermittlung");
     assert.deepEqual(external, []);
     const coverDraft = newDossier("short");
     const coverFixture = join(temp, "Titelbild.dossier");
@@ -1287,17 +1295,9 @@ async function addTool(page, type) {
     assert.equal(cover.image.focus.x,1);
     assert.deepEqual(logos, [{ asset: cover.image.asset, alt: "Testpartner" }]);
     assert.deepEqual(Buffer.from(await assetModel.assets.get(cover.image.asset).arrayBuffer()), alpha);
-    await coverBlock.getByRole("button", { name: "Titelseite duplizieren" }).click();
-    await page.locator("#blocks li").nth(1).locator(".image-crop img").waitFor();
-    const [duplicateDownload] = await Promise.all([page.waitForEvent("download"), page.locator("#save").click()]);
-    const duplicatePackage = await decodeDossier(new Blob([await readFile(await duplicateDownload.path())]));
-    const [originalCover, copiedCover] = duplicatePackage.model.blocks;
-    assert.notEqual(originalCover.id, copiedCover.id);
-    assert.deepEqual(copiedCover.image, originalCover.image);
-    assert.equal(duplicatePackage.assets.size, 1);
-    assert.deepEqual(Buffer.from(await duplicatePackage.assets.get(copiedCover.image.asset).arrayBuffer()), alpha);
-    await page.locator("#undo").click();
-    assert.equal(await page.locator("#blocks").getByRole("button", { name: "Titelseite duplizieren" }).count(), 1);
+    for (const name of ["Titelseite duplizieren", "Titelseite entfernen"])
+      assert.equal(await coverBlock.getByRole("button", { name, exact: true }).count(), 0);
+    assert.equal(assetModel.model.blocks.filter(({ type }) => type === "cover").length, 1);
     await partners.getByRole("button", { name: "Logo 1 entfernen", exact: true }).click();
     await logoName.waitFor({ state: "hidden" });
     await coverBlock.locator(".image-crop img").waitFor();
@@ -1305,6 +1305,8 @@ async function addTool(page, type) {
     await page.locator("#file").setInputFiles(assetsFile);
     await logoName.waitFor();
     assert.equal(await logoName.inputValue(), "Testpartner");
+    assert.equal(await coverBlock.getAttribute("data-block-id"), cover.id);
+    await coverBlock.locator(".image-crop img").waitFor();
     assert.deepEqual(external, []);
     await page.getByRole("button", { name: "Abschnitte aus Zwischenablage" }).click();
     const pasted = page.getByRole("dialog", { name: "Abschnitte einfügen" });

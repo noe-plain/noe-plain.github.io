@@ -96,6 +96,21 @@ const server = publicOrigin ? null : createServer(async (req,res) => {
     for (const tail of ["compiler.wasm","brand-positive.svg","brand-negative.svg","dehyph-reformed.pat"])
       assert.ok(requested.some(url=>url.endsWith(tail)),tail);
     assert.ok(requested.every(url=>new URL(url).origin===origin));
+    const fresh = await browser.newPage({ acceptDownloads: true });
+    await fresh.goto(origin + "/mkw-studio/dossier-editor/app/");
+    await fresh.getByRole("button", { name:/^Leeres Dossier/ }).click();
+    const fixed = fresh.locator("#blocks > li:first-child");
+    assert.equal(await fixed.getAttribute("data-block-type"), "cover");
+    assert.equal(await fixed.getByRole("button", { name:"Titelseite entfernen" }).count(), 0);
+    assert.equal(await fixed.getByRole("button", { name:"Titelseite duplizieren" }).count(), 0);
+    await fresh.locator('[data-block-tool="cover"]').click();
+    assert.equal(await fresh.locator("#blocks > li").count(), 1);
+    const emptyPDF = fresh.getByRole("link", { name:"PDF herunterladen" });
+    const [blank] = await Promise.all([fresh.waitForEvent("download"), emptyPDF.click({ timeout:25000 })]);
+    const blankPath = await blank.path();
+    assert.match(execFileSync("pdfinfo", [blankPath], {encoding:"utf8"}), /^Pages:\s+1$/m);
+    assert.match(execFileSync("pdftotext", [blankPath,"-"], {encoding:"utf8"}), /Ohne Titel/);
+    await fresh.close();
     console.log("PASS Tool-Übersicht → Dossier → PDF mit Hausschrift, echter Wortmarke und reformierten Trennmustern");
   } finally {
     await browser?.close();

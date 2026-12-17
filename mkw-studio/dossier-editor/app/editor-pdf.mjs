@@ -157,7 +157,7 @@ export function bindPdf({
         off: "Automatische Trennung und Trennausnahmen sind aus.",
       }[hyphenation] || "";
       const flowNote = layout?.split.length ? " Mindestens ein Abschnitt kann nicht zusammengehalten werden. Details unter Dokumentprüfung." : "";
-      setStatus("A4 – " + size + " KB. Vorschau und Download sind dieselbe Datei. " + mode + flowNote);
+      setStatus("A4 – " + size + " KB." + (mode ? " " + mode : "") + flowNote);
     } catch (error) {
       if (version === requested)
         setStatus(error.message + previous(), true);
