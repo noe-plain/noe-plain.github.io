@@ -186,6 +186,7 @@ export async function pdfRaster(blob, placement, profile = "high", {cover = fals
       ),
       ext: opaque ? "jpg" : "png",
       pixels: [canvas.width, canvas.height],
+      sourcePixels: [w, h],
       ...(coverInks ? { coverInks } : {}),
       // The two profiles change sampling, not the page-space aspect ratio.
       ratio: w / h,

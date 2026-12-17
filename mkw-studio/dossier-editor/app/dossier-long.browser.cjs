@@ -10,7 +10,7 @@ module.exports = async function testLongPdf({ browser, url, temp }) {
   const { readDossier, newDossier } = await import("./dossier-model.mjs");
   const { encodeDossier, decodeDossier } = await import("./dossier-file.mjs");
   const { rasterInfo } = await import("./dossier-media.mjs");
-  const context = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 800 } });
+  const context = await browser.newContext({ acceptDownloads: true, viewport: { width: 1800, height: 900 } });
   const page = await context.newPage();
   const external = [];
   const origin = new URL(url).origin;
@@ -83,6 +83,7 @@ module.exports = async function testLongPdf({ browser, url, temp }) {
   await page.locator("#file").setInputFiles(file);
   await page.locator("#block-contact").waitFor({timeout:30000});
   const importMs = Math.round(performance.now()-started);
+  await page.locator("#export-action").click();
   const download = page.locator("#pdf-download");
   const metrics = [];
   let pageCount;
@@ -133,6 +134,7 @@ module.exports = async function testLongPdf({ browser, url, temp }) {
     metrics.push({profile,pages:n,bytes:bytes.length,readyMs:ms});
   }
   assert.ok(metrics[1].bytes < metrics[0].bytes);
+  await page.locator("#file-menu > summary").click();
   const [saving] = await Promise.all([page.waitForEvent("download"),page.locator("#save").click()]);
   const savedFile = join(temp,"abgelegt.dossier");
   await saving.saveAs(savedFile);

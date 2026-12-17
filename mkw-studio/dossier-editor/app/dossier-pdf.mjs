@@ -100,7 +100,7 @@ export function makePdfWorker() {
         const key = JSON.stringify([placement, cover]);
         let raster = reuse.get(key);
         if (!raster) {
-          const { bytes, ext, ratio, pixels, coverInks } = await pdfRaster(
+          const { bytes, ext, ratio, pixels, sourcePixels, coverInks } = await pdfRaster(
             media.get(placement.asset),
             placement,
             profile,
@@ -114,12 +114,13 @@ export function makePdfWorker() {
             bytes,
             ratio,
             pixels,
+            sourcePixels,
             coverInks,
           };
           rasters.push(raster);
           reuse.set(key, raster);
         }
-        return { path: raster.path, ratio: raster.ratio, pixels: raster.pixels, coverInks: raster.coverInks };
+        return { path: raster.path, ratio: raster.ratio, pixels: raster.pixels, sourcePixels: raster.sourcePixels, coverInks: raster.coverInks };
       }
       for (const [index, block] of model.blocks.entries()) {
         if (block.image) {

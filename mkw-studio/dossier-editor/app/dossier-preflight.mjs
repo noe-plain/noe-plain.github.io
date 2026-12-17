@@ -1,10 +1,11 @@
 import { budgetSummary, formatCHF } from "./dossier-budget.mjs";
 
-export function preflight(project, hasAsset, layout = null) {
+export function preflight(project, hasAsset, layout = null, draftIssues = []) {
   // The caller owns validation, storage and the currently selected project.
-  const issues = [];
-  const add = (severity, code, message, blockId) =>
-    issues.push({ severity, code, message, blockId });
+  const issues = [...draftIssues];
+  const invalidFields = new Set(draftIssues.map(({ fieldId }) => fieldId));
+  const add = (severity, code, message, blockId, fieldId) =>
+    issues.push({ severity, code, message, blockId, ...(fieldId ? { fieldId } : {}) });
   if (!project.title.trim() && !project.blocks.some(
     (b) => b.type === "cover" && b.title.trim(),
   )) {
@@ -42,7 +43,16 @@ export function preflight(project, hasAsset, layout = null) {
     if (b.finance) {
       const budget = budgetSummary(b.finance);
       if (budget.incomplete) {
-        report("error", "partial-budget", "Ergänze bei begonnenen Budgetzeilen die Position oder den Betrag. Sonst kann kein PDF erstellt werden.");
+        for (const [key, group] of [["income", "Einnahmen"], ["expenses", "Ausgaben"]]) {
+          b.finance[key].forEach(({ label, cents }, index) => {
+            const hasLabel = Boolean(label.trim());
+            if (hasLabel === (cents !== null)) return;
+            const missing = hasLabel ? "Betrag" : "Position";
+            const fieldId = b.id + "-" + key + "-" + (hasLabel ? "amount" : "pos") + "-" + index;
+            if (!invalidFields.has(fieldId))
+              add("error", "partial-budget", group + ", Zeile " + (index + 1) + ": " + missing + " fehlt.", b.id, fieldId);
+          });
+        }
       } else if (budget.requested !== null && budget.requested > budget.needed) {
         report("hint", "request-over-need", "Der Förderbetrag liegt über dem berechneten Finanzierungsbedarf von " + formatCHF(budget.needed) + ". Prüfe, ob das beabsichtigt ist.");
       }
@@ -57,20 +67,32 @@ export function preflight(project, hasAsset, layout = null) {
   const minimum = { mail: 150, high: 200 }[layout?.profile];
   if (minimum && Array.isArray(layout.rasters)) {
     const placements = new Map();
-    for (const { id, role, ppi } of layout.rasters) {
+    for (const { id, role, ppi, sourcePpi } of layout.rasters) {
       if (!["image", "logo"].includes(role) || !Number.isFinite(ppi) || ppi <= 0 || ppi >= minimum) continue;
       const key = id + ":" + role;
-      placements.set(key, Math.min(placements.get(key) ?? Infinity, ppi));
+      const other = placements.get(key);
+      if (!other || ppi < other.ppi || (ppi === other.ppi && sourcePpi < other.sourcePpi))
+        placements.set(key, { ppi, sourcePpi });
     }
     for (const block of project.blocks) {
-      for (const [role, name, remedy] of [
-        ["image", "Das Bild", "Wähle einen weiteren Ausschnitt oder ein grösseres Original."],
-        ["logo", "Mindestens ein Logo", "Verwende bei Bedarf eine höher aufgelöste Logo-Datei."],
+      for (const [role, name, originalTip] of [
+        ["image", "Das Bild", "Wähle einen weiteren Ausschnitt oder ein Original mit mehr Pixeln."],
+        ["logo", "Mindestens ein Logo", "Verwende ein Logo mit mehr Pixeln."],
       ]) {
-        const ppi = placements.get(block.id + ":" + role);
-        if (ppi === undefined) continue;
+        const placement = placements.get(block.id + ":" + role);
+        if (!placement) continue;
+        const { ppi, sourcePpi } = placement;
+        const wellResolved = Number.isFinite(sourcePpi) && sourcePpi >= minimum;
+        const source = Number.isFinite(sourcePpi) && sourcePpi > 0
+          ? " Der verwendete Originalausschnitt erreicht an dieser Stelle " + Math.floor(sourcePpi) + " ppi."
+          : "";
+        const remedy = wellResolved
+          ? (layout.profile === "mail"
+            ? " Die E-Mail-Qualität reduziert die Auflösung. Wähle für den Druck «Hohe Bildqualität»."
+            : " Das PDF-Profil reduziert die Auflösung. Platziere das Motiv bei Bedarf kleiner.")
+          : " " + originalTip;
         add("warning", role + "-ppi",
-          name + " hat im aktuellen PDF " + Math.floor(ppi) + " ppi. Richtwert für dieses Profil: " + minimum + " ppi. " + remedy, block.id);
+          name + " hat im aktuellen PDF " + Math.floor(ppi) + " ppi. Richtwert: " + minimum + " ppi." + source + remedy, block.id);
       }
     }
   }

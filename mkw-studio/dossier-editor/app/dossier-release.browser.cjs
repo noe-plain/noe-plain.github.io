@@ -43,7 +43,7 @@ const server = publicOrigin ? null : createServer(async (req,res) => {
       assert.equal(await links.filter({has:page.locator(`a[href*="/${tool}/"]`)}).count(),1,tool);
     await page.getByRole("link",{name:"Dossier-Editor öffnen"}).click();
     await page.getByRole("button",{name:/^Kurzdossier/}).click();
-    const title=page.getByLabel("Dossiertitel");
+    const title=page.getByLabel("Projektname", { exact:true });
     await title.fill("Konzert für Schulklassen");
     await title.press("Tab");
     const cover=page.locator("#blocks > li").first();
@@ -56,8 +56,11 @@ const server = publicOrigin ? null : createServer(async (req,res) => {
     }));
     await upload.setInputFiles({name:"Testmotiv.png",mimeType:"image/png",buffer});
     await cover.locator("img").waitFor();
-    await page.setViewportSize({ width: 1280, height: 1400 });
+    await page.setViewportSize({ width: 1800, height: 1400 });
     const coverID = await cover.getAttribute("data-block-id");
+    if (!(await page.locator("#left-rail").isVisible())) await page.locator("#toggle-outline").click();
+    if (await page.locator("#element-picker").getAttribute("open") === null)
+      await page.locator("#element-picker > summary").click();
     const tool = page.locator('[data-block-tool="paragraph"]');
     await page.evaluate(() => scrollTo(0, 0));
     await page.waitForFunction(() => scrollY === 0);
@@ -81,6 +84,7 @@ const server = publicOrigin ? null : createServer(async (req,res) => {
     await body.press("Tab");
     assert.ok(await page.locator("#pdf-panel").isVisible());
     await page.getByRole("button",{name:"Zur PDF-Vorschau"}).click();
+    await page.locator("#export-action").click();
     const download=page.getByRole("link",{name:"PDF herunterladen"});
     await download.waitFor({timeout:25000});
     assert.equal(await download.getAttribute("href"),await page.locator("#pdf-open").getAttribute("href"));
@@ -103,8 +107,10 @@ const server = publicOrigin ? null : createServer(async (req,res) => {
     assert.equal(await fixed.getAttribute("data-block-type"), "cover");
     assert.equal(await fixed.getByRole("button", { name:"Titelseite entfernen" }).count(), 0);
     assert.equal(await fixed.getByRole("button", { name:"Titelseite duplizieren" }).count(), 0);
+    await fresh.locator("#insert-end").click();
     await fresh.locator('[data-block-tool="cover"]').click();
     assert.equal(await fresh.locator("#blocks > li").count(), 1);
+    await fresh.locator("#export-action").click();
     const emptyPDF = fresh.getByRole("link", { name:"PDF herunterladen" });
     const [blank] = await Promise.all([fresh.waitForEvent("download"), emptyPDF.click({ timeout:25000 })]);
     const blankPath = await blank.path();

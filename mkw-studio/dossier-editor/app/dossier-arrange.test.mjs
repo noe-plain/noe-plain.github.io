@@ -82,3 +82,34 @@ test("legacy editor projects gain a fixed cover once without changing their body
   for (const kind of ["delete", "duplicate"])
     assert.deepEqual(changeBlock(upgraded, { kind, id:upgraded.blocks[0].id }), upgraded);
 });
+
+test("palette indexing accepts plain and accented Swiss-German queries", async () => {
+  const { elementSearchTerms } = await import("./editor-arrange.mjs");
+  assert.deepEqual(elementSearchTerms("  ÜBERsicht SÜSSe   Texte "), ["ubersicht", "susse", "texte"]);
+  assert.deepEqual(elementSearchTerms("Maße"), ["masse"]);
+  assert.deepEqual(elementSearchTerms("   "), []);
+});
+
+test("context insertion follows the active block and keeps the first cover pinned", async () => {
+  const { insertionContext } = await import("./editor-arrange.mjs");
+  const [cover, intro, detail] = [
+    { id: "cover", type: "cover" },
+    { id: "intro", type: "summary" },
+    { id: "detail", type: "paragraph" },
+  ];
+  const blocks = [cover, intro, detail];
+  assert.deepEqual(insertionContext(blocks, "intro"), { slot: 2, append: false, block: intro });
+  assert.deepEqual(insertionContext(blocks, "missing"), { slot: 3, append: true, block: null });
+  assert.deepEqual(insertionContext(blocks, "intro", { append: true }), {
+    slot: 3, append: true, block: null,
+  });
+  assert.deepEqual(insertionContext(blocks, null, { slot: 0, beforeId: "cover" }), {
+    slot: 1, append: false, block: cover,
+  });
+  assert.deepEqual(insertionContext([cover, detail, intro], null, {
+    slot: 2, afterId: "intro", beforeId: "detail",
+  }), { slot: 3, append: false, block: intro });
+  assert.deepEqual(insertionContext([cover, detail], null, {
+    slot: 2, afterId: "intro", beforeId: "detail",
+  }), { slot: 1, append: false, block: cover });
+});

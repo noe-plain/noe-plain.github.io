@@ -31,9 +31,11 @@
   let layout = cover.layout
   let page-width = design.page.width
   let page-height = design.page.height
-  let (px, py) = img.pixels
-  let scale = calc.min(page-width.pt() / px, page-height.pt() / py)
-  [#metadata((id: b.id, role: "image", ppi: 72 / scale))<dossier-raster-ppi>]
+  let ppi(pixels) = {
+    let (px, py) = pixels
+    72 / calc.min(page-width.pt() / px, page-height.pt() / py)
+  }
+  [#metadata((id: b.id, role: "image", ppi: ppi(img.pixels), sourcePpi: ppi(img.sourcePixels)))<dossier-raster-ppi>]
   let photo = image(img.path, width: page-width, height: page-height, fit: "cover", alt: b.alt)
   place(top + left, if b.title.trim() == "" and doc.title.trim() == "" { anchored(b.id, photo) } else { photo })
   let brand = if inks.logo == "white" { "/brand-negative.svg" } else { "/brand-positive.svg" }
@@ -135,10 +137,13 @@
 // Use the same frame and contain rule for rendering and placement diagnostics.
 #let measured-image(id, role, img, width, height, alt, fit: "contain") = {
   if "pixels" in img {
-    let (px, py) = img.pixels
-    let ratios = (width.pt() / px, height.pt() / py)
-    let scale = if fit == "cover" { calc.max(..ratios) } else { calc.min(..ratios) }
-    [#metadata((id: id, role: role, ppi: 72 / scale))<dossier-raster-ppi>]
+    let ppi(pixels) = {
+      let (px, py) = pixels
+      let ratios = (width.pt() / px, height.pt() / py)
+      let scale = if fit == "cover" { calc.max(..ratios) } else { calc.min(..ratios) }
+      72 / scale
+    }
+    [#metadata((id: id, role: role, ppi: ppi(img.pixels), sourcePpi: ppi(img.sourcePixels)))<dossier-raster-ppi>]
   }
   image(img.path, width: width, height: height, fit: fit, alt: alt)
 }

@@ -1,7 +1,7 @@
 import { budgetFields } from "./editor-budget.mjs";
 import { richField } from "./editor-rich.mjs";
 
-export function structuredFields(target, block, { current, patch, error, wordProtection }) {
+export function structuredFields(target, block, { current, patch, error, wordProtection, setDraftIssue, getDraftIssue }) {
   function el(tag, text, className) {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = text;
@@ -105,7 +105,7 @@ export function structuredFields(target, block, { current, patch, error, wordPro
     add.disabled = block.items.length >= 500;
     target.append(add);
   }
-  if (block.finance) budgetFields(target, block, { current, patch, error });
+  if (block.finance) budgetFields(target, block, { current, patch, error, setDraftIssue, getDraftIssue });
   if (block.columns) {
     const wrapper = el("div", undefined, "editor-table");
     wrapper.setAttribute("role", "region");

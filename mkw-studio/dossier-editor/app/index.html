@@ -9,16 +9,31 @@
     <script type="module" src="editor.mjs"></script>
   </head>
   <body>
-    <header class="bar">
-      <h1>Dossier-Editor</h1>
-      <div class="actions">
-        <button id="new" type="button">Neu</button>
-        <button id="open" type="button">Datei öffnen</button>
-        <button id="save" class="primary" type="button" disabled>
-          Projekt herunterladen
-        </button>
-        <button id="project-options" type="button" disabled>Dateioptionen</button>
+    <header class="bar studio-bar">
+      <div class="studio-identity">
+        <a class="studio-home" href="../../" aria-label="Zur Übersicht aller Studio-Tools">MKW Studio</a>
+        <h1>Dossier-Editor</h1>
+      </div>
+      <div class="actions studio-tools">
+        <details id="file-menu" class="file-menu">
+          <summary>Datei</summary>
+          <div class="file-actions">
+            <button id="new" type="button">Neu</button>
+            <button id="open" type="button">Datei öffnen</button>
+            <button id="save" type="button" disabled>Projektdatei herunterladen (.dossier)</button>
+            <button id="project-options" type="button" disabled>Kopie / Dateiname</button>
+          </div>
+        </details>
         <input id="file" type="file" accept=".dossier" hidden />
+        <div class="studio-work-actions actions" hidden>
+          <button id="undo" type="button" disabled>Rückgängig</button>
+          <button id="redo" type="button" disabled>Wiederholen</button>
+          <button id="toggle-outline" type="button" aria-controls="left-rail" aria-expanded="false">Übersicht</button>
+          <button id="toggle-output" type="button" aria-controls="right-rail" aria-expanded="false">
+            Prüfung <span id="header-issue-count" hidden></span>
+          </button>
+          <button id="export-action" type="button" class="primary" aria-controls="right-rail">PDF exportieren</button>
+        </div>
       </div>
     </header>
     <p id="status" class="status" role="status" aria-live="polite"></p>
@@ -30,7 +45,11 @@
         <p id="offline-status" class="hint" role="status"></p>
       </details>
       <section id="start" aria-labelledby="welcome" inert>
-        <h2 id="welcome">Ein Dossier beginnen</h2>
+        <div class="recipe-heading">
+          <h2 id="welcome">Ein Dossier beginnen</h2>
+          <button type="button" id="recipe-defaults">Einstellungen</button>
+          <button type="button" id="resume-draft" hidden>Zurück zum Entwurf</button>
+        </div>
         <div class="recipes">
           <button type="button" data-recipe="short">
             <strong>Kurzdossier</strong
@@ -46,15 +65,28 @@
         </div>
       </section>
       <div id="workspace" class="workspace" hidden>
-        <aside class="element-rail" aria-label="Werkzeuge">
-          <details id="element-picker" open>
-            <summary>Elemente</summary>
+        <nav id="workspace-views" class="workspace-views" aria-label="Ansicht">
+          <button id="show-editor" type="button" aria-controls="editor-content" aria-pressed="true">Bearbeiten</button>
+          <button id="show-pdf" type="button" aria-controls="pdf-panel" aria-pressed="false">PDF</button>
+        </nav>
+        <aside id="left-rail" class="element-rail" aria-labelledby="outline-title">
+          <div class="rail-heading">
+            <h2 id="outline-title">Übersicht</h2>
+            <button type="button" data-close-rail="left" aria-label="Übersicht schliessen">×</button>
+          </div>
+          <ol id="outline" class="document-outline"></ol>
+          <details id="element-picker">
+            <summary>Baustein einfügen</summary>
+            <p id="element-context" class="hint" aria-live="polite"></p>
+            <label for="element-search" class="visually-hidden">Bausteine suchen</label>
+            <input id="element-search" type="search" placeholder="Bausteine suchen" autocomplete="off">
+            <button id="element-append" type="button" aria-pressed="false">Am Ende einfügen</button>
             <div id="element-tools" class="element-tools"></div>
           </details>
         </aside>
-        <section class="editor-content" aria-labelledby="content-heading">
+        <section id="editor-content" class="editor-content" aria-labelledby="content-heading">
           <h2 id="content-heading">Inhalt</h2>
-          <label for="title">Dossiertitel</label>
+          <label for="title">Projektname</label>
           <input
             id="title"
             maxlength="250"
@@ -63,8 +95,6 @@
           />
           <div class="work-toolbar">
             <div class="actions tools" role="group" aria-label="Bearbeiten">
-              <button id="undo" type="button" disabled>Rückgängig</button>
-              <button id="redo" type="button" disabled>Wiederholen</button>
               <button id="find-open" type="button" disabled>Suchen und ersetzen</button>
               <button id="paste-open" type="button" disabled>Abschnitte aus Zwischenablage</button>
             </div>
@@ -75,9 +105,15 @@
             </div>
           </div>
           <ol id="blocks" class="blocks" aria-label="Dossier-Blöcke"></ol>
+          <button id="insert-end" class="insert-slot" type="button">+ Am Ende einfügen</button>
         </section>
         <section id="pdf-panel" class="pdf-panel" aria-labelledby="pdf-summary">
           <h2 id="pdf-summary" tabindex="-1">PDF-Vorschau</h2>
+          <p id="pdf-draft-note" class="hint" hidden>Die Vorschau zeigt noch die letzte gültige Fassung.</p>
+          <div class="pdf-follow-tools">
+            <label><input type="checkbox" id="pdf-follow" checked> Text folgen</label>
+            <button type="button" id="pdf-writing-jump" hidden>Zur Schreibstelle</button>
+          </div>
             <div id="pdf-viewer" hidden>
               <div class="pdf-navigation" role="group" aria-label="PDF-Seitennavigation">
                 <button id="pdf-prev" type="button" aria-label="Vorherige PDF-Seite">‹</button>
@@ -96,14 +132,13 @@
             </div>
             <p class="hint" role="status" id="pdf-viewer-status"></p>
         </section>
-        <aside class="outline output-tools" aria-labelledby="output-heading">
-          <h2 id="output-heading">Ausgabe</h2>
-          <details class="outline-list">
-            <summary>Übersicht</summary>
-            <ol id="outline"></ol>
-          </details>
+        <aside id="right-rail" class="outline output-tools" aria-labelledby="output-heading">
+          <div class="rail-heading">
+            <h2 id="output-heading">Ausgabe</h2>
+            <button type="button" data-close-rail="right" aria-label="Ausgabe schliessen">×</button>
+          </div>
           <details id="preflight-panel" class="preflight">
-            <summary id="preflight-summary">Dokumentprüfung</summary>
+            <summary id="preflight-summary">Dokumentprüfung <span data-preflight-badge hidden></span></summary>
             <p id="preflight-counts" class="hint" role="status"></p>
             <ul id="preflight-list"></ul>
             <p id="preflight-layout-status" class="hint"></p>
@@ -251,6 +286,7 @@
       <p id="replace-warning" class="status" data-error hidden>Der aktuelle Entwurf enthält nicht gesicherte Änderungen.</p>
       <form method="dialog" class="actions">
         <button value="cancel" autofocus>Abbrechen</button>
+        <button type="button" id="new-dialog-download">Projektdatei herunterladen</button>
         <button value="confirm" id="confirm-new">Neues Dossier wählen</button>
       </form>
     </dialog>

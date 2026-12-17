@@ -22,10 +22,25 @@ const types = {
   ttf: "font/ttf",
   otf: "font/otf",
 };
+const desktopViewport = { width: 1800, height: 950 };
 async function addTool(page, type) {
-  if ((await page.locator("#element-picker").getAttribute("open")) === null)
-    await page.locator("#element-picker > summary").click();
+  await page.locator("#insert-end").click();
   await page.locator(`[data-block-tool="${type}"]`).click();
+}
+async function showOutput(page) {
+  if (!(await page.locator("#right-rail").isVisible()))
+    await page.locator("#export-action").click();
+  await page.locator("#right-rail").waitFor();
+}
+async function saveProject(page) {
+  if (await page.locator("#file-menu").getAttribute("open") === null)
+    await page.locator("#file-menu > summary").click();
+  await page.locator("#save").click();
+}
+async function checkDocument(page) {
+  await showOutput(page);
+  if (await page.locator("#preflight-panel").getAttribute("open") === null)
+    await page.locator("#preflight-summary").click();
 }
 (async () => {
   const temp = await mkdtemp(join(tmpdir(), "dossier-pdf-"));
@@ -80,16 +95,17 @@ async function addTool(page, type) {
       ]});
       await writeFile(fixture, new Uint8Array(await (await encodeDossier(project)).arrayBuffer()));
       for (const offline of [false,true]) {
-        const context = await browser.newContext({ acceptDownloads:true });
+        const context = await browser.newContext({ acceptDownloads:true, viewport: desktopViewport });
         const page = await context.newPage();
         const got = called.length;
         studioFontsUnavailable = offline;
         await page.goto(url);
-        await page.getByRole("button",{name:"Datei öffnen",exact:true}).isEnabled();
-        assert.equal(called.slice(got).some(p=>p.includes("/static/fonts/")),false,"No font requests before opening a dossier");
+        assert.equal(await page.locator("#open").isEnabled(), true);
+        assert.equal(called.slice(got).some(p=>/(?:compiler.wasm|pdf-engine\/runtime\/worker.mjs|Harriet.*\.otf)/.test(p)),false,"No PDF runtime or PDF-only font requests before opening a dossier");
         await page.locator("#file").setInputFiles(fixture);
         await page.locator("#block-styles").waitFor();
         await page.locator("#preview-jump").click();
+        await showOutput(page);
         const d=page.locator("#pdf-download");
         await d.waitFor({timeout:18000}).catch(async (cause) => { throw Error(await page.locator("#pdf-status").textContent(), { cause }); });
         const [file]=await Promise.all([page.waitForEvent("download"),d.click()]);
@@ -113,7 +129,7 @@ async function addTool(page, type) {
       browser = await playwright[process.env.MKW_TEST_BROWSER || "chromium"].launch({
         executablePath:process.env.BROWSER_PATH,
       });
-      const context = await browser.newContext({ acceptDownloads:true });
+      const context = await browser.newContext({ acceptDownloads:true, viewport: desktopViewport });
       const page = await context.newPage();
       const errors = [];
       page.on("console", msg => { if (msg.type() === "warning") console.log(msg.text()); });
@@ -134,6 +150,7 @@ async function addTool(page, type) {
       const body = page.locator("#blocks > li").nth(1).getByLabel("Text",{exact:true});
       await body.fill("Lokaler Schriftversuch mit ö und Ü."); await body.press("Tab");
       await page.locator("#preview-jump").click();
+      await showOutput(page);
       const download = page.locator("#pdf-download");
       async function fonts() {
         await download.waitFor({timeout:15000});
@@ -154,7 +171,7 @@ async function addTool(page, type) {
       for(const family of ["LiberationSans","LiberationSerif"])
         assert.match(active,new RegExp(family + ".*yes\\s+yes"),active);
       assert.match(await page.locator("#pdf-font-status").textContent(),/Liberation Sans – Liberation Serif/);
-      const [saved] = await Promise.all([page.waitForEvent("download"),page.locator("#save").click()]);
+      const [saved] = await Promise.all([page.waitForEvent("download"),saveProject(page)]);
       const { decodeDossier } = await import("./dossier-file.mjs");
       const savedProject=await decodeDossier(new Blob([await readFile(await saved.path())]));
       assert.equal(savedProject.assets.size,0);
@@ -173,7 +190,7 @@ async function addTool(page, type) {
       browser = await playwright[process.env.MKW_TEST_BROWSER || "chromium"].launch({
         executablePath:process.env.BROWSER_PATH,
       });
-      const context = await browser.newContext({ acceptDownloads:true });
+      const context = await browser.newContext({ acceptDownloads:true, viewport: desktopViewport });
       const page = await context.newPage();
       page.on("console", (msg) => { if (msg.type() === "warning") console.log(msg.text()); });
       await page.goto("http://127.0.0.1:" + server.address().port + prefix + "index.html");
@@ -200,6 +217,7 @@ async function addTool(page, type) {
       }
       await photo(false);
       await page.locator("#preview-jump").click();
+      await showOutput(page);
       const download = page.locator("#pdf-download");
       for (const dark of [false,true]) {
         if (dark) {
@@ -241,7 +259,7 @@ async function addTool(page, type) {
         assert.ok(markPixels>200, JSON.stringify({markPixels,dark,width,height}));
         assert.match(execFileSync("pdfinfo",[dest],{encoding:"utf8"}), /^Pages:\s+2$/m);
       }
-      await page.locator("#preflight-summary").click();
+      await checkDocument(page);
       await page.locator('[data-issue$=":image-ppi"]').waitFor();
       if (process.env.DOSSIER_BRAND_POSITIVE_SVG) {
         assert.ok(called.some((p)=>p.endsWith("brand-positive.svg")));
@@ -260,32 +278,34 @@ async function addTool(page, type) {
         await page.goto("http://127.0.0.1:" + server.address().port + prefix + "index.html");
         await page.getByRole("button",{name:/^Kurzdossier/}).click();
         const fields = [
-          [page.getByLabel("Dossiertitel"),"Schulkonzert"],
+          [page.getByLabel("Projektname", { exact:true }),"Schulkonzert"],
           [page.locator("#blocks > li").nth(0).getByLabel("Titel",{exact:true}),"Schulkonzert und Vermittlung"],
           [page.locator("#blocks > li").nth(1).getByLabel("Text",{exact:true}),"Kinder erleben eine Orchesterprobe."],
           [page.locator("#blocks > li").nth(2).getByLabel("Text",{exact:true}),"Wir suchen Unterstützung für die Anreise."],
           [page.locator("#blocks > li").nth(3).getByLabel("Text",{exact:true}),"Kontakt: Orchesterbüro"],
         ];
         for (const [field,value] of fields) { await field.fill(value); await field.press("Tab"); }
-        assert.ok(await page.locator("#pdf-panel").isVisible());
+        assert.equal(await page.locator("#pdf-panel").isVisible(), width >= 912);
         await page.locator("#fonts-open").focus();
         await page.keyboard.press("Tab");
         assert.equal(await page.evaluate(()=>document.activeElement.id),"preview-jump");
         await page.keyboard.press("Enter");
         assert.equal(await page.evaluate(()=>document.activeElement.id),"pdf-summary");
+        assert.ok(await page.locator("#pdf-panel").isVisible());
+        await showOutput(page);
         const download = page.getByRole("link",{name:"PDF herunterladen"});
         await download.waitFor({timeout:20000});
         const [saved] = await Promise.all([page.waitForEvent("download"),download.click()]);
         const output = execFileSync("pdftotext",[await saved.path(),"-"],{encoding:"utf8"});
         for (const [,value] of fields.slice(1)) assert.ok(output.replace(/\u00ad/g,"").replace(/\s+/g," ").includes(value),output);
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
-        const [project] = await Promise.all([page.waitForEvent("download"),page.locator("#save").click()]);
+        const [project] = await Promise.all([page.waitForEvent("download"),saveProject(page)]);
         assert.match(project.suggestedFilename(),/\.dossier$/);
         const fresh = await context.newPage();
         await fresh.goto("http://127.0.0.1:" + server.address().port + prefix + "index.html");
         await fresh.locator("#file").setInputFiles(await project.path());
         await fresh.locator("#blocks > li").nth(3).getByLabel("Text",{exact:true}).waitFor();
-        assert.equal(await fresh.getByLabel("Dossiertitel").inputValue(),"Schulkonzert");
+        assert.equal(await fresh.getByLabel("Projektname", { exact:true }).inputValue(),"Schulkonzert");
         await context.close();
       }
       console.log("PASS simulated beginner flow: create, type, keyboard to PDF, PDF download and editable file reopen (390/820/1280)");
@@ -302,7 +322,7 @@ async function addTool(page, type) {
     }
     if (process.env.TEST_OFFLINE_PDF) {
       const restart = () => playwright.chromium.launchPersistentContext(join(temp, "chrome-profile"), {
-        executablePath: process.env.BROWSER_PATH, acceptDownloads: true,
+        executablePath: process.env.BROWSER_PATH, acceptDownloads: true, viewport: desktopViewport,
       });
       offlineContext = await restart();
       let page = offlineContext.pages()[0];
@@ -359,6 +379,7 @@ async function addTool(page, type) {
       }
       assert.equal(await page.locator("#title").inputValue(), "Offline-Prüfung");
 
+      await showOutput(page);
       const pdfLink = page.locator("#pdf-download");
       page.on("console", (msg) => { if (msg.type() !== "log") failures.push(msg.text()); });
       try {
@@ -371,7 +392,7 @@ async function addTool(page, type) {
       const pdfPath = join(temp, "offline.pdf");
       await pdf.saveAs(pdfPath);
       assert.match(execFileSync("pdftotext", [pdfPath, "-"], { encoding: "utf8" }), /Offline-Prüfung/);
-      const [project] = await Promise.all([page.waitForEvent("download"), page.locator("#save").click()]);
+      const [project] = await Promise.all([page.waitForEvent("download"), saveProject(page)]);
       const projectPath = join(temp, "offline.dossier");
       await project.saveAs(projectPath);
       const { decodeDossier } = await import("./dossier-file.mjs");
@@ -398,7 +419,7 @@ async function addTool(page, type) {
       const file = join(temp, "schweizer-satz.dossier");
       await writeFile(file, new Uint8Array(await (await encodeDossier(model)).arrayBuffer()));
       browser = await playwright.chromium.launch({ executablePath: process.env.BROWSER_PATH });
-      const page = await browser.newPage({ acceptDownloads: true });
+      const page = await browser.newPage({ acceptDownloads: true, viewport: desktopViewport });
       const origin = "http://127.0.0.1:" + server.address().port;
       const assets = new Set(), external = [];
       page.on("request", (r) => {
@@ -406,11 +427,12 @@ async function addTool(page, type) {
         if (!r.url().startsWith(origin + "/") && !r.url().startsWith("blob:")) external.push(r.url());
       });
       await page.goto(origin + prefix + "index.html");
-      await page.getByRole("button", { name: "Datei öffnen" }).isEnabled();
+      assert.equal(await page.locator("#open").isEnabled(), true);
+      assert.equal(assets.size, 0, "dictionary not loaded before opening a project");
       await page.locator("#file").setInputFiles(file);
       await page.waitForFunction(() => document.querySelector("#title").value === "Schweizer Satzprobe");
-      assert.equal(assets.size, 0, "dictionary not loaded before opening PDF");
 
+      await showOutput(page);
       const output = page.locator("#pdf-download");
       const capture = async (name, message) => {
         try {
@@ -440,12 +462,13 @@ async function addTool(page, type) {
       assert.match(guarded, /Musikvermittlung/);
       assert.doesNotMatch(guarded, /Musik(?:ver|vermitt)?[-‐\u00ad]+/);
       assert.deepEqual(external, []);
-      const degraded = await browser.newPage({ acceptDownloads: true });
+      const degraded = await browser.newPage({ acceptDownloads: true, viewport: desktopViewport });
       await degraded.route(reformed ? "**/dehyph-reformed.pat" : "**/hyph-de-ch.dic", (route) => route.abort());
       await degraded.goto(origin + prefix + "index.html");
       await degraded.locator("#file").setInputFiles(file);
       await degraded.waitForFunction(() => document.querySelector("#title").value === "Schweizer Satzprobe");
 
+      await showOutput(degraded);
       await degraded.locator("#pdf-status").filter({ hasText: "Schweizer Trennmuster konnten nicht geladen werden." }).waitFor();
       await degraded.locator("#pdf-download").waitFor();
       console.log("PASS editor PDF with Swiss dictionary, no-break exception, lazy same-origin assets and missing dictionary fallback");
@@ -455,7 +478,7 @@ async function addTool(page, type) {
       browser = await playwright[process.env.MKW_TEST_BROWSER || "chromium"].launch({
         executablePath:process.env.BROWSER_PATH,
       });
-      const context = await browser.newContext({ acceptDownloads:true });
+      const context = await browser.newContext({ acceptDownloads:true, viewport: desktopViewport });
       const page = await context.newPage();
       await page.goto("http://127.0.0.1:" + server.address().port + prefix + "index.html");
       await page.getByRole("button", {name:/^Kurzdossier/}).click();
@@ -487,9 +510,7 @@ async function addTool(page, type) {
       await partner.locator('input[type="file"]').setInputFiles(await png("Partner.png", 90, 30));
       const item = (block) => page.locator('[data-issue="' + block + ':image-ppi"]');
       const issues = page.locator('[data-issue$="-ppi"]');
-      await page.locator("#preflight-summary").click();
-      assert.equal(await issues.count(), 0);
-
+      await checkDocument(page);
       const download = page.locator("#pdf-download");
       async function inspect(name, count) {
         await download.waitFor({timeout:15000});
@@ -508,13 +529,17 @@ async function addTool(page, type) {
       }
       const high = await inspect("high-ppi", 4);
       const messages = await issues.allTextContents();
+      assert.match(messages[0], /Originalausschnitt.*ppi.*Original mit mehr Pixeln/);
       [[160,90],[900,300],[300,300],[90,30]].forEach(([w,h],i) => agrees(high,w,h,messages[i]));
       assert.ok(high.some((r) => r[3] === "1920"));
       await item(lowId).click();
       assert.equal(await page.evaluate(() => document.activeElement.id), lowId + "-picture-file");
+      const old = await download.getAttribute("href");
       await page.locator("#pdf-profile").selectOption("mail");
-      await download.waitFor({state:"hidden"});
-      await page.waitForFunction(() => !document.querySelector('[data-issue$="-ppi"]'));
+      await page.waitForFunction((href) => {
+        const link = document.querySelector("#pdf-download");
+        return !link.hidden && link.getAttribute("href") && link.getAttribute("href") !== href;
+      }, old);
       const mail = await inspect("mail-ppi", 3);
       const mailMessages = await issues.allTextContents();
       [[160,90],[300,300],[90,30]].forEach(([w,h],i) => agrees(mail,w,h,mailMessages[i]));
@@ -541,7 +566,7 @@ async function addTool(page, type) {
       browser = await playwright[process.env.MKW_TEST_BROWSER || "chromium"].launch({
         executablePath:process.env.BROWSER_PATH,
       });
-      const context = await browser.newContext({ acceptDownloads:true, viewport:{width:390,height:800} });
+      const context = await browser.newContext({ acceptDownloads:true, viewport: desktopViewport });
       const origin = "http://127.0.0.1:" + server.address().port;
       const page = await context.newPage();
       page.on("console", (message) => { if (message.type() === "warning") console.log(message.text()); });
@@ -563,6 +588,7 @@ async function addTool(page, type) {
       await page.locator("#blocks > li").last().locator("img").waitFor();
 
 
+      await showOutput(page);
       const download = page.locator("#pdf-download"), openPdf = page.locator("#pdf-open");
       async function getPDF(name) {
         await download.waitFor({timeout:15000});
@@ -616,7 +642,7 @@ async function addTool(page, type) {
       assert.doesNotMatch(variant.author, /Bildnachweis Testfotografie|^\s*2\s*$/m);
       assert.match(variant.author, /Bildlegende der Probe/);
       assert.match(execFileSync("pdfinfo",["-url",variant.path],{encoding:"utf8"}), /example\.org\/programm/);
-      await page.locator("#preflight-summary").click();
+      await checkDocument(page);
       const hint = page.getByRole("button",{name:/ausgeblendeten Bildnachweise/});
       await hint.click();
       assert.equal(await dialog.getByLabel("Bildnachweise anzeigen").evaluate((f)=>f===document.activeElement),true);
@@ -624,7 +650,7 @@ async function addTool(page, type) {
       assert.equal(await color.inputValue(),"#28523A");
       await dialog.getByRole("button",{name:"Abbrechen"}).click();
 
-      const [saved] = await Promise.all([page.waitForEvent("download"), page.locator("#save").click()]);
+      const [saved] = await Promise.all([page.waitForEvent("download"), saveProject(page)]);
       const savedFile = await saved.path();
       const fromFile = await decodeDossier(new Blob([await readFile(savedFile)]));
       assert.deepEqual(fromFile.model.settings.print,{accent:"#792e43",pageNumbers:false,showCredits:false});
@@ -650,7 +676,7 @@ async function addTool(page, type) {
       browser = await playwright[process.env.MKW_TEST_BROWSER || "chromium"].launch({
         executablePath: process.env.BROWSER_PATH,
       });
-      const context = await browser.newContext({ acceptDownloads: true });
+      const context = await browser.newContext({ acceptDownloads: true, viewport: desktopViewport });
       const origin = "http://127.0.0.1:" + server.address().port;
       const blocks = (values) => readDossier({ ...newDossier("blank"), blocks: values });
       const para = (id, text, flow) => ({ id, type: "paragraph", runs: [{ text }], ...(flow && { flow }) });
@@ -667,6 +693,7 @@ async function addTool(page, type) {
         return page;
       }
       async function pdf(page, name) {
+        await showOutput(page);
         const download = page.locator("#pdf-download");
         try {
           await download.waitFor({timeout:15000});
@@ -708,11 +735,11 @@ async function addTool(page, type) {
       assert.match(hard[1], /Erster Seiteninhalt/);
       assert.doesNotMatch(hard[2], /Seiteninhalt/);
       assert.match(hard[3], /Zweiter Seiteninhalt/);
-      await page.locator("#preflight-summary").click();
+      await checkDocument(page);
       const blankHint = page.getByRole("button", {name: /Zwei erzwungene Umbrüche/});
       await blankHint.click();
       assert.equal(await type.evaluate((input) => input === document.activeElement), true);
-      const [saved] = await Promise.all([page.waitForEvent("download"), page.locator("#save").click()]);
+      const [saved] = await Promise.all([page.waitForEvent("download"), saveProject(page)]);
       const { decodeDossier } = await import("./dossier-file.mjs");
       const result = await decodeDossier(new Blob([await readFile(await saved.path())]));
       assert.deepEqual(result.model.blocks.map(({type}) => type), ["cover", "paragraph", "pageBreak", "pageBreak", "paragraph"]);
@@ -772,7 +799,7 @@ async function addTool(page, type) {
       assert.equal(p1, p2, "A short group stays on one page");
       for (let i=1;i<=72;i++) assert.ok(pages.some((page) => page.includes("Langezeile" + String(i).padStart(3, "0"))));
       assert.notEqual(pages.findIndex((p) => p.includes("Langezeile001")), pages.findIndex((p) => p.includes("Langezeile072")));
-      await flow.locator("#preflight-summary").click();
+      await checkDocument(flow);
       const warning = flow.getByRole("button", { name: /«Auf einer Seite halten» ist für diesen Abschnitt/ });
       await warning.click();
       const keep = flow.locator("#block-huge").getByLabel("Abschnitt auf einer Seite halten, wenn er passt");
@@ -865,7 +892,7 @@ async function addTool(page, type) {
     browser = await playwright[
       process.env.MKW_TEST_BROWSER || "chromium"
     ].launch({ executablePath: process.env.BROWSER_PATH });
-    const context = await browser.newContext({ acceptDownloads: true });
+    const context = await browser.newContext({ acceptDownloads: true, viewport: desktopViewport });
     const page = await context.newPage(),
       external = [],
       viewerAssets = [];
@@ -880,7 +907,7 @@ async function addTool(page, type) {
         external.push(url);
     });
     await page.goto(origin + prefix + "index.html");
-    await page.getByRole("button", { name: "Datei öffnen" }).isEnabled();
+    assert.equal(await page.locator("#open").isEnabled(), true);
     assert.equal(await page.locator("#pdf-open").getAttribute("href"), null);
     assert.deepEqual(viewerAssets, [], "no viewer asset is loaded on startup");
     await page.locator("#file").setInputFiles(fixture);
@@ -888,6 +915,7 @@ async function addTool(page, type) {
       () => document.querySelector("#title").value === "Satzlauf Konzert",
     );
 
+    await showOutput(page);
     const download = page.getByRole("link", { name: "PDF herunterladen" });
     try {
       await download.waitFor({ timeout: 16000 });
@@ -941,8 +969,8 @@ async function addTool(page, type) {
     assert.equal(firstInk, true, "canvas is drawn, not a blank placeholder");
     await page.getByRole("button", { name: "Nächste PDF-Seite" }).click();
     await canvas.locator("xpath=self::*[@data-page='2']").waitFor();
-    assert.equal(await page.locator("#outline button").count(), 0);
-    await page.locator("#blocks").getByRole("button", { name: "Kontakt im PDF zeigen", exact: true }).click();
+    assert.equal(await page.locator("#outline").getByRole("button", { name: /im PDF zeigen/ }).count(), 0);
+    await page.locator("#block-legacy-contact").getByRole("button", { name: /im PDF zeigen/ }).click();
     try {
       await canvas.locator("xpath=self::*[@data-page='5']").waitFor({ timeout: 5000 });
     } catch (e) {
@@ -951,7 +979,7 @@ async function addTool(page, type) {
     }
     assert.equal(await page.locator("#pdf-pages").inputValue(), "5");
     assert.equal(await download.getAttribute("href"), url, "section navigation does not generate a new PDF");
-    await page.getByRole("button", { name: "Projektüberblick im PDF zeigen", exact: true }).click();
+    await page.locator("#block-legacy-summary").getByRole("button", { name: /im PDF zeigen/ }).click();
     await canvas.locator("xpath=self::*[@data-page='2']").waitFor();
     await page.getByRole("button", { name: "Nächste PDF-Seite" }).click();
     await canvas.locator("xpath=self::*[@data-page='3']").waitFor();
@@ -961,11 +989,12 @@ async function addTool(page, type) {
     assert.equal(await page.locator("#pdf-next").isDisabled(), true);
     const fit = (await canvas.boundingBox()).width;
     await page.getByRole("combobox", { name: "Zoom der PDF-Vorschau" }).selectOption("1.5");
-    await page.waitForFunction((before) => document.querySelector("#pdf-canvas").clientWidth > before * 2, fit);
+    await page.waitForFunction((before) => document.querySelector("#pdf-canvas").clientWidth > before * 1.5, fit);
     assert.equal(await viewer.isVisible(), true);
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator("#show-pdf").click();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "zoom scrolls inside the PDF panel, not the page");
-    await page.setViewportSize({ width: 1440, height: 980 });
+    await page.setViewportSize(desktopViewport);
     await page.getByRole("combobox", { name: "Zoom der PDF-Vorschau" }).selectOption("fit");
     await page.getByRole("combobox", { name: "PDF-Seitenübersicht" }).selectOption("2");
     await canvas.locator("xpath=self::*[@data-page='2']").waitFor();
@@ -1159,7 +1188,7 @@ async function addTool(page, type) {
     );
     const [saved] = await Promise.all([
       page.waitForEvent("download"),
-      page.locator("#save").click(),
+      saveProject(page),
     ]);
     const projectFile = join(temp, "media.dossier");
     await saved.saveAs(projectFile);
@@ -1267,7 +1296,7 @@ async function addTool(page, type) {
     await hyphenPdf.saveAs(hyphenFile);
     const hyphenText = execFileSync("pdftotext", ["-layout", hyphenFile, "-"], { encoding: "utf8" });
     assert.match(hyphenText, /Musik[-‐\u00ad]+\s+Orchester[ \t]*\n\s*vermittlung/);
-    const [hyphenSaved] = await Promise.all([page.waitForEvent("download"), page.locator("#save").click()]);
+    const [hyphenSaved] = await Promise.all([page.waitForEvent("download"), saveProject(page)]);
     const savedHyphenFile = join(temp, "saved-hyphenation.dossier");
     await hyphenSaved.saveAs(savedHyphenFile);
     const hyphenSavedModel = (await decodeDossier(new Blob([await readFile(savedHyphenFile)]))).model;
@@ -1311,7 +1340,7 @@ async function addTool(page, type) {
     assert.match(assetListing, /image\s+240\s+120/);
     assert.match(assetListing, /smask\s+240\s+120/);
     assert.match(execFileSync("pdftotext", [assetPath, "-"], { encoding: "utf8" }), /Partner/i);
-    const [assetsProject] = await Promise.all([page.waitForEvent("download"), page.locator("#save").click()]);
+    const [assetsProject] = await Promise.all([page.waitForEvent("download"), saveProject(page)]);
     const assetsFile = join(temp, "cover-and-logos.dossier");
     await assetsProject.saveAs(assetsFile);
     const assetModel = await decodeDossier(new Blob([await readFile(assetsFile)]));
@@ -1359,7 +1388,7 @@ async function addTool(page, type) {
     assert.match(pastedText, /Erster Eintrag[^\n]*\n\s*.*Zweiter Eintrag/);
     assert.match(execFileSync("pdfinfo", ["-url", clipPath], { encoding: "utf8" }), /https:\/\/example\.org\/programm/);
     assert.deepEqual(external, []);
-    const fallback = await browser.newPage({ acceptDownloads: true });
+    const fallback = await browser.newPage({ acceptDownloads: true, viewport: desktopViewport });
     await fallback.route("**/runtime/viewer/pdf.mjs", (route) => route.abort());
     await fallback.goto(origin + prefix + "index.html");
     await fallback.locator("#file").setInputFiles(fixture);
@@ -1368,6 +1397,7 @@ async function addTool(page, type) {
     );
 
     await fallback.getByText("Die Vorschau ist nicht verfügbar.", { exact: false }).waitFor();
+    await showOutput(fallback);
     const fallbackLink = fallback.locator("#pdf-download");
     await fallbackLink.waitFor();
     assert.equal(

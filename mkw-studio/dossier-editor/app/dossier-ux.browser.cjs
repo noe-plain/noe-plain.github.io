@@ -1,0 +1,102 @@
+// Integrated first-use workflow with real Typst PDF, no customer data.
+const {createServer}=require("node:http");
+const {readFile}=require("node:fs/promises");
+const {resolve,extname,sep}=require("node:path");
+const assert=require("node:assert/strict");
+const {execFileSync}=require("node:child_process");
+const playwright=require("playwright");
+const root=resolve(__dirname,"../../..");
+const local="/mkw-studio/dossier-editor/app/";
+const mime={".html":"text/html",".mjs":"text/javascript",".js":"text/javascript",".css":"text/css",".typ":"text/plain",".wasm":"application/wasm",".svg":"image/svg+xml"};
+const server=createServer(async(req,res)=>{
+  try {
+    const path=new URL(req.url,"http://localhost").pathname;
+    const file=resolve(root, "."+path, ...(path.endsWith("/")?["index.html"]:[]));
+    if(!file.startsWith(root+sep+"mkw-studio"+sep)) return res.writeHead(403).end();
+    res.writeHead(200,{"content-type":mime[extname(file)]??"application/octet-stream"}).end(await readFile(file));
+  } catch { if(!res.headersSent) res.writeHead(404); res.end(); }
+});
+(async()=>{
+  await new Promise(ok=>server.listen(0,"127.0.0.1",ok));
+  let browser;
+  try {
+    browser=await playwright[process.env.MKW_TEST_BROWSER||"chromium"].launch({executablePath:process.env.BROWSER_PATH});
+    const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});
+    page.setDefaultTimeout(9000);
+    const errors=[];
+    page.on("pageerror",error=>errors.push(error.message));
+    await page.goto("http://127.0.0.1:"+server.address().port+local);
+    await page.getByRole("button",{name:"Einstellungen",exact:true}).click();
+    await page.getByRole("heading",{name:"Einstellungen für neue Dossiers"}).waitFor();
+    await page.locator("#design-pages").uncheck();
+    await page.getByRole("button",{name:"Übernehmen",exact:true}).click();
+    await page.getByRole("button",{name:/^Kurzdossier/}).click();
+    const cards=page.locator("#blocks > li");
+    await cards.nth(1).waitFor();
+    const dims=()=>page.evaluate(()=>{
+      const width=n=>document.querySelector(n).getBoundingClientRect().width;
+      return [width("#left-rail"),width("#editor-content"),width("#pdf-panel"),width("#right-rail"),
+        document.documentElement.scrollWidth];
+    });
+    let d=await dims();
+    assert.equal(d[0],390);assert.ok(d[1]>=420);assert.ok(Math.abs(d[1]-d[2])<0.1);assert.equal(d[3],0);
+    await page.setViewportSize({width:1392,height:900});
+    await page.waitForFunction(()=>document.querySelector("#workspace").dataset.layout==="single");
+    const below=await dims();
+    await page.setViewportSize({width:1393,height:900});
+    const above=await dims();
+    assert.ok(Math.abs(below[1]-above[1])<=2);
+    await page.setViewportSize({width:1728,height:900});
+    await page.waitForFunction(()=>document.querySelector("#workspace").dataset.layout==="wide");
+    d=await dims();assert.equal(d[0],390);assert.equal(d[3],390);
+    await page.setViewportSize({width:1440,height:900});
+    await page.waitForFunction(()=>document.querySelector("#workspace").dataset.layout==="single");
+    const title=page.getByLabel("Projektname",{exact:true});
+    await title.fill("Resonanz-Prüfung");await title.press("Tab");
+    assert.equal(await cards.first().getByLabel("Projektnamen verwenden").isChecked(),true);
+    await page.locator("#outline .outline-edit").nth(1).click();
+    await page.waitForFunction(()=>document.activeElement.id.endsWith("-title"));
+    await cards.nth(1).getByLabel("Titel",{exact:true}).fill("Die Idee");
+    await cards.nth(1).getByLabel("Titel",{exact:true}).press("Tab");
+    await cards.nth(1).getByRole("button",{name:"Nach «Projektkurzbeschrieb» einfügen"}).click();
+    await page.locator("#element-context").getByText(/Die Idee/).waitFor();
+    await page.locator("#element-search").fill("Absatz");
+    await page.locator("#element-search").press("Enter");
+    assert.equal(await cards.nth(2).getAttribute("data-block-type"),"paragraph");
+    assert.ok(await cards.nth(2).getByLabel("Text",{exact:true}).evaluate(n=>document.activeElement===n));
+    await page.locator("#undo").click();
+    assert.equal(await cards.nth(2).getAttribute("data-block-type"),"request");
+    const long=cards.nth(1).getByLabel("Text",{exact:true});
+    const value=Array.from({length:170},(_,i)=>"Satzprobe "+(i+1)+": Das Orchester spielt für Winterthur.").join("\n");
+    await long.fill(value);await long.press("Tab");
+    await page.locator("#export-action").click();
+    await page.locator("#pdf-download").waitFor({timeout:25000});
+    assert.equal(await page.locator("#pdf-open").getAttribute("href"),await page.locator("#pdf-download").getAttribute("href"));
+    const [f]=await Promise.all([page.waitForEvent("download"),page.locator("#pdf-download").click()]);
+    const info=execFileSync("pdfinfo",[await f.path()],{encoding:"utf8"});
+    assert.ok(Number(info.match(/^Pages:\s+(\d+)/m)[1])>=3);
+    await page.locator("#pdf-next").click();
+    assert.equal(await page.locator("#pdf-follow").isChecked(),false);
+    await long.focus();
+    await long.evaluate(e=>{e.setSelectionRange(e.value.length,e.value.length);e.dispatchEvent(new Event("select",{bubbles:true}));});
+    await page.locator("#pdf-writing-jump").click();
+    await page.waitForFunction(()=>Number(document.querySelector("#pdf-canvas").dataset.page)>2);
+    assert.equal(await page.locator("#pdf-follow").isChecked(),true);
+    await page.setViewportSize({width:834,height:900});
+    await page.waitForFunction(()=>document.querySelector("#workspace").dataset.layout==="tabs");
+    await page.locator("#show-pdf").click();assert.equal(await page.locator("#pdf-panel").isVisible(),true);
+    await page.locator("#show-editor").click();assert.equal(await title.isVisible(),true);
+    await page.setViewportSize({width:390,height:844});
+    await page.locator("#toggle-outline").click();
+    assert.equal((await dims())[4],390);
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator("#left-rail").isVisible(),false);
+    await page.locator("#file-menu summary").click();
+    await page.locator("#new").click();
+    await page.locator("#confirm-new").click();
+    await page.locator("#resume-draft").click();
+    assert.equal(await title.inputValue(),"Resonanz-Prüfung");
+    assert.deepEqual(errors,[]);
+    console.log("PASS Dossier workspace: 390 px rails, responsive views, context insertion+undo, PDF navigation, defaults, return to draft");
+  } finally {await browser?.close();server.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

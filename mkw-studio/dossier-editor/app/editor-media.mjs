@@ -1,6 +1,14 @@
 import { coverLayout } from "./dossier-cover.mjs";
 import { formats, ratios } from "./dossier-media.mjs";
 
+export function cropAxes(width, height, ratio) {
+  if (!(width > 0 && height > 0 && ratio > 0)) return { x: false, y: false };
+  return {
+    x: width - height * ratio > 1,
+    y: height - width / ratio > 1,
+  };
+}
+
 export function imageFields(
   parent,
   block,
@@ -38,8 +46,7 @@ export function imageFields(
   file.addEventListener("change", () => addFile([...file.files]));
   const hint = document.createElement("p");
   hint.className = "hint";
-  hint.textContent = fullPage ? "Das Bild füllt die A4-Titelseite. Stelle den Ausschnitt hier ein; den Spiegelwinkel siehst du in der PDF-Vorschau."
-    : "Oder ziehe ein JPG, PNG oder WebP hierhin.";
+  hint.textContent = "Bild hierher ziehen";
   group.append(hint);
   if (library.length) {
     const reuse = document.createElement("select");
@@ -65,8 +72,9 @@ export function imageFields(
     image.alt = block.alt;
     image.src = previewUrl(assets.get(block.image.asset));
     preview.append(image);
+    const cropRatio = (next) => fullPage ? coverLayout.ratio : portrait ? 1 : ratios[next.format];
     const positioning = (next) => {
-      const ratio = fullPage ? coverLayout.ratio : portrait ? 1 : ratios[next.format];
+      const ratio = cropRatio(next);
       preview.style.aspectRatio = ratio ? String(ratio) : "auto";
       preview.classList.toggle("is-cropped", Boolean(ratio));
       image.style.objectPosition =
@@ -83,12 +91,22 @@ export function imageFields(
     format.value = block.image.format;
     if (!fullPage && !portrait) group.append(formatLabel, format);
     const axes = document.createDocumentFragment();
+    const controls = [];
     let value = block.image;
-    const write = (next) => {
-      if (change(next)) {
-        value = next;
-        positioning(value);
+    const syncAxes = () => {
+      const possible = cropAxes(image.naturalWidth, image.naturalHeight, cropRatio(value));
+      for (const { axis, label, slider } of controls) {
+        label.hidden = slider.hidden = !possible[axis];
+        slider.disabled = !possible[axis];
       }
+    };
+    const write = (next) => {
+      if (change(next)) value = next;
+      format.value = value.format;
+      for (const { axis, slider } of controls)
+        slider.value = Math.round(value.focus[axis] * 100);
+      positioning(value);
+      syncAxes();
     };
     for (const [axis, axisName] of [
       ["x", "Horizontaler Ausschnitt"],
@@ -101,7 +119,6 @@ export function imageFields(
       slider.min = "0";
       slider.max = "100";
       slider.value = Math.round(value.focus[axis] * 100);
-      slider.disabled = !portrait && !fullPage && value.format === "auto";
       label.textContent = axisName;
       label.htmlFor = slider.id;
       slider.addEventListener("input", () =>
@@ -116,9 +133,7 @@ export function imageFields(
           focus: { ...value.focus, [axis]: +slider.value / 100 },
         }),
       );
-      format.addEventListener("change", () => {
-        slider.disabled = format.value === "auto";
-      });
+      controls.push({ axis, label, slider });
       axes.append(label, slider);
     }
     format.addEventListener("change", () =>
@@ -126,6 +141,9 @@ export function imageFields(
     );
     group.append(axes);
     positioning(value);
+    image.addEventListener("load", syncAxes);
+    image.addEventListener("error", syncAxes);
+    syncAxes();
     const remove = document.createElement("button");
     remove.type = "button";
     remove.textContent = "Bild aus Abschnitt entfernen";

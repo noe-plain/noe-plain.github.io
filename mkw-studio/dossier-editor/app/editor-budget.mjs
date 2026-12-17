@@ -11,7 +11,11 @@ const groups = [
   ["expenses", "Ausgaben"],
 ];
 
-export function budgetFields(target, block, { current, patch, error }) {
+export function budgetFields(target, block, {
+  current, patch, error,
+  setDraftIssue = () => {},
+  getDraftIssue = () => undefined,
+}) {
   const el = (tag, content) => {
     const node = document.createElement(tag);
     if (content !== undefined) node.textContent = content;
@@ -46,12 +50,23 @@ export function budgetFields(target, block, { current, patch, error }) {
       summary.append(el("dt", label), el("dd", formatCHF(value[key])));
     warning.hidden = !value.incomplete;
   }
-  function apply(changes, focus = false) {
+  function apply(changes, focus = false, discardFieldId) {
+    if (focus) {
+      const pending = [...group.querySelectorAll("[data-invalid-draft]")]
+        .find((input) => input.id !== discardFieldId);
+      if (pending) {
+        pending.focus();
+        return false;
+      }
+    }
+    const removedDraft = discardFieldId && getDraftIssue(discardFieldId);
+    if (removedDraft) setDraftIssue(discardFieldId, null);
     const updated = patch(
       { finance: { ...current().finance, ...changes } },
       focus,
     );
     if (updated && !focus) refresh();
+    if (!updated && removedDraft) setDraftIssue(discardFieldId, removedDraft);
     return updated;
   }
   function field(id, name, value, commit, money = false, inTable = false) {
@@ -62,21 +77,66 @@ export function budgetFields(target, block, { current, patch, error }) {
     input.value = input.dataset.savedValue = value;
     input.maxLength = money ? 25 : 250;
     if (money) input.inputMode = "decimal";
-    input.addEventListener("change", () => {
-      const previous = value;
-      try {
-        const next = money ? parseCHF(input.value) : input.value;
-        if (commit(next)) {
-          value = money ? formatCHF(next, false) : next;
-          input.value = input.dataset.savedValue = value;
-        } else input.value = previous;
-      } catch (err) {
-        input.value = previous;
-        error(err.message + " Der bisherige Wert bleibt erhalten.");
-      }
-    });
     const container = el("div");
     container.append(label, input);
+    const inline = money ? el("small") : null;
+    function writeIssue(issue) {
+      if (!inline) return;
+      const invalid = Boolean(issue);
+      inline.hidden = !invalid;
+      inline.textContent = issue?.hint ?? "";
+      input.toggleAttribute("data-invalid-draft", invalid);
+      if (invalid) input.setAttribute("aria-invalid", "true");
+      else input.removeAttribute("aria-invalid");
+    }
+    if (inline) {
+      inline.id = id + "-error";
+      inline.className = "budget-field-error";
+      inline.setAttribute("aria-live", "polite");
+      input.setAttribute("aria-describedby", inline.id);
+      container.append(inline);
+      const existing = getDraftIssue(id);
+      if (existing) input.value = existing.draftValue;
+      writeIssue(existing);
+      input.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || !input.hasAttribute("data-invalid-draft")) return;
+        event.stopPropagation();
+        input.value = value;
+        writeIssue(null);
+        setDraftIssue(id, null);
+      });
+    }
+    function syncInvalid(error) {
+      const issue = {
+        severity: "error",
+        code: "invalid-budget-amount",
+        message: name + ": Ungültiger Betrag.",
+        hint: error.message,
+        blockId: block.id,
+        fieldId: id,
+        draftValue: input.value,
+      };
+      writeIssue(issue);
+      setDraftIssue(id, issue);
+    }
+    input.addEventListener("change", () => {
+      if (money) {
+        let next;
+        try {
+          next = parseCHF(input.value);
+        } catch (error) {
+          syncInvalid(error);
+          return;
+        }
+        if (!commit(next)) return;
+        value = formatCHF(next, false);
+        writeIssue(null);
+        setDraftIssue(id, null);
+        input.value = input.dataset.savedValue = value;
+      } else if (commit(input.value)) {
+        value = input.dataset.savedValue = input.value;
+      } else input.value = value;
+    });
     return container;
   }
   for (const [key, name] of groups) {
@@ -131,6 +191,7 @@ export function budgetFields(target, block, { current, patch, error }) {
             apply(
               { [key]: current().finance[key].filter((_, j) => i !== j) },
               local + "-add",
+              local + "-amount-" + i,
             ),
           "Position " + (i + 1) + " – " + name + " entfernen",
         ),

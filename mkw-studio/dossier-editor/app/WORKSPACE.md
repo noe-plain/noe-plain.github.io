@@ -20,6 +20,14 @@ Jedes im Editor geöffnete Projekt hat eine feste Titelseite. Fehlt sie in einer
 
 «PDF-Zeilen» zeigt die tatsächlich gesetzten Zeilen der aktuellen Textseite. Ein Klick setzt den Cursor an diese Textstelle. Der PDF-Viewer bleibt die massgebliche Ansicht für Schrift, Abstände und Seitengrösse. Automatische Trennstriche und Zeilenumbrüche der PDF-Engine verändern die Textquelle nicht. Zeilen- und Absatzumbrüche lassen sich über die Werkzeugleiste oder mit Umschalt+Enter bzw. Enter setzen. Der Wortschutz ist für das gesamte Dossier wirksam und wird mit der Projektdatei gespeichert; bei Bedarf lässt er sich am selben Wort wieder entfernen.
 
+### Arbeitsmodus und Navigation
+
+Desktop zeigt zwei gleich breite Arbeitsbereiche. Je nach Fensterbreite sind beide Seitenleisten, eine davon oder nur überlagerte Leisten sinnvoll; angedockte Leisten bleiben 390 px breit. Bei schmalen Fenstern wechseln «Bearbeiten» und «PDF» zwischen den Bereichen. Die Entscheidung hängt von der Fensterbreite ab, nicht vom Gerätetyp.
+
+Die Übersicht führt zu einem Abschnitt und zeigt dessen verfügbare PDF-Seite. «+» zwischen Abschnitten öffnet die Suche nach einem Baustein genau an dieser Position; «Am Ende einfügen» ist bewusst separat. Manuelles PDF-Blättern pausiert die Cursornachführung, «Zur Schreibstelle» nimmt sie wieder auf. Die Markierung ist Teil der Oberfläche und gelangt nicht in den Export.
+
+Dateiaktionen sind gebündelt. Die Einstellungen auf der Vorlagenauswahl gelten als Standard für neue Projekte, nicht rückwirkend für gespeicherte Dossiers. Ein eigener Titel auf der Titelseite bleibt beim Umbenennen des Projekts erhalten. Geschlossene Dokumentprüfung zeigt Fehler und Warnungen. Ungültige CHF-Entwürfe lassen sich im betroffenen Feld korrigieren oder mit Escape verwerfen; PDF-Ausgabe bleibt bis dahin gesperrt. Beim Ziehen benennt der Editor das Ziel und bietet direkt danach Rückgängig an.
+
 ### Kurzer Release-Check
 
 Öffne ein leeres und ein vorhandenes Dossier. Prüfe, dass die Titelseite zuerst steht, und springe bei einem langen Absatz über «PDF-Zeilen» in die Mitte einer späteren Seite. Beim PDF-Download muss derselbe Umbruch sichtbar bleiben. Prüfe abschliessend in einem Bildblock den Austausch per Datei-Drop und in der Management Summary eine Änderung an der Tabelle.

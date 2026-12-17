@@ -1,0 +1,80 @@
+// The two columns in the middle share the width left after visible rails.
+export const workspaceMode = (width) =>
+  width >= 1728 ? "wide" : width >= 1320 ? "single" : width >= 912 ? "overlay" : "tabs";
+
+export function bindShell({ workspace, header, leftToggle, rightToggle, exportAction, viewEditor, viewPdf, preflight }) {
+  let mode, left, right, pane = "editor", overlayTrigger;
+  function sync() {
+    const next = workspaceMode(innerWidth);
+    if (next !== mode) {
+      mode = next;
+      left = mode === "wide" || mode === "single";
+      right = mode === "wide";
+    }
+    workspace.dataset.layout = mode;
+    workspace.dataset.left = String(left);
+    workspace.dataset.right = String(right);
+    workspace.dataset.pane = pane;
+    leftToggle.setAttribute("aria-expanded", String(left));
+    rightToggle.setAttribute("aria-expanded", String(right));
+    viewEditor.setAttribute("aria-pressed", String(pane === "editor"));
+    viewPdf.setAttribute("aria-pressed", String(pane === "pdf"));
+    header.hidden = workspace.hidden;
+  }
+  function showRail(side, trigger, force = false) {
+    const show = force || !(side === "left" ? left : right);
+    if (mode !== "wide" && show) left = right = false;
+    if (side === "left") left = show;
+    else right = show;
+    overlayTrigger = show ? trigger : null;
+    sync();
+  }
+  function closeRail(side) {
+    if (side === "left") left = false;
+    else right = false;
+    const trigger = overlayTrigger;
+    overlayTrigger = null;
+    sync();
+    (trigger ?? (side === "left" ? leftToggle : rightToggle)).focus();
+  }
+  leftToggle.addEventListener("click", () => showRail("left", leftToggle));
+  rightToggle.addEventListener("click", () => {
+    showRail("right", rightToggle);
+    if (right && preflight) preflight.open = true;
+  });
+  exportAction.addEventListener("click", () => {
+    showRail("right", exportAction, true);
+    document.getElementById("pdf-profile")?.focus({ preventScroll: true });
+  });
+  const showPane = (next) => { pane = next; sync(); };
+  viewEditor.addEventListener("click", () => showPane("editor"));
+  viewPdf.addEventListener("click", () => showPane("pdf"));
+  workspace.querySelectorAll("[data-close-rail]").forEach(control => {
+    control.addEventListener("click", () => closeRail(control.dataset.closeRail));
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !event.defaultPrevented && overlayTrigger &&
+        (mode === "overlay" || mode === "tabs") && !document.querySelector("dialog[open]")) {
+      event.preventDefault();
+      closeRail(left ? "left" : "right");
+    }
+  });
+  window.addEventListener("resize", sync, { passive: true });
+  new MutationObserver(sync).observe(workspace, { attributes: true, attributeFilter: ["hidden"] });
+  const bar = header.closest("header");
+  if (bar) new ResizeObserver(() =>
+    document.documentElement.style.setProperty("--bar-size", Math.ceil(bar.getBoundingClientRect().height + 8) + "px")
+  ).observe(bar);
+  sync();
+  return {
+    showPane,
+    showField() {
+      if (mode === "overlay" || mode === "tabs") { left = false; right = false; }
+      showPane("editor");
+    },
+    revealPicker(trigger) { showRail("left", trigger, true); },
+    afterInsertion() {
+      if (mode === "overlay" || mode === "tabs") { left = false; showPane("editor"); }
+    },
+  };
+}

@@ -1,9 +1,33 @@
+import { bodyStart } from "./dossier-model.mjs";
+import { outlineBlockTitle } from "./editor-outline.mjs";
+
 // Keep placement geometry and drag events outside the document model.
 export function moveIndex(length, source, slot) {
   if (!Number.isInteger(source) || !Number.isInteger(slot) ||
       source < 0 || source >= length || slot < 0 || slot > length) return null;
   const index = slot - Number(slot > source);
   return index === source ? null : index;
+}
+
+export function elementSearchTerms(value) {
+  return value.toLocaleLowerCase("de-CH").normalize("NFD")
+    .replace(/\p{Mark}/gu, "").replace(/ß/g, "ss").trim().split(/\s+/).filter(Boolean);
+}
+
+export function insertionContext(blocks, activeId, explicit = null) {
+  const start = bodyStart(blocks), end = blocks.length;
+  if (explicit?.append) return { slot: end, append: true, block: null };
+  if (explicit) {
+    const after = blocks.findIndex(block => block.id === explicit.afterId);
+    const before = blocks.findIndex(block => block.id === explicit.beforeId);
+    const slot = Math.max(start, Math.min(end,
+      after >= 0 ? after + 1 : before >= 0 ? before : explicit.slot));
+    return { slot, append: false, block: slot ? blocks[slot - 1] : null };
+  }
+  const index = blocks.findIndex(block => block.id === activeId);
+  return index < 0
+    ? { slot: end, append: true, block: null }
+    : { slot: Math.max(start, index + 1), append: false, block: blocks[index] };
 }
 
 export const toolGroups = [
@@ -52,8 +76,102 @@ export function arrangeIcon(type) {
   return svg;
 }
 
-export function bindArrange({ tools, list, names, add, move, identity, placement }) {
+export function bindArrange({
+  tools, list, names, add, move, identity, placement,
+  picker, search, context, append,
+  getContext = () => ({ blocks: [], activeId: null }),
+}) {
   let drag = null, marker = null, frame = 0, suppressClick = null;
+  let explicit = null, opener = null;
+  const groups = [];
+  const empty = document.createElement("p");
+  empty.className = "tool-empty hint";
+  empty.textContent = "Keine passenden Elemente.";
+  empty.hidden = true;
+  empty.setAttribute("role", "status");
+
+  function filter() {
+    const terms = elementSearchTerms(search?.value ?? "");
+    let any = false;
+    for (const { section, choices } of groups) {
+      let visible = false;
+      for (const { button, keywords } of choices) {
+        button.hidden = !terms.every(term => keywords.includes(term));
+        visible ||= !button.hidden;
+      }
+      section.hidden = !visible;
+      any ||= visible;
+    }
+    empty.hidden = any;
+  }
+
+  function currentInsertion() {
+    const { blocks = [], activeId } = getContext();
+    if (explicit && explicit.documentId !== identity()) explicit = null;
+    return insertionContext(blocks, activeId, explicit);
+  }
+
+  function refreshContext() {
+    const { slot, append: atEnd, block } = currentInsertion();
+    append?.setAttribute("aria-pressed", String(Boolean(explicit?.append)));
+    if (!context) return;
+    const label = atEnd ? "Einfügen am Ende" : block
+      ? "Einfügen nach «" + outlineBlockTitle(block, names[block.type] ?? block.type) + "»"
+      : "Einfügen vor dem ersten Abschnitt";
+    if (context.textContent !== label) context.textContent = label;
+    context.dataset.insertionSlot = slot;
+  }
+
+  function openAt(slot, trigger = null) {
+    const { blocks = [] } = getContext();
+    if (!identity() || !Number.isInteger(slot)) return false;
+    slot = Math.max(bodyStart(blocks), Math.min(blocks.length, slot));
+    explicit = {
+      slot, beforeId: blocks[slot]?.id, afterId: blocks[slot - 1]?.id,
+      documentId: identity(),
+    };
+    opener = trigger;
+    if (picker) picker.open = true;
+    if (search) {
+      search.value = "";
+      filter();
+      search.focus();
+    } else {
+      tools.querySelector("button:not([hidden])")?.focus();
+    }
+    refreshContext();
+    return true;
+  }
+
+  search?.addEventListener("input", filter);
+  append?.addEventListener("click", () => {
+    if (!identity()) return;
+    explicit = explicit?.append ? null : { append: true, documentId: identity() };
+    refreshContext();
+  });
+  (picker ?? tools).addEventListener("keydown", event => {
+    if (event.key === "Escape" && (explicit || search?.value)) {
+      event.preventDefault();
+      explicit = null;
+      if (search) {
+        search.value = "";
+        filter();
+      }
+      refreshContext();
+      if (opener?.isConnected) opener.focus();
+      opener = null;
+    } else if (event.key === "ArrowDown" && event.target === search) {
+      const first = tools.querySelector("button:not([hidden])");
+      if (!first) return;
+      event.preventDefault();
+      first.focus();
+    } else if (event.key === "Enter" && event.target === search) {
+      const hits = tools.querySelectorAll("button:not([hidden])");
+      if (hits.length !== 1) return;
+      event.preventDefault();
+      hits[0].click();
+    }
+  });
   function unmark() {
     marker?.removeAttribute("data-drop-edge");
     marker = null;
@@ -161,6 +279,8 @@ export function bindArrange({ tools, list, names, add, move, identity, placement
     heading.textContent = label;
     const rows = document.createElement("div");
     rows.className = "tool-rows";
+    const choices = [];
+    groups.push({ section, choices });
     for (const type of types) {
       const tool = document.createElement("button");
       const icon = document.createElement("span");
@@ -168,13 +288,20 @@ export function bindArrange({ tools, list, names, add, move, identity, placement
       icon.append(arrangeIcon(type));
       tool.type = "button";
       tool.dataset.blockTool = type;
-      tool.append(icon, document.createTextNode(names[type]));
+      const label = names[type];
+      tool.append(icon, document.createTextNode(label));
+      const keywords = elementSearchTerms([type, label].join(" ")).join(" ");
+      choices.push({ button: tool, keywords });
       tool.addEventListener("click", (event) => {
         if (suppressClick === tool && event.detail !== 0) {
           suppressClick = null;
           return;
         }
-        add(type);
+        const slot = currentInsertion().slot;
+        explicit = null;
+        opener = null;
+        add(type, slot);
+        refreshContext();
       });
       tool.addEventListener("pointerdown", (event) => {
         suppressClick = null;
@@ -187,6 +314,9 @@ export function bindArrange({ tools, list, names, add, move, identity, placement
     section.append(heading, rows);
     tools.append(section);
   }
+  tools.append(empty);
+  filter();
+  refreshContext();
   list.addEventListener("pointerdown", (event) => {
     const handle = event.target.closest?.("[data-block-grip]");
     if (!handle) return;
@@ -205,5 +335,5 @@ export function bindArrange({ tools, list, names, add, move, identity, placement
     if (event.key === "Escape" && drag) clear();
   });
   window.addEventListener("blur", clear);
-  return clear;
+  return { clear, openAt, refreshContext };
 }

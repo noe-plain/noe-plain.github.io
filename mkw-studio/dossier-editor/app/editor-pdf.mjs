@@ -5,6 +5,8 @@ export function bindPdf({
   panel,
   openPdf,
   viewerControls,
+  followSwitch,
+  writingJump,
   profile,
   download,
   retry,
@@ -15,7 +17,7 @@ export function bindPdf({
   onFontsChange = () => {},
 }) {
   const engine = makePdfWorker();
-  const viewer = bindPdfViewer(viewerControls);
+  const viewer = bindPdfViewer({ ...viewerControls, onManualNavigation: stopFollowing });
   let model,
     working = false,
     url,
@@ -26,7 +28,12 @@ export function bindPdf({
     positions = new Map(),
     layout = null,
     fonts,
-    requested = 0, following, followRevision = 0;
+    requested = 0,
+    following,
+    followRevision = 0,
+    followEnabled = followSwitch?.checked ?? true,
+    resumeWhenReady = false,
+    suspended = false;
   function setStatus(text, error = false) {
     message.textContent = text;
     message.toggleAttribute("data-error", error);
@@ -50,52 +57,104 @@ export function bindPdf({
   }
   function revealAnchor() {
     if (!anchor || loaded !== requested) return;
-    const target = positions.get(anchor);
-    const shown = viewer.jump(target);
+    const target = positions.get(anchor.id);
+    const shown = viewer.jump(target, { focus: anchor.focus });
     anchor = null;
     if (!shown)
       setStatus("Für diesen Abschnitt ist keine Stelle in der Vorschau verfügbar.");
   }
-  function jumpTo(id) {
-    stopFollowing();
-    anchor = id;
+  function jumpTo(id, { focus = true, manual = true, scroll = focus } = {}) {
+    if (manual) stopFollowing();
+    anchor = { id, focus };
     if (loaded === requested) revealAnchor();
     else if (!working) {
       clearTimeout(timer);
       void render();
     }
-    panel.scrollIntoView({ block: "nearest" });
+    if (scroll) panel.scrollIntoView({ block: "nearest" });
+  }
+  function syncFollowing() {
+    if (followSwitch) followSwitch.checked = followEnabled;
+    if (writingJump) {
+      writingJump.hidden = false;
+      writingJump.disabled = !following || suspended;
+    }
   }
   function stopFollowing() {
-    following = null;
+    followEnabled = false;
+    resumeWhenReady = false;
     followRevision++;
+    viewer.clearHighlight();
+    syncFollowing();
   }
-  async function followPosition() {
+  function setSuspended(next) {
+    next = Boolean(next);
+    if (suspended === next) return;
+    suspended = next;
+    followRevision++;
+    if (suspended) {
+      holdExports();
+      viewer.clearHighlight();
+    } else if (view === requested && url) exposeExports();
+    syncFollowing();
+    if (!suspended) void followPosition();
+  }
+  function exposeExports() {
+    if (suspended || !url) return;
+    for (const link of [download, openPdf]) {
+      link.href = url;
+      link.hidden = false;
+    }
+  }
+  async function followPosition(force = resumeWhenReady) {
     const target = following;
     const revision = ++followRevision;
-    if (!target || loaded !== requested) return;
+    if (!target || suspended || loaded !== requested) return;
     const from = positions.get(target.id);
     if (!from) return;
+    const locate = followEnabled || force;
+    if (!locate && !target.onLines) return;
+    const targetCurrent = () => target.current() || (force && (target.available?.() ?? true));
+    const valid = () => followRevision === revision && !suspended && loaded === requested && targetCurrent();
+    if (!valid()) return;
     let result = from;
-    const valid = () => followRevision === revision && loaded === requested && target.current();
     if (target.value && Number.isInteger(target.cursor)) {
       const blockIndex = model.blocks.findIndex(({ id }) => id === target.id);
       const until = model.blocks.slice(blockIndex + 1).map(({ id }) => positions.get(id)).find(Boolean);
       result = await viewer.findTextPosition({ ...target, from, until, active: valid });
     }
-    if (result && valid()) viewer.jump(result, { focus: false });
+    if (!valid()) return;
+    resumeWhenReady = false;
+    if (result && locate) viewer.jump(result, { focus: false, highlight: true });
   }
   function follow(target) {
     following = target;
-    anchor = null;
+    if (followEnabled) anchor = null;
+    syncFollowing();
     void followPosition();
   }
+  function resumeFollowing() {
+    followEnabled = true;
+    anchor = null;
+    resumeWhenReady = Boolean(following);
+    syncFollowing();
+    void followPosition();
+  }
+  followSwitch?.addEventListener("change", () => {
+    if (followSwitch.checked) resumeFollowing();
+    else stopFollowing();
+  });
+  writingJump?.addEventListener("click", resumeFollowing);
+  syncFollowing();
   const previous = () =>
     url ? " Die Vorschau zeigt noch den vorherigen Stand." : "";
   function onChange(project = current()) {
     if (model?.id !== project?.id) {
       anchor = null;
-      stopFollowing();
+      following = null;
+      resumeWhenReady = false;
+      followRevision++;
+      syncFollowing();
       clearPreview();
     }
     model = project;
@@ -104,6 +163,7 @@ export function bindPdf({
     layout = null;
     onLayoutChange();
     holdExports();
+    viewer.clearHighlight();
     if (model) {
       setStatus("PDF wird vorbereitet …" + previous());
       timer = setTimeout(() => render(version), 650);
@@ -130,12 +190,10 @@ export function bindPdf({
       onFontsChange(studio, fonts);
       const old = url;
       url = URL.createObjectURL(pdf);
-      openPdf.href = url;
       if (old) URL.revokeObjectURL(old);
-      download.href = url;
       download.download =
         title + (chosen === "mail" ? " – E-Mail" : "") + ".pdf";
-      openPdf.hidden = download.hidden = false;
+      exposeExports();
       positions = new Map((Array.isArray(anchors) ? anchors : [])
         .filter((p) => typeof p?.id === "string" && Number.isInteger(p.page) && Number.isFinite(p.y))
         .map((p) => [p.id, p]));
@@ -172,7 +230,9 @@ export function bindPdf({
   }
   profile.addEventListener("change", () => onChange());
   retry.addEventListener("click", () => render());
-  return { onChange, jumpTo, follow, stopFollowing, hasPosition: (id) => positions.has(id), layoutReport: () => layout, setFonts(next) {
+  return { onChange, jumpTo, follow, stopFollowing, setSuspended,
+    getPosition: (id) => view === requested && !suspended ? positions.get(id) ?? null : null,
+    hasPosition: (id) => positions.has(id), layoutReport: () => layout, setFonts(next) {
     fonts = next;
     engine.reset();
     // Never leave an earlier PDF that used a removed font available to open.

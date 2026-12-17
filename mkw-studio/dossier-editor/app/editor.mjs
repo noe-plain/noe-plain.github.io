@@ -1,3 +1,7 @@
+import { bindShell } from "./editor-shell.mjs";
+import { bindOutline, outlineBlockTitle } from "./editor-outline.mjs";
+import { bindImageDrop } from "./editor-image-drop.mjs";
+import { bindProjectUI, coverTitleForProject, readProjectDefaults, renameProject, setCoverTitleInheritance, writeProjectDefaults } from "./editor-project-ui.mjs";
 import { arrangeIcon, bindArrange, moveIndex } from "./editor-arrange.mjs";
 import { bindPrintSettings } from "./editor-design.mjs";
 import { flowFields } from "./editor-flow.mjs";
@@ -25,7 +29,6 @@ import {
   blockInsertionSlot,
   bodyStart,
   changeBlock,
-  newDossier,
   readDossier,
 } from "./dossier-model.mjs";
 import { decodeDossier, encodeDossier } from "./dossier-file.mjs";
@@ -61,12 +64,12 @@ const names = {
   imageText: "Bild mit Text",
   table: "Tabelle",
   pageBreak: "Seitenumbruch",
-  summary: "Kurzbeschrieb",
+  summary: "Projektkurzbeschrieb",
   project: "Projekt",
   portrait: "Porträt",
   budget: "Budget",
-  request: "Anliegen",
-  contact: "Kontakt",
+  request: "Antrag",
+  contact: "Ihr Kontakt",
   partners: "Partner",
 };
 const fields = {
@@ -95,10 +98,35 @@ const undo = [],
   redo = [],
   previewUrls = [];
 const editedFields = new Set();
+const draftIssues = new Map();
+let outline, arrange, imageDrop, fileUI;
+const shell = bindShell({
+  workspace: controls.workspace, header: document.querySelector(".studio-work-actions"),
+  leftToggle: $("toggle-outline"), rightToggle: $("toggle-output"),
+  exportAction: $("export-action"), viewEditor: $("show-editor"), viewPdf: $("show-pdf"),
+  preflight: $("preflight-panel"),
+});
+function syncPdfSuspension() {
+  const pending = draftIssues.size > 0 || Boolean(uncommittedField());
+  pdf.setSuspended(pending);
+  $("pdf-draft-note").hidden = !pending;
+}
+function setDraftIssue(fieldId, issue) {
+  if (issue) draftIssues.set(fieldId, issue); else draftIssues.delete(fieldId);
+  syncPdfSuspension();
+  queueMicrotask(syncPdfSuspension);
+  refreshPreflight();
+}
+document.addEventListener("pointerdown", (event) => {
+  for (const menu of controls.blocks.querySelectorAll(".block-menu[open]"))
+    if (!menu.contains(event.target)) menu.open = false;
+});
 const currentMedia = (model = project) =>
   new Map(model.assets.map(({ hash }) => [hash, assets.get(hash)]));
 const pdf = bindPdf({
   panel: $("pdf-panel"),
+  followSwitch: $("pdf-follow"),
+  writingJump: $("pdf-writing-jump"),
   openPdf: $("pdf-open"),
   viewerControls: {
     root: $("pdf-viewer"),
@@ -116,7 +144,7 @@ const pdf = bindPdf({
   message: $("pdf-status"),
   current: () => project,
   media: () => currentMedia(),
-  onLayoutChange: () => { refreshPreflight(); syncPdfJumps(); },
+  onLayoutChange: () => { refreshPreflight(); syncPdfJumps(); outline?.refreshPages(); },
   onFontsChange: (studio, fonts) => {
     if (fonts) return;
     $("pdf-font-status").textContent = studio === "active"
@@ -127,6 +155,7 @@ const pdf = bindPdf({
 });
 
 $("preview-jump").addEventListener("click", () => {
+  shell.showPane("pdf");
   const summary = $("pdf-summary");
   summary.focus({ preventScroll: true });
   summary.scrollIntoView({ block: "start" });
@@ -181,7 +210,7 @@ function followEditorField(event, override) {
   const id = card.dataset.blockId;
   if (card.dataset.blockType === "pageBreak") return;
   clearTimeout(followTimer);
-  followTimer = setTimeout(() => {
+  const apply = () => {
     const preview = typeFields.get(field);
     const current = () => field.isConnected && (
       document.activeElement === field || Boolean((override ?? preview?.panel)?.contains(document.activeElement)));
@@ -197,14 +226,15 @@ function followEditorField(event, override) {
       id, value,
       cursor: field.selectionDirection === "backward" ? field.selectionStart : field.selectionEnd,
       current,
+      available: () => field.isConnected && (!value || field.value === value),
       onLines: preview?.panel.open ? preview.paint : undefined,
     });
-  }, 115);
+  };
+  if (event.type === "select") apply();
+  else followTimer = setTimeout(apply, 115);
 }
 for (const event of ["focusin", "click", "select", "keyup", "change"])
   controls.blocks.addEventListener(event, followEditorField);
-for (const container of [$("pdf-panel"), document.querySelector(".output-tools")])
-  container.addEventListener("pointerdown", () => pdf.stopFollowing());
 
 const fontsDialog = $("fonts-dialog");
 const fontsForm = $("fonts-form");
@@ -256,7 +286,14 @@ const refreshPreflight = bindPreflight({
   current: () => project,
   hasAsset: (hash) => assets.has(hash),
   layout: () => pdf.layoutReport(),
-  locate: (id, code) => {
+  draftIssues: () => [...draftIssues.values()],
+  locate: (id, code, fieldId) => {
+    shell.showField();
+    if (fieldId && $(fieldId)) {
+      $(fieldId).focus();
+      $(fieldId).scrollIntoView({block:"nearest"});
+      return;
+    }
     const field = { "hard-blank": "-break-mode", "no-image": "-picture-file", "missing-asset": "-picture-file", "no-credit": "-credit", "no-alt": "-alt", "logo-alt": "-logo-alt-0", "missing-logo": "-logo-file", "image-ppi": "-picture-file", "logo-ppi": "-logo-file" }[code];
     if (code === "credits-hidden") { $("document-settings").click(); $("design-credits").focus(); return; }
     const block = id ? $("block-" + id) : undefined;
@@ -274,6 +311,14 @@ const refreshPreflight = bindPreflight({
     visible?.scrollIntoView({ block: "nearest" });
   },
 });
+
+const issueBadge = document.querySelector("[data-preflight-badge]");
+const headerBadge = $("header-issue-count");
+new MutationObserver(() => {
+  headerBadge.hidden = issueBadge.hidden;
+  headerBadge.textContent = issueBadge.textContent;
+  headerBadge.dataset.level = issueBadge.dataset.level ?? "";
+}).observe(issueBadge, { attributes: true, childList: true, subtree: true });
 
 function status(text, error = false) {
   controls.status.textContent = text;
@@ -293,6 +338,8 @@ function button(text, action, label = text) {
   return node;
 }
 function syncButtons() {
+  imageDrop?.sync();
+  fileUI?.sync();
   controls.workspace.inert = busy;
   controls.start.inert = busy || !ready;
   $("project-options").disabled = controls.save.disabled = !project || busy || !ready;
@@ -305,6 +352,7 @@ function scheduleSave() {
   const expectedState = ++state;
   syncUnloadProtection();
   pdf.onChange(project);
+  queueMicrotask(syncPdfSuspension);
   if (controls.blocks.contains(document.activeElement)) followEditorField({ target: document.activeElement });
   if (!canAutosave) return;
   status("Entwurf wird gespeichert …");
@@ -363,6 +411,7 @@ function edit(operation, options) {
 }
 function step(from, to) {
   if (busy || !from.length) return;
+  if (draftIssues.size) { uncommittedField()?.focus(); return; }
   to.push(project);
   project = from.pop();
   render();
@@ -432,24 +481,22 @@ function syncPdfJumps() {
       action.hidden = true;
       continue;
     }
-    action.hidden = !pdf.hasPosition(block.id);
+    action.hidden = !pdf.getPosition(block.id);
     action.setAttribute("aria-label", (blockHeading(block) || names[block.type]) + " im PDF zeigen");
   }
 }
 function renderOutline() {
   refreshPreflight();
-  controls.outline.replaceChildren();
-  for (const block of project?.blocks ?? []) {
-    const li = element("li");
-    const name = blockHeading(block);
-    const link = element(
-      "a",
-      name ? names[block.type] + " – " + name : names[block.type],
-    );
-    link.href = "#block-" + block.id;
-    li.append(link);
-    controls.outline.append(li);
-  }
+  outline?.render(project?.blocks ?? [], project?.id);
+}
+function jumpToPdf(id, focusPreview = true) {
+  if (focusPreview) shell.showPane("pdf");
+  pdf.jumpTo(id, { focus: focusPreview, manual: focusPreview, scroll: focusPreview });
+}
+function chooseInsertion(slot, trigger) {
+  if (!canArrange()) return;
+  shell.revealPicker(trigger);
+  arrange.openAt(slot, trigger);
 }
 function mediaPatch(blockId, patch, focus, imported) {
   let model = project;
@@ -496,7 +543,8 @@ function render(focus) {
     li.setAttribute("aria-labelledby", li.id + "-heading");
     const head = element("div", undefined, "block-head"),
       actions = element("div", undefined, "actions");
-    const caption = ["project", "table"].includes(block.type) && block.title.trim() ? block.title.trim() : names[block.type];
+    const caption = ["project", "table", "summary", "request", "contact", "budget"].includes(block.type) && block.title.trim()
+      ? outlineBlockTitle(block, names[block.type]) : names[block.type];
     const move = (delta) =>
       moveBlock(block.id, index + delta + Number(delta > 0));
     const up = button("↑", () => move(-1), caption + " nach oben verschieben");
@@ -535,7 +583,7 @@ function render(focus) {
       button(
         "Entfernen",
         () =>
-          edit(
+          canArrange() && edit(
             { kind: "delete", id: block.id },
             {
               focus:
@@ -562,14 +610,27 @@ function render(focus) {
     grip.setAttribute("aria-hidden", "true");
     const sectionIcon = element("span", undefined, "block-icon");
     sectionIcon.append(arrangeIcon(block.type));
-    const [duplicate, remove] = [...actions.children].slice(2);
-    for (const [control, icon] of [[duplicate, "duplicate"], [remove, "remove"]]) {
-      control.title = control.textContent;
-      control.replaceChildren(arrangeIcon(icon));
-    }
-    if (index < firstBody) actions.replaceChildren();
+    if (index >= firstBody) {
+      const menu = element("details", undefined, "block-menu");
+      const opener = element("summary", "⋯");
+      opener.setAttribute("aria-label", "Aktionen für " + caption);
+      const contents = element("div", undefined, "block-menu-actions");
+      up.textContent = "Nach oben";
+      down.textContent = "Nach unten";
+      contents.append(...actions.children);
+      menu.append(opener, contents);
+      contents.addEventListener("click", () => { menu.open = false; });
+      menu.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && menu.open) {
+          event.preventDefault();
+          menu.open = false;
+          opener.focus();
+        }
+      });
+      actions.append(menu);
+    } else actions.replaceChildren();
     if (block.type !== "pageBreak") {
-      const jump = button("Im PDF", () => pdf.jumpTo(block.id));
+      const jump = button("Im PDF", () => jumpToPdf(block.id));
       jump.dataset.pdfJump = block.id;
       jump.title = "Im PDF zeigen";
       jump.replaceChildren(arrangeIcon("preview"));
@@ -582,8 +643,29 @@ function render(focus) {
     for (const [key, label] of Object.entries(fields))
       if (typeof block[key] === "string")
         addField(body, block, key, label, block[key]);
+    if (index === 0 && block.type === "cover") {
+      const titleField = body.querySelector("[id$='-title']");
+      const inheritance = element("input");
+      inheritance.type = "checkbox";
+      inheritance.checked = !block.title.trim();
+      const label = element("label", undefined, "cover-title-mode");
+      label.append(inheritance, "Projektnamen verwenden");
+      body.prepend(label);
+      if (titleField) {
+        const initial = () => { titleField.placeholder = project.title || "Projektname"; };
+        initial();
+        titleField.addEventListener("change", () => {
+          inheritance.checked = !titleField.value.trim();
+          initial();
+        });
+        inheritance.addEventListener("change", () => {
+          if (!canArrange()) { inheritance.checked = !inheritance.checked; return; }
+          mutate(setCoverTitleInheritance(project, inheritance.checked), { focus: block.id + "-title" });
+        });
+      }
+    }
     structuredFields(body, block, {
-      wordProtection,
+      wordProtection, setDraftIssue, getDraftIssue: (key) => draftIssues.get(key),
       current: () => project.blocks.find((item) => item.id === block.id),
       patch: (patch, redraw = false) =>
         edit(
@@ -653,14 +735,23 @@ function render(focus) {
       patch: (patch) => edit({ kind: "update", id: block.id, patch }, { redraw: false }),
     });
     li.append(body);
+    if (index < project.blocks.length - 1) {
+      const insertion = button("+", () => chooseInsertion(index + 1, insertion), "Nach «" + caption + "» einfügen");
+      insertion.className = "insert-slot";
+      li.append(insertion);
+    }
     controls.blocks.append(li);
   });
   renderOutline();
   syncPdfJumps();
   if (focus === "element-tools") $("element-picker").querySelector("summary").focus();
-  else if (focus) ($(focus) ?? $("block-" + focus))?.focus();
+  else if (focus) { if ($(focus)) $(focus).focus(); else outline.focusBlock(focus); }
 }
 function replace(model, media = new Map()) {
+  draftIssues.clear();
+  pdf.setSuspended(false);
+  $("pdf-draft-note").hidden = true;
+  shell.showPane("editor");
   project = ensureFirstCover(model);
   assets = media;
   undo.length = redo.length = 0;
@@ -692,6 +783,7 @@ function addBlock(type, slot = project?.blocks.length) {
       block,
     }, () => id);
     assertProjectTextSize(next);
+    shell.afterInsertion();
     mutate(next, { focus: id });
   } catch (error) {
     status(error.message, true);
@@ -707,96 +799,38 @@ function moveBlock(id, slot) {
   edit({ kind: "move", id, index }, { focus: id });
 }
 // Desktop files use native drop; element reordering uses pointer events.
-const documentEditor = controls.blocks.closest(".editor-content");
-let mediaDropMarker = null;
-function markMediaDrop(target) {
-  if (mediaDropMarker) delete mediaDropMarker.dataset.fileDrop;
-  mediaDropMarker = target?.node ?? null;
-  if (mediaDropMarker) mediaDropMarker.dataset.fileDrop = target.edge;
-}
-function mediaDropAt(event) {
-  const card = event.target.closest("[data-block-id]");
-  const item = card && project.blocks[Number(card.dataset.blockIndex)];
-  if (!item) return { node: controls.blocks, edge: "after", slot: project.blocks.length };
-  const rect = card.getBoundingClientRect();
-  const onImage = Boolean(event.target.closest(".image-tools"));
-  if (Object.hasOwn(item, "image") && (onImage || (event.clientY > rect.top + 16 && event.clientY < rect.bottom - 16)))
-    return { node: card, edge: "image", id: item.id };
-  const after = event.clientY > rect.top + rect.height / 2;
-  const slot = blockInsertionSlot(project.blocks, "image", Number(card.dataset.blockIndex) + Number(after));
-  const next = controls.blocks.children[slot];
-  return next ? { node: next, edge: "before", slot } : { node: card, edge: "after", slot };
-}
-async function dropMedia(files, target) {
-  if (!files.length || !canArrange()) return;
-  if (files.length > 20 || (target.id && files.length !== 1)) {
-    status(target.id ? "Auf einen Bildblock passt ein Bild." : "Ziehe höchstens 20 Bilder auf einmal ins Dossier.", true);
-    return;
+imageDrop = bindImageDrop({
+  editor: controls.blocks.closest(".editor-content"), list:controls.blocks,
+  model: () => project, media: () => assets, canArrange, mutate, status,
+  undo: () => step(undo, redo),
+});
+outline = bindOutline({
+  list: controls.outline, blocks: controls.blocks, names,
+  pageFor: (id) => pdf.getPosition(id)?.page,
+  jump: jumpToPdf,
+  onActiveChange: () => arrange?.refreshContext(),
+});
+controls.outline.addEventListener("click", (event) => {
+  const entry = event.target.closest(".outline-edit");
+  if (entry) {
+    shell.afterInsertion();
+    shell.showPane("editor");
+    const id = entry.closest("[data-outline-id]")?.dataset.outlineId;
+    if (id && pdf.getPosition(id)) jumpToPdf(id, false);
   }
-  const storage = assets;
-  const anchor = project.blocks[target.slot]?.id;
-  status("Bilder werden eingefügt …");
-  try {
-    const imported = [];
-    for (const file of files) {
-      const value = await importRaster(file);
-      if (storage !== assets || busy) return;
-      imported.push(value);
-    }
-    if (!canArrange()) return;
-    const metas = new Map(project.assets.map(meta => [meta.hash, meta]));
-    for (const { meta } of imported) metas.set(meta.hash, meta);
-    const nextAssets = [...metas.values()];
-    if (nextAssets.reduce((sum, meta) => sum + meta.bytes, 0) > 122 * 1024 ** 2)
-      throw Error("Die Bilder in diesem Dossier sind zu umfangreich.");
-    let blocks = [...project.blocks], focus;
-    if (target.id) {
-      const index = blocks.findIndex(({ id }) => id === target.id);
-      if (index < 0) return;
-      const old = blocks[index];
-      blocks[index] = { ...old, image: { ...old.image, asset: imported[0].meta.hash } };
-      focus = old.id;
-    } else {
-      const index = blocks.findIndex(({ id }) => id === anchor);
-      const slot = blockInsertionSlot(blocks, "image", index < 0 ? blocks.length : index);
-      const images = imported.map(({ meta }) => ({
-        id: crypto.randomUUID(), type: "image", image: { asset: meta.hash },
-      }));
-      blocks.splice(slot, 0, ...images);
-      focus = images[0].id;
-    }
-    const next = readDossier({ ...project, assets: nextAssets, blocks });
-    assertProjectTextSize(next);
-    for (const { meta, blob } of imported) if (!assets.has(meta.hash)) assets.set(meta.hash, blob);
-    mutate(next, { focus });
-  } catch (error) {
-    if (assets === storage) status(error.message, true);
-  }
-}
-documentEditor.addEventListener("dragover", (event) => {
-  if (!project || busy || !event.dataTransfer.types.includes("Files")) return;
-  event.preventDefault();
-  event.dataTransfer.dropEffect = "copy";
-  markMediaDrop(mediaDropAt(event));
-});
-documentEditor.addEventListener("dragleave", (event) => {
-  if (!documentEditor.contains(event.relatedTarget)) markMediaDrop(null);
-});
-documentEditor.addEventListener("drop", (event) => {
-  markMediaDrop(null);
-  if (!project || busy || !event.dataTransfer.files.length) return;
-  event.preventDefault();
-  void dropMedia([...event.dataTransfer.files], mediaDropAt(event));
-});
-const cancelArrange = bindArrange({
-  tools: $("element-tools"), list: controls.blocks, names: { ...names, ...dossierToolNames, request: "Antrag", contact: "Ihr Kontakt", summary: "Projektkurzbeschrieb" },
+}, true);
+arrange = bindArrange({
+  tools: $("element-tools"), list: controls.blocks, names: { ...names, ...dossierToolNames },
   identity: () => busy ? null : project?.id,
   placement: (operation, slot) => operation.type
     ? blockInsertionSlot(project.blocks, createDossierBlock(operation.type).type, slot)
     : Math.max(bodyStart(project.blocks), slot),
   add: addBlock, move: moveBlock,
+  picker: $("element-picker"), search: $("element-search"), context: $("element-context"), append: $("element-append"),
+  getContext: () => ({activeId:outline.activeId(), blocks:project?.blocks ?? []}),
 });
-if (matchMedia("(max-width: 42rem)").matches) $("element-picker").open = false;
+const cancelArrange = arrange.clear;
+$("insert-end").addEventListener("click", () => chooseInsertion(project?.blocks.length, $("insert-end")));
 for (const [id, icon] of Object.entries({
   undo: "undo", redo: "redo", "find-open": "find",
   "document-settings": "settings", "fonts-open": "title",
@@ -810,33 +844,41 @@ for (const [id, icon] of Object.entries({
 }
 controls.title.addEventListener("change", () => {
   try {
-    mutate(readDossier({ ...project, title: controls.title.value }), {
+    mutate(renameProject(project, controls.title.value), {
       redraw: false,
     });
     controls.title.dataset.savedValue = project.title;
+    const coverName = $(project.blocks[0]?.id + "-title");
+    if (coverName) coverName.placeholder = coverTitleForProject(project, project.blocks[0]);
   } catch (error) {
     status(error.message, true);
   }
 });
 const documentDialog = $("document-dialog");
 const printControls = bindPrintSettings();
-$("document-settings").addEventListener("click", () => {
-  printControls.fill(project.settings.print);
-  const { enabled, headings, exceptions } = project.settings.hyphenation;
+let defaultsDialog = false;
+function openSettings(defaults = false) {
+  defaultsDialog = defaults;
+  const settings = defaults ? readProjectDefaults() : project?.settings;
+  if (!settings) return;
+  $("document-title").textContent = defaults ? "Einstellungen für neue Dossiers" : "Dokumenteinstellungen";
+  printControls.fill(settings.print);
+  const { enabled, headings, exceptions } = settings.hyphenation;
   $("hyphen-enabled").checked = enabled;
   $("hyphen-headings").checked = headings;
   $("hyphen-exceptions").value = formatExceptions(exceptions);
   $("hyphen-exceptions").removeAttribute("aria-invalid");
   $("hyphen-error").textContent = "";
   documentDialog.showModal();
-});
+}
+$("document-settings").addEventListener("click", () => openSettings());
 $("document-cancel").addEventListener("click", () => documentDialog.close());
 $("document-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const print = printControls.read();
   if (!print) return;
   try {
-    const before = project.settings;
+    const before = defaultsDialog ? readProjectDefaults() : project.settings;
     const next = {
       print,
       hyphenation: {
@@ -847,7 +889,9 @@ $("document-form").addEventListener("submit", (event) => {
       },
     };
     if (JSON.stringify(before) !== JSON.stringify(next)) {
-      mutate(readDossier({ ...project, settings: next }), { redraw: false });
+      if (defaultsDialog) {
+        if (!writeProjectDefaults(undefined, next)) throw Error("Einstellungen konnten in diesem Browser nicht gespeichert werden.");
+      } else mutate(readDossier({ ...project, settings: next }), { redraw:false });
     }
     documentDialog.close();
   } catch (error) {
@@ -876,17 +920,17 @@ controls.new.addEventListener("click", () => {
     controls["new-dialog"].returnValue = "";
     $("replace-warning").hidden = persisted === state && !uncommittedField();
     controls["new-dialog"].showModal();
-  } else controls.start.querySelector("button").focus();
+  } else controls.start.querySelector("[data-recipe]").focus();
 });
 controls["new-dialog"].addEventListener("close", () => {
   if (controls["new-dialog"].returnValue !== "confirm") return;
   controls.workspace.hidden = true;
   controls.start.hidden = false;
-  controls.start.querySelector("button").focus();
+  controls.start.querySelector("[data-recipe]").focus();
 });
-controls.start.addEventListener("click", (event) => {
-  const recipe = event.target.closest("[data-recipe]")?.dataset.recipe;
-  if (recipe && ready && !busy) replace(newDossier(recipe));
+fileUI = bindProjectUI({
+  controls, current: () => project, canEnter: () => ready && !busy,
+  replace, download: downloadProject, openDefaults: () => openSettings(true),
 });
 controls.open.addEventListener("click", () => controls.file.click());
 controls.file.addEventListener("change", async () => {
@@ -993,6 +1037,7 @@ for (const event of ["input", "change"])
   controls.workspace.addEventListener(event, ({ target }) => {
     if (target.dataset.savedValue === undefined) return;
     editedFields.add(target);
+    syncPdfSuspension();
     queueMicrotask(syncUnloadProtection);
   });
 syncButtons();

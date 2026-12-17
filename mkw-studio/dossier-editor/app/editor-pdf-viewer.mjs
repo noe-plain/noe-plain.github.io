@@ -81,10 +81,37 @@ export function printedLines(chunks, start, count, base) {
 }
 export function bindPdfViewer({
   root, surface, canvas, previous, next, pages, zoom, status,
+  onManualNavigation = () => {},
 }) {
   let loading, pending, documentPdf, painting, page = 1;
   let generation = 0, drawing = 0, resizeFrame = 0;
-  let textPages = new Map(), paintedScale;
+  let textPages = new Map(), paintedScale, mark;
+  const highlight = document.createElement("span");
+  highlight.className = "pdf-highlight";
+  highlight.setAttribute("aria-hidden", "true");
+  Object.assign(highlight.style, {
+    position: "absolute", pointerEvents: "none", borderRadius: "2px",
+    background: "rgba(46, 113, 157, .14)", borderBlockEnd: "1px solid rgba(35, 88, 134, .42)",
+  });
+  highlight.hidden = true;
+  surface.style.position = "relative";
+  surface.append(highlight);
+  function paintHighlight() {
+    const line = mark?.line;
+    highlight.hidden = !line || !paintedScale || String(mark?.page) !== canvas.dataset.page;
+    if (highlight.hidden) return;
+    const { x, y, width, height } = line;
+    Object.assign(highlight.style, {
+      left: canvas.offsetLeft + x * paintedScale + "px",
+      top: canvas.offsetTop + (y - height) * paintedScale + "px",
+      width: width * paintedScale + "px",
+      height: (height + 2) * paintedScale + "px",
+    });
+  }
+  function clearHighlight() {
+    mark = null;
+    highlight.hidden = true;
+  }
   const cancelDrawing = () => {
     drawing++;
     painting?.cancel();
@@ -95,6 +122,7 @@ export function bindPdfViewer({
   }
   function clear() {
     generation++;
+    clearHighlight();
     textPages = new Map();
     paintedScale = undefined;
     cancelDrawing();
@@ -156,6 +184,7 @@ export function bindPdfViewer({
       canvas.getContext("2d").drawImage(staging, 0, 0);
       canvas.dataset.page = String(number);
       paintedScale = scale;
+      paintHighlight();
       if (Number.isFinite(targetY))
         surface.scrollTo(0, Math.max(0, targetY * scale - 12));
       canvas.setAttribute("aria-label", `Seite ${number} von ${doc.numPages}`);
@@ -212,6 +241,7 @@ export function bindPdfViewer({
   function go(number) {
     if (!documentPdf || number < 1 || number > documentPdf.numPages || page === number)
       return;
+    onManualNavigation();
     page = number;
     nav();
     surface.scrollTo(0, 0);
@@ -221,6 +251,7 @@ export function bindPdfViewer({
   next.addEventListener("click", () => go(page + 1));
   pages.addEventListener("change", () => go(Number(pages.value)));
   zoom.addEventListener("change", () => {
+    onManualNavigation();
     surface.scrollTo(0, 0);
     void draw();
   });
@@ -229,15 +260,17 @@ export function bindPdfViewer({
     cancelAnimationFrame(resizeFrame);
     resizeFrame = requestAnimationFrame(() => void draw());
   }).observe(surface);
-  function jump(position, { focus = true } = {}) {
+  function jump(position, { focus = true, highlight: markLine = false } = {}) {
     if (!documentPdf || root.hidden) return false;
     const number = position?.page;
     if (!Number.isInteger(number) || number < 1 || number > documentPdf.numPages)
       return false;
+    mark = markLine && position.line ? position : null;
     const same = page === number && canvas.dataset.page === String(number) && paintedScale;
     page = number;
     nav();
     if (focus) surface.focus();
+    paintHighlight();
     if (same && Number.isFinite(position.y))
       surface.scrollTo(0, Math.max(0, position.y * paintedScale - 12));
     else void draw(position.y);
@@ -249,7 +282,6 @@ export function bindPdfViewer({
     const source = comparableText(value);
     if (!source) return from;
     const caret = Math.min(source.length - 1, comparableText(value.slice(0, cursor)).length);
-    if (caret === 0 && !onLines) return from;
     const cache = textPages;
     const last = Math.min(doc.numPages, until?.page ?? doc.numPages);
     let offset = 0, closest;
@@ -263,6 +295,9 @@ export function bindPdfViewer({
             raw: item.str,
             text: comparableText(item.str),
             y: height - item.transform[5],
+            x: item.transform[4],
+            width: item.width,
+            height: item.height,
           })) };
         });
         cache.set(number, task);
@@ -285,7 +320,16 @@ export function bindPdfViewer({
       let i = 0;
       for (const line of lines) {
         i += line.text.length;
-        if (i > index) { closest = { page: number, y: line.y }; break; }
+        if (i > index) {
+          const sameLine = lines.filter((part) => Math.abs(part.y - line.y) <= 2 && part.width > 0);
+          const x = Math.min(...sameLine.map((part) => part.x));
+          const right = Math.max(...sameLine.map((part) => part.x + part.width));
+          const height = Math.max(...sameLine.map((part) => part.height));
+          closest = { page: number, y: line.y };
+          if (match.index !== undefined && Number.isFinite(x) && right > x && height > 0)
+            closest.line = { x, y: line.y, width: right - x, height };
+          break;
+        }
       }
       if (match.index !== undefined) {
         if (onLines) onLines(number, printedLines(lines, match.start, match.count, offset), caret);
@@ -296,5 +340,5 @@ export function bindPdfViewer({
     }
     return closest ?? from;
   }
-  return { show, clear, jump, findTextPosition };
+  return { show, clear, jump, findTextPosition, clearHighlight };
 }

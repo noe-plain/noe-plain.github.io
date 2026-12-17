@@ -66,6 +66,27 @@ export function richField({ id, label, runs, onCommit, onError, wordProtection }
   linkLabel.htmlFor = linkInput.id;
   linkRow.hidden = true;
 
+  // Prefer intrinsic form-control sizing. The fallback only measures the
+  // edited/inserted field once per frame, never every field during typing.
+  const intrinsic = CSS.supports("field-sizing", "content");
+  let heightFrame = 0;
+  if (intrinsic) input.style.fieldSizing = "content";
+  input.style.minHeight = "8rem";
+  input.style.maxHeight = "min(24rem, 55dvh)";
+  function grow() {
+    if (intrinsic || heightFrame) return;
+    heightFrame = requestAnimationFrame(() => {
+      heightFrame = 0;
+      if (!input.isConnected) return;
+      const scroll = input.scrollTop;
+      input.style.height = "";
+      const borders = input.offsetHeight - input.clientHeight;
+      input.style.height = Math.ceil(input.scrollHeight + borders) + "px";
+      input.scrollTop = scroll;
+    });
+  }
+  input.addEventListener("focus", grow);
+  input.addEventListener("input", grow);
   let working = runs,
     saved = runs,
     beforeInput,
@@ -110,6 +131,7 @@ export function richField({ id, label, runs, onCommit, onError, wordProtection }
       if (!onCommit(working)) {
         working = saved;
         input.value = runText(saved);
+        grow();
         paint();
         return false;
       }
@@ -195,6 +217,7 @@ export function richField({ id, label, runs, onCommit, onError, wordProtection }
     working = replaceRuns(working, start, end, "\n", kind);
     input.focus();
     input.setRangeText("\n", start, end, "end");
+    grow();
     readSelection();
     paint();
     if (immediately) commit();
@@ -305,6 +328,7 @@ export function richField({ id, label, runs, onCommit, onError, wordProtection }
       const baseline = saved;
       working = insertRuns(working, start, end, inserted);
       input.value = runText(working);
+      grow();
       paint();
       commit();
       const cursor = saved === baseline ? Math.min(start, input.value.length) : start + text.length;
@@ -339,5 +363,6 @@ export function richField({ id, label, runs, onCommit, onError, wordProtection }
   group.append(caption, input, bar, hint, linkRow, preview);
   if (protectionStatus) group.append(protectionStatus);
   paint();
+  grow();
   return group;
 }
