@@ -248,6 +248,55 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as z:
     );
 });
 
+test("IDML opacity gradients reject invalid stops and geometry", () => {
+  const stops = [
+    { at: 0, opacity: 0 },
+    { at: 100, opacity: 100 },
+  ];
+  for (const invalid of [
+    {
+      stops: [
+        { at: 0, opacity: 0 },
+        { at: 0, opacity: 100 },
+      ],
+    },
+    { stops: [stops[0], { at: 100, opacity: 101 }] },
+    { start: [NaN, 10] },
+    { length: 0 },
+  ]) {
+    assert.throws(
+      () =>
+        idml.studioDocument({
+          name: "Transparenz",
+          pages: [
+            {
+              w: 800,
+              h: 1000,
+              items: [
+                {
+                  kind: "rect",
+                  x: 0,
+                  y: 0,
+                  w: 80,
+                  h: 100,
+                  color: "#000000",
+                  feather: {
+                    start: [40, 30],
+                    length: 70,
+                    angle: -90,
+                    stops,
+                    ...invalid,
+                  },
+                },
+              ],
+            },
+          ],
+        }),
+      /Ungültiger IDML-Transparenzverlauf/,
+    );
+  }
+});
+
 test("an IDML can contain more than 10 slides in separate Designer rows", () => {
   const input = {
     name: "Zwei Carousel-Reihen",

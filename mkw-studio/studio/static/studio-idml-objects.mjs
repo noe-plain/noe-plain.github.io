@@ -199,19 +199,25 @@ function editableGradient(o, origin) {
     !blend ||
     !fill.enabled ||
     !["linear", "radial"].includes(fill.kind) ||
-    !(alpha >= 0 && alpha <= 1) ||
     fill.stops.length < 2 ||
     fill.stops.length > 32 ||
     fill.stops.some(
       (stop, index) =>
         !hex(stop.colour) ||
-        stop.alpha !== alpha ||
+        !(stop.alpha >= 0 && stop.alpha <= 1) ||
         (index < fill.stops.length - 1 && (stop.mid ?? 0.5) !== 0.5) ||
         !Number.isFinite(stop.at) ||
         stop.at < 0 ||
         stop.at > 1 ||
         (index > 0 && stop.at <= fill.stops[index - 1].at),
     )
+  )
+    return null;
+  const solidOpacity = fill.stops.every((stop) => stop.alpha === alpha);
+  if (
+    !solidOpacity &&
+    (fill.kind !== "linear" ||
+      !fill.stops.every((stop) => stop.colour === fill.stops[0].colour))
   )
     return null;
   let { start, end } = carouselGradientPoints(o);
@@ -239,19 +245,35 @@ function editableGradient(o, origin) {
   const distance = Math.hypot(dx, dy);
   const length = pt(fill.kind === "radial" ? Math.max(1, distance) : distance);
   if (!Number.isFinite(length) || length <= 0 || length > 12000) return null;
-  if (alpha === 0) return undefined;
+  if (solidOpacity && alpha === 0) return undefined;
   if (polygon && polygon.length < 3) return null;
+  const placement = {
+    start: [pt(start.x), pt(start.y)],
+    length,
+    angle: Math.round(((-Math.atan2(dy, dx) * 180) / Math.PI) * 1e6) / 1e6,
+  };
+  const shape = { kind: "rect", ...box(frame, origin), polygon };
+  const opacity = 100 * (o.opacity ?? 1);
+  if (!solidOpacity)
+    return {
+      ...shape,
+      color: fill.stops[0].colour,
+      blend: { mode: blend, opacity },
+      feather: {
+        ...placement,
+        stops: fill.stops.map(({ at, alpha }) => ({
+          at: 100 * at,
+          opacity: 100 * alpha,
+        })),
+      },
+    };
   return {
-    kind: "rect",
-    ...box(frame, origin),
-    polygon,
+    ...shape,
     gradient: {
+      ...placement,
       type: fill.kind === "radial" ? "Radial" : "Linear",
       blend,
-      opacity: 100 * (o.opacity ?? 1) * alpha,
-      start: [pt(start.x), pt(start.y)],
-      length,
-      angle: Math.round(((-Math.atan2(dy, dx) * 180) / Math.PI) * 1e6) / 1e6,
+      opacity: opacity * alpha,
       stops: fill.stops.map(({ at, colour }) => ({
         at: 100 * at,
         color: colour,

@@ -7,29 +7,52 @@ const {
   artifact,
 } = require("./browser.cjs");
 
-function readPackage(path) {
+function readPackage(path, archive = false) {
   return JSON.parse(
     execFileSync("python3", [
       "-c",
       `
-import sys, zipfile, xml.etree.ElementTree as e, json
-with zipfile.ZipFile(sys.argv[1]) as z:
+import io, sys, zipfile, xml.etree.ElementTree as e, json
+source=sys.argv[1]
+if sys.argv[2]=="true":
+ with zipfile.ZipFile(source) as z:
+  assert not z.testzip()
+  assert set(z.namelist()) == {"Layout.idml","Projekt.mkw"}
+  with zipfile.ZipFile(io.BytesIO(z.read("Projekt.mkw"))) as project:
+   assert not project.testzip()
+  raw=z.read("Layout.idml")
+  with open(sys.argv[3],"wb") as f: f.write(raw)
+  source=io.BytesIO(raw)
+with zipfile.ZipFile(source) as z:
  assert not z.testzip()
  ns={'p':'http://ns.adobe.com/AdobeInDesign/idml/1.0/packaging'}
  m=e.fromstring(z.read('designmap.xml'))
  spreads=[e.fromstring(z.read(n.get('src')))[0] for n in m.findall('p:Spread',ns)]
  stories=[e.fromstring(z.read(n.get('src')))[0] for n in m.findall('p:Story',ns)]
+ styles={n.get('Self'):n.findtext('Properties/AppliedFont') for n in
+   e.fromstring(z.read('Resources/Styles.xml')).iter('CharacterStyle')}
+ def fonts(story):
+  return [styles.get(run.get('AppliedCharacterStyle'),run.findtext('Properties/AppliedFont'))
+          for run in story.iter('CharacterStyleRange')]
  print(json.dumps({
   'spreads':[[s.get('PageCount'),[p.get('ItemTransform') for p in s.findall('Page')]] for s in spreads],
-  'fonts':[[f.text for f in s.findall('.//AppliedFont')] for s in stories],
+  'fonts':[fonts(s) for s in stories],
   'texts':[[''.join(v.itertext()) for v in s.findall('.//Content')] for s in stories],
   'images':[[n.get('LinkResourceURI') for n in s.findall('.//Link')] for s in spreads],
+  'feathers':[[[n.get('FillColor'), n.find('TransparencySetting/BlendingSetting').attrib,
+    [float(s.get('Opacity')) for s in n.findall('TransparencySetting/GradientFeatherSetting/OpacityGradientStop')]]
+    for n in s.findall('Rectangle') if n.find('TransparencySetting/GradientFeatherSetting') is not None]
+    for s in spreads],
+  'blendSpace':next((n.get('BlendingSpace') for n in e.fromstring(z.read('Resources/Preferences.xml')).iter('TransparencyPreference')), None),
+  'black':e.fromstring(z.read('Resources/Graphic.xml')).find("Color[@Self='Color/RGB000000']") is not None,
   'glow':sum(len(s.findall('.//OuterGlowSetting')) for s in spreads),
   'photoTransforms':[[im.get('ItemTransform') for im in s.findall('.//Polygon/Image')] for s in spreads],
   'positions':[[p.get('ItemTransform') for p in s.findall('TextFrame')] for s in spreads]
  }))
 `,
       path,
+      String(archive),
+      archive ? artifact("IDML-FD-Objekte.idml") : "",
     ]).toString(),
   );
 }
@@ -210,35 +233,6 @@ async function save(page, name, join = false) {
     });
     await separate.locator("#templateCampaign button[type=submit]").click();
     await waitForProjectReady(separate);
-    const fdLayout = await separate.evaluate(() =>
-      p.carousel.objects
-        .filter((o) => o.type === "text")
-        .map((o) => {
-          const l = carouselTextLayout(o);
-          return {
-            text: o.text,
-            name: o.name,
-            font: o.font,
-            anchor: o.textAnchor,
-            w: o.w,
-            h: o.h,
-            height: l.height,
-            angle: o.angle,
-            role: o.campaignRole,
-            styles: o.textStyles,
-            sizes: l.lines.map((l) => [
-              l.raw,
-              l.align,
-              l.opticalAlign,
-              l.runs.map((r) => [r.raw, r.font, r.rise, r.start, r.end]),
-            ]),
-            mapped: !!MKWIDMLTextModel.map(o, l),
-            legacy: p.boards.map((b) => b.campaignLegacyTexts),
-            family: p.boards.map((b) => b.family?.enabled),
-          };
-        }),
-    );
-
     const fd = await save(separate, "IDML-FD-Test.idml");
     assert.equal(fd.spreads.length, 2);
     assert(await separate.locator("#idmlJoinSpreads").isHidden());
@@ -250,6 +244,34 @@ async function save(page, name, join = false) {
       fd.images.every((files) => files.length >= 2),
       JSON.stringify(fd),
     );
+    const download = separate.waitForEvent("download", { timeout: 14000 });
+    await separate.locator("#saveIDMLObjects").click();
+    const fdArchive = artifact("IDML-FD-Objekte.zip");
+    await (await download).saveAs(fdArchive);
+    const objects = readPackage(fdArchive, true);
+    assert.deepEqual(objects.spreads, fd.spreads);
+    assert.equal(objects.black, true);
+    assert.equal(objects.blendSpace, "RGB");
+    const feather = [
+      "Color/RGB000000",
+      { BlendMode: "Multiply", Opacity: "37" },
+      [0, 100],
+    ];
+    assert.deepEqual(objects.feathers, [[feather], [feather]]);
+    assert.equal(objects.texts.length, 2);
+    assert.deepEqual(
+      objects.fonts,
+      Array.from({ length: 2 }, () => Array(3).fill("Replica LL")),
+    );
+    for (const story of objects.texts) {
+      const text = story.join("");
+      for (const line of ["MUSIK", "Konzert", "Abends"])
+        assert(text.includes(line), text);
+    }
+    for (const links of objects.images) {
+      assert.equal(links.length, 2, JSON.stringify(links));
+      assert(links.every((link) => !/Studio-Seite/i.test(link)));
+    }
     console.log(
       "PASS optional island spread, MKW font runs, named sponsor items, native glow/mirror matrix and FD template export",
     );

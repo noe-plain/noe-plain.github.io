@@ -105,7 +105,7 @@
     const pair = `${x} ${y}`;
     return `<PathPointType Anchor="${pair}" LeftDirection="${pair}" RightDirection="${pair}"/>`;
   };
-  function transparency(glow, blend) {
+  function transparency(glow, blend, feather, suffix) {
     const layer =
       blend && (blend.opacity !== 100 || blend.mode !== "Normal")
         ? `<BlendingSetting BlendMode="${blend.mode}" Opacity="${blend.opacity}"/>`
@@ -113,8 +113,16 @@
     const halo = glow
       ? `<OuterGlowSetting Applied="true" BlendMode="Normal" Opacity="${glow.opacity}" Size="${glow.size}" Spread="0" Noise="0" EffectColor="${fillReference(glow.color)}"/>`
       : "";
-    return layer || halo
-      ? `<TransparencySetting>${layer}${halo}</TransparencySetting>`
+    const fade = feather
+      ? `<GradientFeatherSetting Applied="true" Angle="${feather.angle}" Length="${feather.length}" GradientStart="${feather.start.join(" ")}">${feather.stops
+          .map(
+            (stop, i) =>
+              `<OpacityGradientStop Self="uFeather${suffix}Stop${i}" Opacity="${stop.opacity}" Location="${stop.at}"${i ? ' Midpoint="50"' : ""}/>`,
+          )
+          .join("")}</GradientFeatherSetting>`
+      : "";
+    return layer || halo || fade
+      ? `<TransparencySetting>${layer}${halo}${fade}</TransparencySetting>`
       : "";
   }
   function pageItemTransform(x, y, rotation = 0) {
@@ -242,8 +250,7 @@
     return { spreadPath, spread, storyId, storyPath, story };
   }
   // Plain shapes are real page items, not pictures of vectors.
-  const fillReference = (color) =>
-    color === "#000000" ? "Color/Black" : "Color/RGB" + color.slice(1);
+  const fillReference = (color) => "Color/RGB" + color.slice(1);
   function solidShape(item, suffix) {
     const element = item.polygon ? "Polygon" : "Rectangle",
       corners = item.polygon
@@ -266,6 +273,8 @@
       gradient
         ? { opacity: gradient.opacity, mode: gradient.blend }
         : item.blend,
+      item.feather,
+      suffix,
     )}</${element}>`;
   }
   function pathShape(item, suffix) {
@@ -278,7 +287,7 @@
       .join("");
     return `<${element} Self="uPath${suffix}" ItemLayer="uLayer" ContentType="Unassigned" ItemTransform="1 0 0 1 ${item.x} ${item.y}" FillColor="${item.color ? fillReference(item.color) : "Swatch/None"}" StrokeColor="${item.stroke ? fillReference(item.stroke.color) : "Swatch/None"}" StrokeWeight="${item.stroke?.weight ?? 0}"${item.stroke ? ` EndCap="${item.stroke.cap}" EndJoin="${item.stroke.join}" MiterLimit="4"` : ""}><Properties><PathGeometry>${geometry}</PathGeometry></Properties>${transparency(null, item.blend)}</${element}>`;
   }
-  function studioPage(page, index, dx = 0, dy = 0) {
+  function studioPage(page, index, fontStyleId, dx, dy) {
     const { width, height, items } = page,
       number = index + 1,
       stories = [];
@@ -300,7 +309,7 @@
                   k === paragraph.runs.length - 1
                     ? "<Br/>"
                     : "";
-                return `<CharacterStyleRange FontStyle="${xml(run.fontStyle)}" PointSize="${run.size}" Tracking="${run.tracking}" BaselineShift="${run.baselineShift}" Underline="${run.underline}" StrikeThru="${run.strike}"${run.capitalization === "AllCaps" ? ' Capitalization="AllCaps"' : ""} FillColor="${fillReference(run.color)}"><Properties><AppliedFont type="string">${xml(run.fontFamily)}</AppliedFont><Leading type="unit">${run.leading}</Leading></Properties><Content>${xml(run.text)}</Content>${end}</CharacterStyleRange>`;
+                return `<CharacterStyleRange AppliedCharacterStyle="${fontStyleId(run)}" PointSize="${run.size}" Tracking="${run.tracking}" BaselineShift="${run.baselineShift}" Underline="${run.underline}" StrikeThru="${run.strike}"${run.capitalization === "AllCaps" ? ' Capitalization="AllCaps"' : ""} FillColor="${fillReference(run.color)}"><Properties><Leading type="unit">${run.leading}</Leading></Properties><Content>${xml(run.text)}</Content>${end}</CharacterStyleRange>`;
               })
               .join("");
             return `<ParagraphStyleRange Justification="${paragraph.justification}" SpaceBefore="${paragraph.spaceBefore}" SpaceAfter="${paragraph.spaceAfter}">${runs}</ParagraphStyleRange>`;
@@ -356,7 +365,7 @@
       stories,
     };
   }
-  function studioSpread(group) {
+  function studioSpread(group, fontStyleId) {
     const [first] = group.pages,
       joined = group.pages.length > 1;
     const binding = joined ? 1 : 0;
@@ -367,6 +376,7 @@
       studioPage(
         page,
         index,
+        fontStyleId,
         x - (joined ? first.page.width : 0),
         y - (joined ? group.height / 2 : 0),
       ),
@@ -379,6 +389,20 @@
   }
   function documentPackage(name, pages, join = false, mixed = false) {
     validateName(name);
+    const fonts = new Map();
+    function fontStyleId({ fontFamily, fontStyle }) {
+      const name = `${fontFamily} · ${fontStyle}`;
+      if (!fonts.has(name)) {
+        // Bind each run to an explicit style. Direct font overrides can inherit
+        // the document's default face when InDesign reads later paragraphs.
+        fonts.set(name, {
+          id: `CharacterStyle/MKWFont${fonts.size + 1}`,
+          fontFamily,
+          fontStyle,
+        });
+      }
+      return fonts.get(name).id;
+    }
     // InDesign seeds a blank document from this preference before reading
     // the declared spreads. A value above 1 can prepend surplus blank pages.
     const { width, height } = pages[0],
@@ -393,7 +417,7 @@
                 y: page.y,
                 pages: [{ page, index, x: 0, y: 0 }],
               }))
-          ).map(studioSpread)
+          ).map((group) => studioSpread(group, fontStyleId))
         : pages.map((page, index) => spreadParts(page, index, count > 1)),
       stories = parts.flatMap(
         (entry) => entry.stories ?? (entry.story === null ? [] : [entry]),
@@ -415,7 +439,7 @@
                   p.runs.map((r) => r.color),
                 ),
               ])
-              .filter((color) => color && color !== "#000000")
+              .filter(Boolean)
               .map((color) => color.slice(1)),
           ),
         ),
@@ -445,6 +469,18 @@
         ),
       )
       .join("");
+    const transparencyPreference = pages.some((page) =>
+      page.items?.some((item) => item.feather),
+    )
+      ? '<TransparencyPreference BlendingSpace="RGB"/>'
+      : "";
+    const characterStyles = fonts.size
+      ? `<RootCharacterStyleGroup Self="uCharacterStyles">${Array.from(
+          fonts,
+          ([name, { id, fontFamily, fontStyle }]) =>
+            `<CharacterStyle Self="${id}" Name="${xml(name)}" FontStyle="${xml(fontStyle)}"><Properties><AppliedFont type="string">${xml(fontFamily)}</AppliedFont></Properties></CharacterStyle>`,
+        ).join("")}</RootCharacterStyleGroup>`
+      : "";
     return zip([
       ["mimetype", mime],
       [
@@ -457,12 +493,12 @@
       ],
       ["Resources/Graphic.xml", part("Graphic", colorXML + gradientXML)],
       ["Resources/Fonts.xml", part("Fonts", "")],
-      ["Resources/Styles.xml", part("Styles", "")],
+      ["Resources/Styles.xml", part("Styles", characterStyles)],
       [
         "Resources/Preferences.xml",
         part(
           "Preferences",
-          `<DocumentPreference PageWidth="${width}" PageHeight="${height}" PagesPerDocument="1" FacingPages="false" AllowPageShuffle="false" DocumentBleedTopOffset="0" DocumentBleedBottomOffset="0" DocumentBleedInsideOrLeftOffset="0" DocumentBleedOutsideOrRightOffset="0"/>`,
+          `<DocumentPreference PageWidth="${width}" PageHeight="${height}" PagesPerDocument="1" FacingPages="false" AllowPageShuffle="false" DocumentBleedTopOffset="0" DocumentBleedBottomOffset="0" DocumentBleedInsideOrLeftOffset="0" DocumentBleedOutsideOrRightOffset="0"/>${transparencyPreference}`,
         ),
       ],
       ...parts.map(({ spreadPath, spread }) => [spreadPath, spread]),
@@ -516,6 +552,31 @@
     return documentPackage(name, layout);
   }
   // Separate from the native-validated reference constructors: keep their bytes stable.
+  function validGradient(gradient, validStop) {
+    return (
+      gradient &&
+      Array.isArray(gradient.start) &&
+      gradient.start.length === 2 &&
+      gradient.start.every((n) => Number.isFinite(n) && Math.abs(n) <= 16000) &&
+      Number.isFinite(gradient.length) &&
+      gradient.length >= 0.001 &&
+      gradient.length <= 16000 &&
+      Number.isFinite(gradient.angle) &&
+      Math.abs(gradient.angle) <= 180 &&
+      Array.isArray(gradient.stops) &&
+      gradient.stops.length >= 2 &&
+      gradient.stops.length <= 32 &&
+      Array.from(gradient.stops).every(
+        (stop, i) =>
+          stop &&
+          Number.isFinite(stop.at) &&
+          stop.at >= 0 &&
+          stop.at <= 100 &&
+          (!i || stop.at > gradient.stops[i - 1].at) &&
+          validStop(stop),
+      )
+    );
+  }
   function studioDocument({ name, pages, join = false, mixed = false }) {
     if (!Array.isArray(pages) || !pages.length || pages.length > 100)
       throw Error("Für IDML sind 1 bis 100 Seiten pro Datei möglich.");
@@ -806,28 +867,7 @@
               !Number.isFinite(g.opacity) ||
               g.opacity <= 0 ||
               g.opacity > 100 ||
-              !Array.isArray(g.start) ||
-              g.start.length !== 2 ||
-              !g.start.every(
-                (n) => Number.isFinite(n) && Math.abs(n) <= 16000,
-              ) ||
-              !Number.isFinite(g.length) ||
-              g.length < 0.001 ||
-              g.length > 16000 ||
-              !Number.isFinite(g.angle) ||
-              Math.abs(g.angle) > 180 ||
-              !Array.isArray(g.stops) ||
-              g.stops.length < 2 ||
-              g.stops.length > 32 ||
-              g.stops.some(
-                (stop, index) =>
-                  !stop ||
-                  !/^#[0-9a-f]{6}$/i.test(stop.color) ||
-                  !Number.isFinite(stop.at) ||
-                  stop.at < 0 ||
-                  stop.at > 100 ||
-                  (index && stop.at <= g.stops[index - 1].at),
-              )
+              !validGradient(g, (stop) => /^#[0-9a-f]{6}$/i.test(stop.color))
             )
               throw Error("Ungültiger IDML-Verlauf.");
             gradient = {
@@ -839,6 +879,19 @@
               })),
             };
           }
+          const feather = item.feather;
+          if (
+            feather !== undefined &&
+            (gradient ||
+              !validGradient(
+                feather,
+                (stop) =>
+                  Number.isFinite(stop.opacity) &&
+                  stop.opacity >= 0 &&
+                  stop.opacity <= 100,
+              ))
+          )
+            throw Error("Ungültiger IDML-Transparenzverlauf.");
           if (!gradient && !/^#[0-9a-f]{6}$/i.test(item.color))
             throw Error("Ungültige IDML-Formfarbe.");
           return {
@@ -849,6 +902,7 @@
             h,
             color: item.color?.toLowerCase(),
             gradient,
+            feather,
             polygon,
             glow,
           };
