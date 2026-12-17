@@ -237,7 +237,7 @@
         dy: rect.y * design.page.height - design.page.margin.top,
         context {
           let whole-cover-copy(size) = block(width: copy-width, {
-            set par(leading: 0.12em, spacing: 0em, justify: false)
+            set par(leading: 0.19em, spacing: 0em, justify: false)
             if main-title != "" {
               let title = text(font: design.heading.font, size: size, weight: "bold", fill: fill,
                 top-edge: "cap-height", bottom-edge: "baseline", title-lines)

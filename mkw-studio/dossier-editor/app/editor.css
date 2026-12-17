@@ -981,12 +981,12 @@ main, body > .status { max-width: 112rem; padding-inline: clamp(0.75rem, 2.4vw, 
 }
 .file-actions button { display: block; inline-size: 100%; text-align: start; border-color: transparent; background: transparent; }
 .recipe-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-block: 1rem; }
-.recipe-heading h2 { margin-block-end: 0; margin-inline-end: auto; }
+.recipe-heading h2 { line-height: 1.35; margin-block-end: 0; margin-inline-end: auto; }
 .recipes button {
   border-radius: 1.5rem; background: var(--paper); min-block-size: 7rem;
   padding: 1.05rem 1.3rem; text-wrap: pretty;
 }
-.recipes strong { color: var(--accent); font-size: 1.15rem; margin-block-end: 0.3rem; }
+.recipes strong { color: var(--accent); font-size: 1.15rem; line-height: 1.4; margin-block-end: 0.3rem; }
 .recipes span { color: var(--muted); }
 .rail-openers {
   grid-area: rail-openers;
