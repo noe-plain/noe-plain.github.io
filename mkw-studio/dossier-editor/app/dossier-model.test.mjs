@@ -19,7 +19,12 @@ test("The two starter recipes are independent and share the same structured mode
     first.blocks.map((v) => v.type),
     ["cover", "summary", "request", "contact"],
   );
-  assert.equal(second.blocks.length, 8);
+  assert.deepEqual(second.blocks.map(({ type }) => type), [
+    "cover", "table", "project", "project", "project", "project", "project",
+    "project", "project", "project", "budget", "request", "contact",
+  ]);
+  assert.equal(second.blocks[1].title, "Management Summary");
+  assert.equal(second.blocks[1].showHeader, false);
   assert.equal(second.settings.hyphenation.headings, false);
   assert.equal(second.language, "de-CH");
   second.blocks[0].title = "Projekt Titel";

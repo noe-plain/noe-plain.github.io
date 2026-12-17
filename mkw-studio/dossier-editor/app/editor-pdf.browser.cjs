@@ -520,7 +520,7 @@ async function addTool(page, type) {
       [[160,90],[300,300],[90,30]].forEach(([w,h],i) => agrees(mail,w,h,mailMessages[i]));
       assert.ok(mail.some((r) => r[3] === "1000" && r[4] === "500"));
 
-      await page.waitForFunction(() => !document.querySelector('[data-issue$="-ppi"]'));
+      assert.equal(await issues.count(), 3, "Warnings remain for the selected PDF profile");
       console.log("PASS PDF effective PPI for actual profile, narrow crop and letterboxed logo; agrees with pdfimages");
       return;
     }
