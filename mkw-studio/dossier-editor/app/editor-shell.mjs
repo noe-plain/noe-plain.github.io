@@ -10,21 +10,28 @@ export function bindShell({ workspace, header, leftToggle, rightToggle, exportAc
     if (next !== mode) {
       mode = next;
       left = mode === "wide" || mode === "single";
-      right = mode === "wide";
+      right = false;
     }
+    if (workspace.hidden) right = false;
     workspace.dataset.layout = mode;
     workspace.dataset.left = String(left);
     workspace.dataset.right = String(right);
     workspace.dataset.pane = pane;
     leftToggle.setAttribute("aria-expanded", String(left));
     rightToggle.setAttribute("aria-expanded", String(right));
+    exportAction.setAttribute("aria-expanded", String(right));
     viewEditor.setAttribute("aria-pressed", String(pane === "editor"));
     viewPdf.setAttribute("aria-pressed", String(pane === "pdf"));
     header.hidden = workspace.hidden;
+    if (!left) {
+      const picker = document.getElementById("element-picker");
+      if (picker) picker.open = false;
+    }
   }
   function showRail(side, trigger, force = false) {
     const show = force || !(side === "left" ? left : right);
-    if (mode !== "wide" && show) { left = right = false; triggers.clear(); }
+    if (show && side === "left") right = false;
+    if (show && side === "right" && (mode === "overlay" || mode === "tabs")) left = false;
     if (side === "left") left = show;
     else right = show;
     if (show) triggers.set(side, trigger);
@@ -41,13 +48,28 @@ export function bindShell({ workspace, header, leftToggle, rightToggle, exportAc
   }
   leftToggle.addEventListener("click", () => showRail("left", leftToggle));
   rightToggle.addEventListener("click", () => {
-    showRail("right", rightToggle);
-    if (right && preflight) preflight.open = true;
+    showRail("right", rightToggle, right && !preflight?.open);
+    if (right && preflight) {
+      preflight.open = true;
+      preflight.querySelector("summary").focus({ preventScroll: true });
+      preflight.parentElement.scrollTop = 0;
+    }
   });
   exportAction.addEventListener("click", () => {
     showRail("right", exportAction, true);
-    document.getElementById("pdf-profile")?.focus({ preventScroll: true });
+    if (preflight) preflight.open = false;
+    document.getElementById("pdf-profile")?.focus();
   });
+  function returnToWork(event) {
+    if (!right || event.target.closest(".footer-actions, #right-rail")) return;
+    if (mode !== "tabs" && mode !== "overlay" && !event.target.closest("#left-rail")) return;
+    if (event.type === "focusin" && !event.target.closest("#editor-content, #left-rail")) return;
+    right = false;
+    triggers.delete("right");
+    sync();
+  }
+  document.addEventListener("pointerdown", returnToWork);
+  document.addEventListener("focusin", returnToWork);
   const showPane = (next) => { pane = next; sync(); };
   viewEditor.addEventListener("click", () => showPane("editor"));
   viewPdf.addEventListener("click", () => showPane("pdf"));
@@ -55,10 +77,10 @@ export function bindShell({ workspace, header, leftToggle, rightToggle, exportAc
     control.addEventListener("click", () => closeRail(control.dataset.closeRail));
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !event.defaultPrevented && (left || right) &&
-        (mode === "overlay" || mode === "tabs") && !document.querySelector("dialog[open]")) {
+    if (event.key === "Escape" && !event.defaultPrevented && (right || left &&
+        (mode === "overlay" || mode === "tabs")) && !document.querySelector("dialog[open]")) {
       event.preventDefault();
-      closeRail(left ? "left" : "right");
+      closeRail(right ? "right" : "left");
     }
   });
   window.addEventListener("resize", sync, { passive: true });
@@ -71,7 +93,8 @@ export function bindShell({ workspace, header, leftToggle, rightToggle, exportAc
   return {
     showPane,
     showField() {
-      if (mode === "overlay" || mode === "tabs") { left = false; right = false; }
+      right = false;
+      if (mode === "overlay" || mode === "tabs") left = false;
       showPane("editor");
     },
     revealPicker(trigger) { showRail("left", trigger, true); },

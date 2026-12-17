@@ -60,7 +60,7 @@ export function coverInk(rgba) {
 }
 
 export function coverAnglePoints(width, height) {
-  return sheetAngleMm.map(([x, y]) => [x * width / a4.width, y * height / a4.height]);
+  return sheetAngleMm.map(([x, y]) => [x * width / a4.width, (y + 3) * height / a4.height]);
 }
 
 export function mirrorCoverPhoto(context, bitmap, focus, { width, height }) {
@@ -70,43 +70,30 @@ export function mirrorCoverPhoto(context, bitmap, focus, { width, height }) {
   context.fillStyle = "#ffffff";
   context.fillRect(0, 0, width, height);
   paint();
-  const points = coverAnglePoints(width, height);
+  // Extend the arms beyond the crop so the glow continues to the page edge.
+  const blur = 50 * width / coverLayout.referenceWidth;
+  const pad = 3 * blur;
+  const rise = pad * (height / a4.height) / (width / a4.width);
+  const points = coverAnglePoints(width, height).map(([px, py]) => {
+    if (px === 0) return [-pad, py - rise];
+    if (px === width) return [width + pad, py - rise];
+    return [px, py];
+  });
   context.save();
   try {
     context.beginPath();
     context.moveTo(...points[0]);
     for (const point of points.slice(1)) context.lineTo(...point);
     context.closePath();
-    context.clip();
-    context.fillRect(0, 0, width, height);
     context.save();
-    try {
-      context.translate(width, 0);
-      context.scale(-1, 1);
-      paint();
-    } finally {
-      context.restore();
-    }
-
-  } finally {
+    context.shadowColor = "#ffffffcc";
+    context.shadowBlur = blur;
+    context.fill();
     context.restore();
-  }
-
-  // Softly light both diagonal edges. Do not outline the cropped page edges.
-  context.save();
-  try {
-    context.beginPath();
-    for (const i of [0, 3]) {
-      context.moveTo(...points[i]);
-      context.lineTo(...points[i + 1]);
-      context.lineTo(...points[i + 2]);
-    }
-    context.lineJoin = "round";
-    for (const [strokeMm, alpha] of [[4.2, 0.025], [3.0, 0.025], [2.0, 0.045], [1.3, 0.065], [0.75, 0.08], [0.36, 0.11]]) {
-      context.lineWidth = strokeMm * width / a4.width;
-      context.strokeStyle = "rgba(255,255,255," + alpha + ")";
-      context.stroke();
-    }
+    context.clip();
+    context.translate(width, 0);
+    context.scale(-1, 1);
+    paint();
   } finally {
     context.restore();
   }

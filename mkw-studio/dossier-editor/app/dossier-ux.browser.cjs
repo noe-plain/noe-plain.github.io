@@ -1,21 +1,8 @@
 // Integrated first-use workflow with real Typst PDF, no customer data.
-const {createServer}=require("node:http");
-const {readFile}=require("node:fs/promises");
-const {resolve,extname,sep}=require("node:path");
+const {server,local}=require("./dossier-test-server.cjs");
 const assert=require("node:assert/strict");
 const {execFileSync}=require("node:child_process");
 const playwright=require("playwright");
-const root=resolve(__dirname,"../../..");
-const local="/mkw-studio/dossier-editor/app/";
-const mime={".html":"text/html",".mjs":"text/javascript",".js":"text/javascript",".css":"text/css",".typ":"text/plain",".wasm":"application/wasm",".svg":"image/svg+xml"};
-const server=createServer(async(req,res)=>{
-  try {
-    const path=new URL(req.url,"http://localhost").pathname;
-    const file=resolve(root, "."+path, ...(path.endsWith("/")?["index.html"]:[]));
-    if(!file.startsWith(root+sep+"mkw-studio"+sep)) return res.writeHead(403).end();
-    res.writeHead(200,{"content-type":mime[extname(file)]??"application/octet-stream"}).end(await readFile(file));
-  } catch { if(!res.headersSent) res.writeHead(404); res.end(); }
-});
 (async()=>{
   await new Promise(ok=>server.listen(0,"127.0.0.1",ok));
   let browser;
@@ -60,7 +47,12 @@ const server=createServer(async(req,res)=>{
     assert.ok(Math.abs(below[1]-above[1])<=2);
     await page.setViewportSize({width:1728,height:900});
     await page.waitForFunction(()=>document.querySelector("#workspace").dataset.layout==="wide");
-    d=await dims();assert.equal(d[0],390);assert.equal(d[3],390);
+    d=await dims();assert.equal(d[0],390);assert.equal(d[3],0);
+    await page.locator("footer #export-action").click();
+    assert.equal((await dims())[3],390);
+    assert.deepEqual((await dims()).slice(0,3),d.slice(0,3));
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator("#right-rail").isVisible(),false);
     await page.setViewportSize({width:1440,height:900});
     await page.waitForFunction(()=>document.querySelector("#workspace").dataset.layout==="single");
     const title=page.getByLabel("Projektname",{exact:true});
@@ -119,13 +111,23 @@ const server=createServer(async(req,res)=>{
     await page.waitForFunction(()=>document.querySelector("#workspace").dataset.layout==="single");
     if (!(await page.locator("#left-rail").isVisible())) await leftOpener.click();
     const palette = page.locator("#element-picker");
-    if (!(await palette.evaluate(n=>n.open))) await palette.locator("summary").click();
+    if (!(await palette.evaluate(n=>n.open))) await palette.locator(":scope > summary").click();
     await page.locator("#element-search").fill("");
     const paragraph = page.locator('[data-block-tool="paragraph"]');
     for (let i=0;i<7;i++) await paragraph.click();
-    for (const list of [page.locator("#outline"), page.locator("#element-tools")]) {
-      assert.ok(await list.evaluate(n=>n.scrollHeight>n.clientHeight&&getComputedStyle(n).overflowY==="auto"));
-      assert.ok(await list.evaluate(n=>{n.scrollTop=n.scrollHeight;return n.scrollTop>0;}));
+    // Compact panels scroll the entire picker. Taller panels keep search pinned.
+    for (const item of ["#outline", "#element-tools"]) {
+      const owners = await page.locator(item).evaluate(node => {
+        const ids = [];
+        for (let el=node; el && el.id!=="workspace"; el=el.parentElement) {
+          if (el.scrollHeight <= el.clientHeight || getComputedStyle(el).overflowY !== "auto") continue;
+          el.scrollTop = el.scrollHeight;
+          if (el.scrollTop > 0) ids.push(el.id);
+        }
+        return ids;
+      });
+      assert.equal(owners.length, 1, item + " needs one scroll surface: " + owners.join(","));
+      assert.ok(item === "#outline" ? owners[0] === "outline" : ["element-tools","element-picker"].includes(owners[0]));
     }
     assert.deepEqual(errors,[]);
     console.log("PASS Dossier workspace: 390 px rails, responsive views, context insertion+undo, PDF navigation, defaults, return to draft");

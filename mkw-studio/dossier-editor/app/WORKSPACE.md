@@ -1,14 +1,14 @@
 # Dossier-Arbeitsbereich
 
-Links stehen die Dossier-Bausteine. Ein Klick hängt den Baustein an, Ziehen fügt ihn an der markierten Position ein. An den Griffpunkten eines Blocks lässt sich die Reihenfolge mit Maus oder Finger ändern. Auf Touchscreens ist das Symbol in der Werkzeugleiste der Griff zum Einfügen. Die beschrifteten Pfeiltasten am Block bieten dieselbe Funktion ohne Ziehen. Position und Inhalt bleiben im gespeicherten Entwurf und in der Projektdatei erhalten.
+Über das Plus öffnest du alle Bausteine. Die Symbole darunter führen zu Text, Bildern, Tabellen und Dossierbausteinen. Klicke für das Einfügen nach dem gewählten Abschnitt oder ziehe den Baustein an die gewünschte Stelle. Die Pluszeichen zwischen Abschnitten legen den Einfügeort fest. Über den Griff oder das Aktionsmenü änderst du die Reihenfolge.
 
-Auf schmalen Bildschirmen klappt «Elemente» auf; die PDF-Vorschau bleibt über das Dokument-Symbol erreichbar. Symbole haben kurze Tooltips und zugängliche Bezeichnungen. Die Titelseite bleibt an erster Stelle. Die neue Anordnung ändert keine PDF-Regeln, Vorlage oder Dokumentfarben.
+In schmalen Fenstern liegt die Werkzeugleiste unten. Über «Bearbeiten» und «PDF» wechselst du die Ansicht. Die Titelseite bleibt an erster Stelle.
 
 `editor-arrange.mjs` verwaltet die Zeigerinteraktion und markiert die Drop-Position. Nur beim Ablegen wird der bestehende Undo-/Speicherpfad des Editors einmal aufgerufen. Der Service-Worker-Stand enthält das neue Modul. Die Browserprüfung deckt Einfügen ans Ende, an den Anfang und in ein leeres Dokument, Verschieben, Undo/Redo, lokalen Entwurf und schmale Ansichten ab.
 
 ## Aufbau und Druckvorlage
 
-Im breiten Layout teilen sich Dokumentaufbau und PDF-Vorschau den Platz gleichmässig zwischen den beiden Seitenleisten. Bei weniger Platz schiebt das Raster die Ausgabefunktionen unter die Vorschau. Die Vorschau ist Teil der Arbeitsfläche, auch ohne den Sprung-Button. Neue Bearbeitungen werden gebündelt; währenddessen bleibt die vorherige PDF-Seite sichtbar. Der Sprung zum PDF sitzt am Block und erscheint, sobald die Engine eine Position für diesen Block geliefert hat.
+Bearbeitung und PDF-Vorschau teilen sich den Platz gleichmässig. Rechts liegen die Bausteinaktionen und die Gliederung. Den Griff dazwischen kannst du ziehen, mit den Pfeiltasten verschieben oder mit einem Doppelklick zurücksetzen. Im Footer findest du die Übersicht, die Prüfung und den PDF-Export. «PDF exportieren» öffnet Qualität, Dateigrösse, Schriftsatz, Download und Ansicht im PDF-Reader.
 
 Tabellen verwenden editierbare Kopf- und Inhaltszellen ohne zweite Kartenumrandung. Die Körperspalten der Management Summary können auch ohne gedruckte Kopfzeile verwendet werden. Neue vollständige Dossiers verwenden die wiederkehrenden Abschnitte der Vorlagen; gespeicherte Dossiers behalten ihre ursprünglichen Blöcke. Bilder können direkt auf Bildblöcke oder als neue Blöcke eingefügt werden. Ein Drop mit mehreren Bildern lässt sich gemeinsam rückgängig machen.
 
@@ -22,7 +22,7 @@ Der PDF-Viewer zeigt die tatsächlich gesetzten Zeilen und folgt standardmässig
 
 ### Arbeitsmodus und Navigation
 
-Desktop zeigt zwei gleich breite Arbeitsbereiche. Je nach Fensterbreite sind beide Seitenleisten, eine davon oder nur überlagerte Leisten sinnvoll; angedockte Leisten bleiben 390 px breit. Bei schmalen Fenstern wechseln «Bearbeiten» und «PDF» zwischen den Bereichen. Die Entscheidung hängt von der Fensterbreite ab, nicht vom Gerätetyp.
+Die angedockte Übersicht ist 390 px breit. In kleineren Fenstern öffnet sie sich über dem Dokument. Escape schliesst die Ausgabe. Ein Klick in der PDF-Vorschau springt zum nächstgelegenen vorhergehenden Abschnitt des zuletzt gesetzten Dokuments.
 
 Die Übersicht führt zu einem Abschnitt und zeigt dessen verfügbare PDF-Seite. «+» zwischen Abschnitten öffnet die Suche nach einem Baustein genau an dieser Position; «Am Ende einfügen» ist bewusst separat. Manuelles PDF-Blättern pausiert die Cursornachführung, «Zur Schreibstelle» nimmt sie wieder auf. Die Markierung ist Teil der Oberfläche und gelangt nicht in den Export.
 
@@ -34,7 +34,7 @@ Dateiaktionen sind gebündelt. Die Einstellungen auf der Vorlagenauswahl gelten 
 
 ### Seitenleisten und Bausteine
 Die beiden Öffner im Arbeitsbereich bleiben auch bei geschlossenen Seitenleisten sichtbar. In breiten Ansichten lassen sich beide Leisten öffnen; bei weniger Platz teilen sie sich den Platz. Die Felder der Bausteine bleiben sichtbar, einschliesslich Seitenfluss. Nur Zusatzwerkzeuge wie das Aktionsmenü sind optional aufklappbar.
-Übersicht und Bausteinliste rollen bei langer Auswahl separat; die Überschriften und die Such- und Einfügeaktionen bleiben ausserhalb der jeweiligen Scrollfläche.
+Gliederung und Bausteinliste sind getrennte Bereiche mit jeweils einer Scrollfläche. Bei wenig Höhe scrollt die Suche mit den Bausteinen.
 
 Die beiden Budgetspalten haben für Einnahmen und Ausgaben gemeinsame, direkt im Tabellenkopf bearbeitbare Titel. Die bisherigen Titel «Position» und «Betrag CHF» bleiben Standard, auch für alte Dateien.
 
@@ -42,4 +42,13 @@ Textzellen brechen automatisch um; Enter erzeugt auch im finalen PDF einen gezie
 
 **Ihr Kontakt:** Die Büroadresse links ist fest. Die Kontaktperson rechts lässt sich pro Dossier bearbeiten. «Als Vorgabe speichern» übernimmt die Angaben für neue Kontaktblöcke in diesem Browser, ohne bestehende Dossiers zu ändern. Zum Löschen der Vorgabe das Feld leeren und erneut speichern.
 
-**Titelseite:** Die Bildmaske übernimmt dieselben A4-Koordinaten wie der Winkel auf den Innenseiten. Darin wird das Hintergrundbild mit unverändertem Ausschnitt horizontal gespiegelt. Beide Diagonalen erhalten einen leichten Schein. Der Titel hat einen Grundlinienabstand von 100 % der Schriftgrösse.
+**Titelseite:** Die Bildmaske übernimmt die Form des Winkels auf den Innenseiten, um 3 mm nach unten versetzt. Darin wird das Hintergrundbild mit unverändertem Ausschnitt horizontal gespiegelt. Der weisse Aussenschein entspricht dem Designer. Zwischen Titel und Untertitel liegen beim Fotocover 14 pt Abstand. Der Titel hat einen Grundlinienabstand von 100 % der Schriftgrösse.
+
+### Wiederkehrende Sponsoring-Dossiers
+
+- Unter Datei → Als Vorlage speichern sicherst du Text, Bilder und Dokumenteinstellungen in diesem Browser. Unter Datei → Neu öffnest du eine unabhängige Kopie. Sichere wichtige Inhalte zusätzlich als .dossier-Datei.
+- Ein gespeicherter Kontakt wird für neue Dossiers und Vorlagenkopien eingesetzt. Bei einer bestehenden Datei bleibt der eingetragene Kontakt erhalten.
+- Bei Kurzbeschrieb und Antrag gilt der Standardtext für den Bausteintyp. Bei Textabschnitten gilt er für den gleichnamigen Abschnitt. Bereits eingetragene Texte bleiben erhalten.
+- Das Inhaltsverzeichnis sammelt gesetzte Überschriften im PDF automatisch. Ändere bei Bedarf Titel, tiefste Ebene und Seitenzahlanzeige. Die PDF-Seiten zählen ab der Titelseite.
+- Eine Bildergalerie nimmt bis zu 20 Bilder auf. Wähle zwei oder drei Spalten, ändere die Reihenfolge mit den Pfeilen und ergänze pro Bild einen Alternativtext. Legende und Bildnachweis gelten für die gesamte Galerie.
+- Markiere Fliesstext, um ihn fett, kursiv oder in der unter Dokumenteinstellungen gewählten Akzentfarbe hervorzuheben. Überschriften behalten die für ihren Hintergrund vorgesehene Farbe.

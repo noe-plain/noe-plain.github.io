@@ -117,7 +117,12 @@ async function addTool(page, type) {
     assert.equal(await cover.getAttribute("data-block-id"), firstCoverID);
     for (const width of [1280, 820, 390]) {
       await arrange.setViewportSize({ width, height: 850 });
-      assert.equal(await arrange.evaluate(() => document.documentElement.scrollWidth), width);
+      await arrange.waitForFunction(expected => document.querySelector("#workspace").dataset.layout === expected, width < 912 ? "tabs" : "overlay");
+      const extent = await arrange.evaluate(() => document.documentElement.scrollWidth);
+      if (extent !== width) console.error(await arrange.evaluate(() => Array.from(document.querySelectorAll("body *"))
+        .filter(el => el.getBoundingClientRect().right > innerWidth)
+        .slice(0, 12).map(el => [el.tagName, el.id, el.className, el.getBoundingClientRect().right])));
+      assert.equal(extent, width);
     }
     // Files can create a native image block, or replace a picture without creating a second card.
     await arrange.setViewportSize({width:1280,height:1000});
@@ -280,9 +285,9 @@ async function addTool(page, type) {
         const { left, width } = document.querySelector(selector).getBoundingClientRect();
         return { left, width };
       }));
-    assert.deepEqual([layout[0].width, layout[3].width], [390,390]);
+    assert.deepEqual([layout[0].width, layout[3].width], [390,0]);
     assert.ok(Math.abs(layout[1].width-layout[2].width) < 0.1);
-    assert.ok(layout[0].left < layout[1].left && layout[1].left < layout[2].left && layout[2].left < layout[3].left);
+    assert.ok(layout[1].left < layout[2].left && layout[2].left < layout[0].left);
     await page.setViewportSize({ width: 390, height: 780 });
     await page.waitForFunction(() => document.querySelector("#workspace").dataset.layout === "tabs");
     assert.equal(await page.locator("#pdf-panel").isVisible(), false);
@@ -322,7 +327,8 @@ async function addTool(page, type) {
     await excerpt
       .getByRole("button", { name: "Übernehmen", exact: true })
       .click();
-    await rich.press("End");
+    // End scrolls the document on macOS. Place the caret at the end on all systems.
+    await rich.evaluate(field => field.setSelectionRange(field.value.length, field.value.length));
     await rich.press("Shift+Enter");
     await rich.pressSequentially("Nachklang");
     await rich.press("Enter");
@@ -442,6 +448,9 @@ async function addTool(page, type) {
     await showRail(page, "right");
     await openDetails(page, "#preflight-panel");
     await page.locator("#preflight-counts").getByText("Bei diesen Prüfungen sind keine Probleme aufgefallen.").waitFor();
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator("#right-rail").isVisible(), false);
+    assert.ok(await page.locator("#toggle-output").evaluate(n => n === document.activeElement));
     await addTool(page, "image");
     await showRail(page, "right");
     await openDetails(page, "#preflight-panel");

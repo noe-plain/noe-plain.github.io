@@ -78,3 +78,12 @@ test("word protection resolves only a single Unicode word near the selection or 
   assert.equal(protectionWord("Zu\u0308rich", 2), "Zürich");
   assert.equal(protectionWord("🪕 Zürich", 5), "Zürich");
 });
+
+test("accent can be toggled independently of bold, italic and links", () => {
+  const runs = [{ text: "AB", bold: true }, { text: "CD", italic: true, href: "https://example.org/" }];
+  const styled = formatRuns(runs, 1, 3, "accent");
+  assert.equal(styled.length, 4);
+  assert.deepEqual(styled[1], { text: "B", bold: true, accent: true });
+  assert.deepEqual(styled[2], { ...runs[1], text: "C", accent: true });
+  assert.deepEqual(formatRuns(styled, 1, 3, "accent"), runs);
+});

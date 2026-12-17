@@ -33,7 +33,12 @@ import {
 import { decodeDossier, encodeDossier } from "./dossier-file.mjs";
 import { loadDraft, saveDraft } from "./dossier-drafts.mjs";
 
+import { bindInspector, applyStandard, studioAppearance, standardTitles } from "./editor-inspector.mjs";
+import { bindTemplates } from "./editor-templates.mjs";
+import { collectionFields } from "./editor-collections.mjs";
+
 const $ = (id) => document.getElementById(id);
+studioAppearance();
 bindOffline($("offline-prepare"), $("offline-status"));
 const controls = Object.fromEntries(
   [
@@ -64,7 +69,9 @@ const names = {
   table: "Tabelle",
   pageBreak: "Seitenumbruch",
   summary: "Projektkurzbeschrieb",
-  project: "Projekt",
+  project: "Textabschnitt",
+  contents: "Inhaltsverzeichnis",
+  gallery: "Bildergalerie",
   portrait: "Porträt",
   budget: "Budget",
   request: "Antrag",
@@ -98,7 +105,7 @@ const undo = [],
   previewUrls = [];
 const editedFields = new Set();
 const draftIssues = new Map();
-let outline, arrange, imageDrop, fileUI;
+let outline, arrange, imageDrop, fileUI, inspector;
 const shell = bindShell({
   workspace: controls.workspace, header: document.querySelector(".studio-work-actions"),
   leftToggle: $("toggle-outline"), rightToggle: $("toggle-output"),
@@ -151,6 +158,25 @@ const pdf = bindPdf({
       : studio === "unavailable" ? "Studio-Schriften nicht verfügbar. Dieses PDF nutzt Ersatzschriften."
         : "Schriftsatz: Ersatzschriften";
   },
+});
+
+// Map the A4 preview back to Typst's actual block anchors, including continuations.
+const sheet = $("pdf-canvas");
+sheet.title = "Zum Abschnitt im Dossier";
+sheet.addEventListener("click", event => {
+  if (busy || !project || !sheet.dataset.page) return;
+  const page = Number(sheet.dataset.page);
+  const rect = sheet.getBoundingClientRect();
+  const y = (event.clientY - rect.top) * (297 * 72 / 25.4) / rect.height;
+  let previous, first;
+  for (const block of project.blocks) {
+    const pos = pdf.getPosition(block.id);
+    if (!pos || pos.page > page) continue;
+    if (pos.page === page && !first) first = block.id;
+    if (pos.page < page || pos.y <= y + 4) previous = block.id;
+  }
+  const id = previous ?? first;
+  if (id) { shell.showField(); outline.focusBlock(id); }
 });
 
 $("preview-jump").addEventListener("click", () => {
@@ -255,6 +281,10 @@ const refreshPreflight = bindPreflight({
       const check = $(id + "-keepTogether");
       if (check) { check.focus(); return; }
     }
+    if (code === "no-alt" && block?.dataset.blockType === "gallery") {
+      const index = project.blocks[Number(block.dataset.blockIndex)].photos.findIndex(photo => !photo.alt.trim());
+      if (index >= 0) { $(id + "-photo-alt-" + index).focus(); return; }
+    }
     const target = id
       ? ((field ? $(id + field) : undefined) ?? block)
       : code === "empty" ? $("element-picker").querySelector("summary") : controls.title;
@@ -272,7 +302,9 @@ new MutationObserver(() => {
   headerBadge.dataset.level = issueBadge.dataset.level ?? "";
 }).observe(issueBadge, { attributes: true, childList: true, subtree: true });
 
+let messageRevision = 0;
 function status(text, error = false) {
+  messageRevision++;
   controls.status.textContent = text;
   controls.status.toggleAttribute("data-error", error);
 }
@@ -294,7 +326,7 @@ function syncButtons() {
   fileUI?.sync();
   controls.workspace.inert = busy;
   controls.start.inert = busy || !ready;
-  $("project-options").disabled = controls.save.disabled = !project || busy || !ready;
+  $("template-save").disabled = $("project-options").disabled = controls.save.disabled = !project || busy || !ready;
   controls.open.disabled = controls.new.disabled = busy || !ready;
   $("find-open").disabled = $("paste-open").disabled = !project || busy;
   controls.undo.disabled = !undo.length || busy;
@@ -308,6 +340,7 @@ function scheduleSave() {
   if (controls.blocks.contains(document.activeElement)) followEditorField({ target: document.activeElement });
   if (!canAutosave) return;
   status("Entwurf wird gespeichert …");
+  const savingNotice = messageRevision;
   pending = pending.then(async () => {
     if (!canAutosave || expectedState !== state) return;
     const model = project;
@@ -316,7 +349,8 @@ function scheduleSave() {
       ({ revision } = await saveDraft(revision, model, media));
       persisted = expectedState;
       syncUnloadProtection();
-      if (expectedState === state)
+      // Keep newer import errors and user confirmations visible when a write finishes.
+      if (expectedState === state && messageRevision === savingNotice)
         status("Entwurf in diesem Browser gespeichert.");
     } catch (error) {
       canAutosave = false;
@@ -403,7 +437,18 @@ function addField(parent, block, key, name, value) {
   label.htmlFor = input.id;
   input.value = input.dataset.savedValue = value;
   input.maxLength = 1000;
+  const sectionTitle = block.type === "project" && key === "title";
+  if (sectionTitle) input.setAttribute("list", "standard-titles");
   input.addEventListener("change", () => {
+    if (sectionTitle) {
+      const current = project.blocks.find(item => item.id === block.id);
+      const next = applyStandard({ ...current, title: input.value });
+      if (next.runs !== current.runs) {
+        edit({ kind: "update", id: block.id, patch: { title: input.value, runs: next.runs } },
+          { focus: block.id + "-runs" });
+        return;
+      }
+    }
     if (
       edit(
         { kind: "update", id: block.id, patch: { [key]: input.value } },
@@ -438,6 +483,7 @@ function syncPdfJumps() {
   }
 }
 function renderOutline() {
+  if (project) controls.blocks.style.setProperty("--document-accent", project.settings.print.accent);
   refreshPreflight();
   outline?.render(project?.blocks ?? [], project?.id);
 }
@@ -634,6 +680,14 @@ function render(focus) {
         else status(runText(runs).trim() ? "Kontaktperson als Vorgabe gespeichert." : "Kontaktvorgabe entfernt.");
       },
     });
+    if (block.photos || block.type === "contents") {
+      collectionFields(body, block, {
+        assets, previewUrl,
+        add: files => imageDrop.addGallery(block, files),
+        current: () => project.blocks.find(item => item.id === block.id),
+        update: (patch, focus) => edit({ kind: "update", id: block.id, patch }, { redraw: !!focus, focus }),
+      });
+    }
     if (Object.hasOwn(block, "image")) {
       const select = (hash, focus, imported) => {
         const current = project.blocks.find(({ id }) => id === block.id);
@@ -713,6 +767,7 @@ function replace(model, media = new Map()) {
   project = ensureFirstCover(model);
   assets = media;
   undo.length = redo.length = 0;
+  $("element-picker").open = false;
   render();
   controls.title.focus();
   scheduleSave();
@@ -727,7 +782,7 @@ function canArrange() {
 }
 function addBlock(type, slot = project?.blocks.length) {
   if (!canArrange() || !(blockTypes.includes(type) || Object.hasOwn(dossierToolNames, type))) return;
-  const block = createDossierBlock(type);
+  const block = applyStandard(createDossierBlock(type));
   if (block.type === "contact") block.runs = readContactDefault();
   if (type === "cover" && bodyStart(project.blocks)) {
     $(project.blocks[0].id + "-title")?.focus();
@@ -767,7 +822,10 @@ outline = bindOutline({
   list: controls.outline, blocks: controls.blocks, names,
   pageFor: (id) => pdf.getPosition(id)?.page,
   jump: jumpToPdf,
-  onActiveChange: () => arrange?.refreshContext(),
+  onActiveChange: id => {
+    arrange?.refreshContext();
+    inspector?.(project?.blocks.find(block => block.id === id));
+  },
 });
 controls.outline.addEventListener("click", (event) => {
   const entry = event.target.closest(".outline-edit");
@@ -887,9 +945,32 @@ controls["new-dialog"].addEventListener("close", () => {
   controls.start.hidden = false;
   controls.start.querySelector("[data-recipe]").focus();
 });
+standardTitles();
+inspector = bindInspector({ shell, arrange, outline, names, status, canArrange,
+  current: () => project?.blocks.find(block => block.id === outline.activeId()),
+});
+$("start-open").onclick = () => controls.open.click();
+bindTemplates({
+  status, canArrange, current: () => project,
+  snapshot: () => encodeDossier(project, currentMedia()),
+  open: async file => {
+    if (busy || !ready || controls.start.hidden) return;
+    busy = true;
+    syncButtons();
+    try {
+      const { model, assets } = await decodeDossier(file);
+      await pending;
+      const contact = readContactDefault();
+      const blocks = model.blocks.map(block => block.type === "contact" && contact.length
+        ? { ...block, runs: contact } : block);
+      replace(readDossier({ ...model, blocks, id: crypto.randomUUID() }), assets);
+    } finally { busy = false; syncButtons(); }
+  },
+});
 fileUI = bindProjectUI({
   controls, current: () => project, canEnter: () => ready && !busy,
-  replace, download: downloadProject, openDefaults: () => openSettings(true),
+  replace: model => replace(readDossier({ ...model, blocks: model.blocks.map(applyStandard) })),
+  download: downloadProject, openDefaults: () => openSettings(true),
 });
 controls.open.addEventListener("click", () => controls.file.click());
 controls.file.addEventListener("change", async () => {

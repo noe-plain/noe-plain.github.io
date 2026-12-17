@@ -11,6 +11,8 @@ export async function prepareOffline(app, swissLocal, brandLocal, reformLocal) {
   const writer = await readFile(entry(zip + "zip-writer.mjs"), "utf8");
   const versionedReader = /from ["']\.\/(zip-reader\.mjs\?v=[a-z0-9]+)["']/.exec(writer)?.[1];
   const paths = [
+    "../../studio/static/ui-colour-model.js",
+    "../../studio/static/fonts/ReplicaLL-Regular.otf", "../../studio/static/fonts/ReplicaLL-Bold.otf",
     ...top, "editor.mjs", "index.html", "editor.css", "pdf-engine/layout.typ", "pdf-engine/theme.typ",
     ...[
       "compiler.wasm", "worker.mjs",

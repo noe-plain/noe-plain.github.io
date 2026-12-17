@@ -22,6 +22,12 @@ export function preflight(project, hasAsset, layout = null, draftIssues = []) {
       report("hint", "hard-blank", "Zwei erzwungene Umbrüche lassen eine Seite ohne Inhalt. Wähle «Weich», wenn das nicht beabsichtigt ist.");
     if (!b.image && ["image", "imageText"].includes(b.type))
       report("warning", "no-image", "Füge ein Bild hinzu oder entferne den leeren Bildplatz.");
+    if (b.photos) {
+      if (!b.photos.length) report("warning", "no-image", "Füge Bilder zur Galerie hinzu.");
+      if (b.photos.some(photo => !hasAsset(photo.asset))) report("error", "missing-asset", "Ein Galeriebild fehlt.");
+      if (b.photos.some(photo => !photo.alt.trim())) report("hint", "no-alt", "Ergänze die Alternativtexte der Galerie.");
+      if (b.photos.length && !b.credit.trim()) report("warning", "no-credit", "Prüfe den Bildnachweis der Galerie.");
+    }
     if (b.image) {
       if (!hasAsset(b.image.asset)) {
         report("error", "missing-asset", "Die Bilddatei fehlt. Wähle das Bild erneut aus.");

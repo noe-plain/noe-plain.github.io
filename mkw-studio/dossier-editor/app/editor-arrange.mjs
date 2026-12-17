@@ -31,9 +31,11 @@ export function insertionContext(blocks, activeId, explicit = null) {
 }
 
 export const toolGroups = [
-  ["Text & Struktur", ["paragraph", "heading", "bullets", "numbers", "quote", "pageBreak"]],
-  ["Bild & Daten", ["image", "imageText", "table", "budget"]],
-  ["Dossier-Bausteine", ["cover", "overview", "summary", "context", "motivation", "audience", "goals", "offer", "implementation", "sustainability", "responsibility", "project", "portrait", "request", "contact", "partners"]],
+  ["Text", ["paragraph", "heading", "quote", "project", "bullets", "numbers"]],
+  ["Bilder", ["image", "imageText", "gallery", "portrait"]],
+  ["Tabellen & Budget", ["table", "overview", "budget"]],
+  ["Dossier", ["contents", "summary", "request", "contact", "partners", "pageBreak", "cover"]],
+  ["Vorlagen für Textabschnitte", ["context", "motivation", "audience", "goals", "offer", "implementation", "sustainability", "responsibility"]],
 ];
 
 const paths = {
@@ -63,7 +65,7 @@ const paths = {
   duplicate: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 6V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h1"/>',
   remove: '<path d="M4 7h16m-13 0 1 13h8l1-13M9 7V4h6v3m-5 4v5m4-5v5"/>',
 };
-const aliases = { overview: "table", paragraph: "text", heading: "title", bullets: "list", pageBreak: "break" };
+const aliases = { gallery: "image", contents: "numbers", overview: "table", paragraph: "text", heading: "title", bullets: "list", pageBreak: "break" };
 export function arrangeIcon(type) {
   // Only constant paths from this module enter HTML, never project data.
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -84,6 +86,13 @@ export function bindArrange({
   let drag = null, marker = null, frame = 0, suppressClick = null;
   let explicit = null, opener = null, selected = null;
   const groups = [];
+  let category = "";
+  function chooseCategory(label = "") {
+    category = label;
+    for (const button of document.querySelectorAll("[data-category]"))
+      button.setAttribute("aria-pressed", String(picker.open && picker.closest("aside")?.getClientRects().length > 0 && button.dataset.category === category));
+    filter();
+  }
   const empty = document.createElement("p");
   empty.className = "tool-empty hint";
   empty.textContent = "Keine passenden Elemente.";
@@ -96,7 +105,8 @@ export function bindArrange({
     for (const { section, choices } of groups) {
       let visible = false;
       for (const { button, keywords } of choices) {
-        button.hidden = !terms.every(term => keywords.includes(term));
+        button.hidden = (!terms.length && category && category !== section.dataset.group) ||
+          !terms.every(term => keywords.includes(term));
         visible ||= !button.hidden;
       }
       section.hidden = !visible;
@@ -138,7 +148,7 @@ export function bindArrange({
       ? { append: true, documentId: identity() }
       : { slot, beforeId: blocks[slot]?.id, afterId: blocks[slot - 1]?.id, documentId: identity() };
     opener = trigger;
-    if (picker) picker.open = true;
+    if (picker) { picker.open = true; chooseCategory(); }
     if (search) {
       search.value = "";
       filter();
@@ -150,7 +160,11 @@ export function bindArrange({
     return true;
   }
 
-  search?.addEventListener("input", filter);
+  search?.addEventListener("input", () => chooseCategory());
+  picker?.addEventListener("toggle", () => {
+    if (!picker.open) { explicit = opener = null; refreshContext(); }
+    chooseCategory(picker.open ? category : "");
+  });
   append?.addEventListener("click", () => {
     if (!identity()) return;
     explicit = explicit?.append && opener === append ? null : { append: true, documentId: identity() };
@@ -278,11 +292,17 @@ export function bindArrange({
       : null;
     clear();
     if (!drop) return;
-    if (operation.type) add(operation.type, drop.slot);
+    if (operation.type) {
+      explicit = opener = null;
+      add(operation.type, drop.slot);
+      refreshContext();
+    }
     else move(operation.id, drop.slot);
   }
   for (const [label, types] of toolGroups) {
+    const presets = label === "Vorlagen für Textabschnitte";
     const section = document.createElement("section");
+    section.dataset.group = presets ? "Text" : label;
     const heading = document.createElement("h3");
     heading.textContent = label;
     const rows = document.createElement("div");
@@ -319,7 +339,14 @@ export function bindArrange({
       });
       rows.append(tool);
     }
-    section.append(heading, rows);
+    if (presets) {
+      const disclosure = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = label;
+      disclosure.append(summary, rows);
+      section.append(disclosure);
+      search?.addEventListener("input", () => { disclosure.open = !!search.value.trim(); });
+    } else section.append(heading, rows);
     tools.append(section);
   }
   tools.append(empty);
@@ -343,5 +370,16 @@ export function bindArrange({
     if (event.key === "Escape" && drag) clear();
   });
   window.addEventListener("blur", clear);
-  return { clear, openAt, refreshContext };
+  return { clear, openAt, refreshContext, browse(label, trigger) {
+    explicit = null;
+    opener = trigger;
+    picker.open = true;
+    search.value = "";
+    chooseCategory(label);
+    refreshContext();
+    tools.scrollTop = picker.scrollTop = 0;
+    const presets = tools.querySelector("details");
+    if (presets) presets.open = false;
+    search.focus({ preventScroll: true });
+  } };
 }

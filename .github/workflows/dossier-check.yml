@@ -1,7 +1,7 @@
 name: Dossier Editor checks
 on:
   push:
-    branches: [codex/mkw-dossier-editor]
+    branches: [main, codex/mkw-dossier-editor, "codex/dossier-*"]
     paths:
       - ".github/workflows/dossier-check.yml"
       - "mkw-studio/dossier-editor/**"
@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: dossier-test-branch
+  group: dossier-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -83,6 +83,7 @@ jobs:
           node editor.browser.cjs
           node dossier-drafts.browser.cjs
           node dossier-ux.browser.cjs
+          node dossier-sponsoring.browser.cjs
           node dossier-image-drop.browser.cjs
       - name: Beginner flow and long A4 PDF
         run: |

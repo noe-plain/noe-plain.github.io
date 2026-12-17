@@ -6,6 +6,8 @@ const maxAssets = 122 * 1024 ** 2;
 const maxLogos = 32;
 
 function dropMessage(target, count) {
+  if (target.kind === "gallery") return (target.used ?? 0) + count > maxBatch
+    ? "Eine Galerie kann bis zu 20 Bilder enthalten." : "";
   if (target.full) return "In diesen Abschnitt passen höchstens 32 Logos.";
   if (target.id && count > 1)
     return target.kind === "logo" ? "Für dieses Feld nur ein Logo ziehen." : "Für dieses Feld nur ein Bild ziehen.";
@@ -62,7 +64,8 @@ export function bindImageDrop({ editor, list, model, media, canArrange, mutate, 
     }
     if (marker.dataset.fileDrop !== target.edge) marker.dataset.fileDrop = target.edge;
     const name = target.node.querySelector("h3")?.textContent?.trim();
-    if (target.id)
+    if (target.kind === "gallery") setNotice("Bilder zur Galerie hinzufügen");
+    else if (target.id)
       setNotice(target.kind === "logo"
         ? (target.replace ? "Logo hier ersetzen" : "Logo hier hinzufügen")
         : (target.replace ? "Bild hier ersetzen" : "Bild hier einsetzen"));
@@ -74,6 +77,7 @@ export function bindImageDrop({ editor, list, model, media, canArrange, mutate, 
     const index = card && Number(card.dataset.blockIndex);
     const item = card && current.blocks[index];
     if (!item) return { node: list, edge: "after", slot: current.blocks.length };
+    if (item.photos) return { node: card, edge: "image", id: item.id, kind: "gallery", used: item.photos.length };
     // The exact field wins over the generic insert-before/after blocks.
     const logo = event.target.closest?.(".logo-image-target, .logo-file-target");
     if (logo && Array.isArray(item.logos)) {
@@ -122,7 +126,14 @@ export function bindImageDrop({ editor, list, model, media, canArrange, mutate, 
         if (index < 0) return;
         const old = blocks[index];
         const { hash } = imported[0].meta;
-        if (target.kind === "logo") {
+        if (target.kind === "gallery") {
+          if (!old.photos) return;
+          const photos = old.photos.concat(imported.map(({ meta }) => ({ asset: meta.hash, alt: "" })));
+          if (photos.length > maxBatch) throw Error("Eine Galerie kann bis zu 20 Bilder enthalten.");
+          blocks[index] = { ...old, photos };
+          focus = old.id + "-photo-alt-" + old.photos.length;
+          verb = imported.length === 1 ? "Bild hinzugefügt." : "Bilder hinzugefügt.";
+        } else if (target.kind === "logo") {
           if (!Array.isArray(old.logos)) return;
           const spot = old.logos.findIndex(({ asset }) => asset === target.replace);
           // If the target was changed or removed during decoding, do not overwrite another logo.
@@ -205,6 +216,9 @@ export function bindImageDrop({ editor, list, model, media, canArrange, mutate, 
     void importDrop([...data.files], target);
   });
   return {
+    addGallery(block, files) {
+      return importDrop(files, { id: block.id, kind: "gallery", used: block.photos.length });
+    },
     sync() {
       // Never offer an Undo that would revert an unrelated newer edit.
       if (completed && model() !== completed) setNotice();

@@ -19,11 +19,11 @@ test("logo contrast samples the whole box and 50 reference pixels at either reso
   assert.equal(coverInk(Uint8ClampedArray.of(...fill(240), ...fill(2, 2))), "black");
 });
 
-test("the cover uses the same six vertices and two right angles as the inner pages", () => {
+test("the cover retains both right angles and shifts the inner-page shape down 3 mm", () => {
   assert.deepEqual(sheetAngleMm, [[0, 75], [105, 180], [210, 75], [210, 120], [105, 225], [0, 120]]);
-  assert.deepEqual(coverAnglePoints(210, 297), sheetAngleMm);
+  assert.deepEqual(coverAnglePoints(210, 297), sheetAngleMm.map(([x, y]) => [x, y+3]));
   const points = coverAnglePoints(420, 594);
-  assert.deepEqual(points, sheetAngleMm.map(([x, y]) => [2*x, 2*y]));
+  assert.deepEqual(points, sheetAngleMm.map(([x, y]) => [2*x, 2*(y+3)]));
   const delta = (a, b) => points[a].map((v, i) => v - points[b][i]);
   const dot = (u, v) => u[0] * v[0] + u[1] * v[1];
   assert.equal(dot(delta(0, 1), delta(2, 1)), 0);

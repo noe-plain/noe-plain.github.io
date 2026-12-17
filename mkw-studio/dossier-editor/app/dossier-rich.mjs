@@ -40,6 +40,7 @@ function compact(runs) {
       previous &&
       !previous.break &&
       previous.bold === run.bold &&
+      previous.accent === run.accent &&
       previous.italic === run.italic &&
       previous.href === run.href &&
       previous.text.length + run.text.length <= 24000
@@ -79,6 +80,7 @@ export function replaceRuns(runs, start, end, input, breakType = "paragraph") {
     after[0] ??
     {};
   const marks = {
+    ...(style.accent && { accent: true }),
     ...(style.bold && { bold: true }),
     ...(style.italic && { italic: true }),
     ...(style.href && { href: style.href }),
@@ -99,7 +101,7 @@ export function formatRuns(runs, start, end, key, value) {
   const chosen = sliceRuns(runs, start, end);
   if (!chosen.some((r) => !r.break)) return runs;
   if (key === "href") value = value ? safeLink(value) : null;
-  else if (["bold", "italic"].includes(key))
+  else if (["bold", "italic", "accent"].includes(key))
     value = !chosen.every((r) => r.break || r[key]);
   else throw new TypeError("Diese Formatierung wird nicht unterstützt.");
   const marked = chosen.map((run) => {

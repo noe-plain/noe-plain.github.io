@@ -25,6 +25,8 @@ function* editableFields(model, scope, labels) {
     for (const [key, label] of [["income", "Einnahmen"], ["expenses", "Ausgaben"]])
       for (const [j, row] of (block.finance?.[key] ?? []).entries())
         yield field(key + "-pos-" + j, ["finance", key, j, "label"], row.label, label + ", Position " + (j + 1));
+    for (const [j, photo] of (block.photos ?? []).entries())
+      yield field("photo-alt-" + j, ["photos", j, "alt"], photo.alt, "Alternativtext Bild " + (j + 1));
     for (const [j, logo] of (block.logos ?? []).entries())
       yield field("logo-alt-" + j, ["logos", j, "alt"], logo.alt, "Name des Partners " + (j + 1));
   }

@@ -98,12 +98,17 @@ export function richField({ id, label, runs, onCommit, onError, wordProtection }
     range = [input.selectionStart, input.selectionEnd];
     hasCaret = true;
     rangeDirection = input.selectionDirection;
+    const selection = sliceRuns(working, ...range).filter(run => !run.break);
+    for (const [button, key] of [[bold, "bold"], [italic, "italic"], [accent, "accent"]]) {
+      const count = selection.filter(run => run[key]).length;
+      button.setAttribute("aria-pressed", !count ? "false" : count === selection.length ? "true" : "mixed");
+    }
     if (protectButton) paintProtection();
   }
   function paint() {
     preview.replaceChildren();
     preview.hidden = !working.some(
-      (r) => r.bold || r.italic || r.href || r.break === "soft",
+      (r) => r.bold || r.italic || r.accent || r.href || r.break === "soft",
     );
     if (preview.hidden) return;
     for (const run of working) {
@@ -119,6 +124,7 @@ export function richField({ id, label, runs, onCommit, onError, wordProtection }
         const mark = el("span", run.text, "preview-run");
         if (run.bold) mark.classList.add("is-bold");
         if (run.italic) mark.classList.add("is-italic");
+        if (run.accent) mark.classList.add("is-accent");
         if (run.href) mark.classList.add("is-link");
         preview.append(mark);
       }
@@ -156,6 +162,7 @@ export function richField({ id, label, runs, onCommit, onError, wordProtection }
       commit();
       input.focus();
       input.setSelectionRange(start, end);
+      readSelection();
       return true;
     } catch (error) {
       onError(error.message);
@@ -268,7 +275,12 @@ export function richField({ id, label, runs, onCommit, onError, wordProtection }
     content.setAttribute("aria-hidden", "true");
     button.replaceChildren(content);
   }
-  bar.append(bold, italic, link, line, paragraph);
+  const accent = action("Akzentfarbe", () => applyMark("accent"));
+  accent.textContent = "A";
+  accent.className = "ink-action";
+  accent.title = "Dokumentfarbe anwenden oder entfernen";
+  accent.setAttribute("aria-label", "Akzentfarbe");
+  bar.append(bold, italic, accent, link, line, paragraph);
   if (wordProtection) {
     protectButton = action("Wort schützen", toggleProtection);
     const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");

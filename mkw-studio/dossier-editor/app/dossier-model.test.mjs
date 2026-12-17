@@ -203,3 +203,28 @@ test("Project formats, rows, unknown block types and invalid settings fail close
     { word: "Musikvermittlung", boundaries: [5, 8] },
   ]);
 });
+
+test("gallery validates references, size and column count without colliding with table columns", () => {
+  const asset = "4".repeat(64);
+  const assets = [{ hash: asset, name: "probe.png", mime: "image/png", bytes: 120, width: 300, height: 220 }];
+  const gallery = { id: "pictures", type: "gallery", photos: [{ asset, alt: "Orchester" }], galleryColumns: 3 };
+  const load = data => readDossier({ ...blank(), assets, blocks: [{ ...gallery, ...data }] });
+  const model = load({});
+  assert.deepEqual(readDossier(JSON.parse(JSON.stringify(model))), model);
+  assert.equal(model.blocks[0].galleryColumns, 3);
+  assert.equal(model.blocks[0].columns, undefined);
+  assert.throws(() => load({ galleryColumns: 4 }));
+  assert.throws(() => load({ photos: [{ asset: "5".repeat(64) }] }));
+  assert.throws(() => load({ photos: Array(21).fill({ asset }) }));
+  assert.throws(() => load({ photos: [{ asset, alt: "x".repeat(501) }] }));
+});
+test("contents retains its own title, depth and optional page numbers", () => {
+  const block = { type: "contents", id: "toc", title: "Im Überblick", depth: 2, numbers: false };
+  const load = attrs => readDossier({ ...blank(), blocks: [{ ...block, ...attrs }] });
+  const saved = load({});
+  assert.equal(saved.blocks[0].numbers, false);
+  assert.equal(saved.blocks[0].depth, 2);
+  assert.equal(saved.blocks[0].title, block.title);
+  assert.throws(() => load({ depth: 4 }));
+  assert.throws(() => load({ numbers: "nein" }));
+});

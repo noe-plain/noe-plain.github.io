@@ -15,6 +15,7 @@ exclude:
   - mkw-studio/dossier-editor/prototype
   - "mkw-studio/dossier-editor/app/*.browser.cjs"
   - "mkw-studio/dossier-editor/app/*.test.mjs"
+  - mkw-studio/dossier-editor/app/dossier-test-server.cjs
   - mkw-studio/dossier-editor/app/offline-runtime.template.js
   - node_modules
   - Gemfile

@@ -6,7 +6,9 @@
     <meta name="robots" content="noindex" />
     <title>Dossier-Editor</title>
     <link rel="stylesheet" href="editor.css" />
-    <script type="module" src="editor.mjs"></script>
+    <script src="../../studio/static/ui-colour-model.js" defer></script>
+    <script type="module" src="editor.mjs"
+      onerror="document.getElementById('load-error').hidden = false"></script>
   </head>
   <body>
     <header class="bar studio-bar">
@@ -21,6 +23,7 @@
             <button id="new" type="button">Neu</button>
             <button id="open" type="button">Datei öffnen</button>
             <button id="save" type="button" disabled>Projektdatei herunterladen (.dossier)</button>
+            <button id="template-save" type="button" disabled>Als Vorlage speichern</button>
             <button id="project-options" type="button" disabled>Kopie / Dateiname</button>
           </div>
         </details>
@@ -28,12 +31,19 @@
         <div class="studio-work-actions actions" hidden>
           <button id="undo" type="button" disabled>Rückgängig</button>
           <button id="redo" type="button" disabled>Wiederholen</button>
-          <button id="export-action" type="button" class="primary" aria-controls="right-rail">PDF exportieren</button>
         </div>
       </div>
     </header>
     <p id="status" class="status" role="status" aria-live="polite"></p>
+    <datalist id="standard-titles"></datalist>
     <main>
+      <p id="load-error" role="alert" hidden>
+        Der Editor konnte nicht vollständig geladen werden. Prüfe deine Verbindung und lade die Seite neu.
+        Deine lokalen Entwürfe bleiben erhalten. <a href="./">Erneut öffnen</a>
+      </p>
+      <p id="offline-update" role="status" hidden>
+        Eine neue Version ist bereit. Sichere dein Dossier, schliesse alle Dossier-Tabs und öffne den Editor erneut.
+      </p>
       <details class="offline-options">
         <summary>Offline verwenden</summary>
         <p class="hint">Für die Vorbereitung lädt der Browser die App und die PDF-Funktion einmalig herunter (rund 32 MB). Dossiers bleiben auf diesem Gerät.</p>
@@ -43,6 +53,7 @@
       <section id="start" aria-labelledby="welcome" inert>
         <div class="recipe-heading">
           <h2 id="welcome">Ein Dossier beginnen</h2>
+          <button type="button" id="start-open">Dossier öffnen</button>
           <button type="button" id="recipe-defaults">Einstellungen</button>
           <button type="button" id="resume-draft" hidden>Zurück zum Entwurf</button>
         </div>
@@ -59,18 +70,24 @@
             <strong>Leeres Dossier</strong><span>Titelseite, weitere Abschnitte selbst wählen</span>
           </button>
         </div>
+        <section id="templates" hidden>
+          <h3>Eigene Vorlagen</h3>
+          <div id="template-list"></div>
+        </section>
       </section>
+      <dialog id="template-dialog" aria-labelledby="template-title">
+        <form method="dialog">
+          <h2 id="template-title">Als Vorlage speichern</h2>
+          <label>Name der Vorlage<input required maxlength="100" id="template-name"></label>
+          <p class="hint">Mit Texten und Bildern in diesem Browser. Unter Datei → Neu öffnest du eine Kopie.</p>
+          <div class="actions">
+            <button value="cancel" formnovalidate>Abbrechen</button>
+            <button class="primary" value="save">Vorlage speichern</button>
+          </div>
+        </form>
+      </dialog>
       <div id="workspace" class="workspace" hidden>
-        <nav class="rail-openers" aria-label="Seitenleisten">
-          <button id="toggle-outline" type="button" aria-controls="left-rail" aria-expanded="false">
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M10 5v14M6.5 9.5h1M6.5 13.5h1"/></svg>
-            <span>Übersicht</span><span class="rail-chevron" aria-hidden="true">⌄</span>
-          </button>
-          <button id="toggle-output" type="button" aria-controls="right-rail" aria-expanded="false">
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 5.5H5v14h14v-14h-2M9 5.5h6v-2H9zM8 12l2.5 2.5L16 9"/></svg>
-            <span>Prüfung</span><span id="header-issue-count" hidden></span><span class="rail-chevron" aria-hidden="true">⌄</span>
-          </button>
-        </nav>
+        <nav class="block-dock" aria-label="Bausteine einfügen"></nav>
         <nav id="workspace-views" class="workspace-views" aria-label="Ansicht">
           <button id="show-editor" type="button" aria-controls="editor-content" aria-pressed="true">Bearbeiten</button>
           <button id="show-pdf" type="button" aria-controls="pdf-panel" aria-pressed="false">PDF</button>
@@ -80,7 +97,8 @@
             <h2 id="outline-title">Übersicht</h2>
             <button type="button" data-close-rail="left" aria-label="Übersicht schliessen">×</button>
           </div>
-          <ol id="outline" class="document-outline"></ol>
+          <div id="inspector">
+            <section id="active-controls" aria-label="Ausgewählter Baustein"></section>
           <details id="element-picker">
             <summary>Baustein einfügen</summary>
             <p id="element-context" class="hint" aria-live="polite"></p>
@@ -89,6 +107,11 @@
             <button id="element-append" type="button" aria-pressed="false">Am Ende einfügen</button>
             <div id="element-tools" class="element-tools"></div>
           </details>
+          </div>
+          <div id="rail-grip" tabindex="0" role="separator" aria-label="Höhe der Bausteine"
+            aria-controls="inspector outline" aria-orientation="horizontal" aria-valuemin="30" aria-valuemax="75"></div>
+          <h3>Gliederung</h3>
+          <ol id="outline" class="document-outline"></ol>
         </aside>
         <section id="editor-content" class="editor-content" aria-labelledby="content-heading">
           <h2 id="content-heading">Inhalt</h2>
@@ -138,37 +161,50 @@
             </div>
             <p class="hint" role="status" id="pdf-viewer-status"></p>
         </section>
-        <aside id="right-rail" class="outline output-tools" aria-labelledby="output-heading">
-          <div class="rail-heading">
-            <h2 id="output-heading">Ausgabe</h2>
-            <button type="button" data-close-rail="right" aria-label="Ausgabe schliessen">×</button>
+        <footer class="rail-openers" aria-label="Dokument und Ausgabe">
+          <button id="toggle-outline" type="button" aria-controls="left-rail" aria-expanded="false">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M10 5v14M6.5 9.5h1M6.5 13.5h1"/></svg>
+            <span>Übersicht</span><span class="rail-chevron" aria-hidden="true">⌄</span>
+          </button>
+          <div class="footer-actions">
+          <button id="toggle-output" type="button" aria-controls="right-rail" aria-expanded="false">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 5.5H5v14h14v-14h-2M9 5.5h6v-2H9zM8 12l2.5 2.5L16 9"/></svg>
+            <span>Prüfung</span><span id="header-issue-count" hidden></span><span class="rail-chevron" aria-hidden="true">⌄</span>
+          </button>
+          <button id="export-action" type="button" class="primary" aria-controls="right-rail">PDF exportieren</button>
           </div>
-          <details id="preflight-panel" class="preflight">
-            <summary id="preflight-summary">Dokumentprüfung <span data-preflight-badge hidden></span></summary>
-            <p id="preflight-counts" class="hint" role="status"></p>
-            <ul id="preflight-list"></ul>
-            <p id="preflight-layout-status" class="hint"></p>
-            <p class="hint">Prüft Inhalt, Bildangaben und Budget. Kontrolliere im PDF zusätzlich den Satz, die Schriften, die sichtbare Bildschärfe und externe Links.</p>
-          </details>
-          <div class="export-tools">
-            <div class="pdf-options">
-              <label for="pdf-profile">PDF-Qualität</label>
-              <select id="pdf-profile">
-                <option value="mail">Kleine Datei für E-Mail</option>
-                <option value="high" selected>Hohe Bildqualität</option>
-              </select>
+          <aside id="right-rail" class="outline output-tools" aria-labelledby="output-heading">
+            <div class="rail-heading">
+              <h2 id="output-heading">Ausgabe</h2>
+              <button type="button" data-close-rail="right" aria-label="Ausgabe schliessen">×</button>
             </div>
-            <p id="pdf-font-status" class="hint">Schriftsatz: Ersatzschriften</p>
-            <p id="pdf-status" class="hint" role="status"></p>
-            <button type="button" id="pdf-retry" hidden>
-              Erneut versuchen
-            </button>
-            <a class="pdf-download" id="pdf-download" hidden
-              >PDF herunterladen</a
-            >
-            <a id="pdf-open" target="_blank" rel="noopener" hidden>Im PDF-Reader öffnen</a>
-          </div>
-        </aside>
+            <details id="preflight-panel" class="preflight">
+              <summary id="preflight-summary">Dokumentprüfung <span data-preflight-badge hidden></span></summary>
+              <p id="preflight-counts" class="hint" role="status"></p>
+              <ul id="preflight-list"></ul>
+              <p id="preflight-layout-status" class="hint"></p>
+              <p class="hint">Prüft Inhalt, Bildangaben und Budget. Kontrolliere im PDF zusätzlich den Satz, die Schriften, die sichtbare Bildschärfe und externe Links.</p>
+            </details>
+            <div class="export-tools">
+              <div class="pdf-options">
+                <label for="pdf-profile">PDF-Qualität</label>
+                <select id="pdf-profile">
+                  <option value="mail">Kleine Datei für E-Mail</option>
+                  <option value="high" selected>Hohe Bildqualität</option>
+                </select>
+              </div>
+              <p id="pdf-font-status" class="hint">Schriftsatz: Ersatzschriften</p>
+              <p id="pdf-status" class="hint" role="status"></p>
+              <button type="button" id="pdf-retry" hidden>
+                Erneut versuchen
+              </button>
+              <a class="pdf-download" id="pdf-download" hidden
+                >PDF herunterladen</a
+              >
+              <a id="pdf-open" target="_blank" rel="noopener" hidden>Im PDF-Reader öffnen</a>
+            </div>
+          </aside>
+        </footer>
       </div>
     </main>
     <dialog id="paste-dialog" aria-labelledby="paste-title">

@@ -26,6 +26,8 @@ const digestRE = /^[a-f0-9]{64}$/;
 const structures = Object.freeze({
   cover: { text: ["title", "subtitle", "date", "recipient", "caption", "credit", "alt"], media: true },
   paragraph: { rich: true },
+  contents: { text: ["title"] },
+  gallery: { text: ["caption", "credit"] },
   heading: { rich: true, level: true },
   bullets: { items: true },
   numbers: { items: true },
@@ -47,7 +49,7 @@ const structures = Object.freeze({
   partners: { partners: true, text: ["title"] },
 });
 export const canAdjustFlow = (type) =>
-  !["pageBreak", "cover", "table", "budget"].includes(type);
+  !["pageBreak", "cover", "table", "budget", "contents", "gallery"].includes(type);
 export const blockTypes = Object.freeze(Object.keys(structures));
 // Presets use the same editable blocks as a manually built dossier.
 const dossierSections = {
@@ -65,6 +67,7 @@ export const dossierToolNames = Object.freeze({
   ...dossierSections,
 });
 export function createDossierBlock(tool) {
+  if (tool === "contents") return { type: tool, title: "Inhaltsverzeichnis" };
   if (tool === "overview") return {
     type: "table", title: "Management Summary", showHeader: false,
     columns: ["Stichwort", "Inhalt"],
@@ -142,6 +145,7 @@ export function readRichRuns(value) {
     const out = { text: text(run.text) };
     if (out.text.includes("\n") || out.text.includes("\r"))
       issue("Textumbrüche brauchen einen eigenen Eintrag.");
+    if (run.accent === true) out.accent = true;
     if (run.bold === true) out.bold = true;
     if (run.italic === true) out.italic = true;
     if (has(run, "href")) out.href = safeLink(run.href);
@@ -182,6 +186,17 @@ export function readBlock(input) {
   if (type === "table") out.showHeader = bool(input.showHeader, true);
   if (schema.level) out.level = integer(optional(input.level, 2), 1, 3);
   if (schema.media) out.image = media(optional(input.image, null));
+  if (type === "contents") {
+    out.depth = integer(input.depth ?? 3, 1, 3);
+    out.numbers = bool(input.numbers, true);
+  }
+  if (type === "gallery") {
+    out.galleryColumns = integer(input.galleryColumns ?? 2, 2, 3);
+    out.photos = limitArray(optional(input.photos, []), 20, (entry) => {
+      if (!object(entry)) issue("Ungültiges Galeriebild.");
+      return { asset: digest(entry.asset), alt: text(entry.alt ?? "", 500) };
+    });
+  }
   if (schema.items)
     out.items = limitArray(optional(input.items, []), 500, readRichRuns);
   if (type === "budget" && input.finance !== undefined) {
@@ -277,6 +292,7 @@ export function readDossier(input) {
   for (const b of blockList)
     for (const ref of [
       b.image?.asset,
+      ...(b.photos ?? []).map(({ asset }) => asset),
       ...(b.logos ?? []).map(({ asset }) => asset),
     ].filter(Boolean))
       if (!assets.has(ref)) issue("Im Dossier fehlt ein verwendetes Bild.");

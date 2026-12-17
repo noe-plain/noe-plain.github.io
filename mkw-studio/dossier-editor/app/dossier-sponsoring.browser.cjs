@@ -1,0 +1,115 @@
+const { server, local } = require("./dossier-test-server.cjs");
+const assert = require("node:assert/strict");
+const playwright = require("playwright");
+
+(async () => {
+  await new Promise(ok => server.listen(0, "127.0.0.1", ok));
+  const browser = await playwright[process.env.MKW_TEST_BROWSER || "chromium"].launch({executablePath: process.env.BROWSER_PATH});
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  page.setDefaultTimeout(8000);
+  const errors = [];
+  page.on("pageerror", error => { console.error(error.message); errors.push(error.message); });
+  const shot = async name => {
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + "/" + name + ".png" });
+  };
+  try {
+    await page.goto("http://127.0.0.1:" + server.address().port + local);
+    const q = selector => page.locator(selector);
+    const tool = type => q('[data-block-tool="' + type + '"]').click();
+    const card = type => q('[data-block-type="' + type + '"]').first();
+    await shot("start");
+    await q('[data-recipe="short"]').click();
+    await q("#title").fill("Benefizkonzert");
+    const summary = card("summary").getByLabel("Text", { exact: true });
+    await summary.fill("Ein Konzert für alle.");
+    await summary.selectText();
+    await card("summary").getByRole("button", { name: "Akzentfarbe" }).click();
+    await q(".preview-run.is-accent").first().waitFor();
+    await q("#active-controls").getByText("Als Standardtext speichern").click();
+    await q("#rail-grip").press("ArrowUp");
+    assert.equal(await q("#rail-grip").getAttribute("aria-valuenow"), "50");
+    await q("#rail-grip").dblclick();
+    await q("#outline .outline-edit").first().click();
+    await q('[data-category="Dossier"]').click();
+    await tool("contents");
+    assert.equal(await q("#blocks > li").nth(1).getAttribute("data-block-type"), "contents");
+    await q('[data-category="Bilder"]').click();
+    await tool("gallery");
+    const png = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 250; canvas.height = 180;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#4555ef"; ctx.fillRect(0, 0, 250, 180);
+      return canvas.toDataURL().split(",")[1];
+    });
+    const picture = { name: "probe.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") };
+    await card("gallery").locator("input[type=file]").setInputFiles([picture, picture]);
+    await q(".gallery-entry").nth(1).waitFor();
+    await q(".gallery-entry input").first().fill("Orchester");
+    await q(".gallery-entry button").nth(1).click();
+    assert.equal(await q(".gallery-entry input").last().inputValue(), "Orchester");
+    await card("gallery").getByLabel("Bildlegende").fill("Galerieprobe");
+    await card("summary").getByLabel("Titel", { exact: true }).fill("Resonanz");
+    await card("summary").getByLabel("Titel", { exact: true }).press("Tab");
+    await q("#export-action").click();
+    await q("#pdf-download").waitFor({ timeout: 25000 });
+    const pdfText = () => page.evaluate(async () => {
+      const lib = await import("./pdf-engine/runtime/viewer/pdf.mjs");
+      lib.GlobalWorkerOptions.workerSrc = new URL("./pdf-engine/runtime/viewer/pdf.worker.mjs", location.href).href;
+      const data = await (await fetch(document.querySelector("#pdf-download").href)).arrayBuffer();
+      const loading = lib.getDocument({ data });
+      const pdf = await loading.promise;
+      const pages = [];
+      for (let i = 1; i <= pdf.numPages; i++)
+        pages.push((await (await pdf.getPage(i)).getTextContent()).items.map(v => v.str).join(" "));
+      await loading.destroy();
+      return pages.join(" ");
+    });
+    const text = (await pdfText()).replace(/\s/g, "").toLowerCase();
+    assert.match(text, /galerieprobe/);
+    assert.ok(text.split("resonanz").length >= 3, text);
+    await shot("footer");
+    const dock = await q("footer").boundingBox();
+    assert.ok(dock.y + dock.height <= 900 && dock.y >= 810);
+    await q("#pdf-pages").selectOption("2");
+    await page.waitForFunction(() => document.querySelector("#pdf-canvas").dataset.page === "2");
+    await shot("contents");
+    await page.keyboard.press("Escape");
+    assert.ok(await q("#left-rail").isVisible());
+    await q('[data-category=""]').click();
+    await shot("editor");
+    await q("#file-menu summary").click();
+    await q("#template-save").click();
+    await q("#template-name").fill("Sponsoring");
+    await q("#template-dialog button.primary").click();
+    await q("#template-list button").first().waitFor({ state: "attached" });
+    await q("#file-menu summary").click();
+    await q("#new").click();
+    await q("#confirm-new").click();
+    await q("#template-list button").first().click();
+    await q(".gallery-entry").nth(1).waitFor();
+    assert.equal(await summary.inputValue(), "Ein Konzert für alle.");
+    assert.equal(await q(".gallery-entry input").last().inputValue(), "Orchester");
+    await q("#file-menu summary").click();
+    await q("#new").click();
+    await q("#confirm-new").click();
+    await q('[data-recipe="short"]').click();
+    assert.equal(await summary.inputValue(), "Ein Konzert für alle.");
+    await page.setViewportSize({ width: 390, height: 780 });
+    await q('[data-category="Text"]').click();
+    await shot("narrow");
+    await page.evaluate(() => {
+      localStorage.setItem("mkw-studio-theme", "dark");
+      window.dispatchEvent(new Event("storage"));
+    });
+    await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
+    await shot("dark");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.deepEqual(errors, []);
+    console.log("PASS Sponsoring: palette, split, formatted defaults, gallery, PDF contents, templates, small view");
+  } catch (error) {
+    await shot("error");
+    console.error(await page.locator("#pdf-status, #status").allTextContents());
+    throw error;
+  } finally { await browser.close(); server.close(); }
+})().catch(error => { server.close(); console.error(error); process.exitCode = 1; });

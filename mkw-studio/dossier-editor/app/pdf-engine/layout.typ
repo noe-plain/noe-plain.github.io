@@ -96,7 +96,7 @@
 }
 #show heading: styled-heading
 
-#let rich(runs, anchor: none) = {
+#let rich(runs, anchor: none, heading-ink: false) = {
   let first = runs.position(r => r.at("text", default: "").trim() != "")
   runs.enumerate().map(((i, r)) => {
   let br = r.at("break", default: none)
@@ -107,6 +107,7 @@
     let bold = r.at("bold", default: false)
     let italic = r.at("italic", default: false)
     if bold { body = strong(body) }
+    if not heading-ink and r.at("accent", default: false) { body = text(fill: accent, body) }
     if italic {
       // Replica LL supplied by the Studio has no italic face. Use the available
       // matching-style Harriet face only when the user explicitly requests italic.
@@ -116,7 +117,7 @@
           weight: "bold", body)
       } else { body = emph(body) }
     }
-    if "href" in r { body = link(r.href, text(fill: accent, underline(body))) }
+    if "href" in r { body = link(r.href, if heading-ink { underline(body) } else { text(fill: accent, underline(body)) }) }
     anchored(if i == first { anchor } else { none }, body)
   }
 }).join()
@@ -262,13 +263,13 @@
             if main-title != "" {
               block([#cover-title-copy(upper(main-title), size, fill)#label("dossier-" + b.id)])
             }
-            for (value, font-size) in (
-              (b.subtitle, design.cover.subtitle),
-              (b.at("recipient", default: ""), design.cover.recipient),
-              (b.date, design.cover.date),
+            for (value, font-size, gap) in (
+              (b.subtitle, design.cover.subtitle, 14pt),
+              (b.at("recipient", default: ""), design.cover.recipient, 5pt),
+              (b.date, design.cover.date, 5pt),
             ) {
               if value.trim() != "" {
-                v(5pt)
+                v(gap)
                 text(font: design.heading.font, size: calc.min(font-size, 0.6 * size), fill: fill,
                   top-edge: "cap-height", bottom-edge: "descender",
                   value.trim().split("\n").map(text).join(linebreak()))
@@ -297,17 +298,40 @@
           parbreak()
         }
         line(length: design.cover.rule, stroke: (paint: accent, thickness: design.cover.rule-stroke))
-        if b.subtitle.trim() != "" { parbreak(); text(size: design.cover.subtitle, b.subtitle) }
+        if b.subtitle.trim() != "" { parbreak(); v(9pt); text(size: design.cover.subtitle, b.subtitle) }
         let recipient = b.at("recipient", default: "").trim()
         if recipient != "" { parbreak(); text(size: design.cover.recipient, recipient) }
         if b.date.trim() != "" { parbreak(); text(size: design.cover.date, fill: accent, b.date) }
         if "pdfImage" in b { parbreak(); v(design.cover.gap); placed-image(b) }
       })
     }
+  } else if kind == "contents" {
+    block(sticky: true, anchored(b.id, doc-heading(if b.title.trim() == "" { "Inhaltsverzeichnis" } else { b.title }, 16pt, ink: accent)))
+    context {
+      set par(justify: false)
+      for item in query(heading).filter(h => h.level <= b.depth and h.outlined and h.has("label")) {
+        let loc = item.location()
+        let row = if b.numbers {
+          grid(columns: (1fr, auto), column-gutter: 8pt, item.body, str(loc.page()))
+        } else { item.body }
+        block(width: 100%, inset: (left: (item.level - 1) * 4mm), link(loc, row))
+      }
+    }
+  } else if kind == "gallery" {
+    let photos = b.at("pdfPhotos", default: ())
+    if photos.len() > 0 {
+      let width = (design.page.width - design.page.margin.left - design.page.margin.right - (b.galleryColumns - 1) * 4mm) / b.galleryColumns
+      grid(columns: b.galleryColumns, gutter: 4mm, ..photos.enumerate().map(((i, img)) =>
+        anchored(if i == 0 { b.id } else { none }, measured-image(b.id, "image", img, width, width * 0.76, img.alt))
+      ))
+      if b.caption.trim() != "" { parbreak(); text(size: design.image.caption, b.caption) }
+      if print.at("showCredits", default: true) and b.credit.trim() != "" { parbreak(); text(size: design.image.credit, b.credit) }
+      parbreak()
+    }
   } else if kind == "heading" {
     let follow = b.at("flow", default: (:)).at("keepWithNext", default: true)
     show heading: it => styled-heading(it, sticky: follow)
-    if b.runs.len() > 0 { section-heading(b, b.level, rich(b.runs)) }
+    if b.runs.len() > 0 { section-heading(b, b.level, rich(b.runs, heading-ink: true)) }
   } else if kind == "paragraph" {
     if b.runs.len() > 0 { rich(b.runs, anchor: b.id); parbreak() }
   } else if kind == "quote" {

@@ -51,7 +51,7 @@ async function checkDocument(page) {
       called.push(path);
       if (unavailable || (studioFontsUnavailable && path.includes("/static/fonts/"))) return res.writeHead(503).end();
       if (
-        !/^\/(dossier-editor\/app\/(?:pdf-engine\/(?:runtime\/(?:viewer\/)?)?)?[a-zA-Z0-9.-]+\.(html|mjs|js|css|typ|wasm|ttf|dic|pat|txt|svg)|studio\/static\/fonts\/(?:ReplicaLL-[A-Za-z]+|Harriet[A-Za-z0-9-]+)\.otf|studio\/static\/mkw-zip\/[a-z0-9-]+\.mjs)$/.test(
+        !/^\/(dossier-editor\/app\/(?:pdf-engine\/(?:runtime\/(?:viewer\/)?)?)?[a-zA-Z0-9.-]+\.(html|mjs|js|css|typ|wasm|ttf|dic|pat|txt|svg)|studio\/static\/ui-colour-model\.js|studio\/static\/fonts\/(?:ReplicaLL-[A-Za-z]+|Harriet[A-Za-z0-9-]+)\.otf|studio\/static\/mkw-zip\/[a-z0-9-]+\.mjs)$/.test(
           path,
         )
       )
@@ -256,10 +256,13 @@ async function checkDocument(page) {
         assert.ok(delta(lhs,rhs) > 25);
         for (const [x, plain, mirrored] of [[25,lhs,rhs],[185,rhs,lhs]]) {
           assert.ok(delta(mm(x,125), mirrored) < 16, "Only the shared angle band mirrors the photo");
-          assert.ok(delta(mm(x,155), plain) < 16, "The photo below the angle stays unmirrored");
-          assert.ok(delta(mm(x,94), plain) < 16, "The photo above the angle stays unmirrored");
-          if (dark) assert.ok(mm(x,100).reduce((a,b)=>a+b) - Math.max(...[plain,mirrored].map(p=>p.reduce((a,b)=>a+b))) > 15,
-            "A subtle light seam follows the shape of the mask");
+          assert.ok(delta(mm(x,170), plain) < 16, "The photo below the angle stays unmirrored");
+          assert.ok(delta(mm(x,82), plain) < 16, "The photo above the angle stays unmirrored");
+          if (dark) {
+            const light = y => mm(x,y).reduce((a,b) => a+b);
+            assert.ok(light(101) > light(96) + 15 && light(96) > light(82) + 10,
+              "The outside glow gradually fades away from the shifted cover angle");
+          }
         }
         if (dark) {
           const inner = execFileSync("pdftoppm", ["-f","2","-l","2","-singlefile","-r","72",dest], {maxBuffer:4*1024*1024});
@@ -430,7 +433,24 @@ async function checkDocument(page) {
       const [pdf] = await Promise.all([page.waitForEvent("download"), pdfLink.click()]);
       const pdfPath = join(temp, "offline.pdf");
       await pdf.saveAs(pdfPath);
-      assert.match(execFileSync("pdftotext", [pdfPath, "-"], { encoding: "utf8" }), /Offline-Prüfung/);
+      let extracted;
+      try {
+        extracted = execFileSync("pdftotext", [pdfPath, "-"], { encoding: "utf8" });
+      } catch (error) {
+        if (error.code !== "ENOENT" || process.env.CI) throw error;
+        // Local machines without Poppler can still read the downloaded PDF offline.
+        extracted = await page.evaluate(async data => {
+          const viewer = await import("./pdf-engine/runtime/viewer/pdf.mjs");
+          const loading = viewer.getDocument({ data: new Uint8Array(data) });
+          try {
+            const pdf = await loading.promise;
+            const first = await pdf.getPage(1);
+            return (await first.getTextContent()).items.map(item => item.str).join("");
+          } finally { await loading.destroy(); }
+        }, [...await readFile(pdfPath)]);
+        console.log("Offline text verified with PDF.js");
+      }
+      assert.match(extracted, /Offline-Prüfung/);
       const [project] = await Promise.all([page.waitForEvent("download"), saveProject(page)]);
       const projectPath = join(temp, "offline.dossier");
       await project.saveAs(projectPath);

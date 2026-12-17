@@ -57,6 +57,23 @@ export function bindOffline(button, status) {
       check();
     });
   }
+  // Never switch assets underneath a working document or force a reload.
+  if (own(service.controller)) {
+    service.getRegistration(scope.href).then(registration => {
+      if (registration?.scope !== scope.href) return;
+      const notice = document.getElementById("offline-update");
+      function refresh() {
+        notice.hidden = !own(registration.waiting);
+      }
+      function observeInstall() {
+        registration.installing?.addEventListener("statechange", refresh);
+        refresh();
+      }
+      registration.addEventListener("updatefound", observeInstall);
+      service.addEventListener("controllerchange", refresh);
+      observeInstall();
+    }).catch(() => {}); // The existing offline pack still works without update checks.
+  }
   button.disabled = false;
   void inspect();
   service.addEventListener("controllerchange", () => void inspect());

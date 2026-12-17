@@ -13,7 +13,7 @@ export function pdfData(project, { deferHyphenation = false } = {}) {
   const printable = model.blocks[0]?.type === "cover" || model.blocks.some(
     (block) =>
       Boolean(block.pdfBudget) ||
-      Boolean(block.image) ||
+      Boolean(block.image) || Boolean(block.photos?.length) ||
       Boolean(block.logos?.length) ||
       Boolean(block.runs?.some((r) => r.text?.trim())) ||
       Boolean(block.items?.some((item) => item.some((r) => r.text?.trim()))) ||
@@ -125,6 +125,13 @@ export function makePdfWorker() {
         return { path: raster.path, ratio: raster.ratio, pixels: raster.pixels, sourcePixels: raster.sourcePixels, coverInks: raster.coverInks };
       }
       for (const [index, block] of model.blocks.entries()) {
+        if (block.photos) {
+          block.pdfPhotos = [];
+          for (const photo of block.photos) {
+            const raster = await prepareImage({ asset: photo.asset, format: "auto", focus: { x: 0.5, y: 0.5 } });
+            block.pdfPhotos.push({ ...raster, alt: photo.alt });
+          }
+        }
         if (block.image) {
           if (index === 0 && block.type === "cover") {
             const image = await prepareImage(block.image, true);
