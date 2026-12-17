@@ -8,7 +8,6 @@ import { logoFields } from "./editor-logos.mjs";
 import { bindPreflight } from "./editor-preflight.mjs";
 import { copyProject, projectFilename } from "./dossier-save.mjs";
 import { formatExceptions, parseExceptions } from "./dossier-hyphen.mjs";
-import { emptyFinance } from "./dossier-budget.mjs";
 import { imageFields } from "./editor-media.mjs";
 import { importRaster } from "./dossier-media.mjs";
 import { bindPdf } from "./editor-pdf.mjs";
@@ -19,6 +18,8 @@ import {
   appendBlocks,
   assertProjectTextSize,
   blockTypes,
+  createDossierBlock,
+  dossierToolNames,
   blockInsertionSlot,
   bodyStart,
   changeBlock,
@@ -95,7 +96,7 @@ const editedFields = new Set();
 const currentMedia = (model = project) =>
   new Map(model.assets.map(({ hash }) => [hash, assets.get(hash)]));
 const pdf = bindPdf({
-  details: $("pdf-panel"),
+  panel: $("pdf-panel"),
   openPdf: $("pdf-open"),
   viewerControls: {
     root: $("pdf-viewer"),
@@ -113,18 +114,17 @@ const pdf = bindPdf({
   message: $("pdf-status"),
   current: () => project,
   media: () => currentMedia(),
-  onLayoutChange: () => refreshPreflight(),
+  onLayoutChange: () => { refreshPreflight(); syncPdfJumps(); },
   onFontsChange: (studio, fonts) => {
     if (fonts) return;
     $("pdf-font-status").textContent = studio === "active"
-      ? "Schriftsatz: Replica LL – Harriet Text (Studio)"
+      ? "Schriftsatz: Replica LL (Studio)"
       : studio === "unavailable" ? "Studio-Schriften nicht verfügbar. Dieses PDF nutzt Ersatzschriften."
         : "Schriftsatz: Ersatzschriften";
   },
 });
 
 $("preview-jump").addEventListener("click", () => {
-  $("pdf-panel").open = true;
   const summary = $("pdf-summary");
   summary.focus({ preventScroll: true });
   summary.scrollIntoView({ block: "start" });
@@ -321,18 +321,16 @@ function blockHeading(block) {
     ""
   ).slice(0, 90);
 }
-function hasPrintHeading(block) {
-  if (block.type === "cover") return Boolean(block.title.trim());
-  if (block.type === "partners" && block.logos?.length) return true;
-  if (block.type === "heading") return Boolean(runText(block.runs ?? []).trim());
-  if (block.type === "portrait") return Boolean(block.name.trim() || block.role.trim());
-  if (block.type === "budget")
-    return Boolean(block.finance
-      ? block.finance.requested !== null || block.finance.income.length || block.finance.expenses.length
-      : block.rows.length);
-  if (block.type === "table") return Boolean(block.title?.trim() && block.rows.length);
-  return ["summary", "project", "request", "contact", "partners"].includes(block.type)
-    && Boolean(block.title.trim() || runText(block.runs ?? []).trim());
+function syncPdfJumps() {
+  for (const action of controls.blocks.querySelectorAll("[data-pdf-jump]")) {
+    const block = project?.blocks[Number(action.closest("[data-block-index]").dataset.blockIndex)];
+    if (block?.id !== action.dataset.pdfJump) {
+      action.hidden = true;
+      continue;
+    }
+    action.hidden = !pdf.hasPosition(block.id);
+    action.setAttribute("aria-label", (blockHeading(block) || names[block.type]) + " im PDF zeigen");
+  }
 }
 function renderOutline() {
   refreshPreflight();
@@ -346,11 +344,6 @@ function renderOutline() {
     );
     link.href = "#block-" + block.id;
     li.append(link);
-    if (hasPrintHeading(block)) {
-      li.append(button("Im PDF", () => pdf.jumpTo(block.id), name
-        ? name + " im PDF zeigen"
-        : names[block.type] + " im PDF zeigen"));
-    }
     controls.outline.append(li);
   }
 }
@@ -395,10 +388,11 @@ function render(focus) {
     li.tabIndex = -1;
     li.dataset.blockId = block.id;
     li.dataset.blockIndex = index;
+    li.dataset.blockType = block.type;
     li.setAttribute("aria-labelledby", li.id + "-heading");
     const head = element("div", undefined, "block-head"),
       actions = element("div", undefined, "actions");
-    const caption = names[block.type];
+    const caption = ["project", "table"].includes(block.type) && block.title.trim() ? block.title.trim() : names[block.type];
     const move = (delta) =>
       moveBlock(block.id, index + delta + Number(delta > 0));
     const up = button("↑", () => move(-1), caption + " nach oben verschieben");
@@ -468,6 +462,13 @@ function render(focus) {
     for (const [control, icon] of [[duplicate, "duplicate"], [remove, "remove"]]) {
       control.title = control.textContent;
       control.replaceChildren(arrangeIcon(icon));
+    }
+    if (block.type !== "pageBreak") {
+      const jump = button("Im PDF", () => pdf.jumpTo(block.id));
+      jump.dataset.pdfJump = block.id;
+      jump.title = "Im PDF zeigen";
+      jump.replaceChildren(arrangeIcon("preview"));
+      actions.prepend(jump);
     }
     actions.classList.add("block-controls");
     head.append(grip, sectionIcon, title, actions);
@@ -548,6 +549,7 @@ function render(focus) {
     controls.blocks.append(li);
   });
   renderOutline();
+  syncPdfJumps();
   if (focus === "element-tools") $("element-picker").querySelector("summary").focus();
   else if (focus) ($(focus) ?? $("block-" + focus))?.focus();
 }
@@ -568,14 +570,15 @@ function canArrange() {
   return false;
 }
 function addBlock(type, slot = project?.blocks.length) {
-  if (!canArrange() || !blockTypes.includes(type)) return;
+  if (!canArrange() || !(blockTypes.includes(type) || Object.hasOwn(dossierToolNames, type))) return;
+  const block = createDossierBlock(type);
   const id = crypto.randomUUID();
   try {
-    slot = blockInsertionSlot(project.blocks, type, slot);
+    slot = blockInsertionSlot(project.blocks, block.type, slot);
     const next = changeBlock(project, {
       kind: "add",
       ...(slot > 0 ? { id: project.blocks[slot - 1].id } : { atStart: true }),
-      block: { type, ...(type === "budget" ? { finance: emptyFinance() } : {}) },
+      block,
     }, () => id);
     assertProjectTextSize(next);
     mutate(next, { focus: id });
@@ -592,11 +595,93 @@ function moveBlock(id, slot) {
   if (index === null) return;
   edit({ kind: "move", id, index }, { focus: id });
 }
+// Desktop files use native drop; element reordering uses pointer events.
+const documentEditor = controls.blocks.closest(".editor-content");
+let mediaDropMarker = null;
+function markMediaDrop(target) {
+  if (mediaDropMarker) delete mediaDropMarker.dataset.fileDrop;
+  mediaDropMarker = target?.node ?? null;
+  if (mediaDropMarker) mediaDropMarker.dataset.fileDrop = target.edge;
+}
+function mediaDropAt(event) {
+  const card = event.target.closest("[data-block-id]");
+  const item = card && project.blocks[Number(card.dataset.blockIndex)];
+  if (!item) return { node: controls.blocks, edge: "after", slot: project.blocks.length };
+  const rect = card.getBoundingClientRect();
+  const onImage = Boolean(event.target.closest(".image-tools"));
+  if (Object.hasOwn(item, "image") && (onImage || (event.clientY > rect.top + 16 && event.clientY < rect.bottom - 16)))
+    return { node: card, edge: "image", id: item.id };
+  const after = event.clientY > rect.top + rect.height / 2;
+  const slot = blockInsertionSlot(project.blocks, "image", Number(card.dataset.blockIndex) + Number(after));
+  const next = controls.blocks.children[slot];
+  return next ? { node: next, edge: "before", slot } : { node: card, edge: "after", slot };
+}
+async function dropMedia(files, target) {
+  if (!files.length || !canArrange()) return;
+  if (files.length > 20 || (target.id && files.length !== 1)) {
+    status(target.id ? "Auf einen Bildblock passt ein Bild." : "Ziehe höchstens 20 Bilder auf einmal ins Dossier.", true);
+    return;
+  }
+  const storage = assets;
+  const anchor = project.blocks[target.slot]?.id;
+  status("Bilder werden eingefügt …");
+  try {
+    const imported = [];
+    for (const file of files) {
+      const value = await importRaster(file);
+      if (storage !== assets || busy) return;
+      imported.push(value);
+    }
+    if (!canArrange()) return;
+    const metas = new Map(project.assets.map(meta => [meta.hash, meta]));
+    for (const { meta } of imported) metas.set(meta.hash, meta);
+    const nextAssets = [...metas.values()];
+    if (nextAssets.reduce((sum, meta) => sum + meta.bytes, 0) > 122 * 1024 ** 2)
+      throw Error("Die Bilder in diesem Dossier sind zu umfangreich.");
+    let blocks = [...project.blocks], focus;
+    if (target.id) {
+      const index = blocks.findIndex(({ id }) => id === target.id);
+      if (index < 0) return;
+      const old = blocks[index];
+      blocks[index] = { ...old, image: { ...old.image, asset: imported[0].meta.hash } };
+      focus = old.id;
+    } else {
+      const index = blocks.findIndex(({ id }) => id === anchor);
+      const slot = blockInsertionSlot(blocks, "image", index < 0 ? blocks.length : index);
+      const images = imported.map(({ meta }) => ({
+        id: crypto.randomUUID(), type: "image", image: { asset: meta.hash },
+      }));
+      blocks.splice(slot, 0, ...images);
+      focus = images[0].id;
+    }
+    const next = readDossier({ ...project, assets: nextAssets, blocks });
+    assertProjectTextSize(next);
+    for (const { meta, blob } of imported) if (!assets.has(meta.hash)) assets.set(meta.hash, blob);
+    mutate(next, { focus });
+  } catch (error) {
+    if (assets === storage) status(error.message, true);
+  }
+}
+documentEditor.addEventListener("dragover", (event) => {
+  if (!project || busy || !event.dataTransfer.types.includes("Files")) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = "copy";
+  markMediaDrop(mediaDropAt(event));
+});
+documentEditor.addEventListener("dragleave", (event) => {
+  if (!documentEditor.contains(event.relatedTarget)) markMediaDrop(null);
+});
+documentEditor.addEventListener("drop", (event) => {
+  markMediaDrop(null);
+  if (!project || busy || !event.dataTransfer.files.length) return;
+  event.preventDefault();
+  void dropMedia([...event.dataTransfer.files], mediaDropAt(event));
+});
 const cancelArrange = bindArrange({
-  tools: $("element-tools"), list: controls.blocks, names,
+  tools: $("element-tools"), list: controls.blocks, names: { ...names, ...dossierToolNames, request: "Antrag", contact: "Ihr Kontakt", summary: "Projektkurzbeschrieb" },
   identity: () => busy ? null : project?.id,
   placement: (operation, slot) => operation.type
-    ? blockInsertionSlot(project.blocks, operation.type, slot)
+    ? blockInsertionSlot(project.blocks, createDossierBlock(operation.type).type, slot)
     : Math.max(bodyStart(project.blocks), slot),
   add: addBlock, move: moveBlock,
 });
@@ -690,19 +775,7 @@ controls["new-dialog"].addEventListener("close", () => {
 });
 controls.start.addEventListener("click", (event) => {
   const recipe = event.target.closest("[data-recipe]")?.dataset.recipe;
-  if (recipe && ready && !busy) {
-    const fresh = newDossier(recipe);
-    replace(
-      readDossier({
-        ...fresh,
-        blocks: fresh.blocks.map((b) =>
-          b.type === "budget"
-            ? { id: b.id, type: b.type, finance: emptyFinance() }
-            : b,
-        ),
-      }),
-    );
-  }
+  if (recipe && ready && !busy) replace(newDossier(recipe));
 });
 controls.open.addEventListener("click", () => controls.file.click());
 controls.file.addEventListener("change", async () => {
@@ -827,4 +900,5 @@ try {
 } finally {
   ready = true;
   render();
+  if (project) pdf.onChange(project);
 }

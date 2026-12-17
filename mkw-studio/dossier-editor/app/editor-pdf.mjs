@@ -2,7 +2,7 @@ import { bindPdfViewer } from "./editor-pdf-viewer.mjs";
 import { makePdfWorker } from "./dossier-pdf.mjs";
 
 export function bindPdf({
-  details,
+  panel,
   openPdf,
   viewerControls,
   profile,
@@ -57,13 +57,12 @@ export function bindPdf({
   }
   function jumpTo(id) {
     anchor = id;
-    if (!details.open) details.open = true;
-    else if (loaded === requested) revealAnchor();
+    if (loaded === requested) revealAnchor();
     else if (!working) {
       clearTimeout(timer);
       void render();
     }
-    details.scrollIntoView({ block: "nearest" });
+    panel.scrollIntoView({ block: "nearest" });
   }
   const previous = () =>
     url ? " Die Vorschau zeigt noch den vorherigen Stand." : "";
@@ -78,14 +77,13 @@ export function bindPdf({
     layout = null;
     onLayoutChange();
     holdDownload();
-    if (details.open && model) {
+    if (model) {
       setStatus("PDF wird vorbereitet …" + previous());
-      timer = setTimeout(() => render(version), 280);
+      timer = setTimeout(() => render(version), 650);
     }
   }
   async function render(version = requested) {
     if (
-      !details.open ||
       !model ||
       working ||
       view === version ||
@@ -98,7 +96,7 @@ export function bindPdf({
     setStatus("PDF wird lokal erstellt …" + previous());
     try {
       const { blob: pdf, positions: anchors, hyphenation, studio, layout: report } = await engine.build(snapshot, media(), chosen, fonts);
-      if (!details.open || version !== requested) return;
+      if (version !== requested) return;
       const title =
         snapshot.title.trim().replace(/[<>:"/\\|?*\x00-\x1f]/g, "-") ||
         "Dossier";
@@ -115,7 +113,7 @@ export function bindPdf({
         .filter((p) => typeof p?.id === "string" && Number.isInteger(p.page) && Number.isFinite(p.y))
         .map((p) => [p.id, p]));
       void viewer.show(pdf).then(() => {
-        if (!details.open || version !== requested) return;
+        if (version !== requested) return;
         loaded = version;
         revealAnchor();
       });
@@ -134,29 +132,19 @@ export function bindPdf({
       const flowNote = layout?.split.length ? " Mindestens ein Abschnitt kann nicht zusammengehalten werden. Details unter Dokumentprüfung." : "";
       setStatus("A4 – " + size + " KB. Vorschau und Download sind dieselbe Datei. " + mode + flowNote);
     } catch (error) {
-      if (details.open && version === requested)
+      if (version === requested)
         setStatus(error.message + previous(), true);
     } finally {
       working = false;
-      if (details.open && version !== requested) {
+      if (model && version !== requested) {
         clearTimeout(timer);
         timer = setTimeout(render, 120);
       }
     }
   }
-  details.addEventListener("toggle", () => {
-    if (details.open) onChange();
-    else {
-      requested++;
-      anchor = null;
-      clearTimeout(timer);
-      clearPreview();
-      onLayoutChange();
-    }
-  });
   profile.addEventListener("change", () => onChange());
   retry.addEventListener("click", () => render());
-  return { onChange, jumpTo, layoutReport: () => layout, setFonts(next) {
+  return { onChange, jumpTo, hasPosition: (id) => positions.has(id), layoutReport: () => layout, setFonts(next) {
     fonts = next;
     engine.reset();
     // Never leave an earlier PDF that used a removed font available to open.

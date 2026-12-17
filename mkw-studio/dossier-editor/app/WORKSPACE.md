@@ -5,3 +5,11 @@ Links stehen die Dossier-Bausteine. Ein Klick hängt den Baustein an, Ziehen fü
 Auf schmalen Bildschirmen klappt «Elemente» auf; die PDF-Vorschau bleibt über das Dokument-Symbol erreichbar. Symbole haben kurze Tooltips und zugängliche Bezeichnungen. Die Titelseite bleibt an erster Stelle. Die neue Anordnung ändert keine PDF-Regeln, Vorlage oder Dokumentfarben.
 
 `editor-arrange.mjs` verwaltet die Zeigerinteraktion und markiert die Drop-Position. Nur beim Ablegen wird der bestehende Undo-/Speicherpfad des Editors einmal aufgerufen. Der Service-Worker-Stand enthält das neue Modul. Die Browserprüfung deckt Einfügen ans Ende, an den Anfang und in ein leeres Dokument, Verschieben, Undo/Redo, lokalen Entwurf und schmale Ansichten ab.
+
+## Aufbau und Druckvorlage
+
+Im breiten Layout teilen sich Dokumentaufbau und PDF-Vorschau den Platz gleichmässig zwischen den beiden Seitenleisten. Bei weniger Platz schiebt das Raster die Ausgabefunktionen unter die Vorschau. Die Vorschau ist Teil der Arbeitsfläche, auch ohne den Sprung-Button. Neue Bearbeitungen werden gebündelt; währenddessen bleibt die vorherige PDF-Seite sichtbar. Der Sprung zum PDF sitzt am Block und erscheint, sobald die Engine eine Position für diesen Block geliefert hat.
+
+Tabellen verwenden editierbare Kopf- und Inhaltszellen ohne zweite Kartenumrandung. Die Körperspalten der Management Summary können auch ohne gedruckte Kopfzeile verwendet werden. Neue vollständige Dossiers verwenden die wiederkehrenden Abschnitte der Vorlagen; gespeicherte Dossiers behalten ihre ursprünglichen Blöcke. Bilder können direkt auf Bildblöcke oder als neue Blöcke eingefügt werden. Ein Drop mit mehreren Bildern lässt sich gemeinsam rückgängig machen.
+
+Die A4-Vorlage verwendet gemessene Proportionen aus den Referenzdossiers; Originalbilder und Originaltexte sind nicht Teil des Tools. Portraits verwenden einen quadratischen Ausschnitt innerhalb einer Kreisform und wechseln die Seiten. Der Titelseitenwinkel und die Logos ändern weder das zugeschnittene Grundbild noch dessen editierbare Fokuskoordinaten.

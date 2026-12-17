@@ -79,20 +79,20 @@ const server = publicOrigin ? null : createServer(async (req,res) => {
     const body=page.locator("#blocks > li").nth(1).getByLabel("Text",{exact:true});
     await body.fill("Vermittlung für Schulklassen und Konzertveranstaltungen.");
     await body.press("Tab");
-    assert.ok(!requested.some(url=>url.endsWith("compiler.wasm")));
+    assert.ok(await page.locator("#pdf-panel").isVisible());
     await page.getByRole("button",{name:"Zur PDF-Vorschau"}).click();
     const download=page.getByRole("link",{name:"PDF herunterladen"});
     await download.waitFor({timeout:25000});
     assert.equal(await download.getAttribute("href"),await page.locator("#pdf-open").getAttribute("href"));
     assert.match(await page.locator("#pdf-status").textContent(),/Schweizer Silbentrennung aktiv/);
-    assert.match(await page.locator("#pdf-font-status").textContent(),/Replica LL – Harriet Text/);
+    assert.match(await page.locator("#pdf-font-status").textContent(),/Replica LL/);
     const [file]=await Promise.all([page.waitForEvent("download"),download.click()]);
     const f=await file.path();
     assert.match(execFileSync("pdfinfo",[f],{encoding:"utf8"}),/^Pages:\s+2$/m);
     assert.match(execFileSync("pdftotext",["-f","1","-l","1",f,"-"],{encoding:"utf8"}).replace(/\s+/g," "),/KONZERT FÜR SCHULKLASSEN/);
     const fonts=execFileSync("pdffonts",[f],{encoding:"utf8"});
     assert.match(fonts,/ReplicaLL-Bold.*yes\s+yes/);
-    assert.match(fonts,/Harrietv2Text-Regular.*yes\s+yes/);
+    assert.match(fonts,/ReplicaLL-Regular.*yes\s+yes/);
     for (const tail of ["compiler.wasm","brand-positive.svg","brand-negative.svg","dehyph-reformed.pat"])
       assert.ok(requested.some(url=>url.endsWith(tail)),tail);
     assert.ok(requested.every(url=>new URL(url).origin===origin));

@@ -82,6 +82,37 @@ async function addTool(page, type) {
       await arrange.setViewportSize({ width, height: 850 });
       assert.equal(await arrange.evaluate(() => document.documentElement.scrollWidth), width);
     }
+    // Files can create a native image block, or replace a picture without creating a second card.
+    await arrange.setViewportSize({width:1280,height:1000});
+    async function dropFile(selector, color) {
+      await arrange.evaluate(async ({ selector, color }) => {
+        const node = document.querySelector(selector);
+        node.scrollIntoView({ block: "center" });
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 48;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 48, 48);
+        const blob = await new Promise(resolve => canvas.toBlob(resolve));
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([blob], "Drop-Prüfung.png", { type: "image/png" }));
+        const clientY = node.getBoundingClientRect().top + 26;
+        for (const event of ["dragover", "drop"])
+          node.dispatchEvent(new DragEvent(event, { bubbles: true, cancelable: true, dataTransfer: transfer, clientY }));
+      }, { selector, color });
+    }
+    await dropFile("#blocks", "#254d49");
+    const picture = cards.last();
+    await picture.locator("img").waitFor();
+    assert.equal(await picture.getAttribute("data-block-type"), "image");
+    const beforeSrc = await picture.locator("img").getAttribute("src");
+    const beforeID = await picture.getAttribute("data-block-id");
+    const beforeCount = await cards.count();
+    await dropFile("#block-" + beforeID + " > .block-head", "#ab5034");
+    await arrange.waitForFunction(({ id, src }) => document.querySelector("#block-" + id + " img")?.getAttribute("src") !== src, {id:beforeID,src:beforeSrc});
+    assert.equal(await cards.count(), beforeCount);
+    assert.equal(await picture.getAttribute("data-block-id"), beforeID);
+
     assert.deepEqual(arrangeErrors, []);
     await arrange.setViewportSize({ width: 1380, height: 910 });
     await arrange.evaluate(() => window.scrollTo(0, 0));
@@ -168,7 +199,32 @@ async function addTool(page, type) {
     await page.getByRole("button", { name: "Neu", exact: true }).click();
     await page.getByRole("button", { name: "Neues Dossier wählen" }).click();
     await page.getByRole("button", { name: /^Vollständiges Dossier/ }).click();
-    assert.equal(await page.locator("#blocks li").count(), 8);
+    await page.waitForFunction(() => document.querySelectorAll("#blocks > li").length === 13);
+    assert.equal(await page.locator("#blocks > li").count(), 13);
+    const summary = page.locator("#blocks > li").nth(1);
+    assert.equal(await summary.getByLabel("Titel", { exact: true }).inputValue(), "Management Summary");
+    assert.equal(await summary.getByRole("table").count(), 1);
+    assert.equal(await summary.getByLabel("Kopfzeile im PDF").isChecked(), false);
+    await summary.getByLabel("Spalte 1", { exact: true }).fill("Stichwort bearbeitet");
+    await summary.getByLabel("Spalte 1", { exact: true }).press("Tab");
+    await summary.getByRole("button", { name: "Spalte hinzufügen", exact: true }).click();
+    assert.equal(await summary.getByRole("columnheader").count(), 4);
+    await summary.getByRole("button", { name: "Spalte 3 entfernen", exact: true }).click();
+    await summary.getByRole("button", { name: "Zeile hinzufügen", exact: true }).click();
+    assert.equal(await summary.locator("tbody tr").count(), 7);
+    await summary.getByRole("button", { name: "Zeile 7 entfernen", exact: true }).click();
+    assert.equal(await summary.locator("tbody tr").count(), 6);
+    await page.setViewportSize({ width: 1680, height: 940 });
+    assert.ok(await page.locator("#pdf-panel").isVisible());
+    const layout = await page.evaluate(() =>
+      [".element-rail", ".editor-content", "#pdf-panel", ".output-tools"].map(selector => {
+        const { left, width } = document.querySelector(selector).getBoundingClientRect();
+        return { left, width };
+      }));
+    assert.deepEqual([layout[0].width, layout[3].width], [390,390]);
+    assert.ok(Math.abs(layout[1].width-layout[2].width) < 0.1);
+    assert.ok(layout[0].left < layout[1].left && layout[1].left < layout[2].left && layout[2].left < layout[3].left);
+    await page.setViewportSize({ width: 390, height: 780 });
     await page.getByText("Entwurf in diesem Browser gespeichert.").waitFor();
     page.once("dialog", (dialog) => dialog.accept());
     await page.locator("#file").setInputFiles(file);

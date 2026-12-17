@@ -13,8 +13,19 @@ test("logo contrast samples the whole box and 50 reference pixels at either reso
   const normal = contrastRegion(1190,1684,coverLayout.logo,50);
   const small = contrastRegion(595,842,coverLayout.logo,50);
   assert.ok(Math.abs(normal.w / 2 - small.w) <= 1);
-  assert.ok(normal.y + normal.h <= 1684 && normal.y < 0.912 * 1684);
+  assert.ok(normal.y + normal.h <= 1684 && normal.y < coverLayout.logo.y * 1684);
   assert.equal(coverInk(fill(242)), "black");
   assert.equal(coverInk(fill(24)), "white");
   assert.equal(coverInk(Uint8ClampedArray.of(...fill(240), ...fill(2, 2))), "black");
+});
+
+test("cover angle matches its measured tip and has a right angle in physical A4 coordinates", () => {
+  const { leftY, rightY, tipX, tipY } = coverLayout.angle;
+  assert.equal(Math.round(leftY * 297), 148);
+  assert.equal(Math.round(rightY * 297), 146);
+  assert.equal(Math.round(tipY * 297), 252);
+  assert.ok(Math.abs((tipY - leftY) * 297 - tipX * 210) < 1e-10);
+  assert.ok(Math.abs((tipY - rightY) * 297 - (1 - tipX) * 210) < 1e-10);
+  assert.ok(Math.abs(coverLayout.logo.x * 210 - 119.5) < 1e-10);
+  assert.equal(coverLayout.title.x * 210, 6);
 });

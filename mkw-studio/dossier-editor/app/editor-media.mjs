@@ -6,8 +6,9 @@ export function imageFields(
   block,
   { assets, library, attach, place, change, error, previewUrl, fullPage = false },
 ) {
+  const portrait = block.type === "portrait";
   const group = document.createElement("section");
-  group.className = "image-tools";
+  group.className = portrait ? "image-tools is-portrait" : "image-tools";
   group.setAttribute("aria-label", "Bild und Ausschnitt");
   const title = document.createElement("h4");
   title.textContent = "Bild und Ausschnitt";
@@ -40,14 +41,6 @@ export function imageFields(
   hint.textContent = fullPage ? "Das Bild füllt die A4-Titelseite. Stelle den Ausschnitt hier ein; den Spiegelwinkel siehst du in der PDF-Vorschau."
     : "Oder ziehe ein JPG, PNG oder WebP hierhin.";
   group.append(hint);
-  group.addEventListener("dragover", (event) => {
-    if (event.dataTransfer.types.includes("Files")) event.preventDefault();
-  });
-  group.addEventListener("drop", (event) => {
-    if (!event.dataTransfer.files.length) return;
-    event.preventDefault();
-    if (!file.disabled) addFile([...event.dataTransfer.files]);
-  });
   if (library.length) {
     const reuse = document.createElement("select");
     const reuseLabel = document.createElement("label");
@@ -73,7 +66,7 @@ export function imageFields(
     image.src = previewUrl(assets.get(block.image.asset));
     preview.append(image);
     const positioning = (next) => {
-      const ratio = fullPage ? coverLayout.ratio : ratios[next.format];
+      const ratio = fullPage ? coverLayout.ratio : portrait ? 1 : ratios[next.format];
       preview.style.aspectRatio = ratio ? String(ratio) : "auto";
       preview.classList.toggle("is-cropped", Boolean(ratio));
       image.style.objectPosition =
@@ -88,7 +81,7 @@ export function imageFields(
     for (const [key, value] of Object.entries(formats))
       format.append(new Option(value, key));
     format.value = block.image.format;
-    if (!fullPage) group.append(formatLabel, format);
+    if (!fullPage && !portrait) group.append(formatLabel, format);
     const axes = document.createDocumentFragment();
     let value = block.image;
     const write = (next) => {
@@ -108,7 +101,7 @@ export function imageFields(
       slider.min = "0";
       slider.max = "100";
       slider.value = Math.round(value.focus[axis] * 100);
-      slider.disabled = !fullPage && value.format === "auto";
+      slider.disabled = !portrait && !fullPage && value.format === "auto";
       label.textContent = axisName;
       label.htmlFor = slider.id;
       slider.addEventListener("input", () =>

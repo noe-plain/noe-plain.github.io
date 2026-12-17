@@ -69,9 +69,6 @@ async function addTool(page, type) {
       browser = await playwright[process.env.MKW_TEST_BROWSER || "chromium"].launch({
         executablePath:process.env.BROWSER_PATH,
       });
-      const context = await browser.newContext({ acceptDownloads:true });
-      const page = await context.newPage();
-      page.on("console", msg => { if (msg.type() === "warning") console.log(msg.text()); });
       const url = "http://127.0.0.1:" + server.address().port + prefix + "index.html";
       const fixture = join(temp, "font-styles.dossier");
       const project = readDossier({...newDossier("blank"),title:"Satzprobe",blocks:[
@@ -83,28 +80,32 @@ async function addTool(page, type) {
       ]});
       await writeFile(fixture, new Uint8Array(await (await encodeDossier(project)).arrayBuffer()));
       for (const offline of [false,true]) {
+        const context = await browser.newContext({ acceptDownloads:true });
+        const page = await context.newPage();
         const got = called.length;
         studioFontsUnavailable = offline;
         await page.goto(url);
+        await page.getByRole("button",{name:"Datei öffnen",exact:true}).isEnabled();
+        assert.equal(called.slice(got).some(p=>p.includes("/static/fonts/")),false,"No font requests before opening a dossier");
         await page.locator("#file").setInputFiles(fixture);
         await page.locator("#block-styles").waitFor();
-        assert.equal(called.slice(got).some(p=>p.includes("/static/fonts/")),false,"Fonts loaded only with PDF");
         await page.locator("#preview-jump").click();
         const d=page.locator("#pdf-download");
-        await d.waitFor({timeout:18000});
+        await d.waitFor({timeout:18000}).catch(async (cause) => { throw Error(await page.locator("#pdf-status").textContent(), { cause }); });
         const [file]=await Promise.all([page.waitForEvent("download"),d.click()]);
         const fonts=execFileSync("pdffonts",[await file.path()],{encoding:"utf8"});
         if (offline) {
           assert.match(fonts,/DejaVu/);
           assert.match(await page.locator("#pdf-font-status").textContent(),/nicht verfügbar/);
         } else {
-          for(const name of ["ReplicaLL-Bold","Harrietv2Text-Regular","HarrietText-Bold","HarrietText-BoldItalic"])
+          for(const name of ["ReplicaLL-Bold","ReplicaLL-Regular"])
             assert.match(fonts,new RegExp(name + ".*yes\\s+yes"),fonts);
           assert.match(await page.locator("#pdf-font-status").textContent(),/Studio/);
           assert.equal(new Set(called.slice(got).filter(p=>p.includes("/static/fonts/"))).size,5);
         }
+        await context.close();
       }
-      console.log("PASS real Studio OTFs loaded without installation; Replica LL and all three Harriet cuts embedded; missing source falls back");
+      console.log("PASS real Studio OTFs loaded without installation; Replica LL regular and bold embedded; missing source falls back");
       return;
     }
     if (process.env.TEST_LOCAL_FONTS) {
@@ -266,7 +267,7 @@ async function addTool(page, type) {
           [page.locator("#blocks > li").nth(3).getByLabel("Text",{exact:true}),"Kontakt: Orchesterbüro"],
         ];
         for (const [field,value] of fields) { await field.fill(value); await field.press("Tab"); }
-        assert.equal(await page.locator("#pdf-panel").evaluate((d)=>d.open), false);
+        assert.ok(await page.locator("#pdf-panel").isVisible());
         await page.locator("#fonts-open").focus();
         await page.keyboard.press("Tab");
         assert.equal(await page.evaluate(()=>document.activeElement.id),"preview-jump");
@@ -276,7 +277,7 @@ async function addTool(page, type) {
         await download.waitFor({timeout:20000});
         const [saved] = await Promise.all([page.waitForEvent("download"),download.click()]);
         const output = execFileSync("pdftotext",[await saved.path(),"-"],{encoding:"utf8"});
-        for (const [,value] of fields.slice(1)) assert.ok(output.replace(/\s+/g," ").includes(value),output);
+        for (const [,value] of fields.slice(1)) assert.ok(output.replace(/\u00ad/g,"").replace(/\s+/g," ").includes(value),output);
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
         const [project] = await Promise.all([page.waitForEvent("download"),page.locator("#save").click()]);
         assert.match(project.suggestedFilename(),/\.dossier$/);
@@ -314,7 +315,7 @@ async function addTool(page, type) {
       await titleCover.fill("Offline-Prüfung");
       await titleCover.press("Tab");
       await page.getByText("Entwurf in diesem Browser gespeichert.").waitFor();
-      assert.ok(!called.some((file) => /offline-worker|compiler.wasm/.test(file)), "No eager offline downloads");
+      assert.ok(!called.some((file) => /offline-worker/.test(file)), "Offline pack still requires opt-in");
       await page.getByText("Offline verwenden", { exact: true }).click();
       await page.locator("#offline-prepare").click();
       await page.locator("#offline-status").filter({ hasText: "Offline bereit." }).waitFor({ timeout: 30000 });
@@ -357,7 +358,7 @@ async function addTool(page, type) {
         throw Error(JSON.stringify({ failures, body: await page.locator("body").innerText(), called: called.slice(-10) }), { cause: error });
       }
       assert.equal(await page.locator("#title").inputValue(), "Offline-Prüfung");
-      await page.locator("#pdf-summary").click();
+
       const pdfLink = page.locator("#pdf-download");
       page.on("console", (msg) => { if (msg.type() !== "log") failures.push(msg.text()); });
       try {
@@ -409,7 +410,7 @@ async function addTool(page, type) {
       await page.locator("#file").setInputFiles(file);
       await page.waitForFunction(() => document.querySelector("#title").value === "Schweizer Satzprobe");
       assert.equal(assets.size, 0, "dictionary not loaded before opening PDF");
-      await page.locator("#pdf-summary").click();
+
       const output = page.locator("#pdf-download");
       const capture = async (name, message) => {
         try {
@@ -444,7 +445,7 @@ async function addTool(page, type) {
       await degraded.goto(origin + prefix + "index.html");
       await degraded.locator("#file").setInputFiles(file);
       await degraded.waitForFunction(() => document.querySelector("#title").value === "Schweizer Satzprobe");
-      await degraded.locator("#pdf-summary").click();
+
       await degraded.locator("#pdf-status").filter({ hasText: "Schweizer Trennmuster konnten nicht geladen werden." }).waitFor();
       await degraded.locator("#pdf-download").waitFor();
       console.log("PASS editor PDF with Swiss dictionary, no-break exception, lazy same-origin assets and missing dictionary fallback");
@@ -488,7 +489,7 @@ async function addTool(page, type) {
       const issues = page.locator('[data-issue$="-ppi"]');
       await page.locator("#preflight-summary").click();
       assert.equal(await issues.count(), 0);
-      await page.locator("#pdf-summary").click();
+
       const download = page.locator("#pdf-download");
       async function inspect(name, count) {
         await download.waitFor({timeout:15000});
@@ -518,7 +519,7 @@ async function addTool(page, type) {
       const mailMessages = await issues.allTextContents();
       [[160,90],[300,300],[90,30]].forEach(([w,h],i) => agrees(mail,w,h,mailMessages[i]));
       assert.ok(mail.some((r) => r[3] === "1000" && r[4] === "500"));
-      await page.locator("#pdf-summary").click();
+
       await page.waitForFunction(() => !document.querySelector('[data-issue$="-ppi"]'));
       console.log("PASS PDF effective PPI for actual profile, narrow crop and letterboxed logo; agrees with pdfimages");
       return;
@@ -560,7 +561,7 @@ async function addTool(page, type) {
       }));
       await picture.setInputFiles({name:"Druckmotiv.png",mimeType:"image/png",buffer:png});
       await page.locator("#blocks > li").last().locator("img").waitFor();
-      await page.locator("#pdf-summary").click();
+
 
       const download = page.locator("#pdf-download"), openPdf = page.locator("#pdf-open");
       async function getPDF(name) {
@@ -572,7 +573,7 @@ async function addTool(page, type) {
         await saved.saveAs(path);
         assert.deepEqual(await readFile(path), Buffer.from(await page.evaluate(async (ref) =>
           [...new Uint8Array(await (await fetch(ref)).arrayBuffer())], href)));
-        const getText = (n) => execFileSync("pdftotext", ["-f",String(n),"-l",String(n),"-layout",path,"-"], {encoding:"utf8"});
+        const getText = (n) => execFileSync("pdftotext", ["-f",String(n),"-l",String(n),"-layout",path,"-"], {encoding:"utf8"}).replaceAll("\u00ad", "");
         const ppm = execFileSync("pdftoppm", ["-f","2","-l","2","-scale-to","768",path], {maxBuffer:4*1024*1024});
         const header = /^P6\s+(\d+)\s+(\d+)\s+255\n/.exec(ppm.subarray(0,100).toString("ascii"));
         assert.ok(header);
@@ -592,7 +593,7 @@ async function addTool(page, type) {
       assert.match(standard.author, /^\s*2\s*$/m);
       assert.match(standard.author, /Bildnachweis Testfotografie/);
       assert.match(standard.author, /Bildlegende der Probe/);
-      assert.ok(standard.count("#28523a") > 20 && standard.count("#edf2ed") > 1000);
+      assert.ok(standard.count("#a3d1ad") > 20 && standard.count("#ecf5ed") > 1000);
 
       await page.getByRole("button",{name:"Dokumenteinstellungen"}).click();
       const dialog = page.getByRole("dialog",{name:"Dokumenteinstellungen"});
@@ -633,7 +634,7 @@ async function addTool(page, type) {
       standard = await getPDF("rueckgaengig");
       assert.match(standard.author, /^\s*2\s*$/m);
       assert.match(standard.author, /Bildnachweis Testfotografie/);
-      assert.ok(standard.count("#28523a") > 20);
+      assert.ok(standard.count("#a3d1ad") > 20);
       await page.locator("#file").setInputFiles(savedFile);
       await page.waitForFunction((href) => {
         const current = document.querySelector("#pdf-open").getAttribute("href");
@@ -662,10 +663,6 @@ async function addTool(page, type) {
         page.on("dialog", (dialog) => dialog.accept());
         await page.locator("#file").setInputFiles(path);
         await page.locator("#block-" + values[0].id).waitFor();
-        const panel = page.locator("#pdf-panel");
-        if (!(await panel.getAttribute("open"))) {
-          if (await panel.evaluate((node) => !node.open)) await page.locator("#pdf-summary").click();
-        }
         return page;
       }
       async function pdf(page, name) {
@@ -684,7 +681,7 @@ async function addTool(page, type) {
           ...new Uint8Array(await (await fetch(ref)).arrayBuffer()),
         ], href)));
         const count = Number(execFileSync("pdfinfo", [path], {encoding:"utf8"}).match(/^Pages:\s+(\d+)$/m)?.[1]);
-        const body = execFileSync("pdftotext", ["-layout", path, "-"], {encoding:"utf8"}).split("\f").slice(0, count);
+        const body = execFileSync("pdftotext", ["-layout", path, "-"], {encoding:"utf8"}).replaceAll("\u00ad", "").split("\f").slice(0, count);
         assert.equal(body.length, count);
         return body;
       }
@@ -724,7 +721,7 @@ async function addTool(page, type) {
         ...(i ? [{break:"soft"}] : []), { text: prefix + String(i + 1).padStart(3, "0") },
       ]).flat();
       const flow = await open([
-        { id: "filler", type: "paragraph", runs: lines("Füllzeile", 43) },
+        { id: "filler", type: "paragraph", runs: lines("Füllzeile", 53) },
         { id: "together", type: "paragraph", runs: lines("Gruppenzeile", 8), flow: {keepTogether: true} },
         { id: "forced", type: "pageBreak" },
         { id: "huge", type: "paragraph", runs: lines("Langezeile", 72), flow: {keepTogether: true} },
@@ -732,7 +729,7 @@ async function addTool(page, type) {
       const pages = await pdf(flow, "fluss");
       const p1 = pages.findIndex((p) => p.includes("Gruppenzeile001"));
       const p2 = pages.findIndex((p) => p.includes("Gruppenzeile008"));
-      assert.ok(p1 > 0);
+      assert.ok(p1 > 0, JSON.stringify({p1,p2,head:pages.map(p=>p.slice(0,125))}));
       assert.equal(p1, p2, "A short group stays on one page");
       for (let i=1;i<=72;i++) assert.ok(pages.some((page) => page.includes("Langezeile" + String(i).padStart(3, "0"))));
       assert.notEqual(pages.findIndex((p) => p.includes("Langezeile001")), pages.findIndex((p) => p.includes("Langezeile072")));
@@ -747,7 +744,7 @@ async function addTool(page, type) {
       await flow.close();
 
       const probes = [];
-      for (let n = 39; n <= 44; n++) {
+      for (let n = 48; n <= 58; n++) {
         for (const keep of [false, true]) {
           const tag = n + (keep ? "A" : "B");
           if (probes.length) probes.push({id:"jump-" + tag, type:"pageBreak", mode:"soft"});
@@ -761,17 +758,22 @@ async function addTool(page, type) {
       const sticky = await open(probes, "sticky");
       const joined = await pdf(sticky, "follow");
       const where = (text) => joined.findIndex((page) => page.includes(text));
-      for (let n = 39; n <= 44; n++) {
+      for (let n = 48; n <= 58; n++) {
         assert.ok(where("Titelprobe" + n + "A") >= 0);
         assert.equal(where("Titelprobe" + n + "A"), where("Folgeprobe" + n + "A-001"));
       }
-      assert.ok([39, 40, 41, 42, 43, 44].some((n) =>
+      assert.ok(Array.from({ length: 11 }, (_, i) => i + 48).some((n) =>
         where("Titelprobe" + n + "B") < where("Folgeprobe" + n + "B-001")),
         "The fixture includes a heading that would be orphaned without keep-with-next");
       console.log("PASS hard and soft page breaks, saved modes, one-page flow, keep-with-next, measured long-content fallback and linked warning");
       return;
     }
-    let model = newDossier("full");
+    // Keep the legacy format fixture independent of the current starter recipe.
+    let model = readDossier({
+      ...newDossier("blank"),
+      blocks: ["cover", "summary", "project", "portrait", "budget", "request", "partners", "contact"]
+        .map((type) => ({ id: "legacy-" + type, type })),
+    });
     const edit = (type, patch) => {
       model = changeBlock(model, {
         kind: "update",
@@ -800,6 +802,7 @@ async function addTool(page, type) {
     });
     edit("budget", {
       title: "Budgetübersicht",
+      finance: undefined,
       columns: ["Pos.", "Betrag CHF"],
       rows: Array.from({ length: 64 }, (_, i) => [
         "Vermittlung " + String(i + 1).padStart(2, "0"),
@@ -845,7 +848,7 @@ async function addTool(page, type) {
     await page.waitForFunction(
       () => document.querySelector("#title").value === "Satzlauf Konzert",
     );
-    await page.getByText("PDF-Vorschau", { exact: true }).click();
+
     const download = page.getByRole("link", { name: "PDF herunterladen" });
     try {
       await download.waitFor({ timeout: 16000 });
@@ -899,7 +902,8 @@ async function addTool(page, type) {
     assert.equal(firstInk, true, "canvas is drawn, not a blank placeholder");
     await page.getByRole("button", { name: "Nächste PDF-Seite" }).click();
     await canvas.locator("xpath=self::*[@data-page='2']").waitFor();
-    await page.getByRole("button", { name: "Kontakt im PDF zeigen", exact: true }).click();
+    assert.equal(await page.locator("#outline button").count(), 0);
+    await page.locator("#blocks").getByRole("button", { name: "Kontakt im PDF zeigen", exact: true }).click();
     try {
       await canvas.locator("xpath=self::*[@data-page='5']").waitFor({ timeout: 5000 });
     } catch (e) {
@@ -929,7 +933,7 @@ async function addTool(page, type) {
 
     const fullText = execFileSync("pdftotext", ["-layout", file, "-"], {
       encoding: "utf8",
-    });
+    }).replaceAll("\u00ad", "");
     assert.match(fullText, /Orchester und Publikum[^\n]*\n\s*Nachklang/);
     assert.match(fullText, /Nachklang[^\n]*\n\s*Ein neuer Absatz/);
     const bounding = execFileSync("pdftotext", ["-bbox-layout", file, "-"], {
@@ -938,27 +942,27 @@ async function addTool(page, type) {
     const y = (word) => {
       const line = bounding
         .split("\n")
-        .find((line) => line.endsWith(">" + word + "</word>"));
+        .find((line) => line.replaceAll("\u00ad", "").endsWith(">" + word + "</word>"));
       return Number(line?.match(/yMin="([\d.]+)"/)?.[1]);
     };
     const softGap = y("Nachklang") - y("Orchester");
     const paragraphGap = y("Ein") - y("Nachklang");
     assert.ok(
-      softGap > 10 && paragraphGap > softGap + 1,
-      "A real paragraph has a larger vertical gap",
+      Number.isFinite(softGap) && softGap > 7 && paragraphGap > softGap + 1,
+      "A real paragraph has a larger vertical gap: " + JSON.stringify({ softGap, paragraphGap }),
     );
     const finalPage = fullText
       .split("\f")
       .map((p) => p.trim())
       .filter(Boolean)
       .at(-1);
-    assert.match(finalPage, /^\s*Kontakt\b/m);
+    assert.match(finalPage, /^\s*Kontakt\b/im);
     assert.ok(
       !finalPage.includes("Vermittlung 64"),
       "Explicit page break separates the contact section",
     );
     assert.match(fullText, /#read\("safe\.txt"\)/);
-    assert.match(fullText, /Vermittlung 64/);
+    assert.match(fullText, /Vermittlung\s+64/);
     assert.ok((fullText.match(/Betrag CHF/g) ?? []).length >= 2);
     const uris = execFileSync("pdfinfo", ["-url", file], { encoding: "utf8" });
     assert.match(uris, /https:\/\/example\.org\/konzert/);
@@ -1028,7 +1032,7 @@ async function addTool(page, type) {
     assert.match(images, /image\s+960\s+960/);
     assert.match(images, /image\s+1707\s+960/);
     assert.match(
-      execFileSync("pdftotext", [picPath, "-"], { encoding: "utf8" }),
+      execFileSync("pdftotext", [picPath, "-"], { encoding: "utf8" }).replaceAll("\u00ad", ""),
       /Synthetisches Testmotiv/,
     );
     const stale = await page.locator("#pdf-profile").evaluate((select) => {
@@ -1168,10 +1172,10 @@ async function addTool(page, type) {
     await financePdf.saveAs(financeFile);
     const financeText = execFileSync("pdftotext", [financeFile, "-"], {
       encoding: "utf8",
-    });
+    }).replaceAll("\u00ad", "");
     assert.match(financeText, /Finanzierungsbedarf: CHF 800\.50/);
     assert.match(financeText, /Beantragter Förderbetrag: CHF 750\.00/);
-    assert.match(financeText, /Vermittlung 64/);
+    assert.match(financeText, /Vermittlung\s+64/);
     const hyphenFixture = join(temp, "Trennung.dossier");
     const hyphenModel = readDossier({
       ...newDossier("blank"),
@@ -1195,8 +1199,6 @@ async function addTool(page, type) {
     await exceptions.fill("Musik-vermittlung\nOrchester");
     await page.getByRole("button", { name: "Übernehmen", exact: true }).click();
     await page.locator("#document-dialog").waitFor({ state: "hidden" });
-    if (!(await page.locator("#pdf-panel").evaluate((el) => el.open)))
-      await page.locator("#pdf-summary").click();
     await download.waitFor();
     const [hyphenPdf] = await Promise.all([page.waitForEvent("download"), download.click()]);
     const hyphenFile = join(temp, "hyphenation.pdf");
@@ -1245,7 +1247,7 @@ async function addTool(page, type) {
     assert.match(assetListing, /^\s*1\s+\d+\s+image\s+85\s+120/m);
     assert.match(assetListing, /image\s+240\s+120/);
     assert.match(assetListing, /smask\s+240\s+120/);
-    assert.match(execFileSync("pdftotext", [assetPath, "-"], { encoding: "utf8" }), /Partner/);
+    assert.match(execFileSync("pdftotext", [assetPath, "-"], { encoding: "utf8" }), /Partner/i);
     const [assetsProject] = await Promise.all([page.waitForEvent("download"), page.locator("#save").click()]);
     const assetsFile = join(temp, "cover-and-logos.dossier");
     await assetsProject.saveAs(assetsFile);
@@ -1294,8 +1296,8 @@ async function addTool(page, type) {
     const [clipPdf] = await Promise.all([page.waitForEvent("download"), download.click()]);
     const clipPath = join(temp, "clipboard.pdf");
     await clipPdf.saveAs(clipPath);
-    const pastedText = execFileSync("pdftotext", ["-layout", clipPath, "-"], { encoding: "utf8" });
-    assert.match(pastedText, /Programm aus der Zwischenablage/);
+    const pastedText = execFileSync("pdftotext", ["-layout", clipPath, "-"], { encoding: "utf8" }).replaceAll("\u00ad", "");
+    assert.match(pastedText, /Programm aus der Zwischenablage/i);
     assert.match(pastedText, /Ensemble[^\n]*\n\s*Pause[^\n]*\n\s*Finale Programm finden/);
     assert.match(pastedText, /Erster Eintrag[^\n]*\n\s*.*Zweiter Eintrag/);
     assert.match(execFileSync("pdfinfo", ["-url", clipPath], { encoding: "utf8" }), /https:\/\/example\.org\/programm/);
@@ -1307,7 +1309,7 @@ async function addTool(page, type) {
     await fallback.waitForFunction(
       () => document.querySelector("#title").value === "Satzlauf Konzert",
     );
-    await fallback.getByText("PDF-Vorschau", { exact: true }).click();
+
     await fallback.getByText("Die Vorschau ist nicht verfügbar.", { exact: false }).waitFor();
     const fallbackLink = fallback.locator("#pdf-download");
     await fallbackLink.waitFor();

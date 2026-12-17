@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { moveIndex, toolGroups } from "./editor-arrange.mjs";
-import { blockTypes, changeBlock, newDossier } from "./dossier-model.mjs";
+import { blockTypes, changeBlock, newDossier, createDossierBlock, dossierToolNames } from "./dossier-model.mjs";
 
 test("each supported block appears in exactly one toolbox group", () => {
   const names = toolGroups.flatMap(([, types]) => types);
-  assert.deepEqual(names.sort(), [...blockTypes].sort());
+  assert.deepEqual(names.sort(), [...blockTypes, ...Object.keys(dossierToolNames)].sort());
 });
 
 test("drop slots use the final list index; adjacent no-ops are ignored", () => {
@@ -42,4 +42,21 @@ test("the full-bleed cover stays first while body blocks can move below it", () 
     changeBlock(newDossier("blank", id), { kind: "add", block: { type: "paragraph" } }, id),
     { kind: "add", block: { type: "cover" } }, id);
   assert.deepEqual(addedCover.blocks.map(b => b.type), ["cover", "paragraph"]);
+});
+
+test("new full recipe contains editable native blocks, without migrating legacy projects", () => {
+  let i = 0;
+  const id = () => "recipe-" + ++i;
+  const full = newDossier("full", id);
+  assert.equal(full.blocks[1].title, "Management Summary");
+  assert.equal(full.blocks[1].showHeader, false);
+  assert.equal(full.blocks[2].title, "Ausgangslage");
+  assert.equal(full.blocks.find(block => block.type === "budget").title, "Budget und Finanzierungsplan");
+  assert.ok(full.blocks.find(block => block.type === "budget").finance);
+  assert.equal(createDossierBlock("request").title, "Antrag");
+  const legacy = changeBlock(newDossier("blank", id), {
+    kind: "add", block: { type: "table", columns: ["A"], rows: [["B"]] },
+  }, id);
+  assert.equal(legacy.blocks[0].showHeader, true);
+  assert.deepEqual(legacy.blocks[0].rows, [["B"]]);
 });

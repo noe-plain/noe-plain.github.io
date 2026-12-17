@@ -88,8 +88,7 @@ module.exports = async function testLongPdf({ browser, url, temp }) {
   let pageCount;
   for (const profile of ["high", "mail"]) {
     const start = performance.now();
-    if (profile === "high") await page.locator("#pdf-summary").click();
-    else await page.locator("#pdf-profile").selectOption(profile);
+    if (profile !== "high") await page.locator("#pdf-profile").selectOption(profile);
     await download.waitFor({timeout:45000});
     const ms = Math.round(performance.now()-start);
     const href = await download.getAttribute("href");
@@ -110,10 +109,10 @@ module.exports = async function testLongPdf({ browser, url, temp }) {
     assert.match(info, /^Page size:.*A4/m);
     pageCount ??= n;
     assert.equal(n,pageCount,"Profiles must preserve pagination");
-    const sheets = poppler("pdftotext", [pdf,"-"]).split("\f").slice(0,n);
+    const sheets = poppler("pdftotext", [pdf,"-"]).replaceAll("\u00ad", "").split("\f").slice(0,n);
     for (let i = 1; i <= 16; i++) {
       const key = String(i).padStart(2,"0");
-      const first = sheets.findIndex((s) => s.includes("Kapitelprobe " + key));
+      const first = sheets.findIndex((s) => s.includes("KAPITELPROBE " + key));
       assert.ok(first > 0);
       assert.ok(sheets[first].includes(`Absatzanker ${key}-01`), "Heading follows its content");
       for (let j = 1; j <= 24; j++) assert.ok(sheets.some((s) => s.includes(`Absatzanker ${key}-${String(j).padStart(2,"0")}`)));
@@ -127,7 +126,7 @@ module.exports = async function testLongPdf({ browser, url, temp }) {
     assert.equal(images.length, 5);
     const edges = images.map((r) => Math.max(+r[3],+r[4])).sort((a,b) => a-b);
     assert.deepEqual(edges, profile === "high" ? [2400,2600,3000,3000,3000] : [1000,1000,1000,1000,1000]);
-    assert.match(poppler("pdffonts", [pdf]), /DejaVu/);
+    assert.match(poppler("pdffonts", [pdf]), /DejaVu|ReplicaLL/);
     assert.match(poppler("pdfinfo", ["-url",pdf]), /https:\/\/example\.org\/kontakt/);
     await page.locator("#pdf-pages").selectOption(String(n));
     await page.locator(`#pdf-canvas[data-page="${n}"]`).waitFor({timeout:15000});
