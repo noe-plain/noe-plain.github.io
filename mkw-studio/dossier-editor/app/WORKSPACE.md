@@ -15,3 +15,7 @@ Tabellen verwenden editierbare Kopf- und Inhaltszellen ohne zweite Kartenumrandu
 Die A4-Vorlage verwendet gemessene Proportionen aus den Referenzdossiers; Originalbilder und Originaltexte sind nicht Teil des Tools. Portraits verwenden einen quadratischen Ausschnitt innerhalb einer Kreisform und wechseln die Seiten. Der Titelseitenwinkel und die Logos ändern weder das zugeschnittene Grundbild noch dessen editierbare Fokuskoordinaten.
 
 Jedes im Editor geöffnete Projekt hat eine feste Titelseite. Fehlt sie in einer älteren Datei, ergänzt sie der Editor beim Öffnen, ohne vorhandene Inhalte zu entfernen. Eine noch leere Titelseite erscheint mit dem Dossiertitel oder «Ohne Titel». Die PDF-Ansicht folgt dem Cursor über Seiten hinweg; sie nutzt den Text des aktuellen PDF-Stands, ohne den Eingabefokus zu ändern.
+
+### Textsatz
+
+«PDF-Zeilen» zeigt die tatsächlich gesetzten Zeilen der aktuellen Textseite. Ein Klick setzt den Cursor an diese Textstelle. Der PDF-Viewer bleibt die massgebliche Ansicht für Schrift, Abstände und Seitengrösse. Automatische Trennstriche und Zeilenumbrüche der PDF-Engine verändern die Textquelle nicht. Zeilen- und Absatzumbrüche lassen sich über die Werkzeugleiste oder mit Umschalt+Enter bzw. Enter setzen. Der Wortschutz ist für das gesamte Dossier wirksam und wird mit der Projektdatei gespeichert; bei Bedarf lässt er sich am selben Wort wieder entfernen.

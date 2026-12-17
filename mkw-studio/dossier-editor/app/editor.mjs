@@ -11,6 +11,7 @@ import { formatExceptions, parseExceptions } from "./dossier-hyphen.mjs";
 import { imageFields } from "./editor-media.mjs";
 import { importRaster } from "./dossier-media.mjs";
 import { bindPdf } from "./editor-pdf.mjs";
+import { authoredOffset, comparableText } from "./editor-pdf-viewer.mjs";
 import { localFontFamily } from "./dossier-fonts.mjs";
 import { runText } from "./dossier-rich.mjs";
 import { structuredFields } from "./editor-blocks.mjs";
@@ -131,26 +132,72 @@ $("preview-jump").addEventListener("click", () => {
   summary.scrollIntoView({ block: "start" });
 });
 
-// Follow the focused block without moving focus out of the editor.
+// The PDF renderer supplies the printed line ends. The textarea always
+// retains the authored text; automatic line ends are never written back.
 let followTimer;
-function followEditorField(event) {
+const typeFields = new WeakMap();
+function openPrintedLines(field, panel) {
+  const holder = panel.querySelector(".printed-lines");
+  const marker = panel.querySelector(".printed-page");
+  const paint = (page, lines, caret) => {
+    if (!panel.open) return;
+    marker.textContent = "PDF – Seite " + page;
+    const active = lines.findLastIndex((line) => line.offset <= caret);
+    const data = lines.map(({ text, offset }, i) => {
+      const control = button(text, () => {
+        const index = authoredOffset(field.value, offset);
+        field.focus({ preventScroll: true });
+        field.setSelectionRange(index, index);
+        followEditorField({ target: field });
+      });
+      if (i === active) control.setAttribute("aria-current", "true");
+      return control;
+    });
+    holder.replaceChildren(...data);
+  };
+  typeFields.set(field, { panel, paint });
+  panel.addEventListener("toggle", () => {
+    if (!panel.open) return;
+    marker.textContent = "PDF-Zeilen werden geladen …";
+    followEditorField({ target: field }, panel);
+  });
+}
+function attachPrintedLines(body) {
+  const field = body.querySelector("textarea[data-preview-caret]");
+  if (!field) return;
+  const panel = element("details", undefined, "printed-satz");
+  const label = element("summary", "PDF-Zeilen");
+  const marker = element("p", "", "printed-page");
+  const lines = element("div", undefined, "printed-lines");
+  panel.append(label, marker, lines);
+  const group = field.closest(".rich-field");
+  group.after(panel);
+  openPrintedLines(field, panel);
+}
+function followEditorField(event, override) {
   const field = event.target;
   const card = field.closest?.("[data-block-id]");
-  if (!card || !field.matches("input, textarea, select, [type=file]")) return;
+  if (!card || !field.matches("input, textarea, select")) return;
   const id = card.dataset.blockId;
   if (card.dataset.blockType === "pageBreak") return;
   clearTimeout(followTimer);
   followTimer = setTimeout(() => {
-    if (!field.isConnected || document.activeElement !== field) return;
+    const preview = typeFields.get(field);
+    const current = () => field.isConnected && (
+      document.activeElement === field || Boolean((override ?? preview?.panel)?.contains(document.activeElement)));
+    if (!current()) return;
     const block = project?.blocks[Number(card.dataset.blockIndex)];
     const value = field.hasAttribute("data-preview-caret") && block?.runs
       ? runText(block.runs) : "";
     // While a new draft is still being typed, wait for its matching PDF.
     if (value && field.value !== value) return;
+    if (preview?.panel.open && !comparableText(value))
+      preview.panel.querySelector(".printed-page").textContent = "Noch kein Text";
     pdf.follow({
       id, value,
       cursor: field.selectionDirection === "backward" ? field.selectionStart : field.selectionEnd,
-      current: () => field.isConnected && document.activeElement === field,
+      current,
+      onLines: preview?.panel.open ? preview.paint : undefined,
     });
   }, 115);
 }
@@ -321,6 +368,33 @@ function step(from, to) {
   render();
   scheduleSave();
 }
+const foldWord = (word) => word.normalize("NFC").toLocaleLowerCase("de-CH");
+const wordProtection = {
+  isProtected(word) {
+    const item = project?.settings.hyphenation.exceptions.find((entry) => foldWord(entry.word) === foldWord(word));
+    return Boolean(item && !item.boundaries.length);
+  },
+  set(word, protect) {
+    if (!project || busy) return false;
+    const hyphenation = project.settings.hyphenation;
+    const before = hyphenation.exceptions;
+    const key = foldWord(word);
+    if (wordProtection.isProtected(word) === protect) return false;
+    const exceptions = before.filter((item) => foldWord(item.word) !== key);
+    if (protect) exceptions.push({ word, boundaries: [] });
+    try {
+      const next = readDossier({
+        ...project, settings: { ...project.settings, hyphenation: { ...hyphenation, exceptions } },
+      });
+      assertProjectTextSize(next);
+      mutate(next, { redraw: false });
+      return true;
+    } catch (error) {
+      status(error.message, true);
+      return false;
+    }
+  },
+};
 function addField(parent, block, key, name, value) {
   const label = element("label", name),
     input = element("input");
@@ -509,6 +583,7 @@ function render(focus) {
       if (typeof block[key] === "string")
         addField(body, block, key, label, block[key]);
     structuredFields(body, block, {
+      wordProtection,
       current: () => project.blocks.find((item) => item.id === block.id),
       patch: (patch, redraw = false) =>
         edit(
@@ -520,6 +595,7 @@ function render(focus) {
         ),
       error: (message) => status(message, true),
     });
+    attachPrintedLines(body);
     if (Object.hasOwn(block, "image")) {
       const select = (hash, focus, imported) => {
         const current = project.blocks.find(({ id }) => id === block.id);

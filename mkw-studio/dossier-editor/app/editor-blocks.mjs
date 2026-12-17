@@ -1,7 +1,7 @@
 import { budgetFields } from "./editor-budget.mjs";
 import { richField } from "./editor-rich.mjs";
 
-export function structuredFields(target, block, { current, patch, error }) {
+export function structuredFields(target, block, { current, patch, error, wordProtection }) {
   function el(tag, text, className) {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = text;
@@ -37,6 +37,7 @@ export function structuredFields(target, block, { current, patch, error }) {
         label: "Text",
         id: block.id + "-runs",
         runs: block.runs,
+        wordProtection,
         onCommit: (runs) => patch({ runs }, false),
         onError: error,
       }),

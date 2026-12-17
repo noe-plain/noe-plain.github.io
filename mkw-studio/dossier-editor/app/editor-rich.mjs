@@ -10,7 +10,27 @@ import {
 import { arrangeIcon } from "./editor-arrange.mjs";
 import { clipboardRuns, readClipboard } from "./dossier-paste.mjs";
 
-export function richField({ id, label, runs, onCommit, onError }) {
+// Project exceptions accept individual letter-only words, with optional
+// combining marks. Use textarea UTF-16 offsets, then normalize for the model.
+export function protectionWord(text, start, end = start) {
+  const selected = text.slice(start, end);
+  if (selected) {
+    const trimmed = selected.trim();
+    if (!/^\p{L}[\p{L}\p{M}]*$/u.test(trimmed)) return null;
+    start += selected.indexOf(trimmed);
+    end = start + trimmed.length;
+  }
+  const left = text.slice(0, start).match(/[\p{L}\p{M}]+$/u)?.[0] ?? "";
+  const right = text.slice(end).match(/^[\p{L}\p{M}]+/u)?.[0] ?? "";
+  const word = (left + text.slice(start, end) + right).normalize("NFC");
+  // Do not silently protect just the alphabetic portion of an identifier.
+  const neighbour = text.slice(0, start - left.length).match(/[\p{N}_]$/u)
+    || text.slice(end + right.length).match(/^[\p{N}_]/u);
+  return !neighbour && word.length <= 160 && /^\p{L}[\p{L}\p{M}]*$/u.test(word)
+    && Array.from(word).length >= 2 ? word : null;
+}
+
+export function richField({ id, label, runs, onCommit, onError, wordProtection }) {
   function el(tag, text, className) {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = text;
@@ -24,7 +44,7 @@ export function richField({ id, label, runs, onCommit, onError }) {
   const preview = el("div", undefined, "rich-preview");
   const hint = el(
     "small",
-    "Text markieren zum Formatieren. Umschalt + Enter fügt einen Zeilenumbruch ein.",
+    "Text markieren zum Formatieren. Enter beginnt einen Absatz, Umschalt + Enter fügt einen Zeilenumbruch ein.",
     "visually-hidden",
   );
   const linkRow = el("div", undefined, "rich-link");
@@ -50,9 +70,14 @@ export function richField({ id, label, runs, onCommit, onError }) {
     saved = runs,
     beforeInput,
     range = [0, 0],
-    linkRange, liveTimer;
+    hasCaret = false,
+    rangeDirection = "none",
+    linkRange, liveTimer, protectButton;
   function readSelection() {
     range = [input.selectionStart, input.selectionEnd];
+    hasCaret = true;
+    rangeDirection = input.selectionDirection;
+    if (protectButton) paintProtection();
   }
   function paint() {
     preview.replaceChildren();
@@ -163,18 +188,84 @@ export function richField({ id, label, runs, onCommit, onError }) {
       input.focus();
     }),
   );
+  function insertBreak(kind, immediately = false) {
+    if (document.activeElement === input) readSelection();
+    const [start, end] = range;
+    if (input.value.length - (end - start) >= input.maxLength) return;
+    working = replaceRuns(working, start, end, "\n", kind);
+    input.focus();
+    input.setRangeText("\n", start, end, "end");
+    readSelection();
+    paint();
+    if (immediately) commit();
+    else queueCommit();
+  }
+  function paintProtection() {
+    const word = hasCaret ? protectionWord(input.value, ...range) : null;
+    const active = word !== null && wordProtection.isProtected(word);
+    const name = active ? "Wortschutz entfernen" : "Wort schützen";
+    protectButton.setAttribute("aria-label", name);
+    protectButton.title = name;
+    protectButton.setAttribute("aria-pressed", String(active));
+  }
+  const protectionStatus = wordProtection
+    ? el("span", "", "visually-hidden") : null;
+  if (protectionStatus) protectionStatus.setAttribute("role", "status");
+  function toggleProtection() {
+    if (document.activeElement === input) readSelection();
+    const word = hasCaret ? protectionWord(input.value, ...range) : null;
+    if (word === null) {
+      onError("Setze den Cursor in ein Wort oder markiere ein einzelnes Wort.");
+      input.focus({ preventScroll: true });
+      return;
+    }
+    if (!commit()) return;
+    const [start, end] = range;
+    const direction = rangeDirection;
+    const protect = !wordProtection.isProtected(word);
+    if (!wordProtection.set(word, protect)) return;
+    protectionStatus.textContent = protect
+      ? "«" + word + "» wird im Dossier nicht getrennt."
+      : "Wortschutz für «" + word + "» entfernt.";
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(start, end, direction);
+    readSelection();
+  }
   const bold = action("Fett", () => applyMark("bold"));
   const italic = action("Kursiv", () => applyMark("italic"));
   const link = action("Link", openLink);
+  const line = action("Zeilenumbruch einfügen", () => insertBreak("soft", true));
+  const paragraph = action("Absatzumbruch einfügen", () => insertBreak("paragraph", true));
   for (const [button, content] of [
     [bold, el("strong", "B")], [italic, el("i", "I")], [link, arrangeIcon("link")],
+    [line, el("span", "↵")], [paragraph, el("span", "¶")],
   ]) {
     button.title = button.textContent;
     button.setAttribute("aria-label", button.textContent);
     content.setAttribute("aria-hidden", "true");
     button.replaceChildren(content);
   }
-  bar.append(bold, italic, link);
+  bar.append(bold, italic, link, line, paragraph);
+  if (wordProtection) {
+    protectButton = action("Wort schützen", toggleProtection);
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    for (const [key, value] of Object.entries({
+      viewBox: "0 0 24 24", width: "20", height: "20", fill: "none",
+      stroke: "currentColor", "stroke-width": "1.7", "aria-hidden": "true",
+      focusable: "false",
+    })) icon.setAttribute(key, value);
+    const shackle = document.createElementNS(icon.namespaceURI, "path");
+    shackle.setAttribute("d", "M8 10V8a4 4 0 0 1 8 0v2M12 14v3");
+    const body = document.createElementNS(icon.namespaceURI, "rect");
+    for (const [key, value] of Object.entries({ x: "5", y: "10", width: "14", height: "10", rx: "2" }))
+      body.setAttribute(key, value);
+    icon.append(shackle, body);
+    protectButton.replaceChildren(icon);
+    paintProtection();
+    bar.append(protectButton);
+    input.addEventListener("focus", readSelection);
+    protectButton.addEventListener("focus", paintProtection);
+  }
   input.addEventListener("select", readSelection);
   input.addEventListener("keyup", readSelection);
   input.addEventListener("pointerup", readSelection);
@@ -231,13 +322,7 @@ export function richField({ id, label, runs, onCommit, onError }) {
     if (event.isComposing) return;
     if (event.key === "Enter" && event.shiftKey) {
       event.preventDefault();
-      const { selectionStart: start, selectionEnd: end } = input;
-      if (input.value.length - (end - start) >= input.maxLength) return;
-      working = replaceRuns(working, start, end, "\n", "soft");
-      input.setRangeText("\n", start, end, "end");
-      readSelection();
-      paint();
-      queueCommit();
+      insertBreak("soft");
     }
     if (
       (event.metaKey || event.ctrlKey) &&
@@ -252,6 +337,7 @@ export function richField({ id, label, runs, onCommit, onError }) {
     }
   });
   group.append(caption, input, bar, hint, linkRow, preview);
+  if (protectionStatus) group.append(protectionStatus);
   paint();
   return group;
 }

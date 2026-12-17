@@ -753,6 +753,10 @@ async function addTool(page, type) {
       await selectAt("Klangspur001");
       await tracking.locator("#pdf-canvas[data-page='" + firstTextPage + "']").waitFor();
       assert.ok(await field.evaluate((element) => document.activeElement === element));
+      await tracking.locator("#block-track .printed-satz > summary").click();
+      await tracking.locator("#block-track .printed-lines button").first().waitFor();
+      await tracking.locator("#block-track .printed-lines").getByRole("button", {name:"Klangspur005",exact:true}).click();
+      assert.ok(await field.evaluate((element) => document.activeElement === element && element.selectionStart === element.value.indexOf("Klangspur005")));
       await tracking.close();
 
       const flow = await open([

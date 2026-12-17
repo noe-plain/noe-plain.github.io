@@ -37,7 +37,7 @@ async function addTool(page, type) {
       process.env.MKW_TEST_BROWSER || "chromium"
     ].launch({ executablePath: process.env.BROWSER_PATH });
     const origin = "http://127.0.0.1:" + server.address().port;
-    const arrange = await browser.newPage({ viewport: { width: 1280, height: 1550 } });
+    const arrange = await browser.newPage({ viewport: { width: 1280, height: 1900 } });
     const arrangeErrors = [];
     arrange.on("pageerror", (error) => arrangeErrors.push(error.message));
     await arrange.goto(origin + prefix + "index.html");
@@ -133,7 +133,7 @@ async function addTool(page, type) {
     for (const name of ["Titelseite nach oben verschieben", "Titelseite nach unten verschieben", "Titelseite duplizieren", "Titelseite entfernen"])
       assert.equal(await cards.first().getByRole("button", { name, exact: true }).count(), 0);
     assert.equal(await cards.nth(1).getByRole("button", { name: "Kurzbeschrieb nach oben verschieben" }).isDisabled(), true);
-    await arrange.setViewportSize({ width: 1280, height: 1550 });
+    await arrange.setViewportSize({ width: 1280, height: 1900 });
     await drag(tool("quote"), cards.first());
     assert.deepEqual((await headings()).slice(0, 3), ["1. Titelseite", "2. Zitat", "3. Kurzbeschrieb"]);
     await arrange.getByRole("button", { name: "Rückgängig" }).click();
@@ -311,6 +311,16 @@ async function addTool(page, type) {
       await page.evaluate(() => document.documentElement.scrollWidth),
       390,
     );
+    // Word protection persists in the project without visible markup in the authored text.
+    await rich.evaluate((field) => {
+      field.focus();
+      field.setSelectionRange(0, 9);
+      field.dispatchEvent(new Event("select", { bubbles: true }));
+    });
+    const protect = excerpt.getByRole("button", { name:"Wort schützen",exact:true });
+    await protect.click();
+    await excerpt.getByRole("button", { name:"Wortschutz entfernen",exact:true }).waitFor();
+    assert.ok((await rich.inputValue()).startsWith("Orchester"));
     const [richDownload] = await Promise.all([
       page.waitForEvent("download"),
       page.getByRole("button", { name: "Projekt herunterladen" }).click(),
@@ -331,12 +341,13 @@ async function addTool(page, type) {
     page.once("dialog", (dialog) => dialog.accept());
     await page.locator("#file").setInputFiles(richPath);
     await page.getByText("Entwurf in diesem Browser gespeichert.").waitFor();
-    const authored = await page.evaluate(
+    const savedProject = await page.evaluate(
       async (prefix) =>
-        (await (await import(prefix + "dossier-drafts.mjs")).loadDraft()).model
-          .blocks,
+        (await (await import(prefix + "dossier-drafts.mjs")).loadDraft()).model,
       prefix,
     );
+    const authored = savedProject.blocks;
+    assert.deepEqual(savedProject.settings.hyphenation.exceptions, [{ word:"Orchester", boundaries:[] }]);
     const paragraph = authored.find(({ type }) => type === "paragraph");
     assert.deepEqual(
       paragraph.runs.filter((r) => r.break),
