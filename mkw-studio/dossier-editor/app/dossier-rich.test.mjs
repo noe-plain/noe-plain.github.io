@@ -62,3 +62,19 @@ test("long edits do not split UTF-16 supplementary characters", () => {
   assert.equal(runs[1].text, "🎻");
   assert.equal(runText(runs), text);
 });
+
+test("word protection resolves only a single Unicode word near the selection or caret", async () => {
+  const { protectionWord } = await import("./editor-rich.mjs");
+  const text = "Das Zürcher Konzert";
+  assert.equal(protectionWord(text, 4, 11), "Zürcher");
+  assert.equal(protectionWord(text, 6), "Zürcher");
+  assert.equal(protectionWord(text, 8, 9), "Zürcher");
+  assert.equal(protectionWord(text, 3, 12), "Zürcher");
+  assert.equal(protectionWord(text, 4, 19), null);
+  assert.equal(protectionWord("—  !", 2), null);
+  assert.equal(protectionWord("Plan12", 2), null);
+  assert.equal(protectionWord("z", 0), null);
+  assert.equal(protectionWord("a".repeat(161), 90), null);
+  assert.equal(protectionWord("Zu\u0308rich", 2), "Zürich");
+  assert.equal(protectionWord("🪕 Zürich", 5), "Zürich");
+});

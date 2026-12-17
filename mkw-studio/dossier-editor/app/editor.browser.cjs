@@ -37,7 +37,7 @@ async function addTool(page, type) {
       process.env.MKW_TEST_BROWSER || "chromium"
     ].launch({ executablePath: process.env.BROWSER_PATH });
     const origin = "http://127.0.0.1:" + server.address().port;
-    const arrange = await browser.newPage({ viewport: { width: 1280, height: 1550 } });
+    const arrange = await browser.newPage({ viewport: { width: 1280, height: 1900 } });
     const arrangeErrors = [];
     arrange.on("pageerror", (error) => arrangeErrors.push(error.message));
     await arrange.goto(origin + prefix + "index.html");
@@ -56,32 +56,68 @@ async function addTool(page, type) {
       await arrange.mouse.move(into.x + 26, into.y + offsetY);
       await arrange.mouse.up();
     }
-    await drag(tool("heading"), arrange.locator("#blocks"));
-    assert.equal(await cards.count(), 1);
+    const cover = cards.first();
+    assert.equal(await cover.getAttribute("data-block-type"), "cover");
+    const firstCoverID = await cover.getAttribute("data-block-id");
+    assert.equal(await cover.locator("[data-block-grip]").count(), 0);
+    await drag(tool("heading"), cover);
+    assert.equal(await cards.count(), 2);
     await tool("paragraph").click();
     const headings = () => cards.locator("h3").allTextContents();
-    assert.deepEqual(await headings(), ["1. Überschrift", "2. Absatz"]);
+    assert.deepEqual(await headings(), ["1. Titelseite", "2. Überschrift", "3. Absatz"]);
     await cards.last().getByLabel("Text", { exact: true }).fill("Dieser Inhalt bleibt erhalten.");
     await cards.last().getByLabel("Text", { exact: true }).press("Tab");
-    await drag(tool("quote"), cards.first());
-    assert.deepEqual(await headings(), ["1. Zitat", "2. Überschrift", "3. Absatz"]);
-    const firstID = await cards.first().getAttribute("data-block-id");
-    await drag(cards.last().locator("[data-block-grip]"), cards.first());
-    assert.deepEqual(await headings(), ["1. Absatz", "2. Zitat", "3. Überschrift"]);
-    assert.equal(await cards.first().getByLabel("Text", { exact: true }).inputValue(), "Dieser Inhalt bleibt erhalten.");
-    assert.equal(await cards.nth(1).getAttribute("data-block-id"), firstID);
+    await drag(tool("quote"), cards.nth(1));
+    assert.deepEqual(await headings(), ["1. Titelseite", "2. Zitat", "3. Überschrift", "4. Absatz"]);
+    const firstBodyID = await cards.nth(1).getAttribute("data-block-id");
+    await drag(cards.last().locator("[data-block-grip]"), cards.nth(1));
+    assert.deepEqual(await headings(), ["1. Titelseite", "2. Absatz", "3. Zitat", "4. Überschrift"]);
+    assert.equal(await cards.nth(1).getByLabel("Text", { exact: true }).inputValue(), "Dieser Inhalt bleibt erhalten.");
+    assert.equal(await cards.nth(2).getAttribute("data-block-id"), firstBodyID);
     await arrange.getByRole("button", { name: "Rückgängig" }).click();
-    assert.deepEqual(await headings(), ["1. Zitat", "2. Überschrift", "3. Absatz"]);
+    assert.deepEqual(await headings(), ["1. Titelseite", "2. Zitat", "3. Überschrift", "4. Absatz"]);
     await arrange.getByRole("button", { name: "Wiederholen" }).click();
-    assert.deepEqual(await headings(), ["1. Absatz", "2. Zitat", "3. Überschrift"]);
+    assert.deepEqual(await headings(), ["1. Titelseite", "2. Absatz", "3. Zitat", "4. Überschrift"]);
     await arrange.getByText("Entwurf in diesem Browser gespeichert.").waitFor();
     await arrange.reload();
     await arrange.getByText("Letzter Entwurf aus diesem Browser geöffnet.").waitFor();
-    assert.deepEqual(await headings(), ["1. Absatz", "2. Zitat", "3. Überschrift"]);
+    assert.deepEqual(await headings(), ["1. Titelseite", "2. Absatz", "3. Zitat", "4. Überschrift"]);
+    assert.equal(await cover.getAttribute("data-block-id"), firstCoverID);
     for (const width of [1280, 820, 390]) {
       await arrange.setViewportSize({ width, height: 850 });
       assert.equal(await arrange.evaluate(() => document.documentElement.scrollWidth), width);
     }
+    // Files can create a native image block, or replace a picture without creating a second card.
+    await arrange.setViewportSize({width:1280,height:1000});
+    async function dropFile(selector, color) {
+      await arrange.evaluate(async ({ selector, color }) => {
+        const node = document.querySelector(selector);
+        node.scrollIntoView({ block: "center" });
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 48;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 48, 48);
+        const blob = await new Promise(resolve => canvas.toBlob(resolve));
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([blob], "Drop-Prüfung.png", { type: "image/png" }));
+        const clientY = node.getBoundingClientRect().top + 26;
+        for (const event of ["dragover", "drop"])
+          node.dispatchEvent(new DragEvent(event, { bubbles: true, cancelable: true, dataTransfer: transfer, clientY }));
+      }, { selector, color });
+    }
+    await dropFile("#blocks", "#254d49");
+    const picture = cards.last();
+    await picture.locator("img").waitFor();
+    assert.equal(await picture.getAttribute("data-block-type"), "image");
+    const beforeSrc = await picture.locator("img").getAttribute("src");
+    const beforeID = await picture.getAttribute("data-block-id");
+    const beforeCount = await cards.count();
+    await dropFile("#block-" + beforeID + " > .block-head", "#ab5034");
+    await arrange.waitForFunction(({ id, src }) => document.querySelector("#block-" + id + " img")?.getAttribute("src") !== src, {id:beforeID,src:beforeSrc});
+    assert.equal(await cards.count(), beforeCount);
+    assert.equal(await picture.getAttribute("data-block-id"), beforeID);
+
     assert.deepEqual(arrangeErrors, []);
     await arrange.setViewportSize({ width: 1380, height: 910 });
     await arrange.evaluate(() => window.scrollTo(0, 0));
@@ -94,9 +130,10 @@ async function addTool(page, type) {
     await cards.first().getByLabel("Titel", { exact: true }).press("Tab");
     const coverID = await cards.first().getAttribute("data-block-id");
     assert.equal(await cards.first().locator("[data-block-grip]").count(), 0);
-    assert.equal(await cards.first().getByRole("button", { name: "Titelseite nach unten verschieben" }).isDisabled(), true);
+    for (const name of ["Titelseite nach oben verschieben", "Titelseite nach unten verschieben", "Titelseite duplizieren", "Titelseite entfernen"])
+      assert.equal(await cards.first().getByRole("button", { name, exact: true }).count(), 0);
     assert.equal(await cards.nth(1).getByRole("button", { name: "Kurzbeschrieb nach oben verschieben" }).isDisabled(), true);
-    await arrange.setViewportSize({ width: 1280, height: 1550 });
+    await arrange.setViewportSize({ width: 1280, height: 1900 });
     await drag(tool("quote"), cards.first());
     assert.deepEqual((await headings()).slice(0, 3), ["1. Titelseite", "2. Zitat", "3. Kurzbeschrieb"]);
     await arrange.getByRole("button", { name: "Rückgängig" }).click();
@@ -168,7 +205,32 @@ async function addTool(page, type) {
     await page.getByRole("button", { name: "Neu", exact: true }).click();
     await page.getByRole("button", { name: "Neues Dossier wählen" }).click();
     await page.getByRole("button", { name: /^Vollständiges Dossier/ }).click();
-    assert.equal(await page.locator("#blocks li").count(), 8);
+    await page.waitForFunction(() => document.querySelectorAll("#blocks > li").length === 13);
+    assert.equal(await page.locator("#blocks > li").count(), 13);
+    const summary = page.locator("#blocks > li").nth(1);
+    assert.equal(await summary.getByLabel("Titel", { exact: true }).inputValue(), "Management Summary");
+    assert.equal(await summary.getByRole("table").count(), 1);
+    assert.equal(await summary.getByLabel("Kopfzeile im PDF").isChecked(), false);
+    await summary.getByLabel("Spalte 1", { exact: true }).fill("Stichwort bearbeitet");
+    await summary.getByLabel("Spalte 1", { exact: true }).press("Tab");
+    await summary.getByRole("button", { name: "Spalte hinzufügen", exact: true }).click();
+    assert.equal(await summary.getByRole("columnheader").count(), 4);
+    await summary.getByRole("button", { name: "Spalte 3 entfernen", exact: true }).click();
+    await summary.getByRole("button", { name: "Zeile hinzufügen", exact: true }).click();
+    assert.equal(await summary.locator("tbody tr").count(), 7);
+    await summary.getByRole("button", { name: "Zeile 7 entfernen", exact: true }).click();
+    assert.equal(await summary.locator("tbody tr").count(), 6);
+    await page.setViewportSize({ width: 1680, height: 940 });
+    assert.ok(await page.locator("#pdf-panel").isVisible());
+    const layout = await page.evaluate(() =>
+      [".element-rail", ".editor-content", "#pdf-panel", ".output-tools"].map(selector => {
+        const { left, width } = document.querySelector(selector).getBoundingClientRect();
+        return { left, width };
+      }));
+    assert.deepEqual([layout[0].width, layout[3].width], [390,390]);
+    assert.ok(Math.abs(layout[1].width-layout[2].width) < 0.1);
+    assert.ok(layout[0].left < layout[1].left && layout[1].left < layout[2].left && layout[2].left < layout[3].left);
+    await page.setViewportSize({ width: 390, height: 780 });
     await page.getByText("Entwurf in diesem Browser gespeichert.").waitFor();
     page.once("dialog", (dialog) => dialog.accept());
     await page.locator("#file").setInputFiles(file);
@@ -249,6 +311,16 @@ async function addTool(page, type) {
       await page.evaluate(() => document.documentElement.scrollWidth),
       390,
     );
+    // Word protection persists in the project without visible markup in the authored text.
+    await rich.evaluate((field) => {
+      field.focus();
+      field.setSelectionRange(0, 9);
+      field.dispatchEvent(new Event("select", { bubbles: true }));
+    });
+    const protect = excerpt.getByRole("button", { name:"Wort schützen",exact:true });
+    await protect.click();
+    await excerpt.getByRole("button", { name:"Wortschutz entfernen",exact:true }).waitFor();
+    assert.ok((await rich.inputValue()).startsWith("Orchester"));
     const [richDownload] = await Promise.all([
       page.waitForEvent("download"),
       page.getByRole("button", { name: "Projekt herunterladen" }).click(),
@@ -269,12 +341,13 @@ async function addTool(page, type) {
     page.once("dialog", (dialog) => dialog.accept());
     await page.locator("#file").setInputFiles(richPath);
     await page.getByText("Entwurf in diesem Browser gespeichert.").waitFor();
-    const authored = await page.evaluate(
+    const savedProject = await page.evaluate(
       async (prefix) =>
-        (await (await import(prefix + "dossier-drafts.mjs")).loadDraft()).model
-          .blocks,
+        (await (await import(prefix + "dossier-drafts.mjs")).loadDraft()).model,
       prefix,
     );
+    const authored = savedProject.blocks;
+    assert.deepEqual(savedProject.settings.hyphenation.exceptions, [{ word:"Orchester", boundaries:[] }]);
     const paragraph = authored.find(({ type }) => type === "paragraph");
     assert.deepEqual(
       paragraph.runs.filter((r) => r.break),

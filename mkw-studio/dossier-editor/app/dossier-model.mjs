@@ -27,7 +27,7 @@ const structures = Object.freeze({
   quote: { rich: true, text: ["attribution"] },
   image: { text: ["caption", "credit", "alt"], media: true },
   imageText: { rich: true, text: ["caption", "credit", "alt"], media: true },
-  table: { table: true },
+  table: { table: true, text: ["title"] },
   pageBreak: {},
   summary: { rich: true, text: ["title"] },
   project: { rich: true, text: ["title"] },
@@ -44,17 +44,44 @@ const structures = Object.freeze({
 export const canAdjustFlow = (type) =>
   !["pageBreak", "cover", "table", "budget"].includes(type);
 export const blockTypes = Object.freeze(Object.keys(structures));
+// Presets use the same editable blocks as a manually built dossier.
+const dossierSections = {
+  context: "Ausgangslage",
+  motivation: "Motivation und Dringlichkeit",
+  audience: "Zielgruppe",
+  goals: "Zielsetzung",
+  offer: "Das Angebot",
+  implementation: "Umsetzung",
+  responsibility: "Projektverantwortung",
+  sustainability: "Nachhaltigkeit und langfristige Verankerung",
+};
+export const dossierToolNames = Object.freeze({
+  overview: "Management Summary",
+  ...dossierSections,
+});
+export function createDossierBlock(tool) {
+  if (tool === "overview") return {
+    type: "table", title: "Management Summary", showHeader: false,
+    columns: ["Stichwort", "Inhalt"],
+    rows: ["Projekt", "Zielgruppe", "Zeitraum", "Gesamtkosten", "Beantragter Beitrag", "Kontakt"]
+      .map((label) => [label, ""]),
+  };
+  if (Object.hasOwn(dossierSections, tool))
+    return { type: "project", title: dossierSections[tool] };
+  return {
+    type: tool,
+    ...(tool === "budget" ? {
+      title: "Budget und Finanzierungsplan", finance: { income: [], expenses: [], requested: null },
+    } : tool === "request" ? { title: "Antrag" }
+      : tool === "contact" ? { title: "Ihr Kontakt" }
+      : tool === "summary" ? { title: "Projektkurzbeschrieb" } : {}),
+  };
+}
 const recipes = {
   short: ["cover", "summary", "request", "contact"],
   full: [
-    "cover",
-    "summary",
-    "project",
-    "portrait",
-    "budget",
-    "request",
-    "partners",
-    "contact",
+    "cover", "overview", "context", "motivation", "audience", "goals", "offer",
+    "implementation", "sustainability", "responsibility", "budget", "request", "contact",
   ],
 };
 const text = (v, max = 24000) =>
@@ -147,6 +174,7 @@ export function readBlock(input) {
   for (const key of schema.text ?? [])
     out[key] = text(optional(input[key], ""), 1000);
   if (schema.rich) out.runs = rich(optional(input.runs, []));
+  if (type === "table") out.showHeader = bool(input.showHeader, true);
   if (schema.level) out.level = integer(optional(input.level, 2), 1, 3);
   if (schema.media) out.image = media(optional(input.image, null));
   if (schema.items)
@@ -206,7 +234,7 @@ export function readDossier(input) {
     input.designVersion !== DESIGN_VERSION
   )
     issue("Dieses Dossierformat wird nicht unterstützt.");
-  const blockList = limitArray(input.blocks, maxBlocks, readBlock);
+  const blockList = limitArray(input.blocks, maxBlocks + Number(input.blocks?.[0]?.type === "cover"), readBlock);
   if (new Set(blockList.map((b) => b.id)).size !== blockList.length)
     issue("Inhaltsblöcke dürfen keine doppelten IDs haben.");
   const settings = input.settings ?? {};
@@ -281,9 +309,23 @@ export function newDossier(
     id: makeID(),
     title: "",
     recipe,
-    blocks: (recipes[recipe] ?? []).map((type) => ({ id: makeID(), type })),
+    blocks: (recipes[recipe] ?? []).map((type) => ({
+      id: makeID(),
+      // The short recipe starts with empty body placeholders. They print
+      // only when filled; a cover-only draft must stay a one-page PDF.
+      ...(recipe === "short" ? { type } : createDossierBlock(type)),
+    })),
   });
 }
+// Apply on entry to the editor, never when merely decoding an old archive.
+export function ensureFirstCover(project, makeID = () => crypto.randomUUID()) {
+  if (project.blocks[0]?.type === "cover") return project;
+  const index = project.blocks.findIndex(({ type }) => type === "cover");
+  const body = [...project.blocks];
+  const cover = index < 0 ? { id: makeID(), type: "cover" } : body.splice(index, 1)[0];
+  return readDossier({ ...project, blocks: [cover, ...body] });
+}
+
 export function appendBlocks(project, blocks, makeID = () => crypto.randomUUID()) {
   if (!Array.isArray(blocks) || blocks.length < 1 || blocks.length > 150)
     issue("Füge höchstens 150 Inhaltsblöcke auf einmal ein.");
@@ -331,9 +373,11 @@ export function changeBlock(
       });
       break;
     case "duplicate":
+      if (index === 0 && bodyStart(items)) return doc;
       items.splice(index + 1, 0, { ...items[index], id: makeID() });
       break;
     case "delete":
+      if (index === 0 && bodyStart(items)) return doc;
       items.splice(index, 1);
       break;
     case "move": {

@@ -10,7 +10,7 @@ export function pdfData(project, { deferHyphenation = false } = {}) {
   const model = readDossier(project);
   for (const block of model.blocks)
     if (block.finance) block.pdfBudget = printableBudget(block.finance);
-  const printable = model.blocks.some(
+  const printable = model.blocks[0]?.type === "cover" || model.blocks.some(
     (block) =>
       Boolean(block.pdfBudget) ||
       Boolean(block.image) ||
@@ -126,7 +126,9 @@ export function makePdfWorker() {
           if (index === 0 && block.type === "cover") {
             const image = await prepareImage(block.image, true);
             model.cover = { image, layout: coverLayout };
-          } else block.pdfImage = await prepareImage(block.image);
+          } else block.pdfImage = await prepareImage(block.type === "portrait"
+            ? { ...block.image, format: "square" }
+            : block.image);
         }
         if (block.logos?.length) {
           block.pdfLogos = [];

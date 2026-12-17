@@ -7,29 +7,21 @@ export function flowFields(target, block, { current, patch }) {
     return node;
   };
   if (block.type === "pageBreak") {
-    const label = el("label", "Art des Seitenumbruchs");
     const select = el("select");
-    label.htmlFor = select.id = block.id + "-break-mode";
-    const help = el("p");
-    help.id = block.id + "-break-help";
-    help.className = "hint";
-    select.setAttribute("aria-describedby", help.id);
+    select.id = block.id + "-break-mode";
+    select.setAttribute("aria-label", "Art des Seitenumbruchs");
+    select.className = "page-break-mode";
     select.append(
-      new Option("Weich – keine zusätzliche Leerseite", "soft"),
-      new Option("Erzwungen – Leerseite möglich", "hard"),
+      new Option("Weicher Umbruch", "soft"),
+      new Option("Erzwungener Umbruch", "hard"),
     );
     select.value = block.mode;
-    const explain = () => {
-      help.textContent = select.value === "hard"
-        ? "Beginnt immer eine neue Seite. Zwei erzwungene Umbrüche hintereinander lassen eine Seite ohne Inhalt."
-        : "Beginnt den nächsten Inhalt auf einer neuen Seite, ausser er steht dort bereits am Anfang.";
-    };
+    select.options[0].title = "Keine zusätzliche Leerseite";
+    select.options[1].title = "Kann eine Leerseite erzeugen";
     select.addEventListener("change", () => {
       if (!patch({ mode: select.value })) select.value = current().mode;
-      explain();
     });
-    explain();
-    target.append(label, select, help);
+    target.append(select);
     return;
   }
   if (!canAdjustFlow(block.type)) return;

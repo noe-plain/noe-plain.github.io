@@ -38,10 +38,10 @@
           </button>
           <button type="button" data-recipe="full">
             <strong>Vollständiges Dossier</strong
-            ><span>Zusätzlich Projekt, Team, Budget und Partner</span>
+            ><span>Management Summary, Projekt, Budget und Antrag</span>
           </button>
           <button type="button" data-recipe="blank">
-            <strong>Leeres Dossier</strong><span>Abschnitte selbst wählen</span>
+            <strong>Leeres Dossier</strong><span>Titelseite, weitere Abschnitte selbst wählen</span>
           </button>
         </div>
       </section>
@@ -76,34 +76,8 @@
           </div>
           <ol id="blocks" class="blocks" aria-label="Dossier-Blöcke"></ol>
         </section>
-        <aside class="outline" aria-labelledby="outline-heading">
-          <h2 id="outline-heading">Übersicht</h2>
-          <ol id="outline"></ol>
-          <details id="preflight-panel" class="preflight">
-            <summary id="preflight-summary">Dokumentprüfung</summary>
-            <p id="preflight-counts" class="hint" role="status"></p>
-            <ul id="preflight-list"></ul>
-            <p id="preflight-layout-status" class="hint"></p>
-            <p class="hint">Prüft Inhalt, Bildangaben und Budget. Kontrolliere im PDF zusätzlich den Satz, die Schriften, die sichtbare Bildschärfe und externe Links.</p>
-          </details>
-          <details id="pdf-panel" class="pdf-panel">
-            <summary id="pdf-summary">PDF-Vorschau</summary>
-            <div class="pdf-options">
-              <label for="pdf-profile">PDF-Qualität</label>
-              <select id="pdf-profile">
-                <option value="mail">Kleine Datei für E-Mail</option>
-                <option value="high" selected>Hohe Bildqualität</option>
-              </select>
-            </div>
-            <p id="pdf-font-status" class="hint">Schriftsatz: Ersatzschriften</p>
-            <p id="pdf-status" class="hint" role="status"></p>
-            <button type="button" id="pdf-retry" hidden>
-              Erneut versuchen
-            </button>
-            <a class="pdf-download" id="pdf-download" hidden
-              >PDF herunterladen</a
-            >
-            <a id="pdf-open" target="_blank" rel="noopener" hidden>Im PDF-Reader öffnen</a>
+        <section id="pdf-panel" class="pdf-panel" aria-labelledby="pdf-summary">
+          <h2 id="pdf-summary" tabindex="-1">PDF-Vorschau</h2>
             <div id="pdf-viewer" hidden>
               <div class="pdf-navigation" role="group" aria-label="PDF-Seitennavigation">
                 <button id="pdf-prev" type="button" aria-label="Vorherige PDF-Seite">‹</button>
@@ -121,7 +95,38 @@
               </div>
             </div>
             <p class="hint" role="status" id="pdf-viewer-status"></p>
+        </section>
+        <aside class="outline output-tools" aria-labelledby="output-heading">
+          <h2 id="output-heading">Ausgabe</h2>
+          <details class="outline-list">
+            <summary>Übersicht</summary>
+            <ol id="outline"></ol>
           </details>
+          <details id="preflight-panel" class="preflight">
+            <summary id="preflight-summary">Dokumentprüfung</summary>
+            <p id="preflight-counts" class="hint" role="status"></p>
+            <ul id="preflight-list"></ul>
+            <p id="preflight-layout-status" class="hint"></p>
+            <p class="hint">Prüft Inhalt, Bildangaben und Budget. Kontrolliere im PDF zusätzlich den Satz, die Schriften, die sichtbare Bildschärfe und externe Links.</p>
+          </details>
+          <div class="export-tools">
+            <div class="pdf-options">
+              <label for="pdf-profile">PDF-Qualität</label>
+              <select id="pdf-profile">
+                <option value="mail">Kleine Datei für E-Mail</option>
+                <option value="high" selected>Hohe Bildqualität</option>
+              </select>
+            </div>
+            <p id="pdf-font-status" class="hint">Schriftsatz: Ersatzschriften</p>
+            <p id="pdf-status" class="hint" role="status"></p>
+            <button type="button" id="pdf-retry" hidden>
+              Erneut versuchen
+            </button>
+            <a class="pdf-download" id="pdf-download" hidden
+              >PDF herunterladen</a
+            >
+            <a id="pdf-open" target="_blank" rel="noopener" hidden>Im PDF-Reader öffnen</a>
+          </div>
         </aside>
       </div>
     </main>

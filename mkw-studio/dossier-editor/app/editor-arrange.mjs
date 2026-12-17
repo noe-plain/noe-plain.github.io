@@ -9,7 +9,7 @@ export function moveIndex(length, source, slot) {
 export const toolGroups = [
   ["Text & Struktur", ["paragraph", "heading", "bullets", "numbers", "quote", "pageBreak"]],
   ["Bild & Daten", ["image", "imageText", "table", "budget"]],
-  ["Dossier-Bausteine", ["cover", "summary", "project", "portrait", "request", "contact", "partners"]],
+  ["Dossier-Bausteine", ["cover", "overview", "summary", "context", "motivation", "audience", "goals", "offer", "implementation", "sustainability", "responsibility", "project", "portrait", "request", "contact", "partners"]],
 ];
 
 const paths = {
@@ -39,7 +39,7 @@ const paths = {
   duplicate: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 6V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h1"/>',
   remove: '<path d="M4 7h16m-13 0 1 13h8l1-13M9 7V4h6v3m-5 4v5m4-5v5"/>',
 };
-const aliases = { paragraph: "text", heading: "title", bullets: "list", pageBreak: "break" };
+const aliases = { overview: "table", paragraph: "text", heading: "title", bullets: "list", pageBreak: "break" };
 export function arrangeIcon(type) {
   // Only constant paths from this module enter HTML, never project data.
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");

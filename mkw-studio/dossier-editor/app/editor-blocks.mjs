@@ -1,7 +1,7 @@
 import { budgetFields } from "./editor-budget.mjs";
 import { richField } from "./editor-rich.mjs";
 
-export function structuredFields(target, block, { current, patch, error }) {
+export function structuredFields(target, block, { current, patch, error, wordProtection }) {
   function el(tag, text, className) {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = text;
@@ -37,6 +37,7 @@ export function structuredFields(target, block, { current, patch, error }) {
         label: "Text",
         id: block.id + "-runs",
         runs: block.runs,
+        wordProtection,
         onCommit: (runs) => patch({ runs }, false),
         onError: error,
       }),
@@ -113,13 +114,25 @@ export function structuredFields(target, block, { current, patch, error }) {
       block.type === "budget" ? "Budgettabelle" : "Tabelle",
     );
     wrapper.tabIndex = 0;
+    const compactField = (...args) => {
+      const group = field(...args);
+      group.firstElementChild.className = "visually-hidden";
+      if (args[5]) group.lastElementChild.placeholder = args[5];
+      return group;
+    };
+    const remove = (handler, label) => {
+      const action = button("×", handler, label);
+      action.title = label;
+      action.className = "table-remove";
+      return action;
+    };
     const table = el("table"),
       head = table.createTHead().insertRow();
     block.columns.forEach((title, i) => {
       const cell = el("th");
       cell.scope = "col";
       cell.append(
-        field(
+        compactField(
           "Spalte " + (i + 1),
           title,
           6000,
@@ -131,12 +144,12 @@ export function structuredFields(target, block, { current, patch, error }) {
               false,
             ),
           block.id + "-col-" + i,
+          "Spalte " + (i + 1),
         ),
       );
       if (block.type !== "budget" && block.columns.length > 1) {
         cell.append(
-          button(
-            "Entfernen",
+          remove(
             () =>
               update(({ columns, rows }) => ({
                 columns: columns.filter((_, j) => j !== i),
@@ -146,29 +159,45 @@ export function structuredFields(target, block, { current, patch, error }) {
           ),
         );
       }
+      cell.className = "table-column";
       head.append(cell);
     });
+    const actions = el("div", undefined, "table-actions");
     if (block.type !== "budget" && block.columns.length < 12) {
-      const cell = el("th");
-      cell.append(
-        button("Spalte hinzufügen", () =>
+      actions.append(
+        button("+ Spalte", () =>
           update(
             ({ columns, rows }) => ({
               columns: [...columns, ""],
               rows: rows.map((row) => [...row, ""]),
             }),
             block.id + "-col-" + block.columns.length,
-          ),
+          ), "Spalte hinzufügen",
         ),
       );
-      head.append(cell);
     }
+    if (block.type === "table") {
+      const show = el("input");
+      show.type = "checkbox";
+      show.checked = block.showHeader;
+      const label = el("label", undefined, "table-header-toggle");
+      label.append(show, " Kopfzeile im PDF");
+      show.addEventListener("change", () => {
+        if (!update(() => ({ showHeader: show.checked }), false))
+          show.checked = current().showHeader;
+      });
+      actions.append(label);
+    }
+    const rowActions = el("th", undefined, "table-row-action");
+    rowActions.scope = "col";
+    rowActions.append(el("span", "Zeilenaktionen", "visually-hidden"));
+    head.append(rowActions);
     const body = table.createTBody();
     block.rows.forEach((row, i) => {
       const tr = body.insertRow();
       row.forEach((value, j) => {
         tr.insertCell().append(
-          field(
+          compactField(
             "Zeile " + (i + 1) + ", Spalte " + (j + 1),
             value,
             6000,
@@ -185,9 +214,10 @@ export function structuredFields(target, block, { current, patch, error }) {
           ),
         );
       });
-      tr.insertCell().append(
-        button(
-          "Entfernen",
+      const control = tr.insertCell();
+      control.className = "table-row-action";
+      control.append(
+        remove(
           () =>
             update(({ rows }) => ({
               rows: rows.filter((_, j) => i !== j),
@@ -197,13 +227,14 @@ export function structuredFields(target, block, { current, patch, error }) {
       );
     });
     wrapper.append(table);
-    const add = button("Zeile hinzufügen", () =>
+    const add = button("+ Zeile", () =>
       update(
         ({ columns, rows }) => ({ rows: [...rows, columns.map(() => "")] }),
         block.id + "-row-" + block.rows.length + "-0",
-      ),
+      ), "Zeile hinzufügen",
     );
     add.disabled = block.rows.length >= 2000;
-    target.append(wrapper, add);
+    actions.prepend(add);
+    target.append(wrapper, actions);
   }
 }

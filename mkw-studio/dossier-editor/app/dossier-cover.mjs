@@ -1,13 +1,25 @@
-// The reference PDFs' A4 covers are rasterised at 1190 × 1684.
-// Coordinates are normalised so the cover looks the same in both PDF profiles.
+// A4 reference geometry in millimetres, converted once for the two PDF profiles.
+// The 45° sides meet at a right angle. The complete mirrored crop is clipped by
+// the page and the two legs, rather than a separately fitted or scaled image.
+const a4 = { width: 210, height: 297 };
+const mmRect = (x, y, w, h) => Object.freeze({ x:x/a4.width, y:y/a4.height, w:w/a4.width, h:h/a4.height });
+// The two concert dossiers share this crop; the art dossier lowers the
+// same shape for its subject. Keep the shared position as the standard.
+const tipX = 104;
+const tipY = 252;
+const wordmarkWidth = 78;
 export const coverLayout = Object.freeze({
-  ratio: 210 / 297,
+  ratio: a4.width / a4.height,
   referenceWidth: 1190,
   contrastMargin: 50,
-  angle: Object.freeze({ sideY: 0.55, tipY: 0.92 }),
-  logo: Object.freeze({ x: 0.573, y: 0.912, w: 0.37, h: (0.37 * 210 / 297) * (118.017 / 618.328) }),
-  credit: Object.freeze({ x: 0.034, y: 0.912, w: 0.48, h: 0.06 }),
-  title: Object.freeze({ x: 0.03, y: 0.038, w: 0.94, h: 0.21 }),
+  angle: Object.freeze({
+    leftY: (tipY - tipX) / a4.height,
+    rightY: (tipY - (a4.width - tipX)) / a4.height,
+    tipX: tipX / a4.width, tipY: tipY / a4.height,
+  }),
+  logo: mmRect(119.5, 269.5, wordmarkWidth, wordmarkWidth * 118.017 / 618.328),
+  credit: mmRect(8, 272, 100, 15),
+  title: mmRect(6, 12, 198, 92),
 });
 
 export function photoCrop(width, height, focus) {
@@ -63,11 +75,11 @@ export function mirrorCoverPhoto(context, bitmap, focus, { width, height }) {
   paint();
   context.save();
   try {
-    const { sideY, tipY } = coverLayout.angle;
+    const { leftY, rightY, tipX, tipY } = coverLayout.angle;
     context.beginPath();
-    context.moveTo(0, sideY * height);
-    context.lineTo(width / 2, tipY * height);
-    context.lineTo(width, sideY * height);
+    context.moveTo(0, leftY * height);
+    context.lineTo(tipX * width, tipY * height);
+    context.lineTo(width, rightY * height);
     context.lineTo(width, height);
     context.lineTo(0, height);
     context.closePath();

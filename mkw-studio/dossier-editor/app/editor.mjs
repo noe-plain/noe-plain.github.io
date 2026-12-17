@@ -8,10 +8,10 @@ import { logoFields } from "./editor-logos.mjs";
 import { bindPreflight } from "./editor-preflight.mjs";
 import { copyProject, projectFilename } from "./dossier-save.mjs";
 import { formatExceptions, parseExceptions } from "./dossier-hyphen.mjs";
-import { emptyFinance } from "./dossier-budget.mjs";
 import { imageFields } from "./editor-media.mjs";
 import { importRaster } from "./dossier-media.mjs";
 import { bindPdf } from "./editor-pdf.mjs";
+import { authoredOffset, comparableText } from "./editor-pdf-viewer.mjs";
 import { localFontFamily } from "./dossier-fonts.mjs";
 import { runText } from "./dossier-rich.mjs";
 import { structuredFields } from "./editor-blocks.mjs";
@@ -19,6 +19,9 @@ import {
   appendBlocks,
   assertProjectTextSize,
   blockTypes,
+  createDossierBlock,
+  dossierToolNames,
+  ensureFirstCover,
   blockInsertionSlot,
   bodyStart,
   changeBlock,
@@ -95,7 +98,7 @@ const editedFields = new Set();
 const currentMedia = (model = project) =>
   new Map(model.assets.map(({ hash }) => [hash, assets.get(hash)]));
 const pdf = bindPdf({
-  details: $("pdf-panel"),
+  panel: $("pdf-panel"),
   openPdf: $("pdf-open"),
   viewerControls: {
     root: $("pdf-viewer"),
@@ -113,22 +116,95 @@ const pdf = bindPdf({
   message: $("pdf-status"),
   current: () => project,
   media: () => currentMedia(),
-  onLayoutChange: () => refreshPreflight(),
+  onLayoutChange: () => { refreshPreflight(); syncPdfJumps(); },
   onFontsChange: (studio, fonts) => {
     if (fonts) return;
     $("pdf-font-status").textContent = studio === "active"
-      ? "Schriftsatz: Replica LL – Harriet Text (Studio)"
+      ? "Schriftsatz: Replica LL (Studio)"
       : studio === "unavailable" ? "Studio-Schriften nicht verfügbar. Dieses PDF nutzt Ersatzschriften."
         : "Schriftsatz: Ersatzschriften";
   },
 });
 
 $("preview-jump").addEventListener("click", () => {
-  $("pdf-panel").open = true;
   const summary = $("pdf-summary");
   summary.focus({ preventScroll: true });
   summary.scrollIntoView({ block: "start" });
 });
+
+// The PDF renderer supplies the printed line ends. The textarea always
+// retains the authored text; automatic line ends are never written back.
+let followTimer;
+const typeFields = new WeakMap();
+function openPrintedLines(field, panel) {
+  const holder = panel.querySelector(".printed-lines");
+  const marker = panel.querySelector(".printed-page");
+  const paint = (page, lines, caret) => {
+    if (!panel.open) return;
+    marker.textContent = "PDF – Seite " + page;
+    const active = lines.findLastIndex((line) => line.offset <= caret);
+    const data = lines.map(({ text, offset }, i) => {
+      const control = button(text, () => {
+        const index = authoredOffset(field.value, offset);
+        field.focus({ preventScroll: true });
+        field.setSelectionRange(index, index);
+        followEditorField({ target: field });
+      });
+      if (i === active) control.setAttribute("aria-current", "true");
+      return control;
+    });
+    holder.replaceChildren(...data);
+  };
+  typeFields.set(field, { panel, paint });
+  panel.addEventListener("toggle", () => {
+    if (!panel.open) return;
+    marker.textContent = "PDF-Zeilen werden geladen …";
+    followEditorField({ target: field }, panel);
+  });
+}
+function attachPrintedLines(body) {
+  const field = body.querySelector("textarea[data-preview-caret]");
+  if (!field) return;
+  const panel = element("details", undefined, "printed-satz");
+  const label = element("summary", "PDF-Zeilen");
+  const marker = element("p", "", "printed-page");
+  const lines = element("div", undefined, "printed-lines");
+  panel.append(label, marker, lines);
+  const group = field.closest(".rich-field");
+  group.after(panel);
+  openPrintedLines(field, panel);
+}
+function followEditorField(event, override) {
+  const field = event.target;
+  const card = field.closest?.("[data-block-id]");
+  if (!card || !field.matches("input, textarea, select")) return;
+  const id = card.dataset.blockId;
+  if (card.dataset.blockType === "pageBreak") return;
+  clearTimeout(followTimer);
+  followTimer = setTimeout(() => {
+    const preview = typeFields.get(field);
+    const current = () => field.isConnected && (
+      document.activeElement === field || Boolean((override ?? preview?.panel)?.contains(document.activeElement)));
+    if (!current()) return;
+    const block = project?.blocks[Number(card.dataset.blockIndex)];
+    const value = field.hasAttribute("data-preview-caret") && block?.runs
+      ? runText(block.runs) : "";
+    // While a new draft is still being typed, wait for its matching PDF.
+    if (value && field.value !== value) return;
+    if (preview?.panel.open && !comparableText(value))
+      preview.panel.querySelector(".printed-page").textContent = "Noch kein Text";
+    pdf.follow({
+      id, value,
+      cursor: field.selectionDirection === "backward" ? field.selectionStart : field.selectionEnd,
+      current,
+      onLines: preview?.panel.open ? preview.paint : undefined,
+    });
+  }, 115);
+}
+for (const event of ["focusin", "click", "select", "keyup", "change"])
+  controls.blocks.addEventListener(event, followEditorField);
+for (const container of [$("pdf-panel"), document.querySelector(".output-tools")])
+  container.addEventListener("pointerdown", () => pdf.stopFollowing());
 
 const fontsDialog = $("fonts-dialog");
 const fontsForm = $("fonts-form");
@@ -229,6 +305,7 @@ function scheduleSave() {
   const expectedState = ++state;
   syncUnloadProtection();
   pdf.onChange(project);
+  if (controls.blocks.contains(document.activeElement)) followEditorField({ target: document.activeElement });
   if (!canAutosave) return;
   status("Entwurf wird gespeichert …");
   pending = pending.then(async () => {
@@ -291,6 +368,33 @@ function step(from, to) {
   render();
   scheduleSave();
 }
+const foldWord = (word) => word.normalize("NFC").toLocaleLowerCase("de-CH");
+const wordProtection = {
+  isProtected(word) {
+    const item = project?.settings.hyphenation.exceptions.find((entry) => foldWord(entry.word) === foldWord(word));
+    return Boolean(item && !item.boundaries.length);
+  },
+  set(word, protect) {
+    if (!project || busy) return false;
+    const hyphenation = project.settings.hyphenation;
+    const before = hyphenation.exceptions;
+    const key = foldWord(word);
+    if (wordProtection.isProtected(word) === protect) return false;
+    const exceptions = before.filter((item) => foldWord(item.word) !== key);
+    if (protect) exceptions.push({ word, boundaries: [] });
+    try {
+      const next = readDossier({
+        ...project, settings: { ...project.settings, hyphenation: { ...hyphenation, exceptions } },
+      });
+      assertProjectTextSize(next);
+      mutate(next, { redraw: false });
+      return true;
+    } catch (error) {
+      status(error.message, true);
+      return false;
+    }
+  },
+};
 function addField(parent, block, key, name, value) {
   const label = element("label", name),
     input = element("input");
@@ -321,18 +425,16 @@ function blockHeading(block) {
     ""
   ).slice(0, 90);
 }
-function hasPrintHeading(block) {
-  if (block.type === "cover") return Boolean(block.title.trim());
-  if (block.type === "partners" && block.logos?.length) return true;
-  if (block.type === "heading") return Boolean(runText(block.runs ?? []).trim());
-  if (block.type === "portrait") return Boolean(block.name.trim() || block.role.trim());
-  if (block.type === "budget")
-    return Boolean(block.finance
-      ? block.finance.requested !== null || block.finance.income.length || block.finance.expenses.length
-      : block.rows.length);
-  if (block.type === "table") return Boolean(block.title?.trim() && block.rows.length);
-  return ["summary", "project", "request", "contact", "partners"].includes(block.type)
-    && Boolean(block.title.trim() || runText(block.runs ?? []).trim());
+function syncPdfJumps() {
+  for (const action of controls.blocks.querySelectorAll("[data-pdf-jump]")) {
+    const block = project?.blocks[Number(action.closest("[data-block-index]").dataset.blockIndex)];
+    if (block?.id !== action.dataset.pdfJump) {
+      action.hidden = true;
+      continue;
+    }
+    action.hidden = !pdf.hasPosition(block.id);
+    action.setAttribute("aria-label", (blockHeading(block) || names[block.type]) + " im PDF zeigen");
+  }
 }
 function renderOutline() {
   refreshPreflight();
@@ -346,11 +448,6 @@ function renderOutline() {
     );
     link.href = "#block-" + block.id;
     li.append(link);
-    if (hasPrintHeading(block)) {
-      li.append(button("Im PDF", () => pdf.jumpTo(block.id), name
-        ? name + " im PDF zeigen"
-        : names[block.type] + " im PDF zeigen"));
-    }
     controls.outline.append(li);
   }
 }
@@ -395,10 +492,11 @@ function render(focus) {
     li.tabIndex = -1;
     li.dataset.blockId = block.id;
     li.dataset.blockIndex = index;
+    li.dataset.blockType = block.type;
     li.setAttribute("aria-labelledby", li.id + "-heading");
     const head = element("div", undefined, "block-head"),
       actions = element("div", undefined, "actions");
-    const caption = names[block.type];
+    const caption = ["project", "table"].includes(block.type) && block.title.trim() ? block.title.trim() : names[block.type];
     const move = (delta) =>
       moveBlock(block.id, index + delta + Number(delta > 0));
     const up = button("↑", () => move(-1), caption + " nach oben verschieben");
@@ -469,6 +567,14 @@ function render(focus) {
       control.title = control.textContent;
       control.replaceChildren(arrangeIcon(icon));
     }
+    if (index < firstBody) actions.replaceChildren();
+    if (block.type !== "pageBreak") {
+      const jump = button("Im PDF", () => pdf.jumpTo(block.id));
+      jump.dataset.pdfJump = block.id;
+      jump.title = "Im PDF zeigen";
+      jump.replaceChildren(arrangeIcon("preview"));
+      actions.prepend(jump);
+    }
     actions.classList.add("block-controls");
     head.append(grip, sectionIcon, title, actions);
     li.append(head);
@@ -477,6 +583,7 @@ function render(focus) {
       if (typeof block[key] === "string")
         addField(body, block, key, label, block[key]);
     structuredFields(body, block, {
+      wordProtection,
       current: () => project.blocks.find((item) => item.id === block.id),
       patch: (patch, redraw = false) =>
         edit(
@@ -488,6 +595,7 @@ function render(focus) {
         ),
       error: (message) => status(message, true),
     });
+    attachPrintedLines(body);
     if (Object.hasOwn(block, "image")) {
       const select = (hash, focus, imported) => {
         const current = project.blocks.find(({ id }) => id === block.id);
@@ -548,11 +656,12 @@ function render(focus) {
     controls.blocks.append(li);
   });
   renderOutline();
+  syncPdfJumps();
   if (focus === "element-tools") $("element-picker").querySelector("summary").focus();
   else if (focus) ($(focus) ?? $("block-" + focus))?.focus();
 }
 function replace(model, media = new Map()) {
-  project = model;
+  project = ensureFirstCover(model);
   assets = media;
   undo.length = redo.length = 0;
   render();
@@ -568,14 +677,19 @@ function canArrange() {
   return false;
 }
 function addBlock(type, slot = project?.blocks.length) {
-  if (!canArrange() || !blockTypes.includes(type)) return;
+  if (!canArrange() || !(blockTypes.includes(type) || Object.hasOwn(dossierToolNames, type))) return;
+  const block = createDossierBlock(type);
+  if (type === "cover" && bodyStart(project.blocks)) {
+    $(project.blocks[0].id + "-title")?.focus();
+    return;
+  }
   const id = crypto.randomUUID();
   try {
-    slot = blockInsertionSlot(project.blocks, type, slot);
+    slot = blockInsertionSlot(project.blocks, block.type, slot);
     const next = changeBlock(project, {
       kind: "add",
       ...(slot > 0 ? { id: project.blocks[slot - 1].id } : { atStart: true }),
-      block: { type, ...(type === "budget" ? { finance: emptyFinance() } : {}) },
+      block,
     }, () => id);
     assertProjectTextSize(next);
     mutate(next, { focus: id });
@@ -592,11 +706,93 @@ function moveBlock(id, slot) {
   if (index === null) return;
   edit({ kind: "move", id, index }, { focus: id });
 }
+// Desktop files use native drop; element reordering uses pointer events.
+const documentEditor = controls.blocks.closest(".editor-content");
+let mediaDropMarker = null;
+function markMediaDrop(target) {
+  if (mediaDropMarker) delete mediaDropMarker.dataset.fileDrop;
+  mediaDropMarker = target?.node ?? null;
+  if (mediaDropMarker) mediaDropMarker.dataset.fileDrop = target.edge;
+}
+function mediaDropAt(event) {
+  const card = event.target.closest("[data-block-id]");
+  const item = card && project.blocks[Number(card.dataset.blockIndex)];
+  if (!item) return { node: controls.blocks, edge: "after", slot: project.blocks.length };
+  const rect = card.getBoundingClientRect();
+  const onImage = Boolean(event.target.closest(".image-tools"));
+  if (Object.hasOwn(item, "image") && (onImage || (event.clientY > rect.top + 16 && event.clientY < rect.bottom - 16)))
+    return { node: card, edge: "image", id: item.id };
+  const after = event.clientY > rect.top + rect.height / 2;
+  const slot = blockInsertionSlot(project.blocks, "image", Number(card.dataset.blockIndex) + Number(after));
+  const next = controls.blocks.children[slot];
+  return next ? { node: next, edge: "before", slot } : { node: card, edge: "after", slot };
+}
+async function dropMedia(files, target) {
+  if (!files.length || !canArrange()) return;
+  if (files.length > 20 || (target.id && files.length !== 1)) {
+    status(target.id ? "Auf einen Bildblock passt ein Bild." : "Ziehe höchstens 20 Bilder auf einmal ins Dossier.", true);
+    return;
+  }
+  const storage = assets;
+  const anchor = project.blocks[target.slot]?.id;
+  status("Bilder werden eingefügt …");
+  try {
+    const imported = [];
+    for (const file of files) {
+      const value = await importRaster(file);
+      if (storage !== assets || busy) return;
+      imported.push(value);
+    }
+    if (!canArrange()) return;
+    const metas = new Map(project.assets.map(meta => [meta.hash, meta]));
+    for (const { meta } of imported) metas.set(meta.hash, meta);
+    const nextAssets = [...metas.values()];
+    if (nextAssets.reduce((sum, meta) => sum + meta.bytes, 0) > 122 * 1024 ** 2)
+      throw Error("Die Bilder in diesem Dossier sind zu umfangreich.");
+    let blocks = [...project.blocks], focus;
+    if (target.id) {
+      const index = blocks.findIndex(({ id }) => id === target.id);
+      if (index < 0) return;
+      const old = blocks[index];
+      blocks[index] = { ...old, image: { ...old.image, asset: imported[0].meta.hash } };
+      focus = old.id;
+    } else {
+      const index = blocks.findIndex(({ id }) => id === anchor);
+      const slot = blockInsertionSlot(blocks, "image", index < 0 ? blocks.length : index);
+      const images = imported.map(({ meta }) => ({
+        id: crypto.randomUUID(), type: "image", image: { asset: meta.hash },
+      }));
+      blocks.splice(slot, 0, ...images);
+      focus = images[0].id;
+    }
+    const next = readDossier({ ...project, assets: nextAssets, blocks });
+    assertProjectTextSize(next);
+    for (const { meta, blob } of imported) if (!assets.has(meta.hash)) assets.set(meta.hash, blob);
+    mutate(next, { focus });
+  } catch (error) {
+    if (assets === storage) status(error.message, true);
+  }
+}
+documentEditor.addEventListener("dragover", (event) => {
+  if (!project || busy || !event.dataTransfer.types.includes("Files")) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = "copy";
+  markMediaDrop(mediaDropAt(event));
+});
+documentEditor.addEventListener("dragleave", (event) => {
+  if (!documentEditor.contains(event.relatedTarget)) markMediaDrop(null);
+});
+documentEditor.addEventListener("drop", (event) => {
+  markMediaDrop(null);
+  if (!project || busy || !event.dataTransfer.files.length) return;
+  event.preventDefault();
+  void dropMedia([...event.dataTransfer.files], mediaDropAt(event));
+});
 const cancelArrange = bindArrange({
-  tools: $("element-tools"), list: controls.blocks, names,
+  tools: $("element-tools"), list: controls.blocks, names: { ...names, ...dossierToolNames, request: "Antrag", contact: "Ihr Kontakt", summary: "Projektkurzbeschrieb" },
   identity: () => busy ? null : project?.id,
   placement: (operation, slot) => operation.type
-    ? blockInsertionSlot(project.blocks, operation.type, slot)
+    ? blockInsertionSlot(project.blocks, createDossierBlock(operation.type).type, slot)
     : Math.max(bodyStart(project.blocks), slot),
   add: addBlock, move: moveBlock,
 });
@@ -690,19 +886,7 @@ controls["new-dialog"].addEventListener("close", () => {
 });
 controls.start.addEventListener("click", (event) => {
   const recipe = event.target.closest("[data-recipe]")?.dataset.recipe;
-  if (recipe && ready && !busy) {
-    const fresh = newDossier(recipe);
-    replace(
-      readDossier({
-        ...fresh,
-        blocks: fresh.blocks.map((b) =>
-          b.type === "budget"
-            ? { id: b.id, type: b.type, finance: emptyFinance() }
-            : b,
-        ),
-      }),
-    );
-  }
+  if (recipe && ready && !busy) replace(newDossier(recipe));
 });
 controls.open.addEventListener("click", () => controls.file.click());
 controls.file.addEventListener("change", async () => {
@@ -812,10 +996,13 @@ for (const event of ["input", "change"])
     queueMicrotask(syncUnloadProtection);
   });
 syncButtons();
+let upgradedCover = false;
 try {
   const draft = await loadDraft();
   if (draft) {
-    ({ model: project, assets, revision } = draft);
+    ({ assets, revision } = draft);
+    project = ensureFirstCover(draft.model);
+    upgradedCover = project !== draft.model;
     status("Letzter Entwurf aus diesem Browser geöffnet.");
   }
 } catch {
@@ -827,4 +1014,6 @@ try {
 } finally {
   ready = true;
   render();
+  if (upgradedCover) scheduleSave();
+  else if (project) pdf.onChange(project);
 }

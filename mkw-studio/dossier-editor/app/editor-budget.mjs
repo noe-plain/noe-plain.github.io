@@ -21,6 +21,7 @@ export function budgetFields(target, block, { current, patch, error }) {
     const node = el("button", caption);
     node.type = "button";
     node.setAttribute("aria-label", label);
+    if (caption !== label) node.title = label;
     node.addEventListener("click", fn);
     return node;
   };
@@ -53,10 +54,11 @@ export function budgetFields(target, block, { current, patch, error }) {
     if (updated && !focus) refresh();
     return updated;
   }
-  function field(id, name, value, commit, money = false) {
+  function field(id, name, value, commit, money = false, inTable = false) {
     const label = el("label", name),
       input = el("input");
     label.htmlFor = input.id = id;
+    if (inTable) label.className = "visually-hidden";
     input.value = input.dataset.savedValue = value;
     input.maxLength = money ? 25 : 250;
     if (money) input.inputMode = "decimal";
@@ -81,32 +83,50 @@ export function budgetFields(target, block, { current, patch, error }) {
     const set = el("fieldset"),
       local = block.id + "-" + key;
     set.append(el("legend", name));
+    const scroll = el("div");
+    scroll.className = "editor-table budget-table";
+    const table = el("table");
+    table.setAttribute("aria-label", name);
+    const head = table.createTHead().insertRow();
+    for (const label of ["Position", "Betrag CHF", ""]) {
+      const cell = el("th", label);
+      cell.scope = "col";
+      if (!label) cell.setAttribute("aria-label", "Aktionen");
+      head.append(cell);
+    }
+    const body = table.createTBody();
     const rows = block.finance[key];
     rows.forEach((row, i) => {
-      const line = el("div");
-      line.className = "budget-line";
+      const line = body.insertRow();
       const edit = (changes) =>
         apply({
           [key]: current().finance[key].map((item, j) =>
             i === j ? { ...item, ...changes } : item,
           ),
         });
-      line.append(
+      line.insertCell().append(
         field(
           local + "-pos-" + i,
           "Position " + (i + 1) + " – " + name,
           row.label,
           (label) => edit({ label }),
+          false,
+          true,
         ),
+      );
+      line.insertCell().append(
         field(
           local + "-amount-" + i,
           "Betrag CHF " + (i + 1) + " – " + name,
           formatCHF(row.cents, false),
           (cents) => edit({ cents }),
           true,
+          true,
         ),
+      );
+      line.insertCell().append(
         action(
-          "Entfernen",
+          "×",
           () =>
             apply(
               { [key]: current().finance[key].filter((_, j) => i !== j) },
@@ -115,8 +135,8 @@ export function budgetFields(target, block, { current, patch, error }) {
           "Position " + (i + 1) + " – " + name + " entfernen",
         ),
       );
-      set.append(line);
     });
+    scroll.append(table);
     const add = action("Position hinzufügen", () => {
       const list = current().finance[key];
       apply(
@@ -144,7 +164,7 @@ export function budgetFields(target, block, { current, patch, error }) {
       }
     });
     paste.append(headline, label, entry, submit);
-    set.append(add, paste);
+    set.append(scroll, add, paste);
     group.append(set);
   }
   group.append(
