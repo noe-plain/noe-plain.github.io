@@ -35,6 +35,7 @@ export function richField({ id, label, runs, onCommit, onError }) {
   hint.id = id + "-hint";
   input.setAttribute("aria-describedby", hint.id);
   input.rows = 4;
+  input.dataset.previewCaret = "";
   input.value = runText(runs);
   input.maxLength = Math.max(24000, input.value.length);
   input.dataset.savedValue = input.value;
@@ -49,7 +50,7 @@ export function richField({ id, label, runs, onCommit, onError }) {
     saved = runs,
     beforeInput,
     range = [0, 0],
-    linkRange;
+    linkRange, liveTimer;
   function readSelection() {
     range = [input.selectionStart, input.selectionEnd];
   }
@@ -78,6 +79,7 @@ export function richField({ id, label, runs, onCommit, onError }) {
     }
   }
   function commit() {
+    clearTimeout(liveTimer);
     if (saved === working) return true;
     try {
       if (!onCommit(working)) {
@@ -183,12 +185,20 @@ export function richField({ id, label, runs, onCommit, onError }) {
       type: e.inputType,
     };
   });
-  input.addEventListener("input", () => {
+  function queueCommit() {
+    clearTimeout(liveTimer);
+    liveTimer = setTimeout(() => {
+      if (input.isConnected && document.activeElement === input) commit();
+    }, 500);
+  }
+  input.addEventListener("input", (event) => {
     working = replaceChangedText(working, input.value, beforeInput);
     beforeInput = null;
     readSelection();
     paint();
+    if (!event.isComposing) queueCommit();
   });
+  input.addEventListener("compositionend", queueCommit);
   input.addEventListener("paste", (event) => {
     if (!event.clipboardData) return;
     event.preventDefault();
@@ -227,6 +237,7 @@ export function richField({ id, label, runs, onCommit, onError }) {
       input.setRangeText("\n", start, end, "end");
       readSelection();
       paint();
+      queueCommit();
     }
     if (
       (event.metaKey || event.ctrlKey) &&

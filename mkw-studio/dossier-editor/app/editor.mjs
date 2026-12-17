@@ -130,6 +130,34 @@ $("preview-jump").addEventListener("click", () => {
   summary.scrollIntoView({ block: "start" });
 });
 
+// Follow the focused block without moving focus out of the editor.
+let followTimer;
+function followEditorField(event) {
+  const field = event.target;
+  const card = field.closest?.("[data-block-id]");
+  if (!card || !field.matches("input, textarea, select, [type=file]")) return;
+  const id = card.dataset.blockId;
+  if (card.dataset.blockType === "pageBreak") return;
+  clearTimeout(followTimer);
+  followTimer = setTimeout(() => {
+    if (!field.isConnected || document.activeElement !== field) return;
+    const block = project?.blocks[Number(card.dataset.blockIndex)];
+    const value = field.hasAttribute("data-preview-caret") && block?.runs
+      ? runText(block.runs) : "";
+    // While a new draft is still being typed, wait for its matching PDF.
+    if (value && field.value !== value) return;
+    pdf.follow({
+      id, value,
+      cursor: field.selectionDirection === "backward" ? field.selectionStart : field.selectionEnd,
+      current: () => field.isConnected && document.activeElement === field,
+    });
+  }, 115);
+}
+for (const event of ["focusin", "click", "select", "keyup", "change"])
+  controls.blocks.addEventListener(event, followEditorField);
+for (const container of [$("pdf-panel"), document.querySelector(".output-tools")])
+  container.addEventListener("pointerdown", () => pdf.stopFollowing());
+
 const fontsDialog = $("fonts-dialog");
 const fontsForm = $("fonts-form");
 let fontRequest = 0;
@@ -229,6 +257,7 @@ function scheduleSave() {
   const expectedState = ++state;
   syncUnloadProtection();
   pdf.onChange(project);
+  if (controls.blocks.contains(document.activeElement)) followEditorField({ target: document.activeElement });
   if (!canAutosave) return;
   status("Entwurf wird gespeichert …");
   pending = pending.then(async () => {

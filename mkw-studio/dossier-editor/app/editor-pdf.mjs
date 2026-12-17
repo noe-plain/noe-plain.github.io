@@ -26,7 +26,7 @@ export function bindPdf({
     positions = new Map(),
     layout = null,
     fonts,
-    requested = 0;
+    requested = 0, following, followRevision = 0;
   function setStatus(text, error = false) {
     message.textContent = text;
     message.toggleAttribute("data-error", error);
@@ -56,6 +56,7 @@ export function bindPdf({
       setStatus("Für diesen Abschnitt ist keine Stelle in der Vorschau verfügbar.");
   }
   function jumpTo(id) {
+    stopFollowing();
     anchor = id;
     if (loaded === requested) revealAnchor();
     else if (!working) {
@@ -64,11 +65,36 @@ export function bindPdf({
     }
     panel.scrollIntoView({ block: "nearest" });
   }
+  function stopFollowing() {
+    following = null;
+    followRevision++;
+  }
+  async function followPosition() {
+    const target = following;
+    const revision = ++followRevision;
+    if (!target || loaded !== requested) return;
+    const from = positions.get(target.id);
+    if (!from) return;
+    let result = from;
+    const valid = () => followRevision === revision && loaded === requested && target.current();
+    if (target.value && Number.isInteger(target.cursor)) {
+      const blockIndex = model.blocks.findIndex(({ id }) => id === target.id);
+      const until = model.blocks.slice(blockIndex + 1).map(({ id }) => positions.get(id)).find(Boolean);
+      result = await viewer.findTextPosition({ ...target, from, until, active: valid });
+    }
+    if (result && valid()) viewer.jump(result, { focus: false });
+  }
+  function follow(target) {
+    following = target;
+    anchor = null;
+    void followPosition();
+  }
   const previous = () =>
     url ? " Die Vorschau zeigt noch den vorherigen Stand." : "";
   function onChange(project = current()) {
     if (model?.id !== project?.id) {
       anchor = null;
+      stopFollowing();
       clearPreview();
     }
     model = project;
@@ -115,7 +141,8 @@ export function bindPdf({
       void viewer.show(pdf).then(() => {
         if (version !== requested) return;
         loaded = version;
-        revealAnchor();
+        if (anchor) revealAnchor();
+        else void followPosition();
       });
       view = version;
       layout = report ? { ...report, profile: chosen } : null;
@@ -144,7 +171,7 @@ export function bindPdf({
   }
   profile.addEventListener("change", () => onChange());
   retry.addEventListener("click", () => render());
-  return { onChange, jumpTo, hasPosition: (id) => positions.has(id), layoutReport: () => layout, setFonts(next) {
+  return { onChange, jumpTo, follow, stopFollowing, hasPosition: (id) => positions.has(id), layoutReport: () => layout, setFonts(next) {
     fonts = next;
     engine.reset();
     // Never leave an earlier PDF that used a removed font available to open.

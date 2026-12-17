@@ -720,6 +720,34 @@ async function addTool(page, type) {
       const lines = (prefix, total) => Array.from({length: total}, (_, i) => [
         ...(i ? [{break:"soft"}] : []), { text: prefix + String(i + 1).padStart(3, "0") },
       ]).flat();
+      const tracking = await open([
+        { id: "track", type: "paragraph", runs: lines("Klangspur", 140) },
+        { id: "after-track", type: "summary", title:"Danach", runs:[{text:"Nächster Block."}] },
+      ], "vorschau-folgt");
+      const printed = await pdf(tracking, "tracking");
+      const field = tracking.locator("#block-track").getByLabel("Text", { exact: true });
+      const wantPage = printed.findIndex((sheet)=>sheet.includes("Klangspur118")) + 1;
+      assert.ok(wantPage > 2);
+      const selectAt = async (word) => {
+        await field.evaluate((element, marker) => {
+          element.focus();
+          const start = element.value.indexOf(marker);
+          element.setSelectionRange(start + 2, start + 2);
+          element.dispatchEvent(new Event("select", { bubbles: true }));
+        }, word);
+      };
+      await selectAt("Klangspur118");
+      await tracking.locator("#pdf-canvas[data-page='" + wantPage + "']").waitFor();
+      assert.ok(await field.evaluate((element) => document.activeElement === element));
+      await tracking.keyboard.type("Neu");
+      await tracking.waitForFunction(() => document.querySelector("#track-runs").dataset.savedValue.includes("KlNeuangspur118"));
+      await tracking.locator("#pdf-download").waitFor();
+      await tracking.locator("#pdf-canvas[data-page='" + wantPage + "']").waitFor();
+      await selectAt("Klangspur001");
+      await tracking.locator("#pdf-canvas[data-page='1']").waitFor();
+      assert.ok(await field.evaluate((element) => document.activeElement === element));
+      await tracking.close();
+
       const flow = await open([
         { id: "filler", type: "paragraph", runs: lines("Füllzeile", 53) },
         { id: "together", type: "paragraph", runs: lines("Gruppenzeile", 8), flow: {keepTogether: true} },

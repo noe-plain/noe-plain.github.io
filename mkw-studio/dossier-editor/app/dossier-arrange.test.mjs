@@ -60,3 +60,13 @@ test("new full recipe contains editable native blocks, without migrating legacy 
   assert.equal(legacy.blocks[0].showHeader, true);
   assert.deepEqual(legacy.blocks[0].rows, [["B"]]);
 });
+
+test("PDF caret follows the authored text through PDF page boundaries", async () => {
+  const { comparableText, scanTextPage } = await import("./editor-pdf-viewer.mjs");
+  assert.equal(comparableText("Bühnen-\nﬂäche"), "buhnenflache");
+  const source = comparableText("Klangspuren gehen weiter am nächsten Tag.");
+  const first = scanTextPage(comparableText("Zwischentitel Klangspuren gehen"), source, 0, 25);
+  assert.equal(first.count, comparableText("Klangspuren gehen").length);
+  const next = scanTextPage(comparableText("weiter am nächsten Tag. 2"), source, first.count, 25);
+  assert.equal(next.index, 25-first.count);
+});

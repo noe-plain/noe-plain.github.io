@@ -15,11 +15,41 @@ function pdfLibrary() {
     }));
 }
 
+// Compare the authored text with the rendered PDF, ignoring line breaks,
+// ligatures and visible/discretionary hyphens without changing typesetting.
+export const comparableText = (text) => text.normalize("NFKD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+export function scanTextPage(stream, authored, offset, caret) {
+  const remaining = authored.slice(offset);
+  if (!remaining || !stream) return { count: 0 };
+  let start = -1;
+  for (const width of [...new Set([Math.min(24, remaining.length), 12, 6, 3])]) {
+    if (width > remaining.length) continue;
+    const needle = remaining.slice(0, width);
+    start = stream.indexOf(needle);
+    if (start >= 0) break;
+  }
+  if (start < 0) {
+    // A word can break across the page boundary after only one or two letters.
+    // Accept this short fragment only as a suffix, not as an arbitrary match.
+    for (let n = Math.min(2, remaining.length, stream.length); n > 0; n--) {
+      if (stream.endsWith(remaining.slice(0, n))) {
+        start = stream.length - n;
+        break;
+      }
+    }
+  }
+  if (start < 0) return { count: 0 };
+  let count = 0;
+  while (count < remaining.length && stream[start + count] === remaining[count]) count++;
+  return { count, start, index: caret >= offset && caret < offset + count ? start + caret - offset : undefined };
+}
+
 export function bindPdfViewer({
   root, surface, canvas, previous, next, pages, zoom, status,
 }) {
   let loading, pending, documentPdf, painting, page = 1;
   let generation = 0, drawing = 0, resizeFrame = 0;
+  let textPages = new Map(), paintedScale;
   const cancelDrawing = () => {
     drawing++;
     painting?.cancel();
@@ -30,6 +60,8 @@ export function bindPdfViewer({
   }
   function clear() {
     generation++;
+    textPages = new Map();
+    paintedScale = undefined;
     cancelDrawing();
     destroy(pending);
     destroy(loading);
@@ -88,6 +120,7 @@ export function bindPdfViewer({
       canvas.style.height = viewport.height + "px";
       canvas.getContext("2d").drawImage(staging, 0, 0);
       canvas.dataset.page = String(number);
+      paintedScale = scale;
       if (Number.isFinite(targetY))
         surface.scrollTo(0, Math.max(0, targetY * scale - 12));
       canvas.setAttribute("aria-label", `Seite ${number} von ${doc.numPages}`);
@@ -122,6 +155,8 @@ export function bindPdfViewer({
       loading = candidate;
       pending = undefined;
       documentPdf = doc;
+      textPages = new Map();
+      paintedScale = undefined;
       page = Math.min(page, doc.numPages);
       const list = document.createDocumentFragment();
       for (let number = 1; number <= doc.numPages; number++)
@@ -159,16 +194,67 @@ export function bindPdfViewer({
     cancelAnimationFrame(resizeFrame);
     resizeFrame = requestAnimationFrame(() => void draw());
   }).observe(surface);
-  function jump(position) {
+  function jump(position, { focus = true } = {}) {
     if (!documentPdf || root.hidden) return false;
     const number = position?.page;
     if (!Number.isInteger(number) || number < 1 || number > documentPdf.numPages)
       return false;
+    const same = page === number && canvas.dataset.page === String(number) && paintedScale;
     page = number;
     nav();
-    surface.focus();
-    void draw(position.y);
+    if (focus) surface.focus();
+    if (same && Number.isFinite(position.y))
+      surface.scrollTo(0, Math.max(0, position.y * paintedScale - 12));
+    else void draw(position.y);
     return true;
   }
-  return { show, clear, jump };
+  async function findTextPosition({ from, until, value, cursor, active }) {
+    const doc = documentPdf;
+    if (!doc || !active() || !from) return null;
+    const source = comparableText(value);
+    if (!source) return from;
+    const caret = Math.min(source.length - 1, comparableText(value.slice(0, cursor)).length);
+    if (caret === 0) return from;
+    const cache = textPages;
+    const last = Math.min(doc.numPages, until?.page ?? doc.numPages);
+    let offset = 0, closest;
+    for (let number = from.page; number <= last; number++) {
+      if (!active() || documentPdf !== doc) return null;
+      if (!cache.has(number)) {
+        const task = doc.getPage(number).then(async (page) => {
+          const height = page.getViewport({ scale: 1 }).height;
+          const result = await page.getTextContent();
+          return { height, items: result.items.filter((item) => typeof item.str === "string").map((item) => ({
+            text: comparableText(item.str),
+            y: height - item.transform[5],
+          })).filter((item) => item.text) };
+        });
+        cache.set(number, task);
+        if (cache.size > 28) cache.delete(cache.keys().next().value);
+      }
+      let data;
+      try { data = await cache.get(number); }
+      catch { return closest ?? from; }
+      if (!active() || documentPdf !== doc) return null;
+      const top = number === from.page ? from.y - 6 : 70;
+      const bottom = number === until?.page ? until.y + 3 : data.height - 31;
+      const lines = data.items.filter(({ y }) => y >= top && y <= bottom);
+      const stream = lines.map(({ text }) => text).join("");
+      const match = scanTextPage(stream, source, offset, caret);
+      if (!match.count) {
+        if (number !== from.page) return closest ?? from;
+        continue;
+      }
+      const index = match.index ?? match.start + match.count - 1;
+      let i = 0;
+      for (const line of lines) {
+        i += line.text.length;
+        if (i > index) { closest = { page: number, y: line.y }; break; }
+      }
+      if (match.index !== undefined) return closest;
+      offset += match.count;
+    }
+    return closest ?? from;
+  }
+  return { show, clear, jump, findTextPosition };
 }
