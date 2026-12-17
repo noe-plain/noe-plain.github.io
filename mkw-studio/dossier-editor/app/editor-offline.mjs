@@ -58,7 +58,8 @@ export function bindOffline(button, status) {
     });
   }
   // Never switch assets underneath a working document or force a reload.
-  if (own(service.controller)) {
+  function watchUpdates() {
+    if (!own(service.controller)) return;
     service.getRegistration(scope.href).then(registration => {
       if (registration?.scope !== scope.href) return;
       const notice = document.getElementById("offline-update");
@@ -76,6 +77,8 @@ export function bindOffline(button, status) {
   }
   button.disabled = false;
   void inspect();
+  if (own(service.controller)) watchUpdates();
+  else service.addEventListener("controllerchange", watchUpdates, { once: true });
   service.addEventListener("controllerchange", () => void inspect());
   button.addEventListener("click", async () => {
     if (busy) return;

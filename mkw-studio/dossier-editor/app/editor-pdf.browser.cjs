@@ -24,8 +24,10 @@ const types = {
 };
 const desktopViewport = { width: 1800, height: 950 };
 async function addTool(page, type) {
+  const outputWasOpen = await page.locator("#right-rail").isVisible();
   await page.locator("#insert-end").click();
   await page.locator(`[data-block-tool="${type}"]`).click();
+  if (outputWasOpen) await showOutput(page);
 }
 async function showOutput(page) {
   if (!(await page.locator("#right-rail").isVisible()))
@@ -44,7 +46,7 @@ async function checkDocument(page) {
 }
 (async () => {
   const temp = await mkdtemp(join(tmpdir(), "dossier-pdf-"));
-  let studioFontsUnavailable = false, corruptUpdate = false, unavailable = false, called = [];
+  let studioFontsUnavailable = false, corruptUpdate = false, validUpdate = false, unavailable = false, called = [];
   const server = createServer(async (req, res) => {
     try {
       const path = new URL(req.url, "http://localhost").pathname;
@@ -59,6 +61,8 @@ async function checkDocument(page) {
       let bytes = await readFile(resolve(root, "." + path));
       if (corruptUpdate && path.endsWith("/offline-worker.js"))
         bytes = Buffer.from(bytes.toString("utf8").replace(/"version":"[a-f0-9]+"/, '"version":"corrupt-update-test"'));
+      if (validUpdate && path.endsWith("/offline-worker.js"))
+        bytes = Buffer.from(bytes.toString("utf8").replace(/"version":"[a-f0-9]+"/, '"version":"valid-update-test"'));
       if (corruptUpdate && path.endsWith("/editor.css"))
         bytes = Buffer.concat([bytes, Buffer.from("/* integrity mismatch */")]);
       res
@@ -405,6 +409,13 @@ async function checkDocument(page) {
       assert.equal(await page.evaluate(() => window.rejectedPack), true);
       assert.equal(await page.evaluate(async (key) => (await caches.keys()).includes(key), old), true);
       corruptUpdate = false;
+      const updateNotice = page.locator("#offline-update");
+      assert.equal(await updateNotice.isVisible(), false);
+      validUpdate = true;
+      await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
+      await updateNotice.waitFor({ timeout: 30000 });
+      assert.equal(await page.locator("#title").inputValue(), "Offline-Prüfung");
+      assert.equal(await page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration()).waiting), true);
       unavailable = true;
       await offlineContext.close();
       offlineContext = await restart();
@@ -593,6 +604,8 @@ async function checkDocument(page) {
       assert.ok(high.some((r) => r[3] === "1920"));
       await item(lowId).click();
       assert.equal(await page.evaluate(() => document.activeElement.id), lowId + "-picture-file");
+      // Following an issue moves focus back to the image and closes output.
+      await checkDocument(page);
       const old = await download.getAttribute("href");
       await page.locator("#pdf-profile").selectOption("mail");
       await page.waitForFunction((href) => {
@@ -647,9 +660,9 @@ async function checkDocument(page) {
       await page.locator("#blocks > li").last().locator("img").waitFor();
 
 
-      await showOutput(page);
       const download = page.locator("#pdf-download"), openPdf = page.locator("#pdf-open");
       async function getPDF(name) {
+        await showOutput(page);
         await download.waitFor({timeout:15000});
         const href = await download.getAttribute("href");
         assert.equal(href, await openPdf.getAttribute("href"));
@@ -1051,6 +1064,8 @@ async function checkDocument(page) {
     await page.locator("#show-pdf").click();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "zoom scrolls inside the PDF panel, not the page");
     await page.setViewportSize(desktopViewport);
+    await page.locator('#workspace[data-layout="wide"]').waitFor();
+    await showOutput(page);
     await page.getByRole("combobox", { name: "Zoom der PDF-Vorschau" }).selectOption("fit");
     await page.getByRole("combobox", { name: "PDF-Seitenübersicht" }).selectOption("2");
     await canvas.locator("xpath=self::*[@data-page='2']").waitFor();
@@ -1394,7 +1409,12 @@ async function checkDocument(page) {
     await coverBlock.locator("input[type=file]").setInputFiles({ name: "Testmotiv.png", mimeType: "image/png", buffer: alpha });
     await coverBlock.locator(".image-crop img").waitFor();
     assert.equal(await coverBlock.getByLabel("Bildformat").count(),0);
-    await coverBlock.getByLabel("Horizontaler Ausschnitt").press("End");
+    // The crop slider is only available once the bitmap dimensions are known.
+    const crop = coverBlock.getByLabel("Horizontaler Ausschnitt");
+    await crop.waitFor({ state: "visible" });
+    await crop.focus();
+    await crop.press("End");
+    assert.equal(await crop.inputValue(), "100");
     await addTool(page, "partners");
     const partners = page.getByRole("region", { name: "Partnerlogos" });
     await partners.getByLabel("Bild als Logo wiederverwenden").selectOption({ label: "Testmotiv.png" });

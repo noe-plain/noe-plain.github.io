@@ -57,13 +57,13 @@ const server = publicOrigin ? null : createServer(async (req,res) => {
     await upload.setInputFiles({name:"Testmotiv.png",mimeType:"image/png",buffer});
     await cover.locator("img").waitFor();
     await page.setViewportSize({ width: 1800, height: 1400 });
+    await page.locator('#workspace[data-layout="wide"]').waitFor();
     const coverID = await cover.getAttribute("data-block-id");
-    if (!(await page.locator("#left-rail").isVisible())) await page.locator("#toggle-outline").click();
-    if (await page.locator("#element-picker").getAttribute("open") === null)
-      await page.locator("#element-picker > summary").click();
+    await page.locator('.block-dock [data-category="Text"]').click();
     const tool = page.locator('[data-block-tool="paragraph"]');
     await page.evaluate(() => scrollTo(0, 0));
     await page.waitForFunction(() => scrollY === 0);
+    await tool.scrollIntoViewIfNeeded();
     const source = await tool.boundingBox(), target = await cover.boundingBox();
     const x = source.x + source.width / 2, y = source.y + source.height / 2;
     await page.mouse.move(x, y);
