@@ -15,10 +15,9 @@
   quote: (inset: 8pt, stroke: 1pt),
   folio: (size: 8pt, label: "Musikkollegium Winterthur"),
 )
-#let sheet-angle(color) = polygon(
+#let sheet-angle(color, points) = polygon(
   fill: color,
-  (0mm, 75mm), (105mm, 180mm), (210mm, 75mm),
-  (210mm, 120mm), (105mm, 225mm), (0mm, 120mm),
+  ..points.map(((x, y)) => (x * 1mm, y * 1mm)),
 )
 #let cover-content(block) = block.at("type", default: "") == "cover" and (
   block.title.trim() != "" or block.subtitle.trim() != "" or block.date.trim() != "" or block.at("recipient", default: "").trim() != "" or "pdfImage" in block

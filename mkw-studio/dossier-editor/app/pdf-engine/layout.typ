@@ -63,7 +63,7 @@
     if photo-cover != none and counter(page).get().first() == 1 { cover-background(front, photo-cover) }
     else if not separate-cover or counter(page).get().first() != 1 {
       let angle = if color("angle") == design.colors.angle { rgb("#ecf5ed") } else { color("angle") }
-      place(top + left, sheet-angle(angle))
+      place(top + left, sheet-angle(angle, doc.sheetAngleMm))
       place(top + left, dx: 133.5mm, dy: 11.7mm,
         if doc.at("brandLogo", default: false) {
           image("/brand-positive.svg", width: 64mm, alt: design.folio.label)
@@ -125,6 +125,14 @@
 #let section-heading(b, level, body) = [#heading(level: level, body)#label("dossier-" + b.id)]
 
 #let has-contact(b) = b.title.trim() != "" or b.runs.any(r => r.at("text", default: "").trim() != "")
+#let cover-title-copy(value, size, fill) = {
+  // Fix the line box plus its gap to one em; glyphs are not resized.
+  set text(font: design.heading.font, size: size, weight: "bold", fill: fill,
+    top-edge: 0.82em, bottom-edge: "baseline")
+  par(leading: 0.18 * size, spacing: 0pt, justify: false,
+    value.split("\n").map(text).join(linebreak()))
+}
+
 #let contact-section(b) = {
   section-heading(b, 2, text(if b.title.trim() == "" { "Ihr Kontakt" } else { b.title.trim() }))
   v(4mm)
@@ -245,7 +253,6 @@
       let copy-width = rect.w * design.page.width
       let copy-height = rect.h * design.page.height
       let max-title = if main-title.len() <= 31 { design.cover.title } else if main-title.len() <= 64 { 53pt } else { 46pt }
-      let title-lines = upper(main-title).split("\n").map(text).join(linebreak())
       place(top + left,
         dx: rect.x * design.page.width - design.page.margin.left,
         dy: rect.y * design.page.height - design.page.margin.top,
@@ -253,9 +260,7 @@
           let whole-cover-copy(size) = block(width: copy-width, {
             set par(leading: 0.19em, spacing: 0em, justify: false)
             if main-title != "" {
-              let title = text(font: design.heading.font, size: size, weight: "bold", fill: fill,
-                top-edge: "cap-height", bottom-edge: "baseline", title-lines)
-              [#title#label("dossier-" + b.id)]
+              block([#cover-title-copy(upper(main-title), size, fill)#label("dossier-" + b.id)])
             }
             for (value, font-size) in (
               (b.subtitle, design.cover.subtitle),
@@ -284,11 +289,11 @@
     } else if b.id == front.id or cover-content(b) {
       block(below: design.cover.gap, {
         if title != "" {
-          [#doc-heading(text(title), 35pt, ink: ink)#label("dossier-" + b.id)]
+          [#context cover-title-copy(title, 35pt, ink)#label("dossier-" + b.id)]
           parbreak()
         } else if separate-cover and front.id == b.id {
           let fallback = if doc.title.trim() != "" { doc.title } else { "Ohne Titel" }
-          [#doc-heading(text(fallback), 35pt, ink: ink)#label("dossier-" + b.id)]
+          [#context cover-title-copy(fallback, 35pt, ink)#label("dossier-" + b.id)]
           parbreak()
         }
         line(length: design.cover.rule, stroke: (paint: accent, thickness: design.cover.rule-stroke))

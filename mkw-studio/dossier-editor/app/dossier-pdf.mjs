@@ -1,4 +1,4 @@
-import { coverLayout } from "./dossier-cover.mjs";
+import { coverLayout, sheetAngleMm } from "./dossier-cover.mjs";
 import { printPalette } from "./dossier-design.mjs";
 import { printableBudget } from "./dossier-budget.mjs";
 import { contactOffice, readDossier } from "./dossier-model.mjs";
@@ -29,6 +29,7 @@ export function pdfData(project, { deferHyphenation = false } = {}) {
     title: model.title,
     blocks: model.blocks,
     contactOffice,
+    sheetAngleMm,
     print: { palette: printPalette(accent).palette, pageNumbers, showCredits },
   };
   if (deferHyphenation) data.hyphenation = model.settings.hyphenation;

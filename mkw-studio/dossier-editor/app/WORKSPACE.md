@@ -41,3 +41,5 @@ Die beiden Budgetspalten haben für Einnahmen und Ausgaben gemeinsame, direkt im
 Textzellen brechen automatisch um; Enter erzeugt auch im finalen PDF einen gezielten Zeilenumbruch. CHF-Beträge bleiben einzeilig.
 
 **Ihr Kontakt:** Die Büroadresse links ist fest. Die Kontaktperson rechts lässt sich pro Dossier bearbeiten. «Als Vorgabe speichern» übernimmt die Angaben für neue Kontaktblöcke in diesem Browser, ohne bestehende Dossiers zu ändern. Zum Löschen der Vorgabe das Feld leeren und erneut speichern.
+
+**Titelseite:** Die Bildmaske übernimmt dieselben A4-Koordinaten wie der Winkel auf den Innenseiten. Darin wird das Hintergrundbild mit unverändertem Ausschnitt horizontal gespiegelt. Beide Diagonalen erhalten einen leichten Schein. Der Titel hat einen Grundlinienabstand von 100 % der Schriftgrösse.

@@ -241,6 +241,9 @@ async function checkDocument(page) {
         assert.match(text,/Musik für Schulklassen/);
         assert.match(text,/Fotografie Satzprobe/);
         assert.doesNotMatch(text,/Innenseite/);
+        const boxes = page1("pdftotext",["-f","1","-l","1","-bbox"]);
+        const yOf = (word) => Number([...boxes.matchAll(/<word [^>]*yMin="([\d.]+)"[^>]*>([^<]+)<\/word>/g)].find(([, , token]) => token === word)?.[1]);
+        assert.ok(Math.abs(yOf("VERMITTLUNG") - yOf("KONZERT") - 64) < 0.5, "Two 64 pt title lines have a 64 pt baseline advance");
         const rb = execFileSync("pdftoppm",["-f","1","-l","1","-singlefile","-r","72",dest],{maxBuffer:4*1024*1024});
         const length = /^P6\s+(\d+)\s+(\d+)\s+255\n/.exec(rb.subarray(0,64).toString("ascii"));
         assert.ok(length);
@@ -248,8 +251,27 @@ async function checkDocument(page) {
         const at = (x,y) => [...rb.subarray(length[0].length + 3*(width*y+x), length[0].length + 3*(width*y+x)+3)];
         const delta = (x,y) => x.reduce((sum,c,i)=>sum+Math.abs(c-y[i]),0);
         assert.ok(delta(at(1,1),at(width-2,1)) > 25);
-        assert.ok(delta(at(1,1),at(width-2,height-65)) < 16);
-        assert.ok(delta(at(1,1),at(1,height-65)) > 25);
+        const mm = (x,y) => at(Math.round(x*width/210), Math.round(y*height/297));
+        const lhs = mm(25, 70), rhs = mm(185, 70);
+        assert.ok(delta(lhs,rhs) > 25);
+        for (const [x, plain, mirrored] of [[25,lhs,rhs],[185,rhs,lhs]]) {
+          assert.ok(delta(mm(x,125), mirrored) < 16, "Only the shared angle band mirrors the photo");
+          assert.ok(delta(mm(x,155), plain) < 16, "The photo below the angle stays unmirrored");
+          assert.ok(delta(mm(x,94), plain) < 16, "The photo above the angle stays unmirrored");
+          if (dark) assert.ok(mm(x,100).reduce((a,b)=>a+b) - Math.max(...[plain,mirrored].map(p=>p.reduce((a,b)=>a+b))) > 15,
+            "A subtle light seam follows the shape of the mask");
+        }
+        if (dark) {
+          const inner = execFileSync("pdftoppm", ["-f","2","-l","2","-singlefile","-r","72",dest], {maxBuffer:4*1024*1024});
+          const offset = /^P6\s+\d+\s+\d+\s+255\n/.exec(inner.subarray(0,64).toString("ascii"))[0].length;
+          const innerPixel = (x,y) => [...inner.subarray(offset + 3*(width*y+x), offset + 3*(width*y+x)+3)];
+          const onInnerAngle = (x,y) => innerPixel(Math.round(x*width/210), Math.round(y*height/297)).some(c => c < 250);
+          for (const x of [25,185]) {
+            assert.equal(onInnerAngle(x,94), false);
+            assert.equal(onInnerAngle(x,125), true);
+            assert.equal(onInnerAngle(x,155), false);
+          }
+        }
         let markPixels = 0;
         for (let y=Math.floor(height*.908); y<height*.970; y++)
           for(let x=Math.floor(width*.573); x<width*.943; x++){

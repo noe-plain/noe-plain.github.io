@@ -1,22 +1,15 @@
-// A4 reference geometry in millimetres, converted once for the two PDF profiles.
-// The 45° sides meet at a right angle. The complete mirrored crop is clipped by
-// the page and the two legs, rather than a separately fitted or scaled image.
+// Share the existing A4 inner-page geometry, in millimetres, across the PDF
+// vector ornament and the cover mask. The photo keeps its full-page crop.
 const a4 = { width: 210, height: 297 };
 const mmRect = (x, y, w, h) => Object.freeze({ x:x/a4.width, y:y/a4.height, w:w/a4.width, h:h/a4.height });
-// The two concert dossiers share this crop; the art dossier lowers the
-// same shape for its subject. Keep the shared position as the standard.
-const tipX = 104;
-const tipY = 252;
+export const sheetAngleMm = Object.freeze([
+  [0, 75], [105, 180], [210, 75], [210, 120], [105, 225], [0, 120],
+].map(Object.freeze));
 const wordmarkWidth = 78;
 export const coverLayout = Object.freeze({
   ratio: a4.width / a4.height,
   referenceWidth: 1190,
   contrastMargin: 50,
-  angle: Object.freeze({
-    leftY: (tipY - tipX) / a4.height,
-    rightY: (tipY - (a4.width - tipX)) / a4.height,
-    tipX: tipX / a4.width, tipY: tipY / a4.height,
-  }),
   logo: mmRect(119.5, 269.5, wordmarkWidth, wordmarkWidth * 118.017 / 618.328),
   credit: mmRect(8, 272, 100, 15),
   title: mmRect(6, 12, 198, 92),
@@ -66,23 +59,8 @@ export function coverInk(rgba) {
   return white > black ? "white" : "black";
 }
 
-// The Studio's downward image angle consists of a 90° outer and inner tip,
-// with parallel legs joined as a six-point path. On the Dossier cover the
-// footer is part of the image angle, so the artboard clips its outer edge.
-// Keep the measured inner seam and size the legs in physical A4 coordinates.
-const endBleed = 1;
-const legEnd = Math.max(tipX, a4.width - tipX) + endBleed;
-const legThickness = (a4.height - tipY + legEnd + endBleed) / Math.SQRT2;
 export function coverAnglePoints(width, height) {
-  const inset = legThickness * Math.SQRT2;
-  return [
-    [tipX, tipY + inset],
-    [tipX - legEnd, tipY - legEnd + inset],
-    [tipX - legEnd, tipY - legEnd],
-    [tipX, tipY],
-    [tipX + legEnd, tipY - legEnd],
-    [tipX + legEnd, tipY - legEnd + inset],
-  ].map(([x, y]) => [x * width / a4.width, y * height / a4.height]);
+  return sheetAngleMm.map(([x, y]) => [x * width / a4.width, y * height / a4.height]);
 }
 
 export function mirrorCoverPhoto(context, bitmap, focus, { width, height }) {
@@ -92,9 +70,9 @@ export function mirrorCoverPhoto(context, bitmap, focus, { width, height }) {
   context.fillStyle = "#ffffff";
   context.fillRect(0, 0, width, height);
   paint();
+  const points = coverAnglePoints(width, height);
   context.save();
   try {
-    const points = coverAnglePoints(width, height);
     context.beginPath();
     context.moveTo(...points[0]);
     for (const point of points.slice(1)) context.lineTo(...point);
@@ -110,14 +88,21 @@ export function mirrorCoverPhoto(context, bitmap, focus, { width, height }) {
       context.restore();
     }
 
-    // Match the restrained light seam seen in the print covers: a few
-    // translucent concentric strokes, clipped to the photo within the angle.
+  } finally {
+    context.restore();
+  }
+
+  // Softly light both diagonal edges. Do not outline the cropped page edges.
+  context.save();
+  try {
     context.beginPath();
-    context.moveTo(...points[2]);
-    context.lineTo(...points[3]);
-    context.lineTo(...points[4]);
+    for (const i of [0, 3]) {
+      context.moveTo(...points[i]);
+      context.lineTo(...points[i + 1]);
+      context.lineTo(...points[i + 2]);
+    }
     context.lineJoin = "round";
-    for (const [strokeMm, alpha] of [[2.2, 0.04], [1.35, 0.07], [0.75, 0.13], [0.32, 0.22]]) {
+    for (const [strokeMm, alpha] of [[4.2, 0.025], [3.0, 0.025], [2.0, 0.045], [1.3, 0.065], [0.75, 0.08], [0.36, 0.11]]) {
       context.lineWidth = strokeMm * width / a4.width;
       context.strokeStyle = "rgba(255,255,255," + alpha + ")";
       context.stroke();
