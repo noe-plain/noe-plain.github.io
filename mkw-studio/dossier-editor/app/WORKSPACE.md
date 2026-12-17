@@ -19,3 +19,7 @@ Jedes im Editor geöffnete Projekt hat eine feste Titelseite. Fehlt sie in einer
 ### Textsatz
 
 «PDF-Zeilen» zeigt die tatsächlich gesetzten Zeilen der aktuellen Textseite. Ein Klick setzt den Cursor an diese Textstelle. Der PDF-Viewer bleibt die massgebliche Ansicht für Schrift, Abstände und Seitengrösse. Automatische Trennstriche und Zeilenumbrüche der PDF-Engine verändern die Textquelle nicht. Zeilen- und Absatzumbrüche lassen sich über die Werkzeugleiste oder mit Umschalt+Enter bzw. Enter setzen. Der Wortschutz ist für das gesamte Dossier wirksam und wird mit der Projektdatei gespeichert; bei Bedarf lässt er sich am selben Wort wieder entfernen.
+
+### Kurzer Release-Check
+
+Öffne ein leeres und ein vorhandenes Dossier. Prüfe, dass die Titelseite zuerst steht, und springe bei einem langen Absatz über «PDF-Zeilen» in die Mitte einer späteren Seite. Beim PDF-Download muss derselbe Umbruch sichtbar bleiben. Prüfe abschliessend in einem Bildblock den Austausch per Datei-Drop und in der Management Summary eine Änderung an der Tabelle.
