@@ -220,6 +220,8 @@
   }
 }
 
+#let cell-text(value) = value.replace(regex("\r\n?"), "\n").split("\n").map(text).join(linebreak())
+
 #let block-content(b) = {
   let kind = b.type
   if kind == "cover" {
@@ -317,8 +319,8 @@
             columns: (1fr, design.table.amount), align: (left, right), inset: design.table.inset,
             stroke: design.table.stroke + color("border"),
             fill: (x, y) => if y == 0 { color("panel") },
-            table.header(..budget.headers.map(heading => strong(text(heading)))),
-            ..rows.flatten().map(c => text(c)),
+            table.header(..budget.headers.map(heading => strong(cell-text(heading)))),
+            ..rows.flatten().map(cell-text),
           )
         }
         align(right, strong(text("Total " + caption + ": " + total)))
@@ -342,11 +344,11 @@
       let first-heading = b.columns.position(value => value.trim() != "")
       let head = if show-header {
         (table.header(..b.columns.enumerate().map(((i, c)) =>
-          anchored(if heading-anchor and i == first-heading { b.id } else { none }, strong(text(c)))
+          anchored(if heading-anchor and i == first-heading { b.id } else { none }, strong(cell-text(c)))
         )),)
       } else { () }
       let cells = flat.enumerate().map(((i, value)) => {
-        let cell = if keys and calc.rem(i, 2) == 0 { strong(text(value)) } else { text(value) }
+        let cell = if keys and calc.rem(i, 2) == 0 { strong(cell-text(value)) } else { cell-text(value) }
         anchored(if heading-anchor and (not show-header or first-heading == none) and i == first-cell { b.id } else { none }, cell)
       })
       let rule = design.table.stroke + color("border")

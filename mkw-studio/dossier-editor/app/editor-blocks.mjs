@@ -1,3 +1,4 @@
+import { tableTextCell } from "./editor-table-cell.mjs";
 import { budgetFields } from "./editor-budget.mjs";
 import { richField } from "./editor-rich.mjs";
 
@@ -18,17 +19,20 @@ export function structuredFields(target, block, { current, patch, error, wordPro
   function update(transform, redraw = true) {
     return patch(transform(current()), redraw);
   }
-  function field(label, value, max, save, id) {
+  function field(label, value, max, save, id, multiline = false) {
     const group = el("div"),
       tag = el("label", label),
-      input = el("input");
+      input = el(multiline ? "textarea" : "input");
     tag.htmlFor = input.id = id;
     input.maxLength = max;
     input.value = input.dataset.savedValue = value;
+    const editor = multiline ? tableTextCell(input) : null;
     input.addEventListener("change", () => {
       if (save(input.value)) input.dataset.savedValue = input.value;
+      else input.value = input.dataset.savedValue;
+      editor?.sync();
     });
-    group.append(tag, input);
+    group.append(tag, editor?.wrapper ?? input);
     return group;
   }
   if (block.runs) {
@@ -115,9 +119,9 @@ export function structuredFields(target, block, { current, patch, error, wordPro
     );
     wrapper.tabIndex = 0;
     const compactField = (...args) => {
-      const group = field(...args);
+      const group = field(...args.slice(0, 5), true);
       group.firstElementChild.className = "visually-hidden";
-      if (args[5]) group.lastElementChild.placeholder = args[5];
+      if (args[5]) group.querySelector("textarea").placeholder = args[5];
       return group;
     };
     const remove = (handler, label) => {

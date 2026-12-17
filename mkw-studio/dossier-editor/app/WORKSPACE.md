@@ -37,3 +37,5 @@ Die beiden Öffner im Arbeitsbereich bleiben auch bei geschlossenen Seitenleiste
 Übersicht und Bausteinliste rollen bei langer Auswahl separat; die Überschriften und die Such- und Einfügeaktionen bleiben ausserhalb der jeweiligen Scrollfläche.
 
 Die beiden Budgetspalten haben für Einnahmen und Ausgaben gemeinsame, direkt im Tabellenkopf bearbeitbare Titel. Die bisherigen Titel «Position» und «Betrag CHF» bleiben Standard, auch für alte Dateien.
+
+Textzellen brechen automatisch um; Enter erzeugt auch im finalen PDF einen gezielten Zeilenumbruch. CHF-Beträge bleiben einzeilig.

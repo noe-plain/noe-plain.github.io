@@ -1,3 +1,4 @@
+import { tableTextCell } from "./editor-table-cell.mjs";
 import {
   budgetHeaders,
   budgetHeaderLimit,
@@ -73,14 +74,15 @@ export function budgetFields(target, block, {
   }
   function field(id, name, value, commit, money = false, inTable = false) {
     const label = el("label", name),
-      input = el("input");
+      input = el(!money && inTable ? "textarea" : "input");
     label.htmlFor = input.id = id;
     if (inTable) label.className = "visually-hidden";
     input.value = input.dataset.savedValue = value;
     input.maxLength = money ? 25 : 250;
     if (money) input.inputMode = "decimal";
     const container = el("div");
-    container.append(label, input);
+    const editor = !money && inTable ? tableTextCell(input) : null;
+    container.append(label, editor?.wrapper ?? input);
     const inline = money ? el("small") : null;
     function writeIssue(issue) {
       if (!inline) return;
@@ -138,6 +140,7 @@ export function budgetFields(target, block, {
       } else if (commit(input.value)) {
         value = input.dataset.savedValue = input.value;
       } else input.value = value;
+      editor?.sync();
     });
     return container;
   }
@@ -152,24 +155,27 @@ export function budgetFields(target, block, {
     table.setAttribute("aria-label", name);
     const head = table.createTHead().insertRow();
     budgetHeaders(block.finance).forEach((value, column) => {
-      const cell = el("th"), input = el("input");
+      const cell = el("th"), input = el("textarea");
       cell.scope = "col";
-      input.type = "text";
       input.id = local + "-header-" + column;
       input.className = "budget-heading-input";
       input.setAttribute("aria-label", (column === 0 ? "Erster" : "Zweiter") + " Budget-Spaltentitel – " + name);
       input.maxLength = budgetHeaderLimit;
       input.value = input.dataset.savedValue = value;
-      headerEditors[column].push(input);
+      const editor = tableTextCell(input);
+      headerEditors[column].push({ input, sync: editor.sync });
       input.addEventListener("change", () => {
         const headers = budgetHeaders(current().finance);
         headers[column] = input.value;
         if (apply({ headers })) {
           const next = budgetHeaders(current().finance)[column];
-          for (const peer of headerEditors[column]) peer.value = peer.dataset.savedValue = next;
-        } else input.value = input.dataset.savedValue;
+          for (const {input: peer, sync} of headerEditors[column]) {
+            peer.value = peer.dataset.savedValue = next;
+            sync();
+          }
+        } else { input.value = input.dataset.savedValue; editor.sync(); }
       });
-      cell.append(input);
+      cell.append(editor.wrapper);
       head.append(cell);
     });
     const controls = el("th");

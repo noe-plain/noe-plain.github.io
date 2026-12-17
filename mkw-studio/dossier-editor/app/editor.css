@@ -1176,3 +1176,41 @@ main, body > .status { max-width: 112rem; padding-inline: clamp(0.75rem, 2.4vw, 
 .blocks .insert-slot[aria-pressed="true"]::after {
   content: "  Einfügestelle";
 }
+
+.editor-table td, .editor-table th { vertical-align: top; }
+.table-cell-editor {
+  display: grid;
+  min-inline-size: 5.5rem;
+}
+.table-cell-editor > :is(textarea, .table-cell-mirror) {
+  grid-area: 1 / 1;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 2.7rem;
+  margin: 0;
+  border: 0;
+  padding: 0.45rem 0.55rem;
+  font: inherit;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.table-cell-editor > .table-cell-mirror {
+  visibility: hidden;
+  pointer-events: none;
+}
+.table-cell-editor textarea {
+  field-sizing: content;
+  align-self: stretch;
+  resize: none;
+  overflow: hidden;
+  border-radius: 0;
+  background: transparent;
+}
+.editor-table .table-cell-editor > textarea:focus-visible { outline-offset: -2px; }
+.editor-table th .table-cell-editor { font-weight: 700; }
+.table-column:has(.table-remove) .table-cell-editor > :is(textarea,.table-cell-mirror) {
+  padding-inline-end: 2.7rem;
+}
+.budget-table th:nth-child(2) .table-cell-editor { text-align: end; }
+.budget-table .table-cell-editor > .budget-heading-input { border: 0; padding: 0.45rem 0.55rem; }

@@ -261,6 +261,13 @@ async function addTool(page, type) {
     assert.equal(await summary.locator("tbody tr").count(), 7);
     await summary.getByRole("button", { name: "Zeile 7 entfernen", exact: true }).click();
     assert.equal(await summary.locator("tbody tr").count(), 6);
+    const multiline = summary.getByLabel("Zeile 1, Spalte 2", { exact: true });
+    const longRow = "Schulklassen aus Winterthur erleben die Musik aus nächster Nähe und besuchen eine Probe mit dem Orchester.";
+    await multiline.fill(longRow);
+    assert.ok(await multiline.evaluate(n=>n.clientHeight>50&&n.scrollHeight<=n.clientHeight+2));
+    await multiline.press("End"); await multiline.press("Enter"); await multiline.press("X"); await multiline.press("Tab");
+    assert.equal(await multiline.inputValue(),longRow+"\nX");
+    assert.ok(await multiline.evaluate(n=>n.clientHeight>55&&n.scrollHeight<=n.clientHeight+2));
     await page.setViewportSize({ width: 1680, height: 940 });
     await page.waitForFunction(() => document.querySelector("#workspace").dataset.layout === "single");
     assert.equal(await page.locator("#right-rail").isVisible(), false);

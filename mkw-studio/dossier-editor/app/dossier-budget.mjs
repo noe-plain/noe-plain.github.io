@@ -7,9 +7,9 @@ export function budgetHeaders(finance) {
   if (!Array.isArray(finance.headers) || finance.headers.length !== 2)
     throw new TypeError("Ein Budget benötigt zwei Spaltentitel.");
   return finance.headers.map((value, i) => {
-    if (typeof value !== "string" || value.length > budgetHeaderLimit || /[\r\n\t]/.test(value))
+    if (typeof value !== "string" || value.length > budgetHeaderLimit || /\t/.test(value))
       throw new TypeError("Ungültiger Budget-Spaltentitel.");
-    return value.trim() || defaultHeaders[i];
+    return value.replace(/\r\n?/g, "\n").trim() || defaultHeaders[i];
   });
 }
 const maxAmount = 99999999999;
