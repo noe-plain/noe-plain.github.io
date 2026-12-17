@@ -919,31 +919,6 @@ main, body > .status { max-width: 112rem; padding-inline: clamp(0.75rem, 2.4vw, 
 .output-tools .pdf-download:hover { background: var(--accent-hover); }
 
 
-.printed-satz {
-  border-block-start: 1px solid var(--line);
-  padding-block-start: 0.35rem;
-}
-.printed-satz summary { cursor: pointer; font-weight: 650; min-block-size: 36px; }
-.printed-page { color: var(--muted); margin: 0.25rem 0; font-size: 0.85rem; }
-.printed-lines {
-  max-block-size: 17rem;
-  overflow: auto;
-  padding: 3px;
-}
-.printed-lines button {
-  inline-size: 100%;
-  min-block-size: 2rem;
-  text-align: start;
-  border: 0;
-  border-radius: 0.3rem;
-  background: transparent;
-  font-size: 0.88rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.printed-lines button[aria-current] { background: var(--wash); }
-
 .rich-actions [aria-pressed="true"] { color: var(--accent); background: var(--wash); }
 
 /* Studio workspace chrome */
@@ -1114,7 +1089,6 @@ main, body > .status { max-width: 112rem; padding-inline: clamp(0.75rem, 2.4vw, 
 .pdf-follow-tools label { display: flex; align-items: center; gap: 0.4rem; margin: 0; min-block-size: 44px; }
 .pdf-follow-tools input { inline-size: auto; accent-color: var(--accent); }
 .pdf-highlight { background: #274fbf24; border-radius: 3px; }
-.printed-lines button { min-inline-size: 100%; inline-size: max-content; overflow: visible; text-overflow: clip; white-space: pre; }
 .insert-slot { inline-size: 100%; background: transparent; border-style: dashed; border-color: var(--line); color: var(--accent); }
 .insert-slot:hover, .insert-slot:focus-visible { border-color: var(--accent); }
 .block-menu { position: relative; }
@@ -1192,3 +1166,13 @@ main, body > .status { max-width: 112rem; padding-inline: clamp(0.75rem, 2.4vw, 
 }
 .budget-table th:nth-child(2) .budget-heading-input { text-align: end; }
 .budget-table thead th:not(:last-child):has(.budget-heading-input) { padding-block: 0.15rem; }
+
+/* The selected insertion point stays visible while the palette has focus. */
+.workspace .insert-slot[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--wash);
+  color: var(--accent);
+}
+.blocks .insert-slot[aria-pressed="true"]::after {
+  content: "  Einfügestelle";
+}

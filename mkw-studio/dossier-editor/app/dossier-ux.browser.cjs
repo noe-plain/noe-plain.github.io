@@ -70,11 +70,15 @@ const server=createServer(async(req,res)=>{
     await page.waitForFunction(()=>document.activeElement.id.endsWith("-title"));
     await cards.nth(1).getByLabel("Titel",{exact:true}).fill("Die Idee");
     await cards.nth(1).getByLabel("Titel",{exact:true}).press("Tab");
-    await cards.nth(1).getByRole("button",{name:"Nach «Projektkurzbeschrieb» einfügen"}).click();
+    const insert = cards.nth(1).getByRole("button",{name:"Nach «Projektkurzbeschrieb» einfügen"});
+    await insert.click();
+    assert.equal(await insert.getAttribute("aria-pressed"), "true");
+    assert.equal(await insert.evaluate(n=>getComputedStyle(n,"::after").content.includes("Einfügestelle")),true);
     await page.locator("#element-context").getByText(/Die Idee/).waitFor();
     await page.locator("#element-search").fill("Absatz");
     await page.locator("#element-search").press("Enter");
     assert.equal(await cards.nth(2).getAttribute("data-block-type"),"paragraph");
+    assert.equal(await page.locator(".insert-slot[aria-pressed=true]").count(),0);
     assert.ok(await cards.nth(2).getByLabel("Text",{exact:true}).evaluate(n=>document.activeElement===n));
     await page.locator("#undo").click();
     assert.equal(await cards.nth(2).getAttribute("data-block-type"),"request");

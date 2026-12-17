@@ -78,11 +78,11 @@ export function arrangeIcon(type) {
 
 export function bindArrange({
   tools, list, names, add, move, identity, placement,
-  picker, search, context, append,
+  picker, search, context, append, endTrigger,
   getContext = () => ({ blocks: [], activeId: null }),
 }) {
   let drag = null, marker = null, frame = 0, suppressClick = null;
-  let explicit = null, opener = null;
+  let explicit = null, opener = null, selected = null;
   const groups = [];
   const empty = document.createElement("p");
   empty.className = "tool-empty hint";
@@ -113,7 +113,15 @@ export function bindArrange({
 
   function refreshContext() {
     const { slot, append: atEnd, block } = currentInsertion();
-    append?.setAttribute("aria-pressed", String(Boolean(explicit?.append)));
+    append?.setAttribute("aria-pressed", String(Boolean(explicit?.append && opener === append)));
+    const control = explicit
+      ? atEnd ? endTrigger : document.getElementById("insert-after-" + block?.id)
+      : null;
+    if (selected !== control) {
+      selected?.setAttribute("aria-pressed", "false");
+      control?.setAttribute("aria-pressed", "true");
+      selected = control;
+    }
     if (!context) return;
     const label = atEnd ? "Einfügen am Ende" : block
       ? "Einfügen nach «" + outlineBlockTitle(block, names[block.type] ?? block.type) + "»"
@@ -126,10 +134,9 @@ export function bindArrange({
     const { blocks = [] } = getContext();
     if (!identity() || !Number.isInteger(slot)) return false;
     slot = Math.max(bodyStart(blocks), Math.min(blocks.length, slot));
-    explicit = {
-      slot, beforeId: blocks[slot]?.id, afterId: blocks[slot - 1]?.id,
-      documentId: identity(),
-    };
+    explicit = trigger === endTrigger
+      ? { append: true, documentId: identity() }
+      : { slot, beforeId: blocks[slot]?.id, afterId: blocks[slot - 1]?.id, documentId: identity() };
     opener = trigger;
     if (picker) picker.open = true;
     if (search) {
@@ -146,7 +153,8 @@ export function bindArrange({
   search?.addEventListener("input", filter);
   append?.addEventListener("click", () => {
     if (!identity()) return;
-    explicit = explicit?.append ? null : { append: true, documentId: identity() };
+    explicit = explicit?.append && opener === append ? null : { append: true, documentId: identity() };
+    opener = explicit ? append : null;
     refreshContext();
   });
   (picker ?? tools).addEventListener("keydown", event => {

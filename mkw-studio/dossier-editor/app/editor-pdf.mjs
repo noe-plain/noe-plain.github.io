@@ -112,8 +112,7 @@ export function bindPdf({
     if (!target || suspended || loaded !== requested) return;
     const from = positions.get(target.id);
     if (!from) return;
-    const locate = followEnabled || force;
-    if (!locate && !target.onLines) return;
+    if (!followEnabled && !force) return;
     const targetCurrent = () => target.current() || (force && (target.available?.() ?? true));
     const valid = () => followRevision === revision && !suspended && loaded === requested && targetCurrent();
     if (!valid()) return;
@@ -125,7 +124,7 @@ export function bindPdf({
     }
     if (!valid()) return;
     resumeWhenReady = false;
-    if (result && locate) viewer.jump(result, { focus: false, highlight: true });
+    if (result) viewer.jump(result, { focus: false, highlight: true });
   }
   function follow(target) {
     following = target;

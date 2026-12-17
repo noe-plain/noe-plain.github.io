@@ -18,7 +18,7 @@ Jedes im Editor geöffnete Projekt hat eine feste Titelseite. Fehlt sie in einer
 
 ### Textsatz
 
-«PDF-Zeilen» zeigt die tatsächlich gesetzten Zeilen der aktuellen Textseite. Ein Klick setzt den Cursor an diese Textstelle. Der PDF-Viewer bleibt die massgebliche Ansicht für Schrift, Abstände und Seitengrösse. Automatische Trennstriche und Zeilenumbrüche der PDF-Engine verändern die Textquelle nicht. Zeilen- und Absatzumbrüche lassen sich über die Werkzeugleiste oder mit Umschalt+Enter bzw. Enter setzen. Der Wortschutz ist für das gesamte Dossier wirksam und wird mit der Projektdatei gespeichert; bei Bedarf lässt er sich am selben Wort wieder entfernen.
+Der PDF-Viewer zeigt die tatsächlich gesetzten Zeilen und folgt standardmässig der Schreibstelle. Die Bausteine enthalten keine zweite Textansicht. Automatische Trennstriche und Zeilenumbrüche der PDF-Engine verändern die Textquelle nicht. Zeilen- und Absatzumbrüche lassen sich über die Werkzeugleiste oder mit Umschalt+Enter bzw. Enter setzen. Der Wortschutz ist für das gesamte Dossier wirksam und wird mit der Projektdatei gespeichert; bei Bedarf lässt er sich am selben Wort wieder entfernen.
 
 ### Arbeitsmodus und Navigation
 
@@ -30,8 +30,10 @@ Dateiaktionen sind gebündelt. Die Einstellungen auf der Vorlagenauswahl gelten 
 
 ### Kurzer Release-Check
 
-Öffne ein leeres und ein vorhandenes Dossier. Prüfe, dass die Titelseite zuerst steht, und springe bei einem langen Absatz über «PDF-Zeilen» in die Mitte einer späteren Seite. Beim PDF-Download muss derselbe Umbruch sichtbar bleiben. Prüfe abschliessend in einem Bildblock den Austausch per Datei-Drop und in der Management Summary eine Änderung an der Tabelle.
+Öffne ein leeres und ein vorhandenes Dossier. Prüfe, dass die Titelseite zuerst steht, und setze den Cursor in einem langen Absatz an eine Stelle auf einer späteren PDF-Seite und prüfe, dass die Vorschau dorthin folgt. Beim PDF-Download muss derselbe Umbruch sichtbar bleiben. Prüfe abschliessend in einem Bildblock den Austausch per Datei-Drop und in der Management Summary eine Änderung an der Tabelle.
 
 ### Seitenleisten und Bausteine
-Die beiden Öffner im Arbeitsbereich bleiben auch bei geschlossenen Seitenleisten sichtbar. In breiten Ansichten lassen sich beide Leisten öffnen; bei weniger Platz teilen sie sich den Platz. Die Felder der Bausteine bleiben sichtbar, einschliesslich Seitenfluss. Nur Zusatzwerkzeuge wie das Aktionsmenü und die Kontrolle der PDF-Zeilen sind optional aufklappbar.
+Die beiden Öffner im Arbeitsbereich bleiben auch bei geschlossenen Seitenleisten sichtbar. In breiten Ansichten lassen sich beide Leisten öffnen; bei weniger Platz teilen sie sich den Platz. Die Felder der Bausteine bleiben sichtbar, einschliesslich Seitenfluss. Nur Zusatzwerkzeuge wie das Aktionsmenü sind optional aufklappbar.
 Übersicht und Bausteinliste rollen bei langer Auswahl separat; die Überschriften und die Such- und Einfügeaktionen bleiben ausserhalb der jeweiligen Scrollfläche.
+
+Die beiden Budgetspalten haben für Einnahmen und Ausgaben gemeinsame, direkt im Tabellenkopf bearbeitbare Titel. Die bisherigen Titel «Position» und «Betrag CHF» bleiben Standard, auch für alte Dateien.

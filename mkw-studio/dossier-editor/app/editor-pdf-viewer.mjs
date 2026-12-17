@@ -44,41 +44,6 @@ export function scanTextPage(stream, authored, offset, caret) {
   return { count, start, index: caret >= offset && caret < offset + count ? start + caret - offset : undefined };
 }
 
-// Map a clicked printed line back to an authored UTF-16 caret position.
-export function authoredOffset(value, index) {
-  let count = 0, offset = 0;
-  for (const character of value) {
-    const length = comparableText(character).length;
-    if (length && count + length > index) return offset;
-    count += length;
-    offset += character.length;
-  }
-  return offset;
-}
-export function printedLines(chunks, start, count, base) {
-  const result = [];
-  const end = start + count;
-  let offset = 0;
-  for (const part of chunks) {
-    const next = offset + part.text.length;
-    if (next > start && offset < end && part.text.length) {
-      const from = Math.max(start - offset, 0);
-      const to = Math.min(end - offset, part.text.length);
-      const rawStart = from ? authoredOffset(part.raw, from) : 0;
-      const rawEnd = to === part.text.length ? part.raw.length : authoredOffset(part.raw, to);
-      const previous = result.at(-1);
-      const raw = part.raw.slice(rawStart, rawEnd).replaceAll("\u00ad", "");
-      if (previous && Math.abs(previous.y - part.y) <= 2) previous.text += raw;
-      else result.push({ text: raw, offset: base + offset + from - start, y: part.y });
-    } else if (!part.text.length && start <= offset && offset <= end) {
-      const previous = result.at(-1);
-      if (previous && Math.abs(previous.y - part.y) <= 2)
-        previous.text += part.raw.replaceAll("\u00ad", "");
-    }
-    offset = next;
-  }
-  return result;
-}
 export function bindPdfViewer({
   root, surface, canvas, previous, next, pages, zoom, status,
   onManualNavigation = () => {},
@@ -276,7 +241,7 @@ export function bindPdfViewer({
     else void draw(position.y);
     return true;
   }
-  async function findTextPosition({ from, until, value, cursor, active, onLines }) {
+  async function findTextPosition({ from, until, value, cursor, active }) {
     const doc = documentPdf;
     if (!doc || !active() || !from) return null;
     const source = comparableText(value);
@@ -292,7 +257,6 @@ export function bindPdfViewer({
           const height = page.getViewport({ scale: 1 }).height;
           const result = await page.getTextContent();
           return { height, items: result.items.filter((item) => typeof item.str === "string").map((item) => ({
-            raw: item.str,
             text: comparableText(item.str),
             y: height - item.transform[5],
             x: item.transform[4],
@@ -331,11 +295,7 @@ export function bindPdfViewer({
           break;
         }
       }
-      if (match.index !== undefined) {
-        if (onLines) onLines(number, printedLines(lines, match.start, match.count, offset), caret);
-        return closest;
-      }
-      if (onLines && number === last) onLines(number, printedLines(lines, match.start, match.count, offset), caret);
+      if (match.index !== undefined) return closest;
       offset += match.count;
     }
     return closest ?? from;
