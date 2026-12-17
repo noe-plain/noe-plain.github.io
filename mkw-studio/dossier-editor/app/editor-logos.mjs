@@ -33,7 +33,12 @@ export function logoFields(parent, block, { library, assets, attach, place, upda
       file.disabled = false;
     }
   });
-  group.append(label(file.id, "Logo hinzufügen"), file);
+  const picker = create("div");
+  picker.className = "logo-file-target";
+  const hint = create("p", "Logo hierher ziehen");
+  hint.className = "hint";
+  picker.append(label(file.id, "Logo hinzufügen"), file, hint);
+  group.append(picker);
   const names = new Map(library.map(({ hash, name }) => [hash, name]));
   const available = library.filter((entry) => !block.logos.some((item) => item.asset === entry.hash));
   if (available.length && block.logos.length < 32) {
@@ -56,15 +61,19 @@ export function logoFields(parent, block, { library, assets, attach, place, upda
   items.className = "logo-list";
   block.logos.forEach((logo, index) => {
     const li = create("li");
+    const target = create("div");
+    target.className = "logo-image-target";
+    target.dataset.logoAsset = logo.asset;
     const blob = assets.get(logo.asset);
     if (blob) {
       const image = create("img");
       image.src = previewUrl(blob);
       image.alt = "";
       image.loading = "lazy";
-      li.append(image);
+      target.append(image);
     }
-    li.append(create("p", names.get(logo.asset) || "Logo " + (index + 1)));
+    target.append(create("p", names.get(logo.asset) || "Logo " + (index + 1)));
+    li.append(target);
     const name = create("input");
     name.type = "text";
     name.value = name.dataset.savedValue = logo.alt;

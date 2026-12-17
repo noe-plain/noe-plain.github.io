@@ -25,9 +25,9 @@ export function flowFields(target, block, { current, patch }) {
     return;
   }
   if (!canAdjustFlow(block.type)) return;
-  const settings = el("details");
+  const settings = el("fieldset");
   settings.className = "block-flow";
-  settings.append(el("summary", "Seitenfluss"));
+  settings.append(el("legend", "Seitenfluss"));
   for (const [key, caption] of [
     ["keepTogether", "Abschnitt auf einer Seite halten, wenn er passt"],
     ["keepWithNext", "Beim nächsten Abschnitt halten"],

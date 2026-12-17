@@ -28,7 +28,10 @@ export function imageFields(
   const label = document.createElement("label");
   label.htmlFor = file.id;
   label.textContent = block.image ? "Bild ersetzen" : "Bild auswählen";
-  group.append(label, file);
+  const picker = document.createElement("div");
+  picker.className = "photo-file-target";
+  picker.append(label, file);
+  group.append(picker);
   const addFile = async (files) => {
     if (!files.length) return;
     if (files.length !== 1)
@@ -47,7 +50,7 @@ export function imageFields(
   const hint = document.createElement("p");
   hint.className = "hint";
   hint.textContent = "Bild hierher ziehen";
-  group.append(hint);
+  picker.append(hint);
   if (library.length) {
     const reuse = document.createElement("select");
     const reuseLabel = document.createElement("label");

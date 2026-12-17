@@ -40,6 +40,18 @@ const server=createServer(async(req,res)=>{
     });
     let d=await dims();
     assert.equal(d[0],390);assert.ok(d[1]>=420);assert.ok(Math.abs(d[1]-d[2])<0.1);assert.equal(d[3],0);
+    const leftOpener = page.locator("#toggle-outline");
+    const rightOpener = page.locator("#toggle-output");
+    await page.getByRole("button",{name:"Übersicht schliessen"}).click();
+    assert.equal(await leftOpener.getAttribute("aria-expanded"),"false");
+    assert.ok(await leftOpener.isVisible());
+    assert.ok(await rightOpener.isVisible());
+    await rightOpener.click();
+    assert.equal(await rightOpener.getAttribute("aria-expanded"),"true");
+    assert.ok(await page.locator("#preflight-panel").evaluate(n=>n.open));
+    await leftOpener.click();
+    const flow = cards.nth(1).getByRole("group",{name:"Seitenfluss"});
+    assert.ok(await flow.getByLabel("Abschnitt auf einer Seite halten, wenn er passt").isVisible());
     await page.setViewportSize({width:1392,height:900});
     await page.waitForFunction(()=>document.querySelector("#workspace").dataset.layout==="single");
     const below=await dims();
@@ -91,11 +103,26 @@ const server=createServer(async(req,res)=>{
     assert.equal((await dims())[4],390);
     await page.keyboard.press("Escape");
     assert.equal(await page.locator("#left-rail").isVisible(),false);
+    assert.ok(await leftOpener.isVisible());
+    assert.ok(await rightOpener.isVisible());
+    assert.ok(await leftOpener.evaluate(n=>n===document.activeElement));
     await page.locator("#file-menu summary").click();
     await page.locator("#new").click();
     await page.locator("#confirm-new").click();
     await page.locator("#resume-draft").click();
     assert.equal(await title.inputValue(),"Resonanz-Prüfung");
+    await page.setViewportSize({width:1440,height:800});
+    await page.waitForFunction(()=>document.querySelector("#workspace").dataset.layout==="single");
+    if (!(await page.locator("#left-rail").isVisible())) await leftOpener.click();
+    const palette = page.locator("#element-picker");
+    if (!(await palette.evaluate(n=>n.open))) await palette.locator("summary").click();
+    await page.locator("#element-search").fill("");
+    const paragraph = page.locator('[data-block-tool="paragraph"]');
+    for (let i=0;i<7;i++) await paragraph.click();
+    for (const list of [page.locator("#outline"), page.locator("#element-tools")]) {
+      assert.ok(await list.evaluate(n=>n.scrollHeight>n.clientHeight&&getComputedStyle(n).overflowY==="auto"));
+      assert.ok(await list.evaluate(n=>{n.scrollTop=n.scrollHeight;return n.scrollTop>0;}));
+    }
     assert.deepEqual(errors,[]);
     console.log("PASS Dossier workspace: 390 px rails, responsive views, context insertion+undo, PDF navigation, defaults, return to draft");
   } finally {await browser?.close();server.close();}

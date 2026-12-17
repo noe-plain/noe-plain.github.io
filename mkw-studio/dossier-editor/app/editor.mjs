@@ -298,8 +298,6 @@ const refreshPreflight = bindPreflight({
     if (code === "credits-hidden") { $("document-settings").click(); $("design-credits").focus(); return; }
     const block = id ? $("block-" + id) : undefined;
     if (code === "flow-split") {
-      const flow = block?.querySelector(".block-flow");
-      if (flow) flow.open = true;
       const check = $(id + "-keepTogether");
       if (check) { check.focus(); return; }
     }

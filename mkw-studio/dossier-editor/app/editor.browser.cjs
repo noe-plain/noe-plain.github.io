@@ -66,7 +66,8 @@ async function addTool(page, type) {
       process.env.MKW_TEST_BROWSER || "chromium"
     ].launch({ executablePath: process.env.BROWSER_PATH });
     const origin = "http://127.0.0.1:" + server.address().port;
-    const arrange = await browser.newPage({ viewport: { width: 1800, height: 1900 } });
+    // Keep both endpoints on screen for the pointer test with visible page-flow fields.
+    const arrange = await browser.newPage({ viewport: { width: 1800, height: 2400 } });
     const arrangeErrors = [];
     arrange.on("pageerror", (error) => arrangeErrors.push(error.message));
     await arrange.goto(origin + prefix + "index.html");

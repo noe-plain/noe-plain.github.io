@@ -83,6 +83,7 @@ jobs:
           node editor.browser.cjs
           node dossier-drafts.browser.cjs
           node dossier-ux.browser.cjs
+          node dossier-image-drop.browser.cjs
       - name: Beginner flow and long A4 PDF
         run: |
           TEST_BEGINNER_PDF=1 node editor-pdf.browser.cjs

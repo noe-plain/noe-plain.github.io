@@ -3,7 +3,8 @@ export const workspaceMode = (width) =>
   width >= 1728 ? "wide" : width >= 1320 ? "single" : width >= 912 ? "overlay" : "tabs";
 
 export function bindShell({ workspace, header, leftToggle, rightToggle, exportAction, viewEditor, viewPdf, preflight }) {
-  let mode, left, right, pane = "editor", overlayTrigger;
+  let mode, left, right, pane = "editor";
+  const triggers = new Map();
   function sync() {
     const next = workspaceMode(innerWidth);
     if (next !== mode) {
@@ -23,17 +24,18 @@ export function bindShell({ workspace, header, leftToggle, rightToggle, exportAc
   }
   function showRail(side, trigger, force = false) {
     const show = force || !(side === "left" ? left : right);
-    if (mode !== "wide" && show) left = right = false;
+    if (mode !== "wide" && show) { left = right = false; triggers.clear(); }
     if (side === "left") left = show;
     else right = show;
-    overlayTrigger = show ? trigger : null;
+    if (show) triggers.set(side, trigger);
+    else triggers.delete(side);
     sync();
   }
   function closeRail(side) {
     if (side === "left") left = false;
     else right = false;
-    const trigger = overlayTrigger;
-    overlayTrigger = null;
+    const trigger = triggers.get(side);
+    triggers.delete(side);
     sync();
     (trigger ?? (side === "left" ? leftToggle : rightToggle)).focus();
   }
@@ -53,7 +55,7 @@ export function bindShell({ workspace, header, leftToggle, rightToggle, exportAc
     control.addEventListener("click", () => closeRail(control.dataset.closeRail));
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !event.defaultPrevented && overlayTrigger &&
+    if (event.key === "Escape" && !event.defaultPrevented && (left || right) &&
         (mode === "overlay" || mode === "tabs") && !document.querySelector("dialog[open]")) {
       event.preventDefault();
       closeRail(left ? "left" : "right");

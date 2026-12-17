@@ -66,6 +66,25 @@ export function coverInk(rgba) {
   return white > black ? "white" : "black";
 }
 
+// The Studio's downward image angle consists of a 90° outer and inner tip,
+// with parallel legs joined as a six-point path. On the Dossier cover the
+// footer is part of the image angle, so the artboard clips its outer edge.
+// Keep the measured inner seam and size the legs in physical A4 coordinates.
+const endBleed = 1;
+const legEnd = Math.max(tipX, a4.width - tipX) + endBleed;
+const legThickness = (a4.height - tipY + legEnd + endBleed) / Math.SQRT2;
+export function coverAnglePoints(width, height) {
+  const inset = legThickness * Math.SQRT2;
+  return [
+    [tipX, tipY + inset],
+    [tipX - legEnd, tipY - legEnd + inset],
+    [tipX - legEnd, tipY - legEnd],
+    [tipX, tipY],
+    [tipX + legEnd, tipY - legEnd],
+    [tipX + legEnd, tipY - legEnd + inset],
+  ].map(([x, y]) => [x * width / a4.width, y * height / a4.height]);
+}
+
 export function mirrorCoverPhoto(context, bitmap, focus, { width, height }) {
   const { x, y, w, h } = photoCrop(bitmap.width, bitmap.height, focus);
   const paint = () => context.drawImage(bitmap, x, y, w, h, 0, 0, width, height);
@@ -75,19 +94,34 @@ export function mirrorCoverPhoto(context, bitmap, focus, { width, height }) {
   paint();
   context.save();
   try {
-    const { leftY, rightY, tipX, tipY } = coverLayout.angle;
+    const points = coverAnglePoints(width, height);
     context.beginPath();
-    context.moveTo(0, leftY * height);
-    context.lineTo(tipX * width, tipY * height);
-    context.lineTo(width, rightY * height);
-    context.lineTo(width, height);
-    context.lineTo(0, height);
+    context.moveTo(...points[0]);
+    for (const point of points.slice(1)) context.lineTo(...point);
     context.closePath();
     context.clip();
     context.fillRect(0, 0, width, height);
-    context.translate(width, 0);
-    context.scale(-1, 1);
-    paint();
+    context.save();
+    try {
+      context.translate(width, 0);
+      context.scale(-1, 1);
+      paint();
+    } finally {
+      context.restore();
+    }
+
+    // Match the restrained light seam seen in the print covers: a few
+    // translucent concentric strokes, clipped to the photo within the angle.
+    context.beginPath();
+    context.moveTo(...points[2]);
+    context.lineTo(...points[3]);
+    context.lineTo(...points[4]);
+    context.lineJoin = "round";
+    for (const [strokeMm, alpha] of [[2.2, 0.04], [1.35, 0.07], [0.75, 0.13], [0.32, 0.22]]) {
+      context.lineWidth = strokeMm * width / a4.width;
+      context.strokeStyle = "rgba(255,255,255," + alpha + ")";
+      context.stroke();
+    }
   } finally {
     context.restore();
   }

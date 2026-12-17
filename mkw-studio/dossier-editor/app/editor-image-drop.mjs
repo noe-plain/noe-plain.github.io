@@ -3,6 +3,14 @@ import { assertProjectTextSize, blockInsertionSlot, readDossier } from "./dossie
 
 const maxBatch = 20;
 const maxAssets = 122 * 1024 ** 2;
+const maxLogos = 32;
+
+function dropMessage(target, count) {
+  if (target.full) return "In diesen Abschnitt passen höchstens 32 Logos.";
+  if (target.id && count > 1)
+    return target.kind === "logo" ? "Für dieses Feld nur ein Logo ziehen." : "Für dieses Feld nur ein Bild ziehen.";
+  return "";
+}
 
 // Desktop file drags are independent from the editor's pointer-based block sorting.
 export function bindImageDrop({ editor, list, model, media, canArrange, mutate, status, undo }) {
@@ -38,7 +46,7 @@ export function bindImageDrop({ editor, list, model, media, canArrange, mutate, 
     }, 9000);
   };
   const showTarget = (target, count) => {
-    const invalid = target?.id && count > 1;
+    const invalid = target && dropMessage(target, count);
     const node = invalid ? null : target?.node;
     if (marker !== node) {
       if (marker) delete marker.dataset.fileDrop;
@@ -49,12 +57,15 @@ export function bindImageDrop({ editor, list, model, media, canArrange, mutate, 
       return;
     }
     if (invalid) {
-      setNotice("Für diesen Abschnitt nur ein Bild ziehen.");
+      setNotice(invalid);
       return;
     }
     if (marker.dataset.fileDrop !== target.edge) marker.dataset.fileDrop = target.edge;
     const name = target.node.querySelector("h3")?.textContent?.trim();
-    if (target.id) setNotice(target.replace ? "Bild hier ersetzen" : "Bild hier einsetzen");
+    if (target.id)
+      setNotice(target.kind === "logo"
+        ? (target.replace ? "Logo hier ersetzen" : "Logo hier hinzufügen")
+        : (target.replace ? "Bild hier ersetzen" : "Bild hier einsetzen"));
     else if (target.edge === "before" && name) setNotice("Bilder vor «" + name + "» einfügen");
     else setNotice("Bilder am Ende einfügen");
   };
@@ -63,9 +74,18 @@ export function bindImageDrop({ editor, list, model, media, canArrange, mutate, 
     const index = card && Number(card.dataset.blockIndex);
     const item = card && current.blocks[index];
     if (!item) return { node: list, edge: "after", slot: current.blocks.length };
-    // Replacing a photo is intentional: only the image controls accept a replacement.
-    if (Object.hasOwn(item, "image") && event.target.closest?.(".image-tools"))
-      return { node: card, edge: "image", id: item.id, replace: Boolean(item.image) };
+    // The exact field wins over the generic insert-before/after blocks.
+    const logo = event.target.closest?.(".logo-image-target, .logo-file-target");
+    if (logo && Array.isArray(item.logos)) {
+      const replace = logo.dataset.logoAsset;
+      return {
+        node: logo, edge: "image", id: item.id, kind: "logo", replace,
+        full: !replace && item.logos.length >= maxLogos,
+      };
+    }
+    const photo = event.target.closest?.(".image-crop, .photo-file-target, .image-tools");
+    if (photo && Object.hasOwn(item, "image"))
+      return { node: photo, edge: "image", id: item.id, kind: "image", replace: Boolean(item.image), previousPhoto: item.image?.asset };
     const rect = card.getBoundingClientRect();
     const after = event.clientY > rect.top + rect.height / 2;
     const slot = blockInsertionSlot(current.blocks, "image", index + Number(after));
@@ -74,8 +94,9 @@ export function bindImageDrop({ editor, list, model, media, canArrange, mutate, 
   }
   async function importDrop(files, target) {
     if (!files.length || !canArrange() || importing) return;
-    if (files.length > maxBatch || (target.id && files.length !== 1)) {
-      status(target.id ? "Auf einen Bildblock passt ein Bild." : "Ziehe höchstens 20 Bilder auf einmal ins Dossier.", true);
+    const reason = dropMessage(target, files.length);
+    if (reason || files.length > maxBatch) {
+      status(reason || "Ziehe höchstens 20 Bilder auf einmal ins Dossier.", true);
       return;
     }
     const activeMedia = media(), anchor = model().blocks[target.slot]?.id;
@@ -100,11 +121,30 @@ export function bindImageDrop({ editor, list, model, media, canArrange, mutate, 
         const index = blocks.findIndex(({ id }) => id === target.id);
         if (index < 0) return;
         const old = blocks[index];
-        if (!Object.hasOwn(old, "image")) return;
-        if (old.image?.asset === imported[0].meta.hash) return;
-        blocks[index] = { ...old, image: { ...old.image, asset: imported[0].meta.hash } };
-        focus = old.id;
-        verb = old.image ? "Bild ersetzt." : "Bild eingesetzt.";
+        const { hash } = imported[0].meta;
+        if (target.kind === "logo") {
+          if (!Array.isArray(old.logos)) return;
+          const spot = old.logos.findIndex(({ asset }) => asset === target.replace);
+          // If the target was changed or removed during decoding, do not overwrite another logo.
+          if (target.replace && spot < 0) return;
+          if (hash === target.replace) return;
+          if (old.logos.some(({ asset }) => asset === hash))
+            throw Error("Dieses Logo ist hier schon enthalten.");
+          if (!target.replace && old.logos.length >= maxLogos)
+            throw Error("In diesen Abschnitt passen höchstens 32 Logos.");
+          const logos = [...old.logos];
+          if (target.replace) logos[spot] = { ...logos[spot], asset: hash };
+          else logos.push({ asset: hash, alt: "" });
+          blocks[index] = { ...old, logos };
+          focus = old.id + (target.replace ? "-logo-alt-" + spot : "-logo-file");
+          verb = target.replace ? "Logo ersetzt." : "Logo hinzugefügt.";
+        } else {
+          if (!Object.hasOwn(old, "image")) return;
+          if (old.image?.asset === hash || old.image?.asset !== target.previousPhoto) return;
+          blocks[index] = { ...old, image: { ...old.image, asset: hash } };
+          focus = old.id + "-picture-file";
+          verb = old.image ? "Bild ersetzt." : "Bild eingesetzt.";
+        }
       } else {
         const index = blocks.findIndex(({ id }) => id === anchor);
         const slot = blockInsertionSlot(blocks, "image", index < 0 ? blocks.length : index);
@@ -133,7 +173,7 @@ export function bindImageDrop({ editor, list, model, media, canArrange, mutate, 
   listen(reverse, "click", () => {
     if (completed && model() === completed && canArrange()) {
       undo();
-      setNotice("Bildeinfügung rückgängig gemacht.");
+      setNotice("Änderung rückgängig gemacht.");
       expiry = setTimeout(setNotice, 2600);
     } else setNotice();
   });
@@ -144,8 +184,8 @@ export function bindImageDrop({ editor, list, model, media, canArrange, mutate, 
     if (!canArrange() || importing) { data.dropEffect = "none"; return; }
     const target = dropTarget(event, model());
     const count = [...(data.items ?? [])].filter(item => item.kind === "file").length;
-    data.dropEffect = count > maxBatch || (target.id && count > 1) ? "none" : "copy";
-    if (count > maxBatch) {
+    data.dropEffect = count > maxBatch || dropMessage(target, count) ? "none" : "copy";
+    if (count > maxBatch && !target.id) {
       showTarget(null);
       setNotice("Höchstens 20 Bilder auf einmal einfügen.");
     } else showTarget(target, count);
