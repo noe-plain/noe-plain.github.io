@@ -18,6 +18,10 @@ Ausgangspunkt war der veröffentlichte Studio-Stand `a3191ec`. Bei der mitgelief
 - Vergleich bei 96 ppi auf Seite 1. Neun RGB-Messpunkte auf einem konstanten Foto abseits der Texte und Logos weichen maximal um 1 pro Kanal ab. Die Oberkanten der drei sichtbaren Textzeilen liegen in der nativen Ausgabe 11, 20 und 9 px tiefer. Die Stichprobe deckt den Verlauf ab. Eine vollständige visuelle Layoutabnahme bleibt offen.
 - SHA-256 der im nativen Test geöffneten Datei `90351fa2065d472084b0a077ac984223449ca7c4ba3f76a05d6a3435887d7ce9`. ZIP aus dem Chromium-Test `25c071cc559f723cf5ee49cb8f380336d15e3125da8b042d6909abef0009f157`.
 
+## Veröffentlichung
+
+Code `f747125` liegt auf main. Alle sechs Jobs des [vollständigen Prüflaufs](https://github.com/noe-plain/noe-plain.github.io/actions/runs/50010835525) und die [Pages-Bereitstellung](https://github.com/noe-plain/noe-plain.github.io/actions/runs/50013152836) waren erfolgreich. Auf der Live-Seite waren Startdokument, JS- und CSS-Bundle sowie vier IDML-Module bytegleich. Die FD-Browserprüfung bestand dort erneut. Die aus dem Live-ZIP entpackte IDML hat denselben SHA-256 wie die in InDesign geprüfte Datei. Der lokale Firefox-Start war auf diesem Mac blockiert, beide Firefox-Prüfungen auf GitHub liefen erfolgreich.
+
 ## Sechs Personas
 
 | Persona | Feedback / Prüfung | Status |
