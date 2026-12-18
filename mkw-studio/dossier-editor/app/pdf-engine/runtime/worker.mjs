@@ -8,7 +8,7 @@ var __export = (target, all) => {
     __defProp(target, name, { get: all[name], enumerable: true });
 };
 
-// node_modules/@myriaddreamin/typst-ts-web-compiler/pkg/typst_ts_web_compiler.mjs
+// ../prototype/wasm/node_modules/@myriaddreamin/typst-ts-web-compiler/pkg/typst_ts_web_compiler.mjs
 function addHeapObject(obj) {
   if (heap_next === heap.length) heap.push(heap.length + 1);
   const idx = heap_next;
@@ -666,7 +666,7 @@ function setImportWasmModule(importer) {
 }
 var wasm, CLOSURE_DTORS, cachedDataViewMemory0, cachedUint32ArrayMemory0, cachedUint8ArrayMemory0, heap, heap_next, cachedTextDecoder, MAX_SAFARI_DECODE_BYTES, numBytesDecoded, cachedTextEncoder, WASM_VECTOR_LEN, IncrServerFinalization, ProxyContextFinalization, TypstCompileWorldFinalization, TypstCompilerFinalization, TypstCompilerBuilderFinalization, TypstFontResolverFinalization, TypstFontResolverBuilderFinalization, IncrServer, ProxyContext, TypstCompileWorld, TypstCompiler, TypstCompilerBuilder, TypstFontResolver, TypstFontResolverBuilder, EXPECTED_RESPONSE_TYPES, typst_ts_web_compiler_default, importWasmModule;
 var init_typst_ts_web_compiler = __esm({
-  "node_modules/@myriaddreamin/typst-ts-web-compiler/pkg/typst_ts_web_compiler.mjs"() {
+  "../prototype/wasm/node_modules/@myriaddreamin/typst-ts-web-compiler/pkg/typst_ts_web_compiler.mjs"() {
     CLOSURE_DTORS = typeof FinalizationRegistry === "undefined" ? { register: () => {
     }, unregister: () => {
     } } : new FinalizationRegistry((state) => state.dtor(state.a, state.b));
@@ -1530,7 +1530,7 @@ var init_typst_ts_web_compiler = __esm({
   }
 });
 
-// node_modules/@myriaddreamin/typst-ts-web-compiler/pkg/wasm-pack-shim.mjs
+// ../prototype/wasm/node_modules/@myriaddreamin/typst-ts-web-compiler/pkg/wasm-pack-shim.mjs
 var wasm_pack_shim_exports = {};
 __export(wasm_pack_shim_exports, {
   IncrServer: () => IncrServer,
@@ -1547,7 +1547,7 @@ __export(wasm_pack_shim_exports, {
 });
 var wasm_pack_shim_default, nodeJsImportWasmModule, isNode;
 var init_wasm_pack_shim = __esm({
-  "node_modules/@myriaddreamin/typst-ts-web-compiler/pkg/wasm-pack-shim.mjs"() {
+  "../prototype/wasm/node_modules/@myriaddreamin/typst-ts-web-compiler/pkg/wasm-pack-shim.mjs"() {
     init_typst_ts_web_compiler();
     init_typst_ts_web_compiler();
     init_typst_ts_web_compiler();
@@ -1565,7 +1565,7 @@ var init_wasm_pack_shim = __esm({
   }
 });
 
-// ../../app/dossier-patterns.mjs
+// dossier-patterns.mjs
 var patternChars = /^[a-zàáâäçèéêëíïñóôöüß.0-9]{1,32}$/u;
 var wordChars = /^[a-zàáâäçèéêëíïñóôöüß]{1,160}$/u;
 function prepareHyphenationPatterns(source) {
@@ -1617,7 +1617,7 @@ function prepareHyphenationPatterns(source) {
   };
 }
 
-// ../../app/dossier-fonts.mjs
+// dossier-fonts.mjs
 var limit = 5 * 1024 * 1024;
 var invalid = () => new Error("W\xE4hle g\xFCltige, einzelne OTF- oder TTF-Schriftdateien.");
 function fontInfo(bytes) {
@@ -1662,7 +1662,7 @@ function fontInfo(bytes) {
   return { family: selected.family };
 }
 
-// ../../app/dossier-hyphen.mjs
+// dossier-hyphen.mjs
 var soft = "\xAD";
 var fold = (word) => word.normalize("NFC").toLocaleLowerCase("de-CH");
 var words = /\p{L}[\p{L}\p{M}]*/gu;
@@ -1739,7 +1739,7 @@ function applyPdfExceptions(blocks, settings, automatic) {
   }
 }
 
-// ../hyphen-wasm/probe-loader.mjs
+// ../prototype/hyphen-wasm/probe-loader.mjs
 var SandboxExit = class extends Error {
 };
 async function openProbe(wasm2, dictionary) {
@@ -1798,7 +1798,7 @@ async function openProbe(wasm2, dictionary) {
   };
 }
 
-// node_modules/@myriaddreamin/typst.ts/dist/esm/init.mjs
+// ../prototype/wasm/node_modules/@myriaddreamin/typst.ts/dist/esm/init.mjs
 var ComponentBuilder = class {
   loadedFonts = /* @__PURE__ */ new Set();
   fetcher = fetch;
@@ -1879,14 +1879,14 @@ function loadFontSync(font) {
   };
 }
 
-// node_modules/@myriaddreamin/typst.ts/dist/esm/internal.types.mjs
+// ../prototype/wasm/node_modules/@myriaddreamin/typst.ts/dist/esm/internal.types.mjs
 var kObject = Symbol.for("reflexo-obj");
 var TypstDefaultParams;
 (function(TypstDefaultParams2) {
   TypstDefaultParams2[TypstDefaultParams2["PIXEL_PER_PT"] = 3] = "PIXEL_PER_PT";
 })(TypstDefaultParams || (TypstDefaultParams = {}));
 
-// node_modules/@myriaddreamin/typst.ts/dist/esm/options.init.mjs
+// ../prototype/wasm/node_modules/@myriaddreamin/typst.ts/dist/esm/options.init.mjs
 var BeforeBuildSymbol = Symbol("beforeBuild");
 var _textFonts = [
   "DejaVuSansMono-Bold.ttf",
@@ -1965,7 +1965,7 @@ function loadFonts(userFonts, options) {
   return loader;
 }
 
-// node_modules/@myriaddreamin/typst.ts/dist/esm/wasm.mjs
+// ../prototype/wasm/node_modules/@myriaddreamin/typst.ts/dist/esm/wasm.mjs
 var once = (fn) => {
   let called = false;
   let res;
@@ -1994,7 +1994,7 @@ var LazyWasmModule = class {
   }
 };
 
-// node_modules/@myriaddreamin/typst.ts/dist/esm/compiler.mjs
+// ../prototype/wasm/node_modules/@myriaddreamin/typst.ts/dist/esm/compiler.mjs
 var CompileFormatEnum;
 (function(CompileFormatEnum2) {
   CompileFormatEnum2[CompileFormatEnum2["vector"] = 0] = "vector";
@@ -2205,12 +2205,20 @@ function getDiagnosticsArg(diagnostics) {
   }
 }
 
-// ../../app/pdf-engine/worker-entry.mjs
+// pdf-engine/worker-entry.mjs
 var layoutPath = "/dossier.typ";
 var dataPath = "/dossier.json";
 var ready;
 async function fetchLocal(path) {
-  const response = await fetch(new URL(path, self.location.href));
+  const url = new URL(path, self.location.href);
+  const options = { cache: path.endsWith(".typ") ? "no-cache" : "default" };
+  let response;
+  try {
+    response = await fetch(url, options);
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+    response = await fetch(url, options);
+  }
   if (!response.ok)
     throw new Error(
       "Eine ben\xF6tigte PDF-Komponente konnte nicht geladen werden."
@@ -2245,7 +2253,8 @@ async function loadStudioFonts(wanted) {
 function initialize(localFonts = [], useStudioFonts = false) {
   return ready ??= (async () => {
     const compiler = createTypstCompiler();
-    const [layout, theme, studioFonts, ...fonts] = await Promise.all([
+    const [wasm2, layout, theme, studioFonts, ...fonts] = await Promise.all([
+      fetchLocal("compiler.wasm"),
       fetchLocal("../layout.typ").then((r) => r.text()),
       fetchLocal("../theme.typ").then((r) => r.text()),
       loadStudioFonts(useStudioFonts),
@@ -2263,16 +2272,16 @@ function initialize(localFonts = [], useStudioFonts = false) {
       )
     ]);
     await compiler.init({
-      getModule: () => new URL("compiler.wasm", self.location.href).href,
+      getModule: () => wasm2,
       beforeBuild: [loadFonts([...localFonts, ...studioFonts.faces, ...fonts], { assets: false })]
     });
     compiler.addSource(layoutPath, layout);
     compiler.addSource("/theme.typ", theme);
     if (true) {
-      for (const mode of ["positive", "negative"]) {
+      await Promise.all(["positive", "negative"].map(async (mode) => {
         const file = "brand-" + mode + ".svg";
         compiler.mapShadow("/" + file, new Uint8Array(await (await fetchLocal(file)).arrayBuffer()));
-      }
+      }));
     }
     return { compiler, studio: studioFonts.studio };
   })();

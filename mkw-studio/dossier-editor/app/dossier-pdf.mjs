@@ -45,6 +45,12 @@ export function pdfData(project, { deferHyphenation = false } = {}) {
 }
 
 export function makePdfWorker() {
+  // Keep compressed crops, never decoded bitmaps. A text-only edit should
+  // not decode and encode every image in the document again.
+  const crops = new Map();
+  const limit = 24 * 1024 ** 2;
+  let cachedBytes = 0;
+  function clearCrops() { crops.clear(); cachedBytes = 0; }
   let worker,
     nextId = 0,
     active, generation = 0;
@@ -64,7 +70,7 @@ export function makePdfWorker() {
   function ensureWorker() {
     if (worker) return;
     worker = new Worker(
-      new URL("./pdf-engine/runtime/worker.mjs", import.meta.url),
+      new URL("./pdf-engine/runtime/worker.mjs" + (typeof __PDF_REV__ === "undefined" ? "" : __PDF_REV__), import.meta.url),
       { type: "module" },
     );
     worker.addEventListener("error", () =>
@@ -90,6 +96,7 @@ export function makePdfWorker() {
     });
   }
   return {
+    clearCrops,
     reset() { generation++; stop("Der Schriftsatz wurde geändert."); },
     async build(project, media, profile, fonts) {
       const version = generation;
@@ -97,23 +104,37 @@ export function makePdfWorker() {
       if (active) throw new Error("Ein PDF wird bereits erstellt.");
       const rasters = [];
       const reuse = new Map();
+      for (const [key, cached] of crops) {
+        if (media.get(cached.asset) !== cached.blob) {
+          cachedBytes -= cached.raster.bytes.byteLength;
+          crops.delete(key);
+        }
+      }
       let byteCount = 0;
       async function prepareImage(placement, cover = false) {
-        const key = JSON.stringify([placement, cover]);
+        const key = JSON.stringify([placement, cover, profile]);
         let raster = reuse.get(key);
         if (!raster) {
-          const { bytes, ext, ratio, pixels, sourcePixels, coverInks } = await pdfRaster(
-            media.get(placement.asset),
-            placement,
-            profile,
-            { cover },
-          );
+          const blob = media.get(placement.asset);
+          const cached = crops.get(key);
+          const result = cached?.raster ?? await pdfRaster(blob, placement, profile, { cover });
+          const { bytes, ext, ratio, pixels, sourcePixels, coverInks } = result;
+          if (!cached && bytes.byteLength <= limit) {
+            while (cachedBytes + bytes.byteLength > limit) {
+              const oldest = crops.keys().next().value;
+              cachedBytes -= crops.get(oldest).raster.bytes.byteLength;
+              crops.delete(oldest);
+            }
+            crops.set(key, { asset: placement.asset, blob, raster: result });
+            cachedBytes += bytes.byteLength;
+          }
           byteCount += bytes.byteLength;
           if (byteCount > 80 * 1024 ** 2)
             throw new Error("Die Bilder für das PDF sind zu umfangreich.");
           raster = {
             path: "/media-" + rasters.length + "." + ext,
-            bytes,
+            // The worker takes ownership of the transferred buffer.
+            bytes: crops.has(key) ? bytes.slice() : bytes,
             ratio,
             pixels,
             sourcePixels,
@@ -151,6 +172,7 @@ export function makePdfWorker() {
       if (version !== generation) throw new Error("Der Schriftsatz wurde geändert.");
       const pdfFonts = worker ? undefined : [fonts?.heading, fonts?.body].flatMap((slot) => slot?.faces ?? []);
       model.fonts = Object.fromEntries(["heading", "body"].flatMap((name) => fonts?.[name] ? [[name, fonts[name].family]] : []));
+      const starting = !worker;
       ensureWorker();
       return new Promise((resolve, reject) => {
         const id = ++nextId;
@@ -163,7 +185,7 @@ export function makePdfWorker() {
               stop(
                 "Die PDF-Erstellung hat zu lange gedauert. Versuche es erneut.",
               ),
-            45000,
+            starting ? 120000 : 45000,
           ),
         };
         try {

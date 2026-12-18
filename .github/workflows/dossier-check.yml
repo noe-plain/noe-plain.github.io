@@ -92,6 +92,7 @@ jobs:
       - name: Complete Chromium PDF checks
         if: matrix.browser == 'chromium'
         run: |
+          node dossier-start.browser.cjs
           node editor-pdf.browser.cjs
           TEST_PRINT_SETTINGS=1 node editor-pdf.browser.cjs
           TEST_PAGINATION=1 node editor-pdf.browser.cjs

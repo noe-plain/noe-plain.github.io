@@ -315,7 +315,7 @@ export function richField({ id, label, runs, onCommit, onError, wordProtection }
     clearTimeout(liveTimer);
     liveTimer = setTimeout(() => {
       if (input.isConnected && document.activeElement === input) commit();
-    }, 500);
+    }, 275);
   }
   input.addEventListener("input", (event) => {
     working = replaceChangedText(working, input.value, beforeInput);

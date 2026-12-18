@@ -287,7 +287,7 @@ const refreshPreflight = bindPreflight({
     }
     const target = id
       ? ((field ? $(id + field) : undefined) ?? block)
-      : code === "empty" ? $("element-picker").querySelector("summary") : controls.title;
+      : code === "empty" ? document.querySelector(".block-dock button") : controls.title;
     const visible = target?.getClientRects().length ? target : block;
     visible?.focus();
     visible?.scrollIntoView({ block: "nearest" });
@@ -756,7 +756,7 @@ function render(focus) {
   });
   renderOutline();
   syncPdfJumps();
-  if (focus === "element-tools") $("element-picker").querySelector("summary").focus();
+  if (focus === "element-tools") document.querySelector(".block-dock button").focus();
   else if (focus) { if ($(focus)) $(focus).focus(); else outline.focusBlock(focus); }
 }
 function replace(model, media = new Map()) {
@@ -767,7 +767,7 @@ function replace(model, media = new Map()) {
   project = ensureFirstCover(model);
   assets = media;
   undo.length = redo.length = 0;
-  $("element-picker").open = false;
+  shell.dismissPicker();
   render();
   controls.title.focus();
   scheduleSave();

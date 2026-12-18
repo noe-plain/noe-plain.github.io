@@ -5,10 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
     <title>Dossier-Editor</title>
-    <link rel="stylesheet" href="editor.css" />
-    <script src="../../studio/static/ui-colour-model.js" defer></script>
-    <script type="module" src="editor.mjs"
-      onerror="document.getElementById('load-error').hidden = false"></script>
+    <link rel="stylesheet" href="editor.css?v=59a7332d6709e0bd" onerror="this.onerror=null;this.href+='&amp;retry=1'" />
+    <script type="module" src="editor.bundle.mjs?v=044913c02dc87cf2"
+      onerror="import(this.src+'&amp;retry=1').catch(() => document.getElementById('load-error').hidden=false)"></script>
   </head>
   <body>
     <header class="bar studio-bar">
@@ -88,6 +87,16 @@
       </dialog>
       <div id="workspace" class="workspace" hidden>
         <nav class="block-dock" aria-label="Bausteine einfügen"></nav>
+        <aside id="block-library" aria-label="Bausteine">
+          <details id="element-picker">
+            <summary aria-label="Bausteine schliessen">Bausteine <span aria-hidden="true">×</span></summary>
+            <p id="element-context" class="hint" aria-live="polite"></p>
+            <label for="element-search" class="visually-hidden">Bausteine suchen</label>
+            <input id="element-search" type="search" placeholder="Bausteine suchen" autocomplete="off">
+            <button id="element-append" type="button" aria-pressed="false">Am Ende einfügen</button>
+            <div id="element-tools" class="element-tools"></div>
+          </details>
+        </aside>
         <nav id="workspace-views" class="workspace-views" aria-label="Ansicht">
           <button id="show-editor" type="button" aria-controls="editor-content" aria-pressed="true">Bearbeiten</button>
           <button id="show-pdf" type="button" aria-controls="pdf-panel" aria-pressed="false">PDF</button>
@@ -99,14 +108,6 @@
           </div>
           <div id="inspector">
             <section id="active-controls" aria-label="Ausgewählter Baustein"></section>
-          <details id="element-picker">
-            <summary>Baustein einfügen</summary>
-            <p id="element-context" class="hint" aria-live="polite"></p>
-            <label for="element-search" class="visually-hidden">Bausteine suchen</label>
-            <input id="element-search" type="search" placeholder="Bausteine suchen" autocomplete="off">
-            <button id="element-append" type="button" aria-pressed="false">Am Ende einfügen</button>
-            <div id="element-tools" class="element-tools"></div>
-          </details>
           </div>
           <div id="rail-grip" tabindex="0" role="separator" aria-label="Höhe der Bausteine"
             aria-controls="inspector outline" aria-orientation="horizontal" aria-valuemin="30" aria-valuemax="75"></div>

@@ -18,8 +18,12 @@ async function hasPack() {
   return [...paths.keys()].every((url) => cached.has(url));
 }
 self.addEventListener("install", (event) => {
-  // No skipWaiting: a running editor must not see two asset versions.
-  event.waitUntil(cachePack().catch(async (error) => {
+  // Existing offline installs keep their version until all tabs close.
+  event.waitUntil(cachePack().then(() => {
+    // First opt-in only: the prior network worker has no cached version.
+    if (self.registration.active?.scriptURL === new URL("startup-worker.mjs", scope).href)
+      return self.skipWaiting();
+  }).catch(async (error) => {
     await caches.delete(key);
     throw error;
   }));

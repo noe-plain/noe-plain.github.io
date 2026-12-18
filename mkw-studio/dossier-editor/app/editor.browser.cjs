@@ -17,8 +17,8 @@ async function showRail(page, side) {
   if (await button.getAttribute("aria-expanded") !== "true") await button.click();
 }
 async function openPalette(page) {
-  await showRail(page, "left");
-  await openDetails(page, "#element-picker");
+  if (!(await page.locator("#element-picker").evaluate(picker => picker.open)))
+    await page.locator('.block-dock [data-category=""]').click();
 }
 async function fileAction(page, id) {
   await openDetails(page, "#file-menu");

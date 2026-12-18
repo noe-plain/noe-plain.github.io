@@ -1,21 +1,35 @@
+import { build } from "esbuild";
+import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 
 export async function prepareOffline(app, swissLocal, brandLocal, reformLocal) {
   const entry = (name) => new URL(name, app);
   const source = await readFile(entry("offline-runtime.template.js"), "utf8");
-  const top = (await readdir(app, { withFileTypes: true }))
-    .filter((file) => file.isFile() && /^(?:dossier|editor)-[a-z-]+\.mjs$/.test(file.name))
-    .map(({ name }) => name);
-  const zip = "../../studio/static/mkw-zip/";
-  const writer = await readFile(entry(zip + "zip-writer.mjs"), "utf8");
-  const versionedReader = /from ["']\.\/(zip-reader\.mjs\?v=[a-z0-9]+)["']/.exec(writer)?.[1];
+  // A single entry point avoids a request waterfall through the editor modules.
+  const tag = bytes => "?v=" + createHash("sha256").update(bytes).digest("hex").slice(0, 16);
+  const worker = "pdf-engine/runtime/worker.mjs";
+  const pdfTag = tag(await readFile(entry(worker)));
+  const compiled = await build({
+    absWorkingDir: fileURLToPath(app),
+    stdin: { contents: 'import "../../studio/static/ui-colour-model.js"; import "./editor.mjs";', resolveDir: fileURLToPath(app) },
+    define: { __PDF_REV__: JSON.stringify(pdfTag) },
+    bundle: true, format: "esm", target: "es2022", minify: true, write: false,
+  });
+  const script = compiled.outputFiles[0].contents;
+  await writeFile(entry("editor.bundle.mjs"), script);
+  const cssName = "editor.css" + tag(await readFile(entry("editor.css")));
+  const jsName = "editor.bundle.mjs" + tag(script);
+  const html = await readFile(entry("index.html"), "utf8");
+  await writeFile(entry("index.html"), html
+    .replace(/href="editor\.css[^"]*"/, 'href="' + cssName + '"')
+    .replace(/src="editor\.bundle\.mjs[^"]*"/, 'src="' + jsName + '"'));
   const paths = [
-    "../../studio/static/ui-colour-model.js",
     "../../studio/static/fonts/ReplicaLL-Regular.otf", "../../studio/static/fonts/ReplicaLL-Bold.otf",
-    ...top, "editor.mjs", "index.html", "editor.css", "pdf-engine/layout.typ", "pdf-engine/theme.typ",
+    jsName, "index.html", cssName, "pdf-engine/layout.typ", "pdf-engine/theme.typ",
+    worker + pdfTag,
     ...[
-      "compiler.wasm", "worker.mjs",
+      "compiler.wasm",
       "DejaVuSans.ttf", "DejaVuSans-Bold.ttf", "DejaVuSerif.ttf",
       "DejaVuSerif-Bold.ttf", "DejaVuSerif-Italic.ttf", "DejaVuSerif-BoldItalic.ttf",
       "viewer/pdf.mjs", "viewer/pdf.worker.mjs",
@@ -23,9 +37,6 @@ export async function prepareOffline(app, swissLocal, brandLocal, reformLocal) {
       ...(reformLocal ? ["dehyph-reformed.pat", "Dehyph-Reformed-LICENSE.txt"] : []),
       ...(swissLocal ? ["dech.wasm", "hyph-de-ch.dic"] : []),
     ].map((file) => "pdf-engine/runtime/" + file),
-    zip + "zip-reader.mjs",
-    zip + "zip-writer.mjs",
-    ...(versionedReader ? [zip + versionedReader] : []),
   ].sort();
   let bytes = 0;
   const entries = [];

@@ -47,10 +47,12 @@ async function checkDocument(page) {
 (async () => {
   const temp = await mkdtemp(join(tmpdir(), "dossier-pdf-"));
   let studioFontsUnavailable = false, corruptUpdate = false, validUpdate = false, unavailable = false, called = [];
+  let missingAsset;
   const server = createServer(async (req, res) => {
     try {
       const path = new URL(req.url, "http://localhost").pathname;
       called.push(path);
+      if (missingAsset && path.endsWith(missingAsset)) return res.writeHead(404).end();
       if (unavailable || (studioFontsUnavailable && path.includes("/static/fonts/"))) return res.writeHead(503).end();
       if (
         !/^\/(dossier-editor\/app\/(?:pdf-engine\/(?:runtime\/(?:viewer\/)?)?)?[a-zA-Z0-9.-]+\.(html|mjs|js|css|typ|wasm|ttf|dic|pat|txt|svg)|studio\/static\/ui-colour-model\.js|studio\/static\/fonts\/(?:ReplicaLL-[A-Za-z]+|Harriet[A-Za-z0-9-]+)\.otf|studio\/static\/mkw-zip\/[a-z0-9-]+\.mjs)$/.test(
@@ -416,6 +418,14 @@ async function checkDocument(page) {
       await updateNotice.waitFor({ timeout: 30000 });
       assert.equal(await page.locator("#title").inputValue(), "Offline-Prüfung");
       assert.equal(await page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration()).waiting), true);
+      // Leave the app scope so the waiting pack can finish activation
+      // before stopping Chrome. No network access during the restart.
+      await page.goto(origin + "/studio/static/ui-colour-model.js");
+      await page.waitForFunction(async scope => {
+        const reg = await navigator.serviceWorker.getRegistration(scope);
+        return !reg?.waiting && reg?.active?.state === "activated" &&
+          (await caches.keys()).some(key => key.endsWith(":valid-update-test"));
+      }, prefix);
       unavailable = true;
       await offlineContext.close();
       offlineContext = await restart();
@@ -533,7 +543,8 @@ async function checkDocument(page) {
       assert.doesNotMatch(guarded, /Musik(?:ver|vermitt)?[-‐\u00ad]+/);
       assert.deepEqual(external, []);
       const degraded = await browser.newPage({ acceptDownloads: true, viewport: desktopViewport });
-      await degraded.route(reformed ? "**/dehyph-reformed.pat" : "**/hyph-de-ch.dic", (route) => route.abort());
+      // Serve a real failure, including requests initiated by the PDF worker.
+      missingAsset = reformed ? "/dehyph-reformed.pat" : "/hyph-de-ch.dic";
       await degraded.goto(origin + prefix + "index.html");
       await degraded.locator("#file").setInputFiles(file);
       await degraded.waitForFunction(() => document.querySelector("#title").value === "Schweizer Satzprobe");
@@ -1075,20 +1086,27 @@ async function checkDocument(page) {
     }).replaceAll("\u00ad", "");
     assert.match(fullText, /Orchester und Publikum[^\n]*\n\s*Nachklang/);
     assert.match(fullText, /Nachklang[^\n]*\n\s*Ein neuer Absatz/);
-    const bounding = execFileSync("pdftotext", ["-bbox-layout", file, "-"], {
-      encoding: "utf8",
-    });
-    const y = (word) => {
-      const line = bounding
-        .split("\n")
-        .find((line) => line.replaceAll("\u00ad", "").endsWith(">" + word + "</word>"));
-      return Number(line?.match(/yMin="([\d.]+)"/)?.[1]);
-    };
-    const softGap = y("Nachklang") - y("Orchester");
-    const paragraphGap = y("Ein") - y("Nachklang");
+    // Bounding-box tops differ between Replica Bold and Harriet Italic.
+    // Compare the actual PDF text baselines across the font change instead.
+    const [softGap, paragraphGap] = await page.evaluate(async ref => {
+      const lib = await import("./pdf-engine/runtime/viewer/pdf.mjs");
+      const task = lib.getDocument({ data: await (await fetch(ref)).arrayBuffer() });
+      try {
+        const doc = await task.promise;
+        const { items } = await (await doc.getPage(2)).getTextContent();
+        const lines = new Map();
+        for (const {str, transform} of items) {
+          if (!str) continue;
+          const base = transform[5];
+          lines.set(base, (lines.get(base) || "") + str.replaceAll("\u00ad", ""));
+        }
+        const y = word => [...lines].find(([, text]) => text.trimStart().startsWith(word))?.[0];
+        return [y("Orchester") - y("Nachklang"), y("Nachklang") - y("Ein")];
+      } finally { await task.destroy(); }
+    }, url);
     assert.ok(
-      Number.isFinite(softGap) && softGap > 7 && paragraphGap > softGap + 1,
-      "A real paragraph has a larger vertical gap: " + JSON.stringify({ softGap, paragraphGap }),
+      Math.abs(softGap - 10.5 * 1.2) < 0.15 && paragraphGap > softGap + 1,
+      "Body baselines are 1.2 em apart and paragraphs have additional spacing: " + JSON.stringify({ softGap, paragraphGap }),
     );
     const finalPage = fullText
       .split("\f")
@@ -1479,7 +1497,7 @@ async function checkDocument(page) {
     assert.match(execFileSync("pdfinfo", ["-url", clipPath], { encoding: "utf8" }), /https:\/\/example\.org\/programm/);
     assert.deepEqual(external, []);
     const fallback = await browser.newPage({ acceptDownloads: true, viewport: desktopViewport });
-    await fallback.route("**/runtime/viewer/pdf.mjs", (route) => route.abort());
+    missingAsset = "/runtime/viewer/pdf.mjs";
     await fallback.goto(origin + prefix + "index.html");
     await fallback.locator("#file").setInputFiles(fixture);
     await fallback.waitForFunction(

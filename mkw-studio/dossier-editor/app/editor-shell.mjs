@@ -5,6 +5,14 @@ export const workspaceMode = (width) =>
 export function bindShell({ workspace, header, leftToggle, rightToggle, exportAction, viewEditor, viewPdf, preflight }) {
   let mode, left, right, pane = "editor";
   const triggers = new Map();
+  const picker = document.getElementById("element-picker");
+  let libraryTrigger;
+  const compact = () => mode === "tabs" || mode === "overlay";
+  function dismissPicker(restore = false) {
+    if (!picker.open) return;
+    picker.open = false;
+    if (restore) libraryTrigger?.focus({preventScroll:true});
+  }
   function sync() {
     const next = workspaceMode(innerWidth);
     if (next !== mode) {
@@ -23,13 +31,16 @@ export function bindShell({ workspace, header, leftToggle, rightToggle, exportAc
     viewEditor.setAttribute("aria-pressed", String(pane === "editor"));
     viewPdf.setAttribute("aria-pressed", String(pane === "pdf"));
     header.hidden = workspace.hidden;
-    if (!left) {
-      const picker = document.getElementById("element-picker");
-      if (picker) picker.open = false;
+    if (workspace.hidden) dismissPicker();
+    if (picker.open && compact()) {
+      left = false;
+      workspace.dataset.left = "false";
+      leftToggle.setAttribute("aria-expanded", "false");
     }
   }
   function showRail(side, trigger, force = false) {
     const show = force || !(side === "left" ? left : right);
+    if (show && (compact() || (mode === "single" && side === "left"))) dismissPicker();
     if (show && side === "left") right = false;
     if (show && side === "right" && (mode === "overlay" || mode === "tabs")) left = false;
     if (side === "left") left = show;
@@ -70,20 +81,50 @@ export function bindShell({ workspace, header, leftToggle, rightToggle, exportAc
   }
   document.addEventListener("pointerdown", returnToWork);
   document.addEventListener("focusin", returnToWork);
-  const showPane = (next) => { pane = next; sync(); };
+  const showPane = (next) => {
+    if (next === "pdf" && compact()) dismissPicker();
+    pane = next;
+    sync();
+  };
   viewEditor.addEventListener("click", () => showPane("editor"));
   viewPdf.addEventListener("click", () => showPane("pdf"));
   workspace.querySelectorAll("[data-close-rail]").forEach(control => {
     control.addEventListener("click", () => closeRail(control.dataset.closeRail));
   });
   document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !event.defaultPrevented && picker.open && !right && !document.querySelector("dialog[open]")) {
+      event.preventDefault();
+      dismissPicker(true);
+      return;
+    }
     if (event.key === "Escape" && !event.defaultPrevented && (right || left &&
         (mode === "overlay" || mode === "tabs")) && !document.querySelector("dialog[open]")) {
       event.preventDefault();
       closeRail(right ? "right" : "left");
     }
   });
+  picker.addEventListener("toggle", () => {
+    if (!picker.open && picker.contains(document.activeElement))
+      libraryTrigger?.focus({ preventScroll: true });
+  });
   window.addEventListener("resize", sync, { passive: true });
+  // Only the short area above the workspace can push sticky tools below
+  // the footer. Once scrolled past it there is no per-frame layout work.
+  let start = 0, lastTop = -1;
+  function fitRails() {
+    const top = Math.max(0, start - window.scrollY);
+    if (top === lastTop) return;
+    lastTop = top;
+    workspace.style.setProperty("--visible-top", "max(var(--rail-start), " + top + "px)");
+  }
+  const sizes = new ResizeObserver(() => {
+    if (workspace.hidden) return;
+    start = Math.round(workspace.getBoundingClientRect().top + window.scrollY);
+    fitRails();
+  });
+  for (const item of [workspace, document.querySelector(".offline-options"), document.getElementById("status")])
+    if (item) sizes.observe(item);
+  window.addEventListener("scroll", fitRails, { passive: true });
   new MutationObserver(sync).observe(workspace, { attributes: true, attributeFilter: ["hidden"] });
   const bar = header.closest("header");
   if (bar) new ResizeObserver(() =>
@@ -94,12 +135,18 @@ export function bindShell({ workspace, header, leftToggle, rightToggle, exportAc
     showPane,
     showField() {
       right = false;
-      if (mode === "overlay" || mode === "tabs") left = false;
+      if (compact()) { left = false; dismissPicker(); }
       showPane("editor");
     },
-    revealPicker(trigger) { showRail("left", trigger, true); },
+    revealPicker(trigger) {
+      libraryTrigger = trigger;
+      if (compact()) left = false;
+      right = false;
+      showPane("editor");
+    },
+    dismissPicker,
     afterInsertion() {
-      if (mode === "overlay" || mode === "tabs") { left = false; showPane("editor"); }
+      if (compact()) { dismissPicker(); left = false; showPane("editor"); }
     },
   };
 }

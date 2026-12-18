@@ -77,7 +77,7 @@
   },
 )
 #set text(font: design.body.font, size: design.body.size, fill: design.colors.ink, lang: "de", region: "CH", hyphenate: false)
-#set par(justify: true, linebreaks: "optimized", leading: design.body.leading, spacing: design.body.spacing)
+#set par(justify: true, linebreaks: "optimized", leading: design.body.line-height - design.body.top-edge, spacing: design.body.spacing)
 #let ink = design.colors.ink
 #let accent = color("accent")
 #let styled-heading(it, sticky: true) = {
@@ -137,7 +137,7 @@
 #let contact-section(b) = {
   section-heading(b, 2, text(if b.title.trim() == "" { "Ihr Kontakt" } else { b.title.trim() }))
   v(4mm)
-  set par(justify: false, leading: 0.23em, spacing: 0.24em)
+  set par(justify: false, spacing: 0.24em)
   let office = doc.contactOffice
   grid(columns: (62mm, 1fr), column-gutter: 18mm,
     [#office.lines.map(text).join(linebreak())#linebreak()#link(office.href, underline(strong(text(office.site))))],
@@ -245,6 +245,8 @@
 
 #let block-content(b) = {
   let kind = b.type
+  // Baseline distance = fixed text box + leading, independent of the body font.
+  set text(top-edge: design.body.top-edge, bottom-edge: "baseline") if kind != "cover" and kind != "heading"
   if kind == "cover" {
     let title = b.title.trim()
     if photo-cover != none and b.id == front.id {

@@ -149,6 +149,7 @@ export function bindPdf({
     url ? " Die Vorschau zeigt noch den vorherigen Stand." : "";
   function onChange(project = current()) {
     if (model?.id !== project?.id) {
+      engine.clearCrops();
       anchor = null;
       following = null;
       resumeWhenReady = false;
@@ -165,7 +166,8 @@ export function bindPdf({
     viewer.clearHighlight();
     if (model) {
       setStatus("PDF wird vorbereitet …" + previous());
-      timer = setTimeout(() => render(version), 650);
+      // The rich editor already waits for a typing pause before committing.
+      timer = setTimeout(() => render(version), url ? 85 : 0);
     }
   }
   async function render(version = requested) {
@@ -223,7 +225,7 @@ export function bindPdf({
       working = false;
       if (model && version !== requested) {
         clearTimeout(timer);
-        timer = setTimeout(render, 120);
+        timer = setTimeout(render, 0);
       }
     }
   }

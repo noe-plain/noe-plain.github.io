@@ -48,7 +48,7 @@ export function bindPdfViewer({
   root, surface, canvas, previous, next, pages, zoom, status,
   onManualNavigation = () => {},
 }) {
-  let loading, pending, documentPdf, painting, page = 1;
+  let loading, pending, documentPdf, painting, worker, page = 1;
   let generation = 0, drawing = 0, resizeFrame = 0;
   let textPages = new Map(), paintedScale, mark;
   const highlight = document.createElement("span");
@@ -93,6 +93,8 @@ export function bindPdfViewer({
     cancelDrawing();
     destroy(pending);
     destroy(loading);
+    worker?.destroy();
+    worker = undefined;
     pending = loading = documentPdf = undefined;
     root.hidden = true;
     status.textContent = "";
@@ -142,8 +144,8 @@ export function bindPdfViewer({
       await painting.promise;
       if (rev !== drawing) return;
       painting = undefined;
-      canvas.width = staging.width;
-      canvas.height = staging.height;
+      if (canvas.width !== staging.width) canvas.width = staging.width;
+      if (canvas.height !== staging.height) canvas.height = staging.height;
       canvas.style.width = viewport.width + "px";
       canvas.style.height = viewport.height + "px";
       canvas.getContext("2d").drawImage(staging, 0, 0);
@@ -164,14 +166,17 @@ export function bindPdfViewer({
     const rev = ++generation;
     destroy(pending);
     pending = undefined;
-    status.textContent = "PDF-Vorschau wird geladen …";
+    if (!documentPdf) status.textContent = "PDF-Vorschau wird geladen …";
     let candidate;
     try {
       const [pdfjs, data] = await Promise.all([pdfLibrary(), blob.arrayBuffer()]);
       if (rev !== generation) return;
       // Only our generated PDF; no actions, documents or external fonts execute.
       // A4 dossiers currently embed all fonts used and use PNG/JPEG pictures.
+      // Passing a shared worker makes PDF.js keep it between revisions.
+      worker ??= new pdfjs.PDFWorker();
       candidate = pending = pdfjs.getDocument({
+        worker,
         data: new Uint8Array(data),
         useWasm: false,
         useSystemFonts: false,
@@ -187,10 +192,12 @@ export function bindPdfViewer({
       textPages = new Map();
       paintedScale = undefined;
       page = Math.min(page, doc.numPages);
-      const list = document.createDocumentFragment();
-      for (let number = 1; number <= doc.numPages; number++)
-        list.append(new Option(`Seite ${number} von ${doc.numPages}`, String(number)));
-      pages.replaceChildren(list);
+      if (pages.options.length !== doc.numPages) {
+        const list = document.createDocumentFragment();
+        for (let number = 1; number <= doc.numPages; number++)
+          list.append(new Option(`Seite ${number} von ${doc.numPages}`, String(number)));
+        pages.replaceChildren(list);
+      }
       nav();
       root.hidden = false;
       await draw();
@@ -198,6 +205,8 @@ export function bindPdfViewer({
       destroy(candidate);
       if (rev === generation) {
         pending = undefined;
+        worker?.destroy();
+        worker = undefined;
         root.hidden = true;
         status.textContent = "Die Vorschau ist nicht verfügbar. Das PDF kann trotzdem geöffnet oder heruntergeladen werden.";
       }
@@ -236,9 +245,12 @@ export function bindPdfViewer({
     nav();
     if (focus) surface.focus();
     paintHighlight();
-    if (same && Number.isFinite(position.y))
-      surface.scrollTo(0, Math.max(0, position.y * paintedScale - 12));
-    else void draw(position.y);
+    if (!same) void draw(position.y);
+    else if (Number.isFinite(position.y)) {
+      const y = position.y * paintedScale;
+      const visible = y >= surface.scrollTop + 12 && y < surface.scrollTop + surface.clientHeight - 12;
+      if (!markLine || !visible) surface.scrollTo(0, Math.max(0, y - 12));
+    }
     return true;
   }
   async function findTextPosition({ from, until, value, cursor, active }) {

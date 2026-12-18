@@ -13,9 +13,14 @@ benötigten ZIP-Modulen eine Liste mit SHA-256-Prüfsummen. Bei einem späteren
 Update tauscht der Service Worker den App-Stand erst aus, nachdem alle
 Dateien erfolgreich geladen wurden. Fehlgeschlagene Updates ersetzen ihn
 nicht. Offene Editor-Tabs behalten ihre bisherige Version bis zum Schliessen.
-Die Offline-Funktion greift nur im Editor-Unterpfad. Zwei gemeinsam genutzte
-ZIP-Module kommen zwar aus einem benachbarten Unterpfad, werden aber nur
-für vom Dossier-Editor kontrollierte Seiten bedient.
+Die Offline-Funktion greift nur im Editor-Unterpfad. Die ZIP-Module sind im
+versionierten Editor-Skript enthalten. Nach Änderungen an den Quelldateien
+müssen das Skript und die zugehörige Prüfliste neu gebaut werden.
+
+Ohne Offline-Paket prüft ein separater Service Worker beim erneuten Aufruf
+die Startseite auf Änderungen und wiederholt fehlgeschlagene Abrufe einmal
+bei Netzfehlern oder HTTP 502, 503 und 504. Er legt keinen Offline-Cache an.
+Beim allerersten Aufruf muss die Startseite zunächst selbst erreichbar sein.
 
 Cache Storage enthält Programmdateien, keine Dossiers oder Uploads. Aktive
 Entwürfe liegen getrennt in IndexedDB. Die App braucht weder Konto noch

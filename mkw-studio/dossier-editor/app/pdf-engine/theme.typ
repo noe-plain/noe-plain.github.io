@@ -6,7 +6,7 @@
     ink: rgb("#1c2820"), accent: rgb("#28523a"), muted: rgb("#4a5e50"),
     angle: rgb("#edf2ed"), border: rgb("#d3ddd3"), panel: rgb("#f0f5f0"),
   ),
-  body: (font: "DejaVu Serif", size: 10.5pt, leading: 0.48em, spacing: 0.98em),
+  body: (font: "DejaVu Serif", size: 10.5pt, line-height: 1.2em, top-edge: 0.72em, spacing: 0.98em),
   heading: (font: "DejaVu Sans", sizes: (14pt, 11pt, 9.5pt), after: 6pt),
   cover: (title: 64pt, subtitle: 22pt, recipient: 14pt, date: 12pt, rule: 24mm, rule-stroke: 1.4pt, gap: 8pt),
   table: (stroke: 0.35pt, inset: 7pt, amount: 33mm),

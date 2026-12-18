@@ -9,7 +9,16 @@ const layoutPath = "/dossier.typ";
 const dataPath = "/dossier.json";
 let ready;
 async function fetchLocal(path) {
-  const response = await fetch(new URL(path, self.location.href));
+  const url = new URL(path, self.location.href);
+  // Revalidate the two small layout sources even on a warm browser cache.
+  const options = { cache: path.endsWith(".typ") ? "no-cache" : "default" };
+  let response;
+  try {
+    response = await fetch(url, options);
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+    response = await fetch(url, options);
+  }
   if (!response.ok)
     throw new Error(
       "Eine benötigte PDF-Komponente konnte nicht geladen werden.",
@@ -42,7 +51,8 @@ async function loadStudioFonts(wanted) {
 function initialize(localFonts = [], useStudioFonts = false) {
   return (ready ??= (async () => {
     const compiler = createTypstCompiler();
-    const [layout, theme, studioFonts, ...fonts] = await Promise.all([
+    const [wasm, layout, theme, studioFonts, ...fonts] = await Promise.all([
+      fetchLocal("compiler.wasm"),
       fetchLocal("../layout.typ").then((r) => r.text()),
       fetchLocal("../theme.typ").then((r) => r.text()),
       loadStudioFonts(useStudioFonts),
@@ -60,16 +70,16 @@ function initialize(localFonts = [], useStudioFonts = false) {
       ),
     ]);
     await compiler.init({
-      getModule: () => new URL("compiler.wasm", self.location.href).href,
+      getModule: () => wasm,
       beforeBuild: [loadFonts([...localFonts, ...studioFonts.faces, ...fonts], { assets: false })],
     });
     compiler.addSource(layoutPath, layout);
     compiler.addSource("/theme.typ", theme);
     if (__DOSSIER_BRAND_LOCAL__) {
-      for (const mode of ["positive", "negative"]) {
+      await Promise.all(["positive", "negative"].map(async mode => {
         const file = "brand-" + mode + ".svg";
         compiler.mapShadow("/" + file, new Uint8Array(await (await fetchLocal(file)).arrayBuffer()));
-      }
+      }));
     }
     return {compiler, studio:studioFonts.studio};
   })());

@@ -254,7 +254,7 @@ export function bindArrange({
     frame = 0;
     if (!drag?.active) return;
     const { x, y } = drag, rect = list.getBoundingClientRect();
-    const delta = y < 42 ? -12 : y > innerHeight - 42 ? 12 : 0;
+    const delta = y < 88 ? -12 : y > innerHeight - 100 ? 12 : 0;
     if (delta && x >= rect.left && x <= rect.right) {
       const before = scrollY;
       window.scrollBy(0, delta);
@@ -380,6 +380,7 @@ export function bindArrange({
     tools.scrollTop = picker.scrollTop = 0;
     const presets = tools.querySelector("details");
     if (presets) presets.open = false;
-    search.focus({ preventScroll: true });
+    // A touch on a category should not raise the on-screen keyboard.
+    if (!matchMedia("(pointer: coarse)").matches) search.focus({ preventScroll: true });
   } };
 }

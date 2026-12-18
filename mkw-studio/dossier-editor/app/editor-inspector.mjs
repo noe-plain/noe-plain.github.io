@@ -103,7 +103,10 @@ export function bindInspector({ shell, arrange, outline, names, status, current,
   const categories = ["", ...toolGroups.slice(0, 4).map(([label]) => label)];
   categories.forEach((category, i) => {
     const tool = button(category || "Alle Bausteine", () => {
-      shell.showPane("editor");
+      if (picker.open && tool.getAttribute("aria-pressed") === "true") {
+        shell.dismissPicker(true);
+        return;
+      }
       shell.revealPicker(tool);
       arrange.browse(category, tool);
     });
@@ -121,8 +124,7 @@ export function bindInspector({ shell, arrange, outline, names, status, current,
   picker.addEventListener("keydown", event => {
     if (event.key !== "Escape") return;
     event.preventDefault();
-    picker.open = false;
-    picker.querySelector("summary").focus();
+    shell.dismissPicker(true);
   });
   let marked, key;
   function render(block) {

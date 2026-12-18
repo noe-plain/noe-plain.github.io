@@ -1,4 +1,5 @@
 :root {
+  --copy-line-height: 1.2;
   font:
     1rem/1.55 system-ui,
     sans-serif;
@@ -216,6 +217,9 @@ dialog::backdrop {
 
 .rich-actions {
   margin-block: 0.45rem 0.2rem;
+}
+#blocks textarea, .rich-preview {
+  line-height: var(--copy-line-height);
 }
 .rich-preview {
   white-space: pre-wrap;
@@ -926,7 +930,7 @@ main, body > .status { max-width: 112rem; padding-inline: clamp(0.75rem, 2.4vw, 
 .recipes strong { color: var(--accent); font-size: 1.15rem; line-height: 1.4; margin-block-end: 0.3rem; }
 .recipes span { color: var(--muted); font-weight: 400; }
 .contact-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 1rem; align-items: start; }
-.contact-columns address { font-style: normal; line-height: 1.45; }
+.contact-columns address { font-style: normal; line-height: var(--copy-line-height); }
 .contact-columns .contact-default { margin-block-start: 0.45rem; }
 .rail-openers {
   position: fixed; inset: auto 12px 8px; z-index: 23;
@@ -1145,7 +1149,7 @@ main, body > .status { max-width: 112rem; padding-inline: clamp(0.75rem, 2.4vw, 
   border: 0;
   padding: 0.45rem 0.55rem;
   font: inherit;
-  line-height: 1.35;
+  line-height: var(--copy-line-height);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -1249,7 +1253,6 @@ main, body > .status { max-width: 112rem; padding-inline: clamp(0.75rem, 2.4vw, 
 .inspector-title { overflow-wrap: anywhere; margin-bottom: 8px; line-height: 1.3; }
 #active-controls .actions { gap: 6px; }
 #active-controls button, #element-append { font-size: 0.875rem; padding: 6px 10px; }
-#inspector:has(details[open]) #active-controls { display: none; }
 #element-picker { border: none; padding: 0; min-height: 0; }
 #element-picker > summary {
   background: var(--wash); color: var(--on-wash,var(--accent)); padding: 10px 14px;
@@ -1265,6 +1268,13 @@ main, body > .status { max-width: 112rem; padding-inline: clamp(0.75rem, 2.4vw, 
 #element-tools .tool-rows { grid-template-columns: repeat(auto-fit, minmax(min(100%, 136px), 1fr)); gap: 4px; }
 #element-tools button { background: var(--surface-low); min-width: 0; overflow-wrap: anywhere; }
 #element-tools button:hover { background: var(--wash); }
+#element-tools button:focus-visible { outline-offset: -2px; }
+#element-tools button[data-dragging] { color: var(--on-wash); background: var(--wash); }
+@media (min-height: 521px) and (min-width: 1120px) {
+  #workspace > :is(#block-library, .element-rail, .pdf-panel) {
+    max-block-size: calc(100dvh - var(--visible-top, var(--rail-start)) - 84px);
+  }
+}
 #element-tools details summary { font-size: 0.875rem; }
 #rail-grip { cursor: row-resize; display: grid; place-items: center; touch-action: none; }
 #rail-grip::before { content: ""; width: 48px; height: 5px; background: var(--outline); border-radius: 8px; }
@@ -1285,17 +1295,62 @@ main, body > .status { max-width: 112rem; padding-inline: clamp(0.75rem, 2.4vw, 
 #pdf-viewer { min-height: 0; display: flex; flex-direction: column; }
 .workspace[data-layout] .pdf-paper { min-height: 0; flex: 1 1 auto; }
 #workspace[data-layout=tabs][data-pane=editor] > .pdf-panel { display: none; }
-#workspace[data-layout] #inspector { container-type: size; }
-#element-picker[open] { min-height: 0; }
-@container (max-height: 290px) {
-  #inspector #element-picker[open] { overflow-y: auto; display: block; padding: 4px; }
-  #element-context { margin-block: 8px; }
-  #element-append { margin-block: 8px; }
+/* Keep the insertion source next to its drop target. The inspector and
+   outline retain their own split and never contain the library. */
+#block-library { display: none; }
+#block-library:has(> [open]) {
+  display: block; grid-area: library; position: sticky; top: var(--rail-start);
+  block-size: calc(100dvh - var(--rail-start) - 84px); min-width: 0;
+  background: var(--paper); padding: 12px; border: 0; border-radius: var(--corner);
+}
+#element-picker > summary {
+  display: flex; justify-content: space-between; align-items: center; cursor: pointer;
+  background: transparent; padding: 0 4px 0 8px; color: var(--ink); font-size: 1.05rem;
+}
+#element-picker > summary span {
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; font-size: 1.3rem;
+}
+#element-picker > summary:hover span { background: var(--wash); }
+#element-context { padding-inline: 4px; font-size: .875rem; overflow-wrap: anywhere; }
+#element-tools h3 { margin: 4px 0 8px; font-size: .875rem; color: var(--muted); }
+#element-tools .tool-rows { grid-template-columns: 1fr; }
+#element-tools .tool-rows button { cursor: grab; padding: 6px 10px; border-radius: 12px; }
+#element-tools .tool-rows button:active { cursor: grabbing; }
+#element-tools .tool-drag-hit { flex: none; }
+@media (min-width: 1120px) and (min-height: 521px) {
+  #workspace:has(#element-picker[open]) {
+    grid-template-columns: 264px repeat(2,minmax(0,1fr));
+    grid-template-areas: "library content preview";
+  }
+  #workspace[data-left=true]:has(#element-picker[open]) {
+    grid-template-columns: 256px repeat(2,minmax(0,1fr)) clamp(270px, 19vw, 390px);
+    grid-template-areas: "library content preview tools";
+  }
+}
+@media (max-width: 1119px), (max-height: 520px) {
+  #workspace:has(#blocks[data-arranging]) #block-library {
+    opacity: 0; pointer-events: none;
+  }
+  #block-library:has(> [open]) {
+    position: fixed; z-index: 23; inset: auto auto 84px 76px;
+    width: min(320px, calc(100vw - 24px)); height: min(600px, calc(100dvh - var(--rail-start) - 92px));
+    box-shadow: 0 4px 20px #161d3329;
+  }
+}
+@media (max-width: 911px), (max-height: 520px) {
+  #block-library:has(> [open]) {
+    inset: auto 12px 140px; margin-inline: auto; width: min(460px, calc(100vw - 24px));
+    height: min(52dvh, calc(100dvh - 152px));
+  }
+  #element-tools .tool-rows { grid-template-columns: repeat(auto-fit,minmax(min(100%,138px),1fr)); }
+}
+@media (max-height: 620px), (max-width: 911px) {
+  #element-picker[open] { overflow-y: auto; display: block; padding: 4px; }
+  #element-context, #element-append { margin-block: 8px; }
   #element-search:focus-visible { outline-offset: -2px; }
   #element-picker[open]::details-content { display: block; }
-  #inspector #element-tools { overflow: visible; }
+  #element-picker #element-tools { overflow: visible; }
 }
-
 #pdf-canvas { cursor: pointer; }
 @media (max-width: 610px) {
   .rail-openers :is(#toggle-outline,#toggle-output) { min-inline-size: 44px; }

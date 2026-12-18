@@ -6,6 +6,14 @@ export function bindOffline(button, status) {
   const service = navigator.serviceWorker;
   const url = new URL("./offline-worker.js", import.meta.url);
   const scope = new URL("./", url);
+  // Never replace an existing offline installation. Serialise the first
+  // opt-in with registration so a slow startup cannot undo the choice.
+  const startup = service.getRegistration(scope.href).then(existing => {
+    if (existing || !navigator.onLine) return;
+    return service.register(new URL("startup-worker.mjs", scope), {
+      scope: scope.href, updateViaCache: "none",
+    });
+  }).catch(() => {});
   let busy = false;
   function own(worker) {
     return worker?.scriptURL === url.href;
@@ -78,7 +86,11 @@ export function bindOffline(button, status) {
   button.disabled = false;
   void inspect();
   if (own(service.controller)) watchUpdates();
-  else service.addEventListener("controllerchange", watchUpdates, { once: true });
+  else service.addEventListener("controllerchange", function activated() {
+    if (!own(service.controller)) return;
+    service.removeEventListener("controllerchange", activated);
+    watchUpdates();
+  });
   service.addEventListener("controllerchange", () => void inspect());
   button.addEventListener("click", async () => {
     if (busy) return;
@@ -95,8 +107,10 @@ export function bindOffline(button, status) {
           if (registration?.scope === scope.href) await registration.update().catch(() => {});
         }
       } else {
+        await startup;
         const registration = await service.register(url, { scope: scope.href, updateViaCache: "none" });
         if (registration.installing) await waitInstall(registration.installing);
+        if (!own(service.controller) && own(registration.active)) await waitInstall(registration.active);
         if (!(await inspect()))
           status.textContent = "Offline-Paket vorbereitet. Schliess alle Dossier-Tabs und öffne den Editor erneut, um es zu aktivieren.";
       }
