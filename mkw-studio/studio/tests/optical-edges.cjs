@@ -95,6 +95,80 @@ const assert = require("node:assert/strict"),
         assert(r.outside, details);
       }
     }
+    const topAnchors = await page.evaluate(() => {
+      const frame = MKWCarouselPolicy.frame(p.carousel, 0);
+      const measure = (font, size, text = "H", before = 0, extra = {}) => {
+        const o = carouselDefault("text", {
+          pageId: frame.id,
+          x: frame.x,
+          y: frame.y,
+          w: 500,
+          h: 280,
+          font,
+          size,
+          text,
+          textAnchor: "top",
+          opticalAlign: true,
+          textStyles: [{ spaceBefore: before }],
+          ...extra,
+        });
+        const layout = carouselTextLayout(o);
+        const shift = carouselTextOffset(o, layout);
+        const c = makeCanvas(600, 240),
+          g = exportContext(c);
+        g.textBaseline = "top";
+        g.textAlign = "left";
+        for (const line of layout.lines)
+          for (const run of line.runs)
+            carouselPaintTextRun(
+              g,
+              run,
+              40 + line.x + run.x,
+              30 + shift + line.y + run.dy,
+              "#000",
+            );
+        const pixels = g.getImageData(0, 0, c.width, c.height).data;
+        let row = 0;
+        while (
+          row < c.height &&
+          !pixels
+            .subarray(row * c.width * 4, (row + 1) * c.width * 4)
+            .some((a, i) => i % 4 === 3 && a > 64)
+        )
+          row++;
+        return { row, shift, span: layout.lines.at(-1).y - layout.lines[0].y };
+      };
+      return {
+        small: measure("Replica LL Regular", 36),
+        large: measure("Replica LL", 105),
+        serif: measure("Harriet Regular", 71),
+        mixed: measure("Replica LL", 34, "HH", 0, {
+          characterStyles: [
+            { start: 1, end: 2, size: 90, font: "Harriet Regular" },
+          ],
+        }),
+        accent: measure("Replica LL", 105, "É"),
+        lower: measure("Replica LL", 105, "x"),
+        spacing: measure("Replica LL", 105, "H", 17),
+        legacy: measure("Replica LL", 105, "H", 0, { opticalAlign: false }),
+        paragraphs: measure("Replica LL", 70, "H\nH"),
+        legacyParagraphs: measure("Replica LL", 70, "H\nH", 0, {
+          opticalAlign: false,
+        }),
+      };
+    });
+    for (const name of ["small", "large", "serif", "mixed"])
+      assert(
+        Math.abs(topAnchors[name].row - 30) <= 2,
+        JSON.stringify(topAnchors),
+      );
+    assert.equal(topAnchors.large.shift, topAnchors.accent.shift);
+    assert.equal(topAnchors.large.shift, topAnchors.lower.shift);
+    assert(topAnchors.accent.row < topAnchors.large.row);
+    assert(topAnchors.lower.row > topAnchors.large.row);
+    assert(Math.abs(topAnchors.spacing.row - topAnchors.large.row - 17) <= 1);
+    assert.equal(topAnchors.legacy.shift, 0);
+    assert.equal(topAnchors.paragraphs.span, topAnchors.legacyParagraphs.span);
     await page.evaluate(() => {
       const o = p.carousel.objects[0];
       o.x += 10;

@@ -247,7 +247,20 @@ function carouselTextAnchorMetrics(font, size) {
 }
 
 function carouselTextOffset(o, layout = carouselTextLayout(o)) {
-  if (o.textAnchor !== "bottom" && o.textAnchor !== "center") return 0;
+  if (o.textAnchor !== "bottom" && o.textAnchor !== "center") {
+    const first = layout.lines[0];
+    if (!first?.opticalAlign || !first.text.trim()) return 0;
+    // Align the first visible line's cap-height reference, not its actual
+    // letters. Accents and manual baseline shifts must not move the frame.
+    const base = carouselTextAnchorMetrics(o.font, first.size);
+    let top = Infinity;
+    for (const run of first.runs) {
+      if (!run.text.trim() || run.script !== "normal" || run.rise) continue;
+      const m = carouselTextAnchorMetrics(run.font, run.size);
+      top = Math.min(top, run.dy + m.baseline - m.cap);
+    }
+    return Number.isFinite(top) ? -top : base.cap - base.baseline;
+  }
   const last = layout.lines.at(-1);
   if (!last) return 0;
   if (o.textAnchor === "bottom")
