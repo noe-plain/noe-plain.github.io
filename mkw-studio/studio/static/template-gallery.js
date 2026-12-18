@@ -32,7 +32,7 @@ const MKWTemplateGallery = (() => {
     const fields = Object.fromEntries(
       Object.entries(draftFields).map(([key, id]) => [key, $(id).value]),
     );
-    const photos = campaignGallery.values();
+    const photos = campaignGallery.values({ includePreview: true });
     return photos.length || Object.values(fields).some((value) => value.trim())
       ? { fields, photos, active: campaignGallery.active() }
       : null;
@@ -788,8 +788,8 @@ const MKWTemplateGallery = (() => {
       setCampaignCheck(check);
       campaignFileError("");
       // Keep the real decoder and limits. Show a small first preview early,
-      // then validate the rest without re-encoding each original. Append the
-      // remainder together so the gallery and draft aren't rebuilt per image.
+      // then build display-only previews in the same bounded decode batches.
+      // Append the remainder together to avoid rebuilding the gallery per image.
       const parallel = (navigator.deviceMemory ?? 4) < 4 ? 1 : 2;
       let cursor = 0;
       while (cursor < selected.length && current()) {

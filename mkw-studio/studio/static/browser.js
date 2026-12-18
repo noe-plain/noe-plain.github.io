@@ -52,13 +52,19 @@ const MKWBrowser = (() => {
     }
     return bitmap;
   }
-  async function rasterPreview(file, makePreview = false) {
+  async function rasterPreview(file, first = false) {
     const bitmap = await rasterBitmap(file);
-    let canvas;
+    let canvas, type;
     try {
-      if (!makePreview) return file;
       const scale = 1280 / Math.max(bitmap.width, bitmap.height);
       if (scale >= 1) return file;
+      // JPEG previews encode quickly. For other formats, only generate the
+      // first preview so a batch of large transparent images stays responsive.
+      const prefix = new Uint8Array(await file.slice(0, 3).arrayBuffer());
+      const jpeg =
+        prefix[0] === 0xff && prefix[1] === 0xd8 && prefix[2] === 0xff;
+      if (!first && !jpeg) return file;
+      type = jpeg ? "image/jpeg" : "image/webp";
       canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(bitmap.width * scale));
       canvas.height = Math.max(1, Math.round(bitmap.height * scale));
@@ -71,11 +77,10 @@ const MKWBrowser = (() => {
       bitmap.close();
     }
     try {
-      return (
-        (await new Promise((done) =>
-          canvas.toBlob(done, "image/webp", 0.86),
-        )) || file
+      const preview = await new Promise((done) =>
+        canvas.toBlob(done, type, 0.86),
       );
+      return preview?.size <= 512 * 1024 ? preview : file;
     } catch {
       return file;
     } finally {

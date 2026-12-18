@@ -3,6 +3,11 @@
 // per photo; text and crop updates only write the small manifest.
 const MKWTemplateCampaignDraft = (() => {
   let connection;
+  // Optional cache entries are separate from originals and compatible with
+  // earlier drafts/clients. A missing preview always falls back to the file.
+  const previewKey = (id) => "preview:" + id;
+  const isPreview = (value) =>
+    value instanceof Blob && value.size > 0 && value.size <= 512 * 1024;
   function open() {
     return (connection ??= new Promise((resolve, reject) => {
       const request = indexedDB.open("mkw-studio-fd-draft", 1);
@@ -62,26 +67,41 @@ const MKWTemplateCampaignDraft = (() => {
       const photos = [];
       result({ ...current, photos });
       current.photos.forEach((entry, index) => {
+        const photo = { ...entry };
+        photos[index] = photo;
         const r = store.get(entry.id);
         r.onsuccess = () => {
           try {
             if (!(r.result instanceof Blob))
               throw Error("Ein Bild des Entwurfs fehlt.");
-            photos[index] = {
-              ...entry,
-              file: new File([r.result], entry.name, {
-                type: entry.type,
-                lastModified: entry.lastModified,
-              }),
-            };
+            photo.file = new File([r.result], entry.name, {
+              type: entry.type,
+              lastModified: entry.lastModified,
+            });
           } catch (reason) {
             fail(reason);
           }
         };
+        const cached = store.get(previewKey(entry.id));
+        cached.onsuccess = () => {
+          if (isPreview(cached.result)) photo.preview = cached.result;
+        };
       });
     });
   }
-  function save(expected, snapshot) {
+  async function save(expected, snapshot) {
+    try {
+      return await saveDraft(expected, snapshot, true);
+    } catch (error) {
+      if (
+        error?.name !== "QuotaExceededError" ||
+        !snapshot?.photos.some(({ preview }) => isPreview(preview))
+      )
+        throw error;
+      return saveDraft(expected, snapshot, false);
+    }
+  }
+  function saveDraft(expected, snapshot, cachePreviews) {
     return transaction("readwrite", (current, draft, store, result, fail) => {
       if ((current?.revision ?? null) !== expected)
         return fail(
@@ -96,8 +116,12 @@ const MKWTemplateCampaignDraft = (() => {
       }
       const previous = new Set(current?.photos.map(({ id }) => id)),
         revision = crypto.randomUUID(),
-        photos = snapshot.photos.map(({ file, ...entry }) => {
-          if (!previous.delete(entry.id)) store.put(file, entry.id);
+        photos = snapshot.photos.map(({ file, preview, ...entry }) => {
+          if (!previous.delete(entry.id)) {
+            store.put(file, entry.id);
+            if (cachePreviews && isPreview(preview))
+              store.put(preview, previewKey(entry.id));
+          }
           return {
             ...entry,
             name: file.name,
@@ -105,7 +129,10 @@ const MKWTemplateCampaignDraft = (() => {
             lastModified: file.lastModified,
           };
         });
-      previous.forEach((id) => store.delete(id));
+      previous.forEach((id) => {
+        store.delete(id);
+        store.delete(previewKey(id));
+      });
       draft.put(
         {
           schema: 1,

@@ -198,6 +198,7 @@ const MKWTemplateCampaignGallery = (() => {
         ...files.map(({ file, preview }) => ({
           id: crypto.randomUUID(),
           file,
+          preview: file === preview ? undefined : preview,
           url: URL.createObjectURL(preview),
           credit: "",
           crops: presets.map(centered),
@@ -211,7 +212,7 @@ const MKWTemplateCampaignGallery = (() => {
       clear();
       photos = entries.map((entry) => ({
         ...entry,
-        url: URL.createObjectURL(entry.file),
+        url: URL.createObjectURL(entry.preview || entry.file),
       }));
       active = Math.max(0, Math.min(index || 0, slotCount() - 1));
       renderSlots();
@@ -346,11 +347,12 @@ const MKWTemplateCampaignGallery = (() => {
         texts = { ...values };
         design();
       },
-      values: () =>
-        photos.map(({ id, file, credit, crops }) => ({
+      values: ({ includePreview = false } = {}) =>
+        photos.map(({ id, file, credit, crops, preview }) => ({
           id,
           file,
           credit,
+          ...(includePreview && preview ? { preview } : {}),
           crops: crops.map((value) => ({ ...value })),
         })),
     };
