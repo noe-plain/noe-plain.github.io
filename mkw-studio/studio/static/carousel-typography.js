@@ -88,93 +88,20 @@ function carouselTypeRuns(o, raw, start, size, ctx) {
   if (previousSpacing !== undefined) ctx.letterSpacing = previousSpacing;
   return { runs, width: x };
 }
-const carouselOpticalGlyphs = new WeakMap();
-function carouselOpticalOverhang(run, side) {
-  const characters = Array.from(run.text.trim()),
-    character = side === "left" ? characters[0] : characters.at(-1);
-  if (!character) return 0;
-  let cache = carouselOpticalGlyphs.get(fontStatus);
-  if (!cache) carouselOpticalGlyphs.set(fontStatus, (cache = new Map()));
-  const key = JSON.stringify([run.font, character, side]);
-  let fraction = cache.get(key);
-  if (fraction === undefined) {
-    const unit = 192,
-      canvas = makeCanvas(unit * 3, unit * 3),
-      context = canvas.getContext("2d", { willReadFrequently: true });
-    try {
-      context.font = `${unit}px ${fontFamily(run.font)}`;
-      context.textBaseline = "alphabetic";
-      const metrics = context.measureText(character),
-        glyphWidth =
-          metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight;
-      if (
-        /^[.,:;!?\u2018\u2019\u201c\u201d\u00ab\u00bb"'\-–—]$/u.test(character)
-      )
-        fraction = Math.min(0.25, (glyphWidth / unit) * 0.45);
-      else if (
-        (side === "left"
-          ? /^[CGOQSaceoqs0235689]$/u
-          : /^[BCDGOPQSabcdeopqs0235689]$/u
-        ).test(character)
-      )
-        fraction = 0.025;
-      else if (/^[AVWXYavwxy]$/u.test(character)) fraction = 0.035;
-      else {
-        context.fillText(character, unit, unit * 2);
-        const pixels = context.getImageData(
-            0,
-            0,
-            canvas.width,
-            canvas.height,
-          ).data,
-          top = Math.max(
-            0,
-            Math.floor(unit * 2 - metrics.actualBoundingBoxAscent),
-          ),
-          bottom = Math.min(
-            canvas.height,
-            Math.ceil(unit * 2 + metrics.actualBoundingBoxDescent),
-          ),
-          inset = Math.floor((bottom - top) * 0.12),
-          edges = [];
-        for (let y = top + inset; y < bottom - inset; y++) {
-          const first = Math.max(
-              0,
-              Math.floor(unit - metrics.actualBoundingBoxLeft - 2),
-            ),
-            last = Math.min(
-              canvas.width - 1,
-              Math.ceil(unit + metrics.actualBoundingBoxRight + 2),
-            );
-          for (
-            let x = side === "left" ? first : last;
-            side === "left" ? x <= last : x >= first;
-            x += side === "left" ? 1 : -1
-          ) {
-            if (pixels[(y * canvas.width + x) * 4 + 3] > 64) {
-              edges.push(x - unit);
-              break;
-            }
-          }
-        }
-        edges.sort((a, b) => a - b);
-        const stem = edges[Math.floor(edges.length / 2)],
-          delta =
-            side === "left"
-              ? stem + metrics.actualBoundingBoxLeft
-              : metrics.actualBoundingBoxRight - stem - 1;
-        fraction =
-          Number.isFinite(delta) && delta > 1.25 && delta < unit * 0.16
-            ? delta / unit
-            : 0;
-      }
-    } finally {
-      canvas.width = canvas.height = 1;
-    }
-    if (cache.size >= 256) cache.delete(cache.keys().next().value);
-    cache.set(key, fraction);
-  }
-  return fraction * run.size * (run.glyphScale ?? 1);
+// Text and digits sit on the visible edge, irrespective of their shape.
+// Only punctuation may hang; never infer a glyph's “stem” from its pixels.
+const carouselHangingPunctuation = /^[.,:;!?‘’‚“”„«»‹›"'\-–—…]$/u;
+function carouselOpticalOverhang(ctx, run, side) {
+  const text = run.text.trim(),
+    character = side === "left" ? text[0] : text.at(-1);
+  if (!carouselHangingPunctuation.test(character ?? "")) return 0;
+  ctx.font = `${run.size}px ${fontFamily(run.font)}`;
+  if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+  const metrics = ctx.measureText(character),
+    ink = metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight;
+  return (
+    Math.max(0, Math.min(run.size * 0.25, ink * 0.45)) * (run.glyphScale ?? 1)
+  );
 }
 // Visible glyph bounds, measured once with the cached text layout. Advances
 // remain unchanged, preserving wrapping, selection and intentional indentation.
@@ -182,7 +109,8 @@ function carouselTextInk(runs, ctx, family = false) {
   let left = Infinity,
     right = -Infinity,
     indent = 0,
-    found = false;
+    first,
+    last;
   ctx.save();
   ctx.textAlign = "left";
   for (const run of runs) {
@@ -191,11 +119,12 @@ function carouselTextInk(runs, ctx, family = false) {
     if ("letterSpacing" in ctx) ctx.letterSpacing = run.letterSpacing + "px";
     const m = ctx.measureText(run.text),
       scale = run.glyphScale ?? 1;
-    if (!found) {
+    if (!first) {
       indent =
         run.x + ctx.measureText(run.text.match(/^\s*/u)[0]).width * scale;
-      found = true;
+      first = run;
     }
+    last = run;
     const outline = run.family || family ? 1 : 0;
     left = Math.min(
       left,
@@ -206,17 +135,17 @@ function carouselTextInk(runs, ctx, family = false) {
       run.x + (m.actualBoundingBoxRight ?? run.width) * scale + outline,
     );
   }
-  ctx.restore();
-  const visible = runs.filter((run) => run.text.trim());
-  return found
+  const ink = first
     ? {
         left,
         right,
         indent,
-        overhangLeft: carouselOpticalOverhang(visible[0], "left"),
-        overhangRight: carouselOpticalOverhang(visible.at(-1), "right"),
+        overhangLeft: carouselOpticalOverhang(ctx, first, "left"),
+        overhangRight: carouselOpticalOverhang(ctx, last, "right"),
       }
     : null;
+  ctx.restore();
+  return ink;
 }
 function carouselPaintTextRun(
   ctx,

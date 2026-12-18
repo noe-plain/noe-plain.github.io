@@ -124,7 +124,7 @@ const MKWTypography = (() => {
       )
       .join(
         "",
-      )}</div></div>${carouselJustificationHint(true, "data-typo-hyphenate")}<label class="typo-optical-align" title="Sichtbare Buchstabenkanten links, rechts oder mittig ausrichten; bewusste Einzüge bleiben erhalten."><input type="checkbox" data-typo-optical><span>Optischer Randausgleich</span></label><div class="typo-grid">${field("lineHeight", "Zeilenabstand", "%", 20, 500)}<label data-line-spacing>Zeilenabstand (px)<span class="type-unit"><input data-lines-leading aria-label="Zeilenabstand in Pixeln" ${MKWFields.arithmeticAttributes} min="1" max="3000" step="any"><span>px</span></span></label></div><button data-typo-leading-auto>Automatischen Zeilenabstand verwenden</button><div class="typo-grid">${field("spaceBefore", "Abstand davor", "px", 0, 5000)}${field("spaceAfter", "Abstand danach", "px", 0, 5000)}</div><div data-typo-extra></div></div></section>`;
+      )}</div></div>${carouselJustificationHint(true, "data-typo-hyphenate")}<label class="typo-optical-align" title="Sichtbare Textkanten bündig ausrichten. Nur Satzzeichen dürfen leicht überstehen; Einzüge bleiben erhalten."><input type="checkbox" data-typo-optical><span>Optischer Randausgleich</span></label><div class="typo-grid">${field("lineHeight", "Zeilenabstand", "%", 20, 500)}<label data-line-spacing>Zeilenabstand (px)<span class="type-unit"><input data-lines-leading aria-label="Zeilenabstand in Pixeln" ${MKWFields.arithmeticAttributes} min="1" max="3000" step="any"><span>px</span></span></label></div><button data-typo-leading-auto>Automatischen Zeilenabstand verwenden</button><div class="typo-grid">${field("spaceBefore", "Abstand davor", "px", 0, 5000)}${field("spaceAfter", "Abstand danach", "px", 0, 5000)}</div><div data-typo-extra></div></div></section>`;
   }
   function values(key) {
     return current.targets.flatMap((o) => {
@@ -312,7 +312,7 @@ const MKWTypography = (() => {
     optical.closest("label").title =
       align === "justify"
         ? "Blocksatz verwendet derzeit seine eigene Satzregelung; der optische Randausgleich ist dort nicht verfügbar."
-        : "Sichtbare Buchstabenkanten links, rechts oder mittig ausrichten; bewusste Einzüge bleiben erhalten.";
+        : "Sichtbare Textkanten bündig ausrichten. Nur Satzzeichen dürfen leicht überstehen; Einzüge bleiben erhalten.";
     host.querySelector("[data-typo-align-auto]").disabled =
       locked ||
       !paragraphEnabled ||
