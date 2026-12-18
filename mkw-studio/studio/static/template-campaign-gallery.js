@@ -185,10 +185,10 @@ const MKWTemplateCampaignGallery = (() => {
     function addFiles(files) {
       const start = slotCount();
       photos.push(
-        ...files.map((file) => ({
+        ...files.map(({ file, preview }) => ({
           id: crypto.randomUUID(),
           file,
-          url: URL.createObjectURL(file),
+          url: URL.createObjectURL(preview),
           credit: "",
           crops: presets.map(centered),
         })),

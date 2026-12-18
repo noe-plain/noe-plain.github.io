@@ -776,42 +776,69 @@ const MKWTemplateGallery = (() => {
       const selected = Array.from(input);
       if (!selected.length) return;
       const check = Symbol(),
-        valid = [],
-        unreadable = [];
+        unreadable = [],
+        remainingPreviews = [];
       let ignored = 0,
-        excess = 0;
-      const available =
-        MKWTemplates.campaignImageLimit - campaignGallery.count();
+        excess = 0,
+        processed = 0,
+        shownNewPreview = false;
       const current = () => campaignCheck === check && dialog.open;
       setCampaignCheck(check);
       campaignFileError("");
-      note.textContent = "Bilder werden geprüft …";
-      // Decode one at a time and release bitmaps immediately. Do not normalize,
-      // write to the project or retain another full-size copy at this stage.
-      for (const file of selected) {
+      // Keep the real decoder and limits. Show a small first preview early,
+      // then validate the rest without re-encoding each original. Append the
+      // remainder together so the gallery and draft aren't rebuilt per image.
+      const parallel = (navigator.deviceMemory ?? 4) < 4 ? 1 : 2;
+      let cursor = 0;
+      while (cursor < selected.length && current()) {
+        note.textContent = `Bilder werden geprüft: ${processed} von ${selected.length}.`;
+        const remaining =
+          MKWTemplates.campaignImageLimit -
+          campaignGallery.count() -
+          remainingPreviews.length;
+        const width = Math.min(remaining, shownNewPreview ? parallel : 1);
+        const batch = [];
+        while (cursor < selected.length) {
+          const file = selected[cursor];
+          if (!accepts(file) || !file.size || file.size > 100 * 1024 * 1024) {
+            ignored++;
+            processed++;
+          } else if (width === 0) {
+            excess++;
+            processed++;
+          } else {
+            if (batch.length === width) break;
+            // Do not decode a large compressed original alongside another one.
+            if (batch.length && file.size > 12 * 1024 * 1024) break;
+            batch.push(file);
+            cursor++;
+            if (file.size > 12 * 1024 * 1024) break;
+            continue;
+          }
+          cursor++;
+        }
+        const results = await Promise.allSettled(
+          batch.map((file) => MKWBrowser.rasterPreview(file, !shownNewPreview)),
+        );
         if (!current()) return;
-        if (
-          !accepts(file) ||
-          file.size === 0 ||
-          file.size > 100 * 1024 * 1024
-        ) {
-          ignored++;
-        } else if (valid.length === available) {
-          excess++;
-        } else {
-          try {
-            await MKWBrowser.checkRaster(file);
-            valid.push(file);
-          } catch {
-            unreadable.push(file.name);
+        const ready = [];
+        results.forEach((result, index) => {
+          const file = batch[index];
+          if (result.status === "fulfilled")
+            ready.push({ file, preview: result.value });
+          else unreadable.push(file.name);
+        });
+        processed += batch.length;
+        if (ready.length) {
+          if (shownNewPreview) remainingPreviews.push(...ready);
+          else {
+            campaignGallery.addFiles(ready);
+            shownNewPreview = true;
           }
         }
       }
       if (!current()) return;
-      if (valid.length) {
-        updateCampaignPreviewText();
-        campaignGallery.addFiles(valid);
-      }
+      if (remainingPreviews.length) campaignGallery.addFiles(remainingPreviews);
       setCampaignCheck(null);
       updateCampaignPhotoCount();
       const names = unreadable

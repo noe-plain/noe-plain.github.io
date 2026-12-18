@@ -52,8 +52,35 @@ const MKWBrowser = (() => {
     }
     return bitmap;
   }
-  async function checkRaster(file) {
-    (await rasterBitmap(file)).close();
+  async function rasterPreview(file, makePreview = false) {
+    const bitmap = await rasterBitmap(file);
+    let canvas;
+    try {
+      if (!makePreview) return file;
+      const scale = 1280 / Math.max(bitmap.width, bitmap.height);
+      if (scale >= 1) return file;
+      canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      canvas
+        .getContext("2d", { colorSpace: "srgb" })
+        .drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    } catch {
+      return file;
+    } finally {
+      bitmap.close();
+    }
+    try {
+      return (
+        (await new Promise((done) =>
+          canvas.toBlob(done, "image/webp", 0.86),
+        )) || file
+      );
+    } catch {
+      return file;
+    } finally {
+      canvas.width = canvas.height = 1;
+    }
   }
   async function normalized(file, jpeg = false) {
     if (!jpeg && /\.tiff?$/i.test(file.name || ""))
@@ -196,5 +223,5 @@ const MKWBrowser = (() => {
         throw Error("Unbekannte Aktion: " + path);
     }
   }
-  return { init, request, zip, checkRaster };
+  return { init, request, zip, rasterPreview };
 })();
