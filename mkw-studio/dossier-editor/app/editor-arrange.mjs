@@ -123,7 +123,11 @@ export function bindArrange({
 
   function refreshContext() {
     const { slot, append: atEnd, block } = currentInsertion();
-    append?.setAttribute("aria-pressed", String(Boolean(explicit?.append && opener === append)));
+    if (append) {
+      const override = explicit?.append && opener === append;
+      append.hidden = atEnd && !override;
+      append.setAttribute("aria-pressed", String(Boolean(override)));
+    }
     const control = explicit
       ? atEnd ? endTrigger : document.getElementById("insert-after-" + block?.id)
       : null;

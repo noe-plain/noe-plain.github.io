@@ -4,7 +4,7 @@ import { bindImageDrop } from "./editor-image-drop.mjs";
 import { bindProjectUI, coverTitleForProject, readContactDefault, readProjectDefaults, saveContactDefault, renameProject, setCoverTitleInheritance, writeProjectDefaults } from "./editor-project-ui.mjs";
 import { arrangeIcon, bindArrange, moveIndex } from "./editor-arrange.mjs";
 import { bindPrintSettings } from "./editor-design.mjs";
-import { flowFields } from "./editor-flow.mjs";
+import { flowFields, focusFlow } from "./editor-flow.mjs";
 import { bindPaste } from "./editor-paste.mjs";
 import { bindFind } from "./editor-find.mjs";
 import { bindOffline } from "./editor-offline.mjs";
@@ -277,10 +277,7 @@ const refreshPreflight = bindPreflight({
     const field = { "hard-blank": "-break-mode", "no-image": "-picture-file", "missing-asset": "-picture-file", "no-credit": "-credit", "no-alt": "-alt", "logo-alt": "-logo-alt-0", "missing-logo": "-logo-file", "image-ppi": "-picture-file", "logo-ppi": "-logo-file" }[code];
     if (code === "credits-hidden") { $("document-settings").click(); $("design-credits").focus(); return; }
     const block = id ? $("block-" + id) : undefined;
-    if (code === "flow-split") {
-      const check = $(id + "-keepTogether");
-      if (check) { check.focus(); return; }
-    }
+    if (code === "flow-split" && focusFlow(id)) return;
     if (code === "no-alt" && block?.dataset.blockType === "gallery") {
       const index = project.blocks[Number(block.dataset.blockIndex)].photos.findIndex(photo => !photo.alt.trim());
       if (index >= 0) { $(id + "-photo-alt-" + index).focus(); return; }

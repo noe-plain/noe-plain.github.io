@@ -128,6 +128,13 @@ export function bindProjectUI({
     menu.open = false;
     if (returnFocus) menu.querySelector("summary")?.focus();
   });
+  if (menu) {
+    const dismissOutside = event => {
+      if (menu.open && !menu.contains(event.target)) menu.open = false;
+    };
+    doc.addEventListener("pointerdown", dismissOutside);
+    doc.addEventListener("focusin", dismissOutside);
+  }
   menu?.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || !menu.open) return;
     event.preventDefault();

@@ -1,6 +1,7 @@
+import { focusFlow } from "./editor-flow.mjs";
 import { arrangeIcon, toolGroups } from "./editor-arrange.mjs";
 import { outlineBlockTitle } from "./editor-outline.mjs";
-import { readRichRuns } from "./dossier-model.mjs";
+import { canAdjustFlow, readRichRuns } from "./dossier-model.mjs";
 
 const byId = id => document.getElementById(id);
 export function studioAppearance() {
@@ -138,11 +139,12 @@ export function bindInspector({ shell, arrange, outline, names, status, current,
     if (marked) marked.removeAttribute("data-current");
     marked = card;
     marked?.setAttribute("data-current", "");
-    const title = document.createElement("h3");
-    title.textContent = block ? outlineBlockTitle(block, names[block.type]) : "Baustein wählen";
-    title.className = "inspector-title";
-    panel.replaceChildren(title);
+    panel.replaceChildren();
     if (!block) return;
+    const title = document.createElement("h3");
+    title.textContent = outlineBlockTitle(block, names[block.type]);
+    title.className = "inspector-title";
+    panel.append(title);
     const actions = document.createElement("div");
     actions.className = "actions";
     actions.append(button("Bearbeiten", () => { shell.showField(); outline.focusBlock(block.id); }));
@@ -151,10 +153,10 @@ export function bindInspector({ shell, arrange, outline, names, status, current,
       proxy.disabled = control.disabled;
       actions.append(proxy);
     }
-    if (block.flow) {
+    if (canAdjustFlow(block.type)) {
       actions.append(button("Seitenfluss", () => {
         shell.showField();
-        byId(block.id + "-keepTogether")?.focus();
+        focusFlow(block.id);
       }));
     }
     panel.append(actions);

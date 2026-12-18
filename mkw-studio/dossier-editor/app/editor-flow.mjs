@@ -1,5 +1,13 @@
 import { canAdjustFlow } from "./dossier-model.mjs";
 
+export function focusFlow(id) {
+  const check = document.getElementById(id + "-keepTogether");
+  if (!check) return false;
+  check.closest("details").open = true;
+  check.focus();
+  return true;
+}
+
 export function flowFields(target, block, { current, patch }) {
   const el = (tag, text) => {
     const node = document.createElement(tag);
@@ -27,7 +35,16 @@ export function flowFields(target, block, { current, patch }) {
   if (!canAdjustFlow(block.type)) return;
   const settings = el("fieldset");
   settings.className = "block-flow";
-  settings.append(el("legend", "Seitenfluss"));
+  const disclosure = el("details");
+  disclosure.className = "flow-options";
+  const summary = el("summary", "Seitenfluss");
+  const selected = el("span");
+  summary.append(selected);
+  settings.setAttribute("aria-label", "Seitenfluss");
+  const refresh = () => {
+    const count = settings.querySelectorAll("input:checked").length;
+    selected.textContent = count ? " · " + count + " aktiv" : "";
+  };
   for (const [key, caption] of [
     ["keepTogether", "Abschnitt auf einer Seite halten, wenn er passt"],
     ["keepWithNext", "Beim nächsten Abschnitt halten"],
@@ -42,8 +59,11 @@ export function flowFields(target, block, { current, patch }) {
     input.addEventListener("change", () => {
       if (!patch({ flow: { ...current().flow, [key]: input.checked } }))
         input.checked = current().flow[key];
+      refresh();
     });
     settings.append(label);
   }
-  target.append(settings);
+  refresh();
+  disclosure.append(summary, settings);
+  target.append(disclosure);
 }

@@ -5,14 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
     <title>Dossier-Editor</title>
-    <link rel="stylesheet" href="editor.css?v=59a7332d6709e0bd" onerror="this.onerror=null;this.href+='&amp;retry=1'" />
-    <script type="module" src="editor.bundle.mjs?v=044913c02dc87cf2"
+    <link rel="stylesheet" href="editor.css?v=adb949e00545eab9" onerror="this.onerror=null;this.href+='&amp;retry=1'" />
+    <script type="module" src="editor.bundle.mjs?v=98cb83fbf6b47f25"
       onerror="import(this.src+'&amp;retry=1').catch(() => document.getElementById('load-error').hidden=false)"></script>
   </head>
   <body>
     <header class="bar studio-bar">
       <div class="studio-identity">
-        <a class="studio-home" href="../../" aria-label="Zur Übersicht aller Studio-Tools">MKW Studio</a>
+        <a class="studio-home" href="../../" aria-label="Zur Übersicht aller Studio-Tools" title="Zur Studio-Übersicht"><span>MKW Studio</span><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg></a>
         <h1>Dossier-Editor</h1>
       </div>
       <div class="actions studio-tools">
@@ -33,7 +33,6 @@
         </div>
       </div>
     </header>
-    <p id="status" class="status" role="status" aria-live="polite"></p>
     <datalist id="standard-titles"></datalist>
     <main>
       <p id="load-error" role="alert" hidden>
@@ -43,12 +42,15 @@
       <p id="offline-update" role="status" hidden>
         Eine neue Version ist bereit. Sichere dein Dossier, schliesse alle Dossier-Tabs und öffne den Editor erneut.
       </p>
-      <details class="offline-options">
-        <summary>Offline verwenden</summary>
-        <p class="hint">Für die Vorbereitung lädt der Browser die App und die PDF-Funktion einmalig herunter (rund 32 MB). Dossiers bleiben auf diesem Gerät.</p>
-        <button id="offline-prepare" type="button" disabled>Offline bereitstellen</button>
-        <p id="offline-status" class="hint" role="status"></p>
-      </details>
+      <div class="document-strip">
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+        <details class="offline-options">
+          <summary>Offline verwenden</summary>
+          <p class="hint">Für die Vorbereitung lädt der Browser die App und die PDF-Funktion einmalig herunter (rund 32 MB). Dossiers bleiben auf diesem Gerät.</p>
+          <button id="offline-prepare" type="button" disabled>Offline bereitstellen</button>
+          <p id="offline-status" class="hint" role="status"></p>
+        </details>
+      </div>
       <section id="start" aria-labelledby="welcome" inert>
         <div class="recipe-heading">
           <h2 id="welcome">Ein Dossier beginnen</h2>
@@ -109,13 +111,26 @@
           <div id="inspector">
             <section id="active-controls" aria-label="Ausgewählter Baustein"></section>
           </div>
-          <div id="rail-grip" tabindex="0" role="separator" aria-label="Höhe der Bausteine"
+          <div id="rail-grip" tabindex="0" role="separator" aria-label="Höhe der Auswahl über der Gliederung"
             aria-controls="inspector outline" aria-orientation="horizontal" aria-valuemin="30" aria-valuemax="75"></div>
           <h3>Gliederung</h3>
           <ol id="outline" class="document-outline"></ol>
         </aside>
         <section id="editor-content" class="editor-content" aria-labelledby="content-heading">
-          <h2 id="content-heading">Inhalt</h2>
+          <div class="panel-heading">
+            <h2 id="content-heading">Inhalt</h2>
+            <div class="work-toolbar">
+              <div class="actions tools" role="group" aria-label="Bearbeiten">
+                <button id="find-open" type="button" disabled>Suchen und ersetzen</button>
+                <button id="paste-open" type="button" disabled>Abschnitte aus Zwischenablage</button>
+              </div>
+              <div class="actions document-actions" role="group" aria-label="Dokument">
+                <button id="document-settings" type="button">Dokumenteinstellungen</button>
+                <button id="fonts-open" type="button">Schriften fürs PDF</button>
+                <button id="preview-jump" type="button" aria-controls="pdf-panel">Zur PDF-Vorschau</button>
+              </div>
+            </div>
+          </div>
           <label for="title">Projektname</label>
           <input
             id="title"
@@ -123,27 +138,18 @@
             type="text"
             placeholder="Noch ohne Titel"
           />
-          <div class="work-toolbar">
-            <div class="actions tools" role="group" aria-label="Bearbeiten">
-              <button id="find-open" type="button" disabled>Suchen und ersetzen</button>
-              <button id="paste-open" type="button" disabled>Abschnitte aus Zwischenablage</button>
-            </div>
-            <div class="actions document-actions" role="group" aria-label="Dokument">
-              <button id="document-settings" type="button">Dokumenteinstellungen</button>
-              <button id="fonts-open" type="button">Schriften fürs PDF</button>
-              <button id="preview-jump" type="button" aria-controls="pdf-panel">Zur PDF-Vorschau</button>
-            </div>
-          </div>
           <ol id="blocks" class="blocks" aria-label="Dossier-Blöcke"></ol>
           <button id="insert-end" class="insert-slot" type="button" aria-pressed="false">+ Am Ende einfügen</button>
         </section>
         <section id="pdf-panel" class="pdf-panel" aria-labelledby="pdf-summary">
-          <h2 id="pdf-summary" tabindex="-1">PDF-Vorschau</h2>
-          <p id="pdf-draft-note" class="hint" hidden>Die Vorschau zeigt noch die letzte gültige Fassung.</p>
-          <div class="pdf-follow-tools">
-            <label><input type="checkbox" id="pdf-follow" checked> Text folgen</label>
-            <button type="button" id="pdf-writing-jump" hidden>Zur Schreibstelle</button>
+          <div class="panel-heading">
+            <h2 id="pdf-summary" tabindex="-1">PDF-Vorschau</h2>
+            <div class="pdf-follow-tools">
+              <label><input type="checkbox" id="pdf-follow" checked> Text folgen</label>
+              <button type="button" id="pdf-writing-jump" hidden>Zur Schreibstelle</button>
+            </div>
           </div>
+          <p id="pdf-draft-note" class="hint" hidden>Die Vorschau zeigt noch die letzte gültige Fassung.</p>
             <div id="pdf-viewer" hidden>
               <div class="pdf-navigation" role="group" aria-label="PDF-Seitennavigation">
                 <button id="pdf-prev" type="button" aria-label="Vorherige PDF-Seite">‹</button>

@@ -479,7 +479,14 @@ dialog::backdrop {
 .logo-list p { overflow-wrap: anywhere; }
 .logo-list button { margin-block-start: 0.5rem; }
 
-.offline-options { margin-block-end: 1.2rem; }
+.document-strip {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 0 16px; margin-block-end: 8px; font-size: 0.875rem;
+}
+.document-strip #status { margin: 0; padding: 0; min-height: 0; overflow-wrap: anywhere; }
+.offline-options { margin-inline-start: auto; min-width: 0; }
+.offline-options[open] { flex-basis: 100%; }
+.offline-options summary { padding-block: 10px; color: var(--muted); }
 .offline-options summary { cursor: pointer; font-weight: 650; }
 .offline-options .hint { max-width: 55ch; }
 .offline-options .hint:empty { display: none; }
@@ -528,13 +535,13 @@ dialog::backdrop {
   margin: 0.45rem 0 0;
   padding: 0.2rem 0;
   border: 0;
-  border-block-start: 1px solid var(--line);
 }
-.block-flow legend {
-  padding-inline-end: 0.4rem;
-  color: var(--muted);
-  font-size: 0.84rem;
+.flow-options summary {
+  cursor: pointer; color: var(--muted); font-size: 0.875rem;
+  line-height: 1.5; padding: 12px 0;
 }
+.flow-options summary:hover, .flow-options[open] summary { color: var(--ink); }
+.flow-options[open] .block-flow { margin: 0; padding: 0 0 8px; }
 .block-flow label {
   margin-block-start: 0.5rem;
   font-weight: 400;
@@ -593,7 +600,7 @@ dialog::backdrop {
 .primary:hover:not(:disabled) {
   background: var(--accent-hover);
 }
-main, body > .status { max-width: 112rem; padding-inline: clamp(0.75rem, 2.4vw, 2rem); }
+main { max-width: 112rem; padding-inline: clamp(0.75rem, 2.4vw, 2rem); }
 .workspace {
   gap: 0.8rem;
 }
@@ -751,14 +758,22 @@ main, body > .status { max-width: 112rem; padding-inline: clamp(0.75rem, 2.4vw, 
   .tool-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tool-rows button { overflow-wrap: anywhere; }
   .block-head {
-    grid-template-columns: 1.55rem 2.05rem minmax(0, 1fr);
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    gap: 4px;
   }
-  .block-controls { grid-column: 1 / -1; }
+  .block-head .block-icon { display: none; }
+  .block-head .block-menu > summary { min-inline-size: 44px; }
   .block-head .block-controls button { width: 44px; }
 }
-.editor-content .document-actions {
-  margin-block-start: 0.45rem;
+.panel-heading {
+  display: flex; flex-wrap: wrap; align-items: center;
+  justify-content: space-between; gap: 4px 12px; margin-bottom: 12px;
 }
+.panel-heading h2, .rail-heading h2 { margin: 0; }
+.panel-heading button:not(:hover) { background: transparent; border-color: transparent; }
+.panel-heading button:hover:not(:disabled) { background: var(--wash); }
+.panel-heading .workspace-action { border-radius: 12px; }
+.panel-heading .workspace-action:active:not(:disabled) { background: var(--line); }
 .workspace-action {
   display: inline-grid;
   place-items: center;
@@ -776,12 +791,11 @@ main, body > .status { max-width: 112rem; padding-inline: clamp(0.75rem, 2.4vw, 
 .work-toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.45rem 0.8rem;
-  margin-block-start: 0.7rem;
+  gap: 4px 8px;
   align-items: center;
 }
 .work-toolbar .actions {
-  gap: 0.3rem;
+  gap: 0;
   margin-block-start: 0;
 }
 .rich-actions button {
@@ -910,12 +924,14 @@ main, body > .status { max-width: 112rem; padding-inline: clamp(0.75rem, 2.4vw, 
 .studio-home { font-size: 0.88rem; padding-inline-end: 0.75rem; border-inline-end: 1px solid var(--line); text-decoration: none; }
 .studio-bar button, .studio-bar summary { border-radius: 1.4rem; }
 .studio-work-actions { gap: 0.35rem; }
-.file-menu { position: relative; }
+.studio-home svg { display: none; }
 .file-menu > summary { display: flex; min-block-size: 44px; padding: 0.5rem 0.8rem; cursor: pointer; align-items: center; }
 .file-menu > summary:hover { background: var(--wash); }
 .file-actions {
-  position: absolute; min-inline-size: min(18rem, calc(100vw - 1.5rem));
-  inset-block-start: calc(100% + 0.35rem); inset-inline-start: 0;
+  position: absolute; inline-size: min(19rem, calc(100vw - 1.5rem));
+  inset-block-start: 100%; inset-inline-end: 0.75rem;
+  max-block-size: calc(100dvh - var(--bar-size)); overflow-y: auto;
+  overflow-wrap: anywhere;
   border: 1px solid var(--line); border-radius: 1rem;
   padding: 0.35rem; background: var(--paper);
   box-shadow: 0 8px 24px #1c345320; z-index: 2;
@@ -1074,7 +1090,12 @@ main, body > .status { max-width: 112rem; padding-inline: clamp(0.75rem, 2.4vw, 
 .blocks > li { scroll-margin-block-start: calc(var(--rail-start, var(--bar-size)) + 0.6rem); }
 .workspace :focus-visible { scroll-margin-block-start: calc(var(--rail-start, var(--bar-size)) + 0.6rem); }
 @media (max-width: 33rem) {
-  .studio-identity h1 { font-size: 1.02rem; }
+  .studio-bar, .studio-bar .actions, .studio-identity { gap: 4px; }
+  .studio-bar { padding: 4px; }
+  .studio-home { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; }
+  .studio-home span { display: none; }
+  .studio-home svg { display: block; }
+  .studio-identity h1 { font-size: 1rem; }
   .studio-bar button, .studio-bar summary { padding-inline: 0.6rem; }
   .workspace[data-layout] .pdf-paper { block-size: clamp(16rem, 54dvh, 52rem); }
   .block-menu .block-menu-actions { inset-inline-end: 0; }
@@ -1248,10 +1269,16 @@ main, body > .status { max-width: 112rem; padding-inline: clamp(0.75rem, 2.4vw, 
   block-size: calc(100dvh - var(--rail-start) - 80px);
   overflow: clip; gap: 4px;
 }
+.workspace[data-layout][data-left=true] > .element-rail:has(#active-controls:empty) {
+  grid-template-rows: auto auto minmax(0,1fr);
+}
+.element-rail:has(#active-controls:empty) :is(#inspector, #rail-grip) { display: none; }
 #inspector { display: flex; flex-direction: column; min-height: 0; }
 #active-controls { min-height: 0; overflow-y: auto; padding: 4px; }
 .inspector-title { overflow-wrap: anywhere; margin-bottom: 8px; line-height: 1.3; }
-#active-controls .actions { gap: 6px; }
+#active-controls .actions { gap: 4px; }
+#active-controls button { border-color: transparent; border-radius: 10px; background: var(--surface-low); }
+#active-controls button:hover:not(:disabled) { background: var(--wash); }
 #active-controls button, #element-append { font-size: 0.875rem; padding: 6px 10px; }
 #element-picker { border: none; padding: 0; min-height: 0; }
 #element-picker > summary {
