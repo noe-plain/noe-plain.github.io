@@ -61,6 +61,31 @@ const { launch } = require("./browser.cjs");
     await page.waitForFunction(() => document.querySelector(".fd-crop-image").naturalWidth === 2400);
     assert.equal(await crop.evaluate(el => el.naturalWidth), 2400);
     assert.equal(await page.locator("#templateCampaignCredit").inputValue(), "© Probe");
+    const navigation = await page.evaluate(() => {
+      const strip = document.querySelector(".fd-crop-strip"),
+        list = document.querySelector(".fd-crop-all ul");
+      const observer = new MutationObserver(() => {});
+      for (const node of [strip, list])
+        observer.observe(node, { subtree: true, attributes: true, childList: true });
+      strip.children[1].click();
+      const changes = observer.takeRecords();
+      observer.disconnect();
+      return {
+        count: changes.length,
+        touchedUnchangedSlots: changes.some(({ target }) =>
+          [...Array.from(strip.children).slice(2), ...Array.from(list.children).slice(2)]
+            .some((slot) => slot.contains(target)),
+        ),
+        selection: [...strip.children].map((item) => item.getAttribute("aria-pressed")),
+        listSelection: [...list.querySelectorAll("button")].map((item) => item.getAttribute("aria-current")),
+        tabStops: [...strip.children].map((item) => item.tabIndex),
+      };
+    });
+    assert.equal(navigation.count, 6);
+    assert.equal(navigation.touchedUnchangedSlots, false);
+    assert.deepEqual(navigation.selection, ["false", "true", ...Array(6).fill("false")]);
+    assert.deepEqual(navigation.listSelection, navigation.selection);
+    assert.deepEqual(navigation.tabStops, [-1, 0, ...Array(6).fill(-1)]);
     console.log("PASS early preview while other files are still decoding, ordered batch and original pixels in saved draft.");
   } finally {
     await browser.close();

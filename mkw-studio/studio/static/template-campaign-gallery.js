@@ -98,6 +98,24 @@ const MKWTemplateCampaignGallery = (() => {
       if (img.getAttribute("src") !== other.url) img.src = other.url;
       img.style.objectPosition = `${value.x * 100}% ${value.y * 100}%`;
     }
+    function markSlot(index, selected) {
+      const button = strip.children[index],
+        allButton = list.children[index]?.firstElementChild;
+      if (!button || !allButton) return;
+      button.tabIndex = selected ? 0 : -1;
+      button.setAttribute("aria-pressed", String(selected));
+      allButton.setAttribute("aria-current", String(selected));
+    }
+    function refreshSlots() {
+      for (let i = 0; i < slotCount(); i++) {
+        strip.children[i].setAttribute(
+          "aria-label",
+          `Ausgabe ${i + 1} von ${slotCount()} – ${title(i)}`,
+        );
+        list.children[i].firstElementChild.textContent = title(i);
+        markSlot(i, i === active);
+      }
+    }
     function show() {
       const current = photo();
       host.hidden = !current;
@@ -112,18 +130,6 @@ const MKWTemplateCampaignGallery = (() => {
       next.disabled = active === slotCount() - 1;
       peek(find("[data-fd-peek-prev]"), active - 1);
       peek(find("[data-fd-peek-next]"), active + 1);
-      [...strip.children].forEach((button, i) => {
-        button.tabIndex = active === i ? 0 : -1;
-        button.setAttribute(
-          "aria-label",
-          `Ausgabe ${i + 1} von ${slotCount()} – ${title(i)}`,
-        );
-        button.setAttribute("aria-pressed", String(active === i));
-      });
-      [...list.querySelectorAll("button")].forEach((button, i) => {
-        button.textContent = title(i);
-        button.setAttribute("aria-current", active === i ? "true" : "false");
-      });
       paint();
       design();
     }
@@ -131,6 +137,10 @@ const MKWTemplateCampaignGallery = (() => {
       if (index < 0 || index >= slotCount()) return;
       const changed = index !== active,
         nav = document.activeElement;
+      if (changed) {
+        markSlot(active, false);
+        markSlot(index, true);
+      }
       active = index;
       drag = null;
       show();
@@ -220,10 +230,6 @@ const MKWTemplateCampaignGallery = (() => {
           allItem = document.createElement("li"),
           allButton = document.createElement("button");
         button.type = allButton.type = "button";
-        button.setAttribute(
-          "aria-label",
-          `Ausgabe ${index + 1} von ${slotCount()} – ${title(index)}`,
-        );
         thumb.alt = "";
         thumb.loading = "lazy";
         thumb.src = url;
@@ -231,7 +237,6 @@ const MKWTemplateCampaignGallery = (() => {
         button.append(thumb, label);
         button.onclick = () => select(index);
         strip.append(button);
-        allButton.textContent = title(index);
         allButton.onclick = () => {
           allItem.closest("details").open = false;
           select(index, true);
@@ -239,6 +244,7 @@ const MKWTemplateCampaignGallery = (() => {
         allItem.append(allButton);
         list.append(allItem);
       }
+      refreshSlots();
     }
     function removeActive() {
       if (!photo()) return false;

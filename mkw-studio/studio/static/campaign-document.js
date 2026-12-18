@@ -112,13 +112,17 @@ const MKWCampaignDocument = (() => {
   }
   function place(q) {
     const c = q.carousel;
+    const artboards = new Map(c.artboards.map((frame) => [frame.id, frame])),
+      objects = new Map();
+    for (const object of c.objects) {
+      if (!objects.has(object.pageId)) objects.set(object.pageId, []);
+      objects.get(object.pageId).push(object);
+    }
     let y = 160,
       column = 0,
       columnWidth = 0;
     for (const row of q.campaign.rows) {
-      const frames = row.pages.map((id) =>
-        c.artboards.find((a) => a.id === id),
-      );
+      const frames = row.pages.map((id) => artboards.get(id));
       const height = Math.max(...frames.map((a) => a.h)),
         width = 1000 + frames.reduce((sum, a) => sum + a.w + 200, 0);
       if (y && y + height > 100000) {
@@ -134,11 +138,10 @@ const MKWCampaignDocument = (() => {
       for (const a of frames) {
         const dx = x - a.x,
           dy = y - a.y;
-        for (const o of c.objects)
-          if (o.pageId === a.id) {
-            o.x += dx;
-            o.y += dy;
-          }
+        for (const o of objects.get(a.id) || []) {
+          o.x += dx;
+          o.y += dy;
+        }
         a.x = x;
         a.y = y;
         x += a.w + 200;
@@ -147,7 +150,7 @@ const MKWCampaignDocument = (() => {
       columnWidth = Math.max(columnWidth, width);
     }
     c.artboards = q.campaign.rows.flatMap((r) =>
-      r.pages.map((id) => c.artboards.find((a) => a.id === id)),
+      r.pages.map((id) => artboards.get(id)),
     );
     const boards = new Map(q.boards.map((b) => [b.campaignPage, b]));
     q.boards = c.artboards.map((a, i) => ({
@@ -285,9 +288,14 @@ const MKWCampaignDocument = (() => {
       );
     return formats;
   }
-  async function append(q, im, boards, { legacy = false } = {}) {
+  async function append(
+    q,
+    im,
+    boards,
+    { legacy = false, deferPlacement = false } = {},
+  ) {
     if (!boards.length) return;
-    if ((q.carousel?.n || 0) + boards.length > 200)
+    if ((q.carousel?.artboards.length || 0) + boards.length > 200)
       throw Error("Maximal 200 Ausgaben pro Kampagne.");
     const formats = checkBoards(boards, legacy);
     q.carousel ??= {
@@ -389,7 +397,7 @@ const MKWCampaignDocument = (() => {
         row.direction = b.angle.direction;
       }
     }
-    place(q);
+    if (!deferPlacement) place(q);
   }
   function setCredit(q, row, value) {
     const text = MKWLayout.copyrightText(value);

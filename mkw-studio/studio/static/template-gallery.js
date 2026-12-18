@@ -78,7 +78,9 @@ const MKWTemplateGallery = (() => {
     if (!session || !session.writable || stage !== "campaign" || creating)
       return;
     clearTimeout(session.timer);
-    $("#templateCampaignDraftDiscard").hidden = !draftSnapshot();
+    $("#templateCampaignDraftDiscard").hidden =
+      !campaignGallery.count() &&
+      !Object.values(draftFields).some((id) => $(id).value.trim());
     draftNotice(session, "Entwurf wird gesichert …");
     session.timer = setTimeout(saveCampaignDraft, 300);
   }

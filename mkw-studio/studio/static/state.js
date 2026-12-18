@@ -576,6 +576,14 @@ const validate = MKWProjectValidation.create({
   customFont: (font) => studioIsCustomFont(font),
   sponsors: (q) => MKWSponsors.validate(q),
 });
+// Fresh campaign imports already decode the normalized pixels before committing
+// a project. Remember that validation independently of the bounded render cache.
+const verifiedDraftImages = new WeakMap();
+async function verifyDraftImage(asset) {
+  const data = asset.data;
+  await image(data);
+  verifiedDraftImages.set(asset, data);
+}
 async function prepareProject(q) {
   MKWProjectAssets.hydrate(q);
   q.projectId ??= uid();
@@ -626,7 +634,11 @@ async function prepareProject(q) {
   for (const im of q.images) {
     im.captureDate = im.captureDate || MKW.filenameDate(im.name);
     im.captureDay = im.captureDay || MKW.weekday(im.captureDate);
-    if (!MKWProjectAssets.deferred(im.data)) await image(im.data);
+    if (
+      !MKWProjectAssets.deferred(im.data) &&
+      verifiedDraftImages.get(im) !== im.data
+    )
+      await image(im.data);
   }
   for (const l of q.logos) await image(l.data);
   return q;

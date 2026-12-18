@@ -304,7 +304,7 @@ const MKWTemplates = (() => {
           name: file.name,
           original: normalized.data,
         };
-        await image(im.data);
+        await verifyDraftImage(im);
         q.images.push(im);
         const boards = formats.map((f, formatIndex) => {
           const b = basicBoard(im, f.w, f.h, q.meta);
@@ -321,7 +321,9 @@ const MKWTemplates = (() => {
           );
           return b;
         });
-        await MKWCampaignDocument.append(q, im, boards);
+        await MKWCampaignDocument.append(q, im, boards, {
+          deferPlacement: true,
+        });
         if (photos[i].credit.trim())
           MKWCampaignDocument.setCredit(
             q,
@@ -332,6 +334,8 @@ const MKWTemplates = (() => {
         throw Error(file.name + ": " + error.message);
       }
     }
+    // Place once, after all private candidate rows and their credits exist.
+    MKWCampaignDocument.place(q);
     const contrasts = new Map(),
       titles = [];
     for (const frame of q.carousel.artboards) {
