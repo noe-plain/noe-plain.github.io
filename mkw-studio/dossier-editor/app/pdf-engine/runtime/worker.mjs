@@ -2234,7 +2234,7 @@ function compile(response) {
     return WebAssembly.compileStreaming(response);
   return response.arrayBuffer().then((bytes) => WebAssembly.compile(bytes));
 }
-async function loadCompiler() {
+async function loadCompiler(id) {
   const url = new URL("compiler.wasm", self.location.href);
   url.searchParams.set("v", "1fc968438a672366");
   const name = "dossier-compiler:" + url.pathname;
@@ -2246,7 +2246,22 @@ async function loadCompiler() {
   const response = await fetchLocal("compiler.wasm");
   let copy;
   if (typeof caches !== "undefined") copy = response.clone();
-  const module = await compile(response);
+  let received = 0, reported = -1;
+  const stream = response.body?.pipeThrough(new TransformStream({
+    transform(chunk, controller) {
+      received += chunk.byteLength;
+      const mb = Math.floor(received / 1e6);
+      if (mb !== reported) {
+        reported = mb;
+        self.postMessage({ id, loadedMB: mb });
+      }
+      controller.enqueue(chunk);
+    }
+  }));
+  const module = await compile(stream ? new Response(stream, { headers: {
+    "Content-Type": response.headers.get("content-type") || "application/octet-stream"
+  } }) : response);
+  self.postMessage({ id, loadedMB: null });
   if (copy) {
     void caches.open(name).then(async (cache) => {
       await cache.put(url, copy);
@@ -2285,14 +2300,15 @@ async function loadStudioFonts(wanted, withItalics) {
     return { faces: [], studio: "unavailable" };
   }
 }
-function initialize(localFonts = [], useStudioFonts = false, withItalics = false) {
+function initialize(id, localFonts = [], useStudioFonts = false, withItalics = false) {
   return ready ??= (async () => {
     const compiler = createTypstCompiler();
-    const [studioFonts, wasm2, layout, theme, ...fonts] = await Promise.all([
+    const [studioFonts, wasm2, layout, theme, logos, ...fonts] = await Promise.all([
       loadStudioFonts(useStudioFonts, withItalics),
-      loadCompiler(),
+      loadCompiler(id),
       fetchLocal("../layout.typ").then((r) => r.text()),
       fetchLocal("../theme.typ").then((r) => r.text()),
+      Promise.all((true ? ["brand-positive.svg", "brand-negative.svg"] : []).map(async (file) => [file, new Uint8Array(await (await fetchLocal(file)).arrayBuffer())])),
       ...[
         "DejaVuSans.ttf",
         "DejaVuSans-Bold.ttf",
@@ -2312,12 +2328,7 @@ function initialize(localFonts = [], useStudioFonts = false, withItalics = false
     });
     compiler.addSource(layoutPath, layout);
     compiler.addSource("/theme.typ", theme);
-    if (true) {
-      await Promise.all(["positive", "negative"].map(async (mode) => {
-        const file = "brand-" + mode + ".svg";
-        compiler.mapShadow("/" + file, new Uint8Array(await (await fetchLocal(file)).arrayBuffer()));
-      }));
-    }
+    for (const [file, bytes] of logos) compiler.mapShadow("/" + file, bytes);
     return { compiler, studio: studioFonts.studio };
   })();
 }
@@ -2329,7 +2340,7 @@ async function hashMatches(bytes, hash) {
 function openSwiss() {
   return swiss ??= (async () => {
     if (true) {
-      const response = await fetch(new URL("dehyph-reformed.pat", self.location.href), { redirect: "error", signal: AbortSignal.timeout(6e3) });
+      const response = await fetch(new URL("dehyph-reformed.pat", self.location.href), { redirect: "error", signal: AbortSignal.timeout(45e3) });
       if (!response.ok || Number(response.headers.get("content-length")) > 3e5) throw new Error("Trennmuster nicht verf\xFCgbar.");
       const bytes = new Uint8Array(await response.arrayBuffer());
       if (bytes.length !== 274301 || !await hashMatches(bytes, "e6cdda0e47efa1daf1673ed4737e75c826f6c0c2a074f021a28c2fb076ad64d6"))
@@ -2377,12 +2388,14 @@ var pending = Promise.resolve();
 self.addEventListener("message", ({ data }) => {
   pending = pending.then(async () => {
     try {
-      const { compiler, studio } = await initialize(data.pdfFonts, data.useStudioFonts, data.withItalics);
+      const [{ compiler, studio }, hyphenation] = await Promise.all([
+        initialize(data.id, data.pdfFonts, data.useStudioFonts, data.withItalics),
+        prepareText(data.model)
+      ]);
       if (studio === "active" || studio === "partial") {
         data.model.fonts = { heading: "Replica LL", body: "Replica LL" };
         data.model.studioHarriet = studio === "partial" ? "DejaVu Serif" : "Harriet Text";
       }
-      const hyphenation = await prepareText(data.model);
       data.model.brandLogo = true;
       try {
         compiler.mapShadow(

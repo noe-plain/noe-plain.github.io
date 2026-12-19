@@ -36,7 +36,7 @@ function compile(response) {
   return response.arrayBuffer().then(bytes => WebAssembly.compile(bytes));
 }
 
-async function loadCompiler() {
+async function loadCompiler(id) {
   // The browser HTTP cache can evict this 28 MB response even on reload.
   // Use the exact build fingerprint, also present in an optional offline pack.
   const url = new URL("compiler.wasm", self.location.href);
@@ -50,7 +50,24 @@ async function loadCompiler() {
   const response = await fetchLocal("compiler.wasm");
   let copy;
   if (typeof caches !== "undefined") copy = response.clone();
-  const module = await compile(response);
+  // Keep the initial request alive while bytes actually arrive, even on
+  // very slow connections. Report decoded size (gzip length is different).
+  let received = 0, reported = -1;
+  const stream = response.body?.pipeThrough(new TransformStream({
+    transform(chunk, controller) {
+      received += chunk.byteLength;
+      const mb = Math.floor(received / 1e6);
+      if (mb !== reported) {
+        reported = mb;
+        self.postMessage({id, loadedMB:mb});
+      }
+      controller.enqueue(chunk);
+    },
+  }));
+  const module = await compile(stream ? new Response(stream, {headers:{
+    "Content-Type": response.headers.get("content-type") || "application/octet-stream",
+  }}) : response);
+  self.postMessage({id, loadedMB:null});
   if (copy) {
     // A quota error must never prevent a preview. Only store program bytes.
     void caches.open(name).then(async cache => {
@@ -87,14 +104,16 @@ async function loadStudioFonts(wanted, withItalics) {
     return {faces, studio:withItalics && !italic ? "partial" : "active"};
   } catch { return {faces:[],studio:"unavailable"}; }
 }
-function initialize(localFonts = [], useStudioFonts = false, withItalics = false) {
+function initialize(id, localFonts = [], useStudioFonts = false, withItalics = false) {
   return (ready ??= (async () => {
     const compiler = createTypstCompiler();
-    const [studioFonts, wasm, layout, theme, ...fonts] = await Promise.all([
+    const [studioFonts, wasm, layout, theme, logos, ...fonts] = await Promise.all([
       loadStudioFonts(useStudioFonts, withItalics),
-      loadCompiler(),
+      loadCompiler(id),
       fetchLocal("../layout.typ").then((r) => r.text()),
       fetchLocal("../theme.typ").then((r) => r.text()),
+      Promise.all((__DOSSIER_BRAND_LOCAL__ ? ["brand-positive.svg", "brand-negative.svg"] : [])
+        .map(async file => [file, new Uint8Array(await (await fetchLocal(file)).arrayBuffer())])),
       ...[
         "DejaVuSans.ttf",
         "DejaVuSans-Bold.ttf",
@@ -114,12 +133,7 @@ function initialize(localFonts = [], useStudioFonts = false, withItalics = false
     });
     compiler.addSource(layoutPath, layout);
     compiler.addSource("/theme.typ", theme);
-    if (__DOSSIER_BRAND_LOCAL__) {
-      await Promise.all(["positive", "negative"].map(async mode => {
-        const file = "brand-" + mode + ".svg";
-        compiler.mapShadow("/" + file, new Uint8Array(await (await fetchLocal(file)).arrayBuffer()));
-      }));
-    }
+    for (const [file, bytes] of logos) compiler.mapShadow("/" + file, bytes);
     return {compiler, studio:studioFonts.studio};
   })());
 }
@@ -132,7 +146,7 @@ async function hashMatches(bytes, hash) {
 function openSwiss() {
   return (swiss ??= (async () => {
     if (__DOSSIER_REFORMED_PATTERNS__) {
-      const response = await fetch(new URL("dehyph-reformed.pat", self.location.href), {redirect:"error",signal:AbortSignal.timeout(6000)});
+      const response = await fetch(new URL("dehyph-reformed.pat", self.location.href), {redirect:"error",signal:AbortSignal.timeout(45000)});
       if (!response.ok || Number(response.headers.get("content-length")) > 300_000) throw new Error("Trennmuster nicht verfügbar.");
       const bytes = new Uint8Array(await response.arrayBuffer());
       if (bytes.length !== 274301 || !await hashMatches(bytes, "e6cdda0e47efa1daf1673ed4737e75c826f6c0c2a074f021a28c2fb076ad64d6"))
@@ -183,12 +197,14 @@ let pending = Promise.resolve();
 self.addEventListener("message", ({ data }) => {
   pending = pending.then(async () => {
     try {
-      const {compiler, studio} = await initialize(data.pdfFonts, data.useStudioFonts, data.withItalics);
+      const [{compiler, studio}, hyphenation] = await Promise.all([
+        initialize(data.id, data.pdfFonts, data.useStudioFonts, data.withItalics),
+        prepareText(data.model),
+      ]);
       if (studio === "active" || studio === "partial") {
         data.model.fonts = { heading:"Replica LL", body:"Replica LL" };
         data.model.studioHarriet = studio === "partial" ? "DejaVu Serif" : "Harriet Text";
       }
-      const hyphenation = await prepareText(data.model);
       data.model.brandLogo = __DOSSIER_BRAND_LOCAL__;
       try {
         // Font and source paths are fixed. User content is exclusively JSON.

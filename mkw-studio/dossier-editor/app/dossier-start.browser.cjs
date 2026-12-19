@@ -14,7 +14,12 @@ server.on("request", (req, res) => {
   if (req.url.includes("compiler.wasm")) {
     downloads++;
     res.setHeader("Cache-Control", "max-age=0");
-    return waitForPreview.then(() => serve(req, res));
+    return require("node:fs/promises").readFile(__dirname + "/pdf-engine/runtime/compiler.wasm").then(async bytes => {
+      res.writeHead(200, {"Content-Type":"application/wasm"});
+      res.write(bytes.subarray(0, 1_100_000));
+      await waitForPreview;
+      res.end(bytes.subarray(1_100_000));
+    });
   }
   serve(req, res);
 });
@@ -61,6 +66,8 @@ server.on("request", (req, res) => {
       const ctx = document.querySelector("#first-view canvas").getContext("2d");
       return ctx.getImageData(100, 700, 1, 1).data[0] < 10;
     }, null, {timeout:5000});
+    await page.locator("#first-view .hint").filter({hasText:"1 MB"}).waitFor({timeout:10000});
+    assert.equal(await page.locator("#pdf-download").getAttribute("href"), null);
     release();
     const illustrated = await ready(null);
     await page.locator("#pdf-canvas[data-page]").waitFor();

@@ -44,7 +44,7 @@ export function pdfData(project, { deferHyphenation = false } = {}) {
   return data;
 }
 
-export function makePdfWorker() {
+export function makePdfWorker(onProgress = () => {}) {
   // Keep compressed crops, never decoded bitmaps. A text-only edit should
   // not decode and encode every image in the document again.
   const crops = new Map();
@@ -79,6 +79,12 @@ export function makePdfWorker() {
     if (error) request.reject(error);
     else request.resolve({ blob: new Blob([bytes], { type: "application/pdf" }), positions, hyphenation, layout, studio });
   }
+  function watchWorker(delay) {
+    clearTimeout(active.timeout);
+    active.timeout = setTimeout(() => stop(
+      "Die PDF-Erstellung hat zu lange gedauert. Versuche es erneut.",
+    ), delay);
+  }
   function ensureWorker() {
     if (worker) return;
     worker = new Worker(
@@ -93,6 +99,11 @@ export function makePdfWorker() {
     );
     worker.addEventListener("message", ({ data }) => {
       if (!active || data.id !== active.id) return;
+      if ("loadedMB" in data) {
+        watchWorker(240000);
+        onProgress(data.loadedMB);
+        return;
+      }
       if (data.error) {
         console.warn("Dossier PDF:", data.error);
         stop(
@@ -197,18 +208,8 @@ export function makePdfWorker() {
       ensureWorker();
       return new Promise((resolve, reject) => {
         const id = ++nextId;
-        active = {
-          id,
-          resolve,
-          reject,
-          timeout: setTimeout(
-            () =>
-              stop(
-                "Die PDF-Erstellung hat zu lange gedauert. Versuche es erneut.",
-              ),
-            starting ? 240000 : 45000,
-          ),
-        };
+        active = { id, resolve, reject };
+        watchWorker(starting ? 240000 : 45000);
         try {
           worker.postMessage(
             { id, model, rasters, pdfFonts, useStudioFonts: fonts === undefined, withItalics },

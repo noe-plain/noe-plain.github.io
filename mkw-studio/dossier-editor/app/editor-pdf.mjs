@@ -17,7 +17,12 @@ export function bindPdf({
   onLayoutChange = () => {},
   onFontsChange = () => {},
 }) {
-  const engine = makePdfWorker();
+  const hint = panel.querySelector("#first-view .hint");
+  const defaultHint = hint.textContent;
+  const engine = makePdfWorker(mb => {
+    hint.textContent = mb === null ? defaultHint
+      : "Vorläufige Titelseite · PDF-Modul lädt" + (mb ? " (" + mb + " MB)" : "") + " …";
+  });
   const first = bindFirstView(panel.querySelector("#first-view"), engine.coverRaster, profile);
   const viewer = bindPdfViewer({ ...viewerControls, onManualNavigation: stopFollowing });
   let model,
@@ -50,6 +55,7 @@ export function bindPdf({
   }
   function clearPreview() {
     first.clear();
+    hint.textContent = defaultHint;
     viewer.clear();
     holdExports();
     if (url) URL.revokeObjectURL(url);
