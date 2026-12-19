@@ -62,36 +62,36 @@ async function loadCompiler() {
   return module;
 }
 
-const studioFaceList = [
-  ["ReplicaLL-Regular.otf", "Replica LL"],
-  ["ReplicaLL-Bold.otf", "Replica LL"],
-  ["Harrietv2Text-Regular.otf", "Harriet v2 Text"],
-  ["HarrietText-Bold.otf", "Harriet Text"],
-  ["HarrietText-BoldItalic.otf", "Harriet Text"],
-];
-async function loadStudioFonts(wanted) {
+async function studioFace(file, family) {
+  const url = new URL("../../../../studio/static/fonts/" + file, self.location.href);
+  if (url.origin !== self.location.origin) throw new Error("Falsche Schriftquelle.");
+  const response = await fetch(url, {
+    redirect: "error", priority: "high", signal: AbortSignal.timeout(45000),
+  });
+  if (!response.ok || Number(response.headers.get("content-length")) > 5 * 1024 ** 2)
+    throw new Error("Studio-Schrift nicht verfügbar.");
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (fontInfo(bytes).family !== family) throw new Error("Studio-Schrift stimmt nicht überein.");
+  return bytes;
+}
+
+async function loadStudioFonts(wanted, withItalics) {
   if (!wanted || !__DOSSIER_STUDIO_FONTS__) return { faces:[], studio:"off" };
   try {
-    const faces = await Promise.all(studioFaceList.map(async ([file, family]) => {
-      const url = new URL("../../../../studio/static/fonts/" + file, self.location.href);
-      if (url.origin !== self.location.origin) throw new Error("Falsche Schriftquelle.");
-      const response = await fetch(url, {
-        redirect: "error", priority: "high", signal: AbortSignal.timeout(45000),
-      });
-      if (!response.ok || Number(response.headers.get("content-length")) > 5 * 1024 ** 2)
-        throw new Error("Studio-Schrift nicht verfügbar.");
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      if (fontInfo(bytes).family !== family) throw new Error("Studio-Schrift stimmt nicht überein.");
-      return bytes;
-    }));
-    return {faces,studio:"active"};
+    const [regular, bold, italic] = await Promise.all([
+      studioFace("ReplicaLL-Regular.otf", "Replica LL"),
+      studioFace("ReplicaLL-Bold.otf", "Replica LL"),
+      withItalics ? studioFace("HarrietText-BoldItalic.otf", "Harriet Text").catch(() => null) : null,
+    ]);
+    const faces = italic ? [regular, bold, italic] : [regular, bold];
+    return {faces, studio:withItalics && !italic ? "partial" : "active"};
   } catch { return {faces:[],studio:"unavailable"}; }
 }
-function initialize(localFonts = [], useStudioFonts = false) {
+function initialize(localFonts = [], useStudioFonts = false, withItalics = false) {
   return (ready ??= (async () => {
     const compiler = createTypstCompiler();
     const [studioFonts, wasm, layout, theme, ...fonts] = await Promise.all([
-      loadStudioFonts(useStudioFonts),
+      loadStudioFonts(useStudioFonts, withItalics),
       loadCompiler(),
       fetchLocal("../layout.typ").then((r) => r.text()),
       fetchLocal("../theme.typ").then((r) => r.text()),
@@ -183,10 +183,10 @@ let pending = Promise.resolve();
 self.addEventListener("message", ({ data }) => {
   pending = pending.then(async () => {
     try {
-      const {compiler, studio} = await initialize(data.pdfFonts,data.useStudioFonts);
-      if (studio === "active") {
-        data.model.fonts = { heading:"Replica LL", body:"Harriet v2 Text" };
-        data.model.studioHarriet = "Harriet Text";
+      const {compiler, studio} = await initialize(data.pdfFonts, data.useStudioFonts, data.withItalics);
+      if (studio === "active" || studio === "partial") {
+        data.model.fonts = { heading:"Replica LL", body:"Replica LL" };
+        data.model.studioHarriet = studio === "partial" ? "DejaVu Serif" : "Harriet Text";
       }
       const hyphenation = await prepareText(data.model);
       data.model.brandLogo = __DOSSIER_BRAND_LOCAL__;

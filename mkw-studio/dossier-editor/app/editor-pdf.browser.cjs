@@ -126,10 +126,40 @@ async function checkDocument(page) {
           for(const name of ["ReplicaLL-Bold","ReplicaLL-Regular"])
             assert.match(fonts,new RegExp(name + ".*yes\\s+yes"),fonts);
           assert.match(await page.locator("#pdf-font-status").textContent(),/Studio/);
-          assert.equal(new Set(called.slice(got).filter(p=>p.includes("/static/fonts/"))).size,5);
+          assert.match(fonts,/Harriet.*Italic.*yes\s+yes/,fonts);
+          assert.deepEqual([...new Set(called.slice(got).filter(p => p.includes("/Harriet")))], ["/studio/static/fonts/HarrietText-BoldItalic.otf"]);
         }
         await context.close();
       }
+      // First use of italics while writing. Simulate an unavailable optional
+      // face, without losing either Replica face or exporting the stale PDF.
+      studioFontsUnavailable = false;
+      missingAsset = "HarrietText-BoldItalic.otf";
+      const got = called.length;
+      const page = await browser.newPage({ viewport:desktopViewport });
+      await page.goto(url);
+      await page.locator('[data-recipe="short"]').click();
+      const block = page.locator('[data-block-type="summary"]').first();
+      const field = block.getByLabel("Text", { exact:true });
+      await field.fill("Text mit Betonung");
+      await field.press("Tab");
+      await page.waitForSelector("#pdf-download[href]", {state:"attached"});
+      const original = await page.locator("#pdf-download").getAttribute("href");
+      assert.ok(!called.slice(got).some(p => p.includes("/Harriet")));
+      await field.focus();
+      await field.selectText();
+      await block.getByRole("button", {name:"Kursiv"}).click();
+      await page.waitForFunction(old => {
+        const link = document.querySelector("#pdf-download[href]");
+        return link && link.href !== old;
+      }, original);
+      assert.ok(called.slice(got).some(p => p.endsWith(missingAsset)));
+      assert.match(await page.locator("#pdf-font-status").textContent(), /Kursivtext/);
+      await showOutput(page);
+      const [updated] = await Promise.all([page.waitForEvent("download"), page.locator("#pdf-download").click()]);
+      const embedded = execFileSync("pdffonts", [await updated.path()], {encoding:"utf8"});
+      assert.match(embedded, /ReplicaLL-Bold/, embedded);
+      assert.match(embedded, /DejaVuSerif-BoldItalic/, embedded);
       console.log("PASS real Studio OTFs loaded without installation; Replica LL regular and bold embedded; missing source falls back");
       return;
     }
@@ -429,7 +459,14 @@ async function checkDocument(page) {
         return !reg?.waiting && reg?.active?.state === "activated" &&
           (await caches.keys()).some(key => key.endsWith(":valid-update-test"));
       }, prefix);
+      // Verify a controlled navigation through the updated pack before
+      // shutting down. An activated event alone does not test that it serves.
       unavailable = true;
+      const offlineUrl = origin + prefix + "index.html";
+      const updated = await page.goto(offlineUrl);
+      assert.ok(updated.fromServiceWorker() && updated.ok(), "Updated offline pack must serve the app");
+      await page.getByText("Letzter Entwurf aus diesem Browser geöffnet.").waitFor();
+      assert.equal(await page.locator("#title").inputValue(), "Offline-Prüfung");
       await offlineContext.close();
       offlineContext = await restart();
       await offlineContext.setOffline(true);
@@ -437,7 +474,8 @@ async function checkDocument(page) {
       const failures = [];
       page.on("pageerror", (error) => failures.push(error.message));
       page.on("requestfailed", (request) => failures.push(request.url() + " " + request.failure()?.errorText));
-      await page.goto(origin + prefix + "index.html");
+      const cold = await page.goto(offlineUrl);
+      assert.ok(cold.fromServiceWorker() && cold.ok(), "Restart must use the installed offline pack, status " + cold.status());
       try {
         await page.getByText("Letzter Entwurf aus diesem Browser geöffnet.").waitFor({ timeout: 10000 });
       } catch (error) {

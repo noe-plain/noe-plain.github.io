@@ -63,7 +63,7 @@ export function makePdfWorker() {
     return front.task;
   }
   function clearCrops() { front = null; crops.clear(); cachedBytes = 0; }
-  let worker,
+  let worker, withItalics,
     nextId = 0,
     active, generation = 0;
   function stop(message) {
@@ -184,6 +184,13 @@ export function makePdfWorker() {
         }
       }
       if (version !== generation) throw new Error("Der Schriftsatz wurde geändert.");
+      // Typst fixes the font set at initialization. Upgrade once, only for
+      // explicit italic text. Subsequent edits keep the same worker and crops.
+      const italic = run => run.italic === true;
+      const needsItalics = fonts === undefined && model.blocks.some(block =>
+        block.runs?.some(italic) || block.items?.some(item => item.some(italic)));
+      if (worker && needsItalics && !withItalics) stop();
+      if (!worker) withItalics = needsItalics;
       const pdfFonts = worker ? undefined : [fonts?.heading, fonts?.body].flatMap((slot) => slot?.faces ?? []);
       model.fonts = Object.fromEntries(["heading", "body"].flatMap((name) => fonts?.[name] ? [[name, fonts[name].family]] : []));
       const starting = !worker;
@@ -204,7 +211,7 @@ export function makePdfWorker() {
         };
         try {
           worker.postMessage(
-            { id, model, rasters, pdfFonts, useStudioFonts: fonts === undefined },
+            { id, model, rasters, pdfFonts, useStudioFonts: fonts === undefined, withItalics },
             rasters.map((r) => r.bytes.buffer),
           );
         } catch {

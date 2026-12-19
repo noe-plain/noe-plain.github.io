@@ -26,6 +26,7 @@ export async function prepareOffline(app, swissLocal, brandLocal, reformLocal) {
     .replace(/src="editor\.bundle\.mjs[^"]*"/, 'src="' + jsName + '"'));
   const paths = [
     "../../studio/static/fonts/ReplicaLL-Regular.otf", "../../studio/static/fonts/ReplicaLL-Bold.otf",
+    "../../studio/static/fonts/HarrietText-BoldItalic.otf",
     jsName, "index.html", cssName, "pdf-engine/layout.typ", "pdf-engine/theme.typ",
     worker + pdfTag,
     ...[

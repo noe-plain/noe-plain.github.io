@@ -155,6 +155,7 @@ const pdf = bindPdf({
     if (fonts) return;
     $("pdf-font-status").textContent = studio === "active"
       ? "Schriftsatz: Replica LL (Studio)"
+      : studio === "partial" ? "Replica LL aktiv. Für Kursivtext wird eine Ersatzschrift verwendet."
       : studio === "unavailable" ? "Studio-Schriften nicht verfügbar. Dieses PDF nutzt Ersatzschriften."
         : "Schriftsatz: Ersatzschriften";
   },
