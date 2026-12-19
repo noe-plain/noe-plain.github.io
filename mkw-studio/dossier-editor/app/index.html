@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
     <title>Dossier-Editor</title>
-    <link rel="stylesheet" href="editor.css?v=adb949e00545eab9" onerror="this.onerror=null;this.href+='&amp;retry=1'" />
-    <script type="module" src="editor.bundle.mjs?v=98cb83fbf6b47f25"
+    <link rel="stylesheet" href="editor.css?v=5eedcd546152d6c5" onerror="this.onerror=null;this.href+='&amp;retry=1'" />
+    <script type="module" src="editor.bundle.mjs?v=7a16423592f3223b"
       onerror="import(this.src+'&amp;retry=1').catch(() => document.getElementById('load-error').hidden=false)"></script>
   </head>
   <body>
@@ -150,6 +150,10 @@
             </div>
           </div>
           <p id="pdf-draft-note" class="hint" hidden>Die Vorschau zeigt noch die letzte gültige Fassung.</p>
+          <div id="first-view" hidden>
+            <p class="hint">Vorläufige Titelseite · PDF wird gesetzt …</p>
+            <div class="pdf-paper"><canvas role="img" aria-label="Vorläufige Titelseite"></canvas></div>
+          </div>
             <div id="pdf-viewer" hidden>
               <div class="pdf-navigation" role="group" aria-label="PDF-Seitennavigation">
                 <button id="pdf-prev" type="button" aria-label="Vorherige PDF-Seite">‹</button>

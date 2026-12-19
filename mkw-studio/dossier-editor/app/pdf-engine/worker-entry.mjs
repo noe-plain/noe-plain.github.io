@@ -10,8 +10,12 @@ const dataPath = "/dossier.json";
 let ready;
 async function fetchLocal(path) {
   const url = new URL(path, self.location.href);
+  if (path === "compiler.wasm") url.searchParams.set("v", __DOSSIER_COMPILER_HASH__);
   // Revalidate the two small layout sources even on a warm browser cache.
-  const options = { cache: path.endsWith(".typ") ? "no-cache" : "default" };
+  const options = {
+    cache: path === "compiler.wasm" ? "force-cache" : path.endsWith(".typ") ? "no-cache" : "default",
+    priority: path === "compiler.wasm" ? "low" : "auto",
+  };
   let response;
   try {
     response = await fetch(url, options);
@@ -25,6 +29,39 @@ async function fetchLocal(path) {
     );
   return response;
 }
+// Start consuming the large download immediately while fonts arrive.
+function compile(response) {
+  if (WebAssembly.compileStreaming && response.headers.get("content-type") === "application/wasm")
+    return WebAssembly.compileStreaming(response);
+  return response.arrayBuffer().then(bytes => WebAssembly.compile(bytes));
+}
+
+async function loadCompiler() {
+  // The browser HTTP cache can evict this 28 MB response even on reload.
+  // Use the exact build fingerprint, also present in an optional offline pack.
+  const url = new URL("compiler.wasm", self.location.href);
+  url.searchParams.set("v", __DOSSIER_COMPILER_HASH__);
+  const name = "dossier-compiler:" + url.pathname;
+  try {
+    const hit = await caches.match(url);
+    if (hit?.ok) return await compile(hit);
+  } catch { /* storage disabled or invalid cached response: load again */ }
+
+  const response = await fetchLocal("compiler.wasm");
+  let copy;
+  if (typeof caches !== "undefined") copy = response.clone();
+  const module = await compile(response);
+  if (copy) {
+    // A quota error must never prevent a preview. Only store program bytes.
+    void caches.open(name).then(async cache => {
+      await cache.put(url, copy);
+      for (const key of await cache.keys())
+        if (key.url !== url.href) await cache.delete(key);
+    }).catch(() => {});
+  }
+  return module;
+}
+
 const studioFaceList = [
   ["ReplicaLL-Regular.otf", "Replica LL"],
   ["ReplicaLL-Bold.otf", "Replica LL"],
@@ -38,7 +75,9 @@ async function loadStudioFonts(wanted) {
     const faces = await Promise.all(studioFaceList.map(async ([file, family]) => {
       const url = new URL("../../../../studio/static/fonts/" + file, self.location.href);
       if (url.origin !== self.location.origin) throw new Error("Falsche Schriftquelle.");
-      const response = await fetch(url, { redirect:"error", signal:AbortSignal.timeout(6000) });
+      const response = await fetch(url, {
+        redirect: "error", priority: "high", signal: AbortSignal.timeout(45000),
+      });
       if (!response.ok || Number(response.headers.get("content-length")) > 5 * 1024 ** 2)
         throw new Error("Studio-Schrift nicht verfügbar.");
       const bytes = new Uint8Array(await response.arrayBuffer());
@@ -51,11 +90,11 @@ async function loadStudioFonts(wanted) {
 function initialize(localFonts = [], useStudioFonts = false) {
   return (ready ??= (async () => {
     const compiler = createTypstCompiler();
-    const [wasm, layout, theme, studioFonts, ...fonts] = await Promise.all([
-      fetchLocal("compiler.wasm"),
+    const [studioFonts, wasm, layout, theme, ...fonts] = await Promise.all([
+      loadStudioFonts(useStudioFonts),
+      loadCompiler(),
       fetchLocal("../layout.typ").then((r) => r.text()),
       fetchLocal("../theme.typ").then((r) => r.text()),
-      loadStudioFonts(useStudioFonts),
       ...[
         "DejaVuSans.ttf",
         "DejaVuSans-Bold.ttf",
@@ -70,7 +109,7 @@ function initialize(localFonts = [], useStudioFonts = false) {
       ),
     ]);
     await compiler.init({
-      getModule: () => wasm,
+      getModule: () => ({ module_or_path: wasm }),
       beforeBuild: [loadFonts([...localFonts, ...studioFonts.faces, ...fonts], { assets: false })],
     });
     compiler.addSource(layoutPath, layout);

@@ -1,4 +1,5 @@
 import { bindPdfViewer } from "./editor-pdf-viewer.mjs";
+import { bindFirstView } from "./editor-first-view.mjs";
 import { makePdfWorker } from "./dossier-pdf.mjs";
 
 export function bindPdf({
@@ -17,6 +18,7 @@ export function bindPdf({
   onFontsChange = () => {},
 }) {
   const engine = makePdfWorker();
+  const first = bindFirstView(panel.querySelector("#first-view"), engine.coverRaster, profile);
   const viewer = bindPdfViewer({ ...viewerControls, onManualNavigation: stopFollowing });
   let model,
     working = false,
@@ -47,6 +49,7 @@ export function bindPdf({
     }
   }
   function clearPreview() {
+    first.clear();
     viewer.clear();
     holdExports();
     if (url) URL.revokeObjectURL(url);
@@ -157,7 +160,10 @@ export function bindPdf({
       syncFollowing();
       clearPreview();
     }
+    const opening = model?.id !== project?.id;
     model = project;
+    if (opening && model) void viewer.prepare();
+    if (model && !url && !fonts) void first.show(model, media());
     clearTimeout(timer);
     const version = ++requested;
     layout = null;
@@ -167,7 +173,7 @@ export function bindPdf({
     if (model) {
       setStatus("PDF wird vorbereitet …" + previous());
       // The rich editor already waits for a typing pause before committing.
-      timer = setTimeout(() => render(version), url ? 85 : 0);
+      timer = setTimeout(() => render(version), url ? 30 : 0);
     }
   }
   async function render(version = requested) {
@@ -200,6 +206,7 @@ export function bindPdf({
         .map((p) => [p.id, p]));
       void viewer.show(pdf).then(() => {
         if (version !== requested) return;
+        first.clear();
         loaded = version;
         if (anchor) revealAnchor();
         else void followPosition();
@@ -219,8 +226,11 @@ export function bindPdf({
       const flowNote = layout?.split.length ? " Mindestens ein Abschnitt kann nicht zusammengehalten werden. Details unter Dokumentprüfung." : "";
       setStatus("A4 – " + size + " KB." + (mode ? " " + mode : "") + flowNote);
     } catch (error) {
-      if (version === requested)
+      if (version === requested) {
+        first.clear();
+        viewerControls.status.textContent = error.message;
         setStatus(error.message + previous(), true);
+      }
     } finally {
       working = false;
       if (model && version !== requested) {

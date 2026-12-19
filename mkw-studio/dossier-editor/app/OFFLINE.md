@@ -19,7 +19,10 @@ müssen das Skript und die zugehörige Prüfliste neu gebaut werden.
 
 Ohne Offline-Paket prüft ein separater Service Worker beim erneuten Aufruf
 die Startseite auf Änderungen und wiederholt fehlgeschlagene Abrufe einmal
-bei Netzfehlern oder HTTP 502, 503 und 504. Er legt keinen Offline-Cache an.
+bei Netzfehlern oder HTTP 502, 503 und 504. Ab dem ersten Dossier speichert der Browser nach Möglichkeit nur
+die unveränderte PDF-Programmkomponente (rund 28 MB) unter ihrem jeweiligen
+Versionsschlüssel. Das vollständige Offline-Paket bleibt optional und ersetzt
+diese einzelne Kopie. Es werden keine Dokumente oder Bilder darin abgelegt.
 Beim allerersten Aufruf muss die Startseite zunächst selbst erreichbar sein.
 
 Cache Storage enthält Programmdateien, keine Dossiers oder Uploads. Aktive

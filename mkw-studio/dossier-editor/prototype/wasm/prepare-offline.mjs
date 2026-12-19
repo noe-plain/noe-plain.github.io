@@ -29,7 +29,7 @@ export async function prepareOffline(app, swissLocal, brandLocal, reformLocal) {
     jsName, "index.html", cssName, "pdf-engine/layout.typ", "pdf-engine/theme.typ",
     worker + pdfTag,
     ...[
-      "compiler.wasm",
+      "compiler.wasm" + tag(await readFile(entry("pdf-engine/runtime/compiler.wasm"))),
       "DejaVuSans.ttf", "DejaVuSans-Bold.ttf", "DejaVuSerif.ttf",
       "DejaVuSerif-Bold.ttf", "DejaVuSerif-Italic.ttf", "DejaVuSerif-BoldItalic.ttf",
       "viewer/pdf.mjs", "viewer/pdf.worker.mjs",

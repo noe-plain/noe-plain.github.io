@@ -312,5 +312,16 @@ export function bindPdfViewer({
     }
     return closest ?? from;
   }
-  return { show, clear, jump, findTextPosition, clearHighlight };
+  async function prepare() {
+    const rev = generation;
+    try {
+      const pdfjs = await pdfLibrary();
+      if (rev !== generation || worker) return;
+      const candidate = worker = new pdfjs.PDFWorker();
+      await candidate.promise.catch(() => {
+        if (worker === candidate) { candidate.destroy(); worker = undefined; }
+      });
+    } catch { /* show() reports a persistent failure and preserves download. */ }
+  }
+  return { prepare, show, clear, jump, findTextPosition, clearHighlight };
 }

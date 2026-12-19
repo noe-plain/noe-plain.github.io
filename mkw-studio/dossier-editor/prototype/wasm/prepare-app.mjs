@@ -73,6 +73,7 @@ await build({
   nodePaths: [fileURLToPath(new URL("node_modules/", dir))],
   bundle: true,
   define: {
+    __DOSSIER_COMPILER_HASH__: JSON.stringify(createHash("sha256").update(await readFile(new URL("compiler.wasm", out))).digest("hex").slice(0, 16)),
     __DOSSIER_SWISS_LOCAL__: JSON.stringify(swissLocal),
     __DOSSIER_BRAND_LOCAL__: JSON.stringify(brandLocal),
     __DOSSIER_REFORMED_PATTERNS__: JSON.stringify(Boolean(reformSource)),

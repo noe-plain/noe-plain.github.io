@@ -31,6 +31,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     if (await hasPack()) {
+      await caches.delete("dossier-compiler:" + scope.pathname + "pdf-engine/runtime/compiler.wasm");
       for (const name of await caches.keys())
         if (name.startsWith(prefix) && name !== key) await caches.delete(name);
     }

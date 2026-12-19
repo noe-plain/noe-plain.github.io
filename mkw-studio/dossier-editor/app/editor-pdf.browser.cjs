@@ -60,6 +60,9 @@ async function checkDocument(page) {
         )
       )
         return res.writeHead(404).end();
+      // A real cold load used to abort the larger Studio faces after six seconds.
+      if (process.env.TEST_STUDIO_FONTS && path.endsWith("/HarrietText-BoldItalic.otf"))
+        await new Promise(resolve => setTimeout(resolve, 6500));
       let bytes = await readFile(resolve(root, "." + path));
       if (corruptUpdate && path.endsWith("/offline-worker.js"))
         bytes = Buffer.from(bytes.toString("utf8").replace(/"version":"[a-f0-9]+"/, '"version":"corrupt-update-test"'));
@@ -391,7 +394,7 @@ async function checkDocument(page) {
         (await caches.keys()).find((key) => key.startsWith("dossier-editor:")));
       assert.ok(old);
       const initial = await page.evaluate(async (key) => (await (await caches.open(key)).keys()).map(({ url }) => url), old);
-      assert.ok(initial.some((url) => url.endsWith("/pdf-engine/runtime/compiler.wasm")));
+      assert.ok(initial.some(url => new URL(url).pathname.endsWith("/pdf-engine/runtime/compiler.wasm") && new URL(url).searchParams.has("v")));
       assert.equal(initial.some((url) => /Offline-Pr|\.dossier$/.test(url)), false);
       await page.evaluate(async () => {
         const registration = await navigator.serviceWorker.getRegistration();

@@ -86,7 +86,8 @@ const server = publicOrigin ? null : createServer(async (req,res) => {
     await page.getByRole("button",{name:"Zur PDF-Vorschau"}).click();
     await page.locator("#export-action").click();
     const download=page.getByRole("link",{name:"PDF herunterladen"});
-    await download.waitFor({timeout:25000});
+    const timeout = publicOrigin ? 240000 : 25000;
+    await download.waitFor({timeout});
     assert.equal(await download.getAttribute("href"),await page.locator("#pdf-open").getAttribute("href"));
     assert.match(await page.locator("#pdf-status").textContent(),/Schweizer Silbentrennung aktiv/);
     assert.match(await page.locator("#pdf-font-status").textContent(),/Replica LL/);
@@ -98,7 +99,7 @@ const server = publicOrigin ? null : createServer(async (req,res) => {
     assert.match(fonts,/ReplicaLL-Bold.*yes\s+yes/);
     assert.match(fonts,/ReplicaLL-Regular.*yes\s+yes/);
     for (const tail of ["compiler.wasm","brand-positive.svg","brand-negative.svg","dehyph-reformed.pat"])
-      assert.ok(requested.some(url=>url.endsWith(tail)),tail);
+      assert.ok(requested.some(url=>new URL(url).pathname.endsWith(tail)),tail);
     assert.ok(requested.every(url=>new URL(url).origin===origin));
     const fresh = await browser.newPage({ acceptDownloads: true });
     await fresh.goto(origin + "/mkw-studio/dossier-editor/app/");
@@ -112,7 +113,8 @@ const server = publicOrigin ? null : createServer(async (req,res) => {
     assert.equal(await fresh.locator("#blocks > li").count(), 1);
     await fresh.locator("#export-action").click();
     const emptyPDF = fresh.getByRole("link", { name:"PDF herunterladen" });
-    const [blank] = await Promise.all([fresh.waitForEvent("download"), emptyPDF.click({ timeout:25000 })]);
+    await emptyPDF.waitFor({timeout});
+    const [blank] = await Promise.all([fresh.waitForEvent("download"), emptyPDF.click()]);
     const blankPath = await blank.path();
     assert.match(execFileSync("pdfinfo", [blankPath], {encoding:"utf8"}), /^Pages:\s+1$/m);
     assert.match(execFileSync("pdftotext", [blankPath,"-"], {encoding:"utf8"}), /Ohne Titel/);

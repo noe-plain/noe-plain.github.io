@@ -50,7 +50,19 @@ export function makePdfWorker() {
   const crops = new Map();
   const limit = 24 * 1024 ** 2;
   let cachedBytes = 0;
-  function clearCrops() { crops.clear(); cachedBytes = 0; }
+  // Share the exact export crop with the first view, even during a cold
+  // compiler download. Keep only the latest cover and discard failed work.
+  let front;
+  function coverRaster(blob, placement, profile) {
+    const key = JSON.stringify([placement, profile]);
+    if (front?.blob !== blob || front?.key !== key) {
+      const task = pdfRaster(blob, placement, profile, { cover: true });
+      front = { key, blob, task };
+      task.catch(() => { if (front?.task === task) front = null; });
+    }
+    return front.task;
+  }
+  function clearCrops() { front = null; crops.clear(); cachedBytes = 0; }
   let worker,
     nextId = 0,
     active, generation = 0;
@@ -96,12 +108,13 @@ export function makePdfWorker() {
     });
   }
   return {
-    clearCrops,
+    clearCrops, coverRaster,
     reset() { generation++; stop("Der Schriftsatz wurde geändert."); },
     async build(project, media, profile, fonts) {
       const version = generation;
       const model = pdfData(project, { deferHyphenation: true });
       if (active) throw new Error("Ein PDF wird bereits erstellt.");
+      if (!model.blocks[0]?.image) front = null;
       const rasters = [];
       const reuse = new Map();
       for (const [key, cached] of crops) {
@@ -117,9 +130,10 @@ export function makePdfWorker() {
         if (!raster) {
           const blob = media.get(placement.asset);
           const cached = crops.get(key);
-          const result = cached?.raster ?? await pdfRaster(blob, placement, profile, { cover });
+          const result = cover ? await coverRaster(blob, placement, profile)
+            : cached?.raster ?? await pdfRaster(blob, placement, profile);
           const { bytes, ext, ratio, pixels, sourcePixels, coverInks } = result;
-          if (!cached && bytes.byteLength <= limit) {
+          if (!cover && !cached && bytes.byteLength <= limit) {
             while (cachedBytes + bytes.byteLength > limit) {
               const oldest = crops.keys().next().value;
               cachedBytes -= crops.get(oldest).raster.bytes.byteLength;
@@ -134,7 +148,7 @@ export function makePdfWorker() {
           raster = {
             path: "/media-" + rasters.length + "." + ext,
             // The worker takes ownership of the transferred buffer.
-            bytes: crops.has(key) ? bytes.slice() : bytes,
+            bytes: cover || crops.has(key) ? bytes.slice() : bytes,
             ratio,
             pixels,
             sourcePixels,
@@ -185,7 +199,7 @@ export function makePdfWorker() {
               stop(
                 "Die PDF-Erstellung hat zu lange gedauert. Versuche es erneut.",
               ),
-            starting ? 120000 : 45000,
+            starting ? 240000 : 45000,
           ),
         };
         try {

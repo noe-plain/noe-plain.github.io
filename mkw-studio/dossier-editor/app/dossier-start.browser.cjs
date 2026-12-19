@@ -3,12 +3,18 @@ const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 
 const [serve] = server.listeners("request");
-let visits = 0;
+let visits = 0, downloads = 0, release;
+const waitForPreview = new Promise(resolve => { release = resolve; });
 server.removeListener("request", serve);
 server.on("request", (req, res) => {
   if (req.url === local) {
     if (++visits === 2) return res.writeHead(503).end();
     res.setHeader("Cache-Control", "public, max-age=600");
+  }
+  if (req.url.includes("compiler.wasm")) {
+    downloads++;
+    res.setHeader("Cache-Control", "max-age=0");
+    return waitForPreview.then(() => serve(req, res));
   }
   serve(req, res);
 });
@@ -36,7 +42,11 @@ server.on("request", (req, res) => {
       const link = document.querySelector("#pdf-download[href]");
       return link && link.href !== old && link.href;
     }, last).then(handle => handle.jsonValue());
-    const first = await ready(null);
+    // No title-page view may depend on the large engine arriving first.
+    await page.locator("#title").fill("Winterkonzert");
+    await page.locator("#title").press("Tab");
+    await page.locator('#first-view canvas[aria-label*="Winterkonzert"]').waitFor({timeout: 5000});
+    assert.equal(await page.locator("#pdf-download").getAttribute("href"), null);
     const png = await page.evaluate(() => {
       const canvas = document.createElement("canvas");
       canvas.width = 900;
@@ -47,7 +57,14 @@ server.on("request", (req, res) => {
     await page.locator("#blocks > li").first().locator("input[type=file]").setInputFiles({
       name: "probe.png", mimeType: "image/png", buffer: Buffer.from(png, "base64"),
     });
-    const illustrated = await ready(first);
+    await page.waitForFunction(() => {
+      const ctx = document.querySelector("#first-view canvas").getContext("2d");
+      return ctx.getImageData(100, 700, 1, 1).data[0] < 10;
+    }, null, {timeout:5000});
+    release();
+    const illustrated = await ready(null);
+    await page.locator("#pdf-canvas[data-page]").waitFor();
+    assert.ok(await page.locator("#first-view").isHidden());
     const count = await page.evaluate(() => window.decodes);
     assert.ok(count > 0);
     const field = page.locator('[data-block-type="summary"]').first().getByLabel("Text", { exact: true });
@@ -58,9 +75,20 @@ server.on("request", (req, res) => {
     await field.fill("Nur der Text hat sich geändert.");
     await ready(illustrated);
     assert.equal(await page.evaluate(() => window.decodes), count);
+    await field.press("Tab");
+    await page.getByText("Entwurf in diesem Browser gespeichert.", {exact:true}).waitFor();
+    await page.waitForFunction(async () => {
+      const keys = await caches.keys();
+      const name = keys.find(key => key.startsWith("dossier-compiler:"));
+      return name && (await (await caches.open(name)).keys()).length === 1;
+    });
+    await page.reload();
+    await page.locator("#pdf-canvas[data-page]").waitFor();
+    assert.equal(downloads, 1, "reopening uses the compiled engine's versioned bytes");
     assert.deepEqual(errors, []);
     console.log("Dossier startup retry, body leading and image reuse passed");
   } finally {
+    release();
     server.close();
     await browser.close();
   }
