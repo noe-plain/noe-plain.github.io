@@ -9,7 +9,9 @@ self.addEventListener("fetch", event => {
   if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname)) return;
   const path = url.pathname.slice(base.pathname.length);
   const entry = path === "" || path === "index.html";
-  if (!entry && !["editor.css", "editor.bundle.mjs"].includes(path) && !path.startsWith("pdf-engine/")) return;
+  // Only retry the app shell. Firefox can terminate streams proxied by
+  // this worker after 30 s. The PDF engine handles its own network retries.
+  if (!entry && !["editor.css", "editor.bundle.mjs"].includes(path)) return;
   event.respondWith((async () => {
     // Revalidate the entry page. Fingerprinted assets can use the HTTP cache.
     const init = entry ? { cache: "no-cache" } : {};

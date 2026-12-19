@@ -42,6 +42,14 @@ server.on("request", (req, res) => {
     assert.equal((await page.goto(url)).status(), 200);
     assert.equal(visits, 3);
     assert.deepEqual(await page.evaluate(() => caches.keys()), []);
+    // Long-running PDF streams must not be tied to the lifetime of the
+    // startup service worker. Use a small resource on the same runtime path.
+    const [asset] = await Promise.all([
+      page.waitForResponse(r => r.url().endsWith("/pdf-engine/layout.typ")),
+      page.evaluate(() => fetch("./pdf-engine/layout.typ").then(r => r.text())),
+    ]);
+    assert.ok(asset.ok());
+    assert.equal(asset.fromServiceWorker(), false);
     await page.locator('[data-recipe="short"]').click();
     const ready = last => page.waitForFunction(old => {
       const link = document.querySelector("#pdf-download[href]");
