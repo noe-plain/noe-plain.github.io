@@ -48,6 +48,8 @@ jobs:
             /mkw-studio/main.js
             /mkw-studio/appearance.js
             /mkw-studio/signaturgenerator/
+            /mkw-studio/daten-trennen/
+            /portfolio/diashow/vendor/fflate.mjs
             /mkw-studio/webp-konverter/
       - uses: actions/setup-node@v5
         with:
