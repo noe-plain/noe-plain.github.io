@@ -31,6 +31,10 @@ Der aktuelle PNG-Vergleich bei 96 ppi auf Seite 1 ergab für die drei sichtbaren
 
 [Adobe-Grundlinienoptionen](https://developer.adobe.com/indesign/uxp/dom/api/f/first-baseline/) · [Adobe-Zeilenabstand](https://helpx.adobe.com/indesign/desktop/format-and-style-text/character-formatting/adjust-line-spacing-with-leading.html).
 
+## Veröffentlichung
+
+Der Code `e59a41f` liegt auf main. Alle sechs Jobs des [vollständigen Prüflaufs](https://github.com/noe-plain/noe-plain.github.io/actions/runs/51031555405) und die [Pages-Bereitstellung](https://github.com/noe-plain/noe-plain.github.io/actions/runs/51034497396) waren erfolgreich. HTML, JS-/CSS-Bundle, IDML-Bedienmodul, Worker, Paketschreiber, Textmodell und Objektzuordnung sind live bytegleich. Der kombinierte Live-Browsertest erreichte beim zweiten Seitenaufruf zweimal einen Netzwerkfehler (ERR_SOCKET_NOT_CONNECTED). Der unveränderte FD-Prüffall lief anschliessend separat in einem frischen Browser erfolgreich. Die Live-IDML hat denselben SHA-256 wie die in InDesign geprüfte Datei.
+
 ## Sechs Personas
 
 | Persona | Feedback / Prüfung | Status |
