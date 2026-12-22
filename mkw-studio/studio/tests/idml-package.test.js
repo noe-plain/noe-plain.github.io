@@ -248,6 +248,37 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as z:
     );
 });
 
+test("IDML rejects a fixed text baseline outside its frame", () => {
+  for (const firstBaseline of [NaN, -1, 0, 43]) {
+    assert.throws(
+      () =>
+        idml.studioDocument({
+          name: "Grundlinie",
+          pages: [
+            {
+              w: 800,
+              h: 1000,
+              items: [
+                {
+                  kind: "text",
+                  x: 10,
+                  y: 60,
+                  w: 180,
+                  h: 42,
+                  text: "Hallo",
+                  size: 18,
+                  color: "#000000",
+                  firstBaseline,
+                },
+              ],
+            },
+          ],
+        }),
+      /Ungültige IDML-Textgrundlinie/,
+    );
+  }
+});
+
 test("IDML opacity gradients reject invalid stops and geometry", () => {
   const stops = [
     { at: 0, opacity: 0 },

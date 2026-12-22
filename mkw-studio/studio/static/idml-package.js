@@ -328,7 +328,7 @@
           position(item.w, 0),
         ].join("");
       stories.push({ storyId, storyPath, story });
-      return `<TextFrame Self="uFrame${suffix}" ItemLayer="uLayer" ParentStory="${storyId}" PreviousTextFrame="n" NextTextFrame="n" ContentType="TextType" ItemTransform="${pageItemTransform(item.x, item.y, item.rotation)}"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties>${transparency(null, item.blend)}</TextFrame>`;
+      return `<TextFrame Self="uFrame${suffix}" ItemLayer="uLayer" ParentStory="${storyId}" PreviousTextFrame="n" NextTextFrame="n" ContentType="TextType" ItemTransform="${pageItemTransform(item.x, item.y, item.rotation)}"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${corners}</PathPointArray></GeometryPathType></PathGeometry></Properties>${item.firstBaseline !== undefined ? `<TextFramePreference FirstBaselineOffset="FixedHeight" MinimumFirstBaselineOffset="${item.firstBaseline}"/>` : ""}${transparency(null, item.blend)}</TextFrame>`;
     });
     const elements = [],
       spreadArtwork = [],
@@ -680,6 +680,13 @@
         )
           throw Error("Ein IDML-Rahmen liegt ausserhalb der Seite.");
         if (kind === "text") {
+          if (
+            item.firstBaseline !== undefined &&
+            (!Number.isFinite(item.firstBaseline) ||
+              item.firstBaseline < 0.5 ||
+              item.firstBaseline > h)
+          )
+            throw Error("Ungültige IDML-Textgrundlinie.");
           if (!item.paragraphs) validateText(item.text);
           else {
             if (

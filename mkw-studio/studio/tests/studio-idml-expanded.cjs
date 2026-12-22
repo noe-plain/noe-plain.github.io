@@ -47,6 +47,8 @@ with zipfile.ZipFile(source) as z:
   'black':e.fromstring(z.read('Resources/Graphic.xml')).find("Color[@Self='Color/RGB000000']") is not None,
   'glow':sum(len(s.findall('.//OuterGlowSetting')) for s in spreads),
   'photoTransforms':[[im.get('ItemTransform') for im in s.findall('.//Polygon/Image')] for s in spreads],
+  'firstBaselines':[[float(t.get('MinimumFirstBaselineOffset')) for t in s.findall('TextFrame/TextFramePreference') if t.get('FirstBaselineOffset')=='FixedHeight'] for s in spreads],
+  'leadings':[[[float(v.text) for v in p.findall('CharacterStyleRange/Properties/Leading')] for p in s.findall('ParagraphStyleRange')] for s in stories],
   'positions':[[p.get('ItemTransform') for p in s.findall('TextFrame')] for s in spreads]
  }))
 `,
@@ -259,6 +261,32 @@ async function save(page, name, join = false) {
     ];
     assert.deepEqual(objects.feathers, [[feather], [feather]]);
     assert.equal(objects.texts.length, 2);
+    const expected = await separate.evaluate(() => {
+      const pt = (value) => Math.round(value * 750) / 1000;
+      return p.carousel.objects
+        .filter((o) => o.type === "text" && o.campaignRole === "titles")
+        .map((o) => {
+          const baselines = carouselTextLayout(o).lines.map((line) =>
+            pt(line.y + carouselTextAnchorMetrics(o.font, line.size).baseline),
+          );
+          return {
+            first: [baselines[0]],
+            gaps: baselines
+              .slice(1)
+              .map((value, i) => [Number((value - baselines[i]).toFixed(3))]),
+          };
+        });
+    });
+    assert.equal(expected.length, 2);
+    assert.deepEqual(
+      objects.firstBaselines,
+      expected.map((item) => item.first),
+    );
+    assert.deepEqual(
+      objects.leadings.map((lines) => lines.slice(1)),
+      expected.map((item) => item.gaps),
+    );
+
     assert.deepEqual(
       objects.fonts,
       Array.from({ length: 2 }, () => Array(3).fill("Replica LL")),

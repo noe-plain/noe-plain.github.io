@@ -2,7 +2,7 @@
 // Package only validated layout and generated pixels, with no editor state.
 importScripts(
   "./idml-spread-layout.js?v=b88947c968e6",
-  "./idml-package.js?v=0f77899c1ffe",
+  "./idml-package.js?v=7bd949d72a40",
 );
 self.onmessage = ({ data }) => {
   try {

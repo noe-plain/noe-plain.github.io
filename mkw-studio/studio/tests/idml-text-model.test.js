@@ -198,3 +198,41 @@ test("stays strict when capitalization expands a character or differs from Studi
   layout.lines[0].runs[0].text = "STRAẞE";
   assert.equal(idml.map(object, layout), null);
 });
+
+test("fixed first baseline and incoming leading preserve one-line paragraphs", () => {
+  const { object, layout } = fixture();
+  object.textStyles = [{}, {}];
+  layout.lines[0].size = 24;
+  layout.lines[0].y = 0;
+  layout.lines[1].size = 18;
+  layout.lines[1].y = 31;
+  const paragraphs = idml.map(object, layout);
+  const before = structuredClone(paragraphs);
+  const aligned = idml.alignBaselines(paragraphs, layout, (size) => size * 0.8);
+  assert.equal(aligned.firstBaseline, 14.4);
+  assert.equal(aligned.paragraphs[1].runs[0].leading, 19.65);
+  assert.deepEqual(aligned.paragraphs[0], paragraphs[0]);
+  assert.deepEqual(paragraphs, before);
+
+  // Incompatible flow retains the existing free-composition export.
+  assert.equal(
+    idml.alignBaselines(
+      [{ ...paragraphs[0], spaceAfter: 3 }, paragraphs[1]],
+      layout,
+      () => 15,
+    ),
+    null,
+  );
+  assert.equal(
+    idml.alignBaselines(
+      paragraphs,
+      { ...layout, lines: [...layout.lines, layout.lines[1]] },
+      () => 15,
+    ),
+    null,
+  );
+  assert.equal(
+    idml.alignBaselines(paragraphs, layout, () => NaN),
+    null,
+  );
+});

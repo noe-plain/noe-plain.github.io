@@ -179,7 +179,49 @@
     }
     return lineIndex === layout.lines.length ? paragraphs : null;
   }
-  const api = Object.freeze({ map });
+  // Canvas advances from the top of the previous line. InDesign's leading
+  // belongs to the line being placed and advances from the previous baseline.
+  // For one-line paragraphs without paragraph spacing we can convert exactly,
+  // without introducing line breaks, extra frames or per-character offsets.
+  function alignBaselines(paragraphs, layout, baselineForSize) {
+    if (
+      paragraphs.length !== layout.lines.length ||
+      paragraphs.some(
+        (paragraph, index) =>
+          paragraph.blank ||
+          paragraph.spaceBefore ||
+          paragraph.spaceAfter ||
+          layout.lines[index].paragraph !== index ||
+          layout.lines[index].index !== 0,
+      )
+    )
+      return null;
+    const baselines = layout.lines.map((line) =>
+      pt(line.y + baselineForSize(line.size)),
+    );
+    const firstBaseline = baselines[0];
+    if (!finite(firstBaseline, 0.5, pt(layout.height))) return null;
+    const leading = baselines.map((baseline, index) =>
+      index ? Number((baseline - baselines[index - 1]).toFixed(3)) : null,
+    );
+    if (leading.slice(1).some((value) => !finite(value, 0.5, 3000)))
+      return null;
+    return {
+      firstBaseline,
+      paragraphs: paragraphs.map((paragraph, index) =>
+        index
+          ? {
+              ...paragraph,
+              runs: paragraph.runs.map((run) => ({
+                ...run,
+                leading: leading[index],
+              })),
+            }
+          : paragraph,
+      ),
+    };
+  }
+  const api = Object.freeze({ map, alignBaselines });
   if (typeof module !== "undefined") module.exports = api;
   else root.MKWIDMLTextModel = api;
 })(globalThis);

@@ -184,6 +184,11 @@ function editableText(o, origin) {
     size: first.size,
     color: first.color,
     paragraphs,
+    ...MKWIDMLTextModel.alignBaselines(
+      paragraphs,
+      layout,
+      (size) => carouselTextAnchorMetrics(o.font, size).baseline,
+    ),
   };
 }
 
