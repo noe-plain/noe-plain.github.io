@@ -74,7 +74,17 @@ server.on("request", (req, res) => {
       const ctx = document.querySelector("#first-view canvas").getContext("2d");
       return ctx.getImageData(100, 700, 1, 1).data[0] < 10;
     }, null, {timeout:5000});
-    await page.locator("#first-view .hint").filter({hasText:"1 MB"}).waitFor({timeout:10000});
+    const body = page.locator('[data-block-type="summary"]').first().getByLabel("Text", { exact: true });
+    await body.fill("Konzert im Stadthaus");
+    await body.press("End");
+    await page.locator(".live-page[data-page='2'] .live-summary").filter({hasText:"Konzert im Stadthaus"}).waitFor();
+    assert.equal(downloads, 0, "Live pages work before the PDF engine is requested");
+    await page.locator("#live-prev").click();
+    await page.locator("#first-view canvas").waitFor();
+    await page.locator("#preview-mode").click();
+    await page.locator("#pdf-summary").filter({hasText:"1 MB"}).waitFor({timeout:10000});
+    await page.locator("#live-next").click();
+    await page.locator(".live-page[data-page='2']").waitFor();
     assert.equal(await page.locator("#pdf-download").getAttribute("href"), null);
     release();
     const illustrated = await ready(null);
@@ -98,6 +108,7 @@ server.on("request", (req, res) => {
       return name && (await (await caches.open(name)).keys()).length === 1;
     });
     await page.reload();
+    await page.locator("#preview-mode").click();
     await page.locator("#pdf-canvas[data-page]").waitFor();
     assert.equal(downloads, 1, "reopening uses the compiled engine's versioned bytes");
     assert.deepEqual(errors, []);

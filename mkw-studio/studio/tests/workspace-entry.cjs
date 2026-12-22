@@ -346,7 +346,7 @@ const {
         await hub.locator(".tool-card").evaluateAll((cards) =>
           cards.map((card) => card.dataset.tool).sort(),
         ),
-        ["dossier-editor", "signaturgenerator", "studio", "webp-konverter"],
+        ["daten-trennen", "dossier-editor", "signaturgenerator", "studio", "webp-konverter"],
       );
     }
     await assertHubCards();
@@ -355,6 +355,7 @@ const {
       "./dossier-editor/app/",
     );
     assert.equal(await hub.locator('[data-tool="pdf-editor"]').count(), 0);
+    assert.equal(await hub.locator('[data-tool="daten-trennen"] a').getAttribute("href"), "./daten-trennen/");
     assert.equal(
       await hub
         .locator('[data-tool="signaturgenerator"] a')
@@ -363,7 +364,7 @@ const {
     );
     assert.match(
       await hub.locator("#toolAvailability").textContent(),
-      /4 verfügbar/,
+      /5 verfügbar/,
     );
     assert.match(
       await hub.locator('[data-tool="webp-konverter"]').textContent(),

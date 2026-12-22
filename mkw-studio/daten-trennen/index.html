@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcfcfd">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+  <title>Daten trennen · MKW Studio</title>
+  <link rel="stylesheet" href="../studio/static/ui-theme-tokens.css">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="tool.css">
+  <script src="../studio/static/ui-colour-model.js" defer></script>
+  <script src="../appearance.js" defer></script>
+  <script type="module" src="tool.mjs"></script>
+</head>
+<body>
+  <a href="#open" class="skip-link">Zum Inhalt</a>
+  <header class="hub-header">
+    <a class="hub-brand" href="../" aria-label="Zur MKW Studio Toolübersicht"><img id="hubLogo" alt="Musikkollegium Winterthur" src="../studio/mkw-logo-bold-pos.svg"><span>MKW Studio</span></a>
+    <div class="row">
+      <button id="history">Zuordnungen</button>
+      <button id="themeToggle" aria-label="Darstellung wechseln"></button>
+    </div>
+  </header>
+  <main>
+    <div class="heading">
+      <div><h1>Daten trennen</h1><p>Private Angaben für die KI ersetzen und danach wieder einsetzen.</p></div>
+      <div class="switch" role="group" aria-label="Arbeitsschritt">
+        <button id="out" aria-pressed="true">Für KI vorbereiten</button>
+        <button id="back" aria-pressed="false">Wieder einsetzen</button>
+      </div>
+    </div>
+    <div id="notice" role="status" aria-live="polite"></div>
+    <div class="work">
+      <section class="input">
+        <div class="row between"><h2 id="heading">Original</h2>
+          <button id="open" class="tonal">Datei öffnen</button>
+          <input type="file" id="file" accept=".xlsx,.docx,.txt,.csv,.tsv" hidden>
+        </div>
+        <label id="chooseSheet" hidden>Tabellenblatt<select id="sheet"></select></label>
+        <div class="switch" id="views" role="group" aria-label="Datenansicht" hidden>
+          <button id="asGrid" aria-pressed="true">Tabelle</button><button id="asText" aria-pressed="false">Text bearbeiten</button>
+        </div>
+        <div class="grid-preview" id="originalGrid" role="region" aria-labelledby="heading" tabindex="0" hidden></div>
+        <div class="row" id="pager" hidden><button id="prevRows">Zurück</button><span id="range" aria-live="polite"></span><button id="nextRows">Weiter</button></div>
+        <textarea id="input" aria-labelledby="heading" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="4000000" placeholder="Text oder Excel-Zellen einfügen&#10;oder Datei hierher ziehen"></textarea>
+        <div class="row between">
+          <span id="format" class="sub">XLSX, DOCX, CSV, TSV oder TXT</span>
+          <label class="check"><input id="table" type="checkbox">Spalten erkennen</label>
+          <button id="clear">Leeren</button>
+        </div>
+        <p id="importNote" class="sub"></p>
+        <div id="private" hidden>
+          <h3>Private Zuordnung</h3>
+          <select id="maps" aria-label="Zuordnung auswählen"></select>
+          <button id="import">Zuordnungsdatei öffnen</button>
+          <input type="file" id="mapFile" accept=".mkw-liste,.json" hidden>
+          <p class="sub">Prüfe die Kennung. Dieselben Kürzel können in anderen Listen andere Personen bezeichnen.</p>
+        </div>
+        <h3 id="options">Angaben auswählen</h3>
+          <div id="tableOptions" hidden>
+            <div class="row between"><label class="check"><input type="checkbox" id="header" checked>Erste Zeile enthält Titel</label>
+              <select id="delimiter" aria-label="Trennzeichen"><option value="tab">Tabulator</option><option value=";">Semikolon</option><option value=",">Komma</option></select>
+            </div>
+            <div id="columns"></div>
+          </div>
+        <div id="manual">
+          <div class="add">
+            <input type="text" id="term" aria-label="Ausgewählter Begriff" placeholder="Text markieren oder Begriff eingeben" autocomplete="off" spellcheck="false">
+            <select id="type" aria-label="Kategorie"></select><button class="tonal" id="add">Hinzufügen</button>
+          </div>
+          <div id="choices"></div>
+          <div class="row" id="more" hidden><button id="previous">Zurück</button><span id="count"></span><button id="next">Weiter</button></div>
+        </div>
+        <div class="row end"><button class="primary" id="run">KI-Fassung erstellen</button></div>
+      </section>
+      <section class="result">
+        <div class="row between"><h2 id="resultTitle">KI-Fassung</h2><span class="local">Lokal im Browser</span></div>
+        <div id="empty"><div class="sample" aria-hidden="true"><span>Anna Keller</span><span>→</span><strong>[PERSON_001]</strong></div>
+          <p id="guide">Markiere Namen im Original oder wähle ganze Spalten. Prüfe vor dem Teilen alle Zeilen. Die private Zuordnung enthält die Originale im Klartext.</p></div>
+        <div id="output" hidden>
+          <p id="report" role="status"></p>
+          <div class="grid-preview" id="outputGrid" role="region" aria-labelledby="resultTitle" tabindex="0" hidden></div>
+          <textarea readonly id="result" aria-labelledby="resultTitle" spellcheck="false"></textarea>
+          <p id="warning" aria-live="polite"></p>
+          <details id="missing" hidden><summary>Fehlende Kürzel</summary><p id="unused"></p></details>
+          <div class="row"><button class="primary" id="copy">Kopieren</button><button class="tonal" id="download">Herunterladen</button><button id="txt">Als TXT</button></div>
+          <button id="continue">KI-Antwort einsetzen →</button>
+        </div>
+      </section>
+    </div>
+    <details>
+      <summary>Was passiert mit meinen Daten?</summary>
+      <p>Deine Eingaben werden hier im Browser verarbeitet. Das Tool sendet sie an keinen KI-Dienst. Nur die ausgewählten Angaben werden ersetzt. Erkennbare Details im Kontext können Personen weiterhin identifizierbar machen.</p>
+      <p>Die Zuordnung enthält Originalwerte im Klartext. Sie bleibt in diesem Browserprofil gespeichert, bis du sie unter «Zuordnungen» löschst oder die Websitedaten entfernst. Andere Personen mit Zugriff auf dieses Profil und Skripte derselben Website können sie lesen. Verwende ein persönliches Profil.</p>
+      <p>Gib ausschliesslich die geprüfte KI-Fassung weiter. Bitte die KI, Kürzel einschliesslich der Klammern unverändert zu lassen. Sichere die private Liste separat, wenn du sie später auf einem anderen Gerät benötigst. Die Datei hat kein Passwort.</p>
+    </details>
+    <span id="hubStatus" role="status"></span>
+  </main>
+  <dialog id="lists" aria-labelledby="listTitle">
+    <div class="row between"><h2 id="listTitle">Private Zuordnungen</h2><button id="close">Schliessen</button></div>
+    <p>Enthalten die Originalwerte. Niemals an die KI weitergeben.</p>
+    <div id="library"></div>
+    <button id="loadList" class="tonal">Liste importieren</button>
+  </dialog>
+</body>
+</html>

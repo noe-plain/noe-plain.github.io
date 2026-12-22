@@ -38,8 +38,8 @@ const server = publicOrigin ? null : createServer(async (req,res) => {
     page.on("pageerror", e=>console.error(e.message));
     await page.goto(origin + "/mkw-studio/" + (publicOrigin ? "?dossier-check=" + Date.now() : ""));
     const links = page.locator("#toolsGrid article");
-    assert.equal(await links.count(),4);
-    for (const tool of ["studio","webp-konverter","signaturgenerator","dossier-editor"])
+    assert.equal(await links.count(),5);
+    for (const tool of ["studio","webp-konverter","signaturgenerator","dossier-editor","daten-trennen"])
       assert.equal(await links.filter({has:page.locator(`a[href*="/${tool}/"]`)}).count(),1,tool);
     await page.getByRole("link",{name:"Dossier-Editor öffnen"}).click();
     await page.getByRole("button",{name:/^Kurzdossier/}).click();

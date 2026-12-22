@@ -1,6 +1,6 @@
 import { coverLayout } from "./dossier-cover.mjs";
 
-// A temporary title page only. PDF.js owns all pagination and final pixels.
+// The cover is drawn independently of the PDF worker.
 // Use PDF points here, with the same text measures as layout.typ.
 const pt = 72 / 25.4, W = 210 * pt, H = 297 * pt;
 const ink = tone => tone === "white" ? "#fff" : "#231f20";
@@ -113,7 +113,7 @@ export function bindFirstView(container, coverRaster, profile) {
       else if (logo.complete && logo.naturalWidth) ctx.drawImage(logo,box.x*W,box.y*H,box.w*W,box.h*H);
     }
     drawCopy(ctx,values,title,photo?.inks,project.settings.print);
-    canvas.setAttribute("aria-label","Vorläufige Titelseite – " + (title || "Ohne Titel"));
+    canvas.setAttribute("aria-label","Titelseite – " + (title || "Ohne Titel"));
     container.hidden = false;
   }
   async function show(project, media) {

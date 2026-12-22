@@ -1,9 +1,10 @@
 import { bindPdfViewer } from "./editor-pdf-viewer.mjs";
+import { bindLivePreview } from "./editor-live-preview.mjs";
 import { bindFirstView } from "./editor-first-view.mjs";
 import { makePdfWorker } from "./dossier-pdf.mjs";
 
 export function bindPdf({
-  panel,
+  panel, edit,
   openPdf,
   viewerControls,
   followSwitch,
@@ -17,12 +18,50 @@ export function bindPdf({
   onLayoutChange = () => {},
   onFontsChange = () => {},
 }) {
-  const hint = panel.querySelector("#first-view .hint");
-  const defaultHint = hint.textContent;
-  const engine = makePdfWorker(mb => {
-    hint.textContent = mb === null ? defaultHint
-      : "Vorläufige Titelseite · PDF-Modul lädt" + (mb ? " (" + mb + " MB)" : "") + " …";
+  const mode = panel.querySelector("#preview-mode");
+  const title = panel.querySelector("#pdf-summary");
+  const live = bindLivePreview({
+    root: panel.querySelector("#live-view"), changed:onLayoutChange, manual:stopFollowing, edit,
   });
+  let exact = false;
+  const engine = makePdfWorker(mb => {
+    if (exact && working && mb != null) title.textContent = "PDF lädt · " + mb + " MB";
+  });
+  function showMode() {
+    const ready = exact && loaded === requested && !viewerControls.root.hidden;
+    panel.toggleAttribute("data-live", !ready);
+    title.textContent = ready ? "PDF-Vorschau" : exact && working ? "PDF wird erstellt …" : "Live-Vorschau";
+    mode.textContent = exact ? "Live-Ansicht" : "PDF prüfen";
+    mode.title = exact ? "Zur direkten Ansicht zurückkehren" : "Seitenumbrüche im fertigen PDF prüfen";
+    if (!ready) live.schedule();
+  }
+  function requestPdf() {
+    if (!model) return;
+    exact = true;
+    showMode();
+    if (view === requested && url) {
+      if (loaded === requested && !viewerControls.root.hidden) {
+        viewer.jump({page:live.page}, {focus:false});
+        onLayoutChange();
+        return;
+      }
+      if (!viewerControls.root.hidden) return;
+      view = null;
+    }
+    if (!working) { clearTimeout(timer); void render(); }
+  }
+  mode.onclick = () => {
+    if (!exact) return requestPdf();
+    exact = false;
+    clearTimeout(timer);
+    live.update(model, media());
+    showMode();
+    onLayoutChange();
+  };
+  for (const id of ["export-action", "toggle-output"])
+    document.getElementById(id).addEventListener("click", () => {
+      if (document.getElementById("workspace").dataset.right === "true") requestPdf();
+    });
   const first = bindFirstView(panel.querySelector("#first-view"), engine.coverRaster, profile);
   const viewer = bindPdfViewer({ ...viewerControls, onManualNavigation: stopFollowing });
   let model,
@@ -55,7 +94,6 @@ export function bindPdf({
   }
   function clearPreview() {
     first.clear();
-    hint.textContent = defaultHint;
     viewer.clear();
     holdExports();
     if (url) URL.revokeObjectURL(url);
@@ -74,6 +112,12 @@ export function bindPdf({
   }
   function jumpTo(id, { focus = true, manual = true, scroll = focus } = {}) {
     if (manual) stopFollowing();
+    if (panel.hasAttribute("data-live")) {
+      live.jump({id});
+      if (focus) panel.querySelector(".live-paper").focus({preventScroll:true});
+      if (scroll) panel.scrollIntoView({block:"nearest"});
+      return;
+    }
     anchor = { id, focus };
     if (loaded === requested) revealAnchor();
     else if (!working) {
@@ -93,6 +137,7 @@ export function bindPdf({
     followEnabled = false;
     resumeWhenReady = false;
     followRevision++;
+    live.clearHighlight();
     viewer.clearHighlight();
     syncFollowing();
   }
@@ -118,7 +163,15 @@ export function bindPdf({
   async function followPosition(force = resumeWhenReady) {
     const target = following;
     const revision = ++followRevision;
-    if (!target || suspended || loaded !== requested) return;
+    if (!target || suspended) return;
+    if (panel.hasAttribute("data-live")) {
+      if ((followEnabled && target.current()) || (force && target.available?.())) {
+        live.jump(target,true);
+        resumeWhenReady = false;
+      }
+      return;
+    }
+    if (loaded !== requested) return;
     const from = positions.get(target.id);
     if (!from) return;
     if (!followEnabled && !force) return;
@@ -155,7 +208,7 @@ export function bindPdf({
   writingJump?.addEventListener("click", resumeFollowing);
   syncFollowing();
   const previous = () =>
-    url ? " Die Vorschau zeigt noch den vorherigen Stand." : "";
+    url ? " Das PDF vom vorherigen Stand ist gesperrt." : "";
   function onChange(project = current()) {
     if (model?.id !== project?.id) {
       engine.clearCrops();
@@ -168,15 +221,20 @@ export function bindPdf({
     }
     const opening = model?.id !== project?.id;
     model = project;
-    if (opening && model) void viewer.prepare();
-    if (model && !url && !fonts) void first.show(model, media());
+    if (opening) {
+      exact = !!model && document.getElementById("workspace").dataset.right === "true";
+      viewerControls.status.textContent = "";
+    }
+    live.update(model, model && media());
+    if (model) void first.show(model, media());
     clearTimeout(timer);
     const version = ++requested;
+    showMode();
     layout = null;
     onLayoutChange();
     holdExports();
     viewer.clearHighlight();
-    if (model) {
+    if (model && exact) {
       setStatus("PDF wird vorbereitet …" + previous());
       // The rich editor already waits for a typing pause before committing.
       timer = setTimeout(() => render(version), url ? 30 : 0);
@@ -191,8 +249,11 @@ export function bindPdf({
     )
       return;
     working = true;
+    showMode();
+    void viewer.prepare();
     const snapshot = model;
     const chosen = profile.value;
+    viewerControls.status.textContent = "";
     setStatus("PDF wird lokal erstellt …" + previous());
     try {
       const { blob: pdf, positions: anchors, hyphenation, studio, layout: report } = await engine.build(snapshot, media(), chosen, fonts);
@@ -212,10 +273,13 @@ export function bindPdf({
         .map((p) => [p.id, p]));
       void viewer.show(pdf).then(() => {
         if (version !== requested) return;
-        first.clear();
         loaded = version;
+        showMode();
+        if (!exact) return;
+        onLayoutChange();
         if (anchor) revealAnchor();
-        else void followPosition();
+        else if (following && followEnabled && following.current()) void followPosition();
+        else viewer.jump({ page: Math.min(live.page, viewerControls.pages.length) }, {focus:false});
       });
       view = version;
       layout = report ? { ...report, profile: chosen } : null;
@@ -233,24 +297,27 @@ export function bindPdf({
       setStatus("A4 – " + size + " KB." + (mode ? " " + mode : "") + flowNote);
     } catch (error) {
       if (version === requested) {
-        first.clear();
+        showMode();
         viewerControls.status.textContent = error.message;
         setStatus(error.message + previous(), true);
       }
     } finally {
       working = false;
-      if (model && version !== requested) {
+      showMode();
+      if (model && exact && version !== requested) {
         clearTimeout(timer);
         timer = setTimeout(render, 0);
       }
     }
   }
   profile.addEventListener("change", () => onChange());
-  retry.addEventListener("click", () => render());
+  retry.addEventListener("click", requestPdf);
   return { onChange, jumpTo, follow, stopFollowing, setSuspended,
-    getPosition: (id) => view === requested && !suspended ? positions.get(id) ?? null : null,
+    getPosition: id => panel.hasAttribute("data-live") ? live.getPosition(id)
+      : view === requested && !suspended ? positions.get(id) ?? null : null,
     hasPosition: (id) => positions.has(id), layoutReport: () => layout, setFonts(next) {
     fonts = next;
+    live.setFonts(next);
     engine.reset();
     // Never leave an earlier PDF that used a removed font available to open.
     clearPreview();

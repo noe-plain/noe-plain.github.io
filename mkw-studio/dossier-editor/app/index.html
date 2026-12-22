@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
     <title>Dossier-Editor</title>
-    <link rel="stylesheet" href="editor.css?v=5eedcd546152d6c5" onerror="this.onerror=null;this.href+='&amp;retry=1'" />
-    <script type="module" src="editor.bundle.mjs?v=b59e7990ecd3c83f"
+    <link rel="stylesheet" href="editor.css?v=fab389d51abddca7" onerror="this.onerror=null;this.href+='&amp;retry=1'" />
+    <script type="module" src="editor.bundle.mjs?v=a84361427d3111b3"
       onerror="import(this.src+'&amp;retry=1').catch(() => document.getElementById('load-error').hidden=false)"></script>
   </head>
   <body>
@@ -101,7 +101,7 @@
         </aside>
         <nav id="workspace-views" class="workspace-views" aria-label="Ansicht">
           <button id="show-editor" type="button" aria-controls="editor-content" aria-pressed="true">Bearbeiten</button>
-          <button id="show-pdf" type="button" aria-controls="pdf-panel" aria-pressed="false">PDF</button>
+          <button id="show-pdf" type="button" aria-controls="pdf-panel" aria-pressed="false">Vorschau</button>
         </nav>
         <aside id="left-rail" class="element-rail" aria-labelledby="outline-title">
           <div class="rail-heading">
@@ -141,18 +141,40 @@
           <ol id="blocks" class="blocks" aria-label="Dossier-Blöcke"></ol>
           <button id="insert-end" class="insert-slot" type="button" aria-pressed="false">+ Am Ende einfügen</button>
         </section>
-        <section id="pdf-panel" class="pdf-panel" aria-labelledby="pdf-summary">
+        <section id="pdf-panel" data-live class="pdf-panel" aria-labelledby="pdf-summary">
           <div class="panel-heading">
-            <h2 id="pdf-summary" tabindex="-1">PDF-Vorschau</h2>
+            <h2 id="pdf-summary" tabindex="-1">Live-Vorschau</h2>
+            <button type="button" id="preview-mode" title="Seitenumbrüche im fertigen PDF prüfen">PDF prüfen</button>
             <div class="pdf-follow-tools">
               <label><input type="checkbox" id="pdf-follow" checked> Text folgen</label>
               <button type="button" id="pdf-writing-jump" hidden>Zur Schreibstelle</button>
             </div>
           </div>
           <p id="pdf-draft-note" class="hint" hidden>Die Vorschau zeigt noch die letzte gültige Fassung.</p>
-          <div id="first-view" hidden>
-            <p class="hint">Vorläufige Titelseite · PDF wird gesetzt …</p>
-            <div class="pdf-paper"><canvas role="img" aria-label="Vorläufige Titelseite"></canvas></div>
+          <div id="live-view">
+            <div class="pdf-navigation" role="group" aria-label="Seitennavigation der Live-Vorschau">
+              <button id="live-prev" type="button" aria-label="Vorherige Seite">‹</button>
+              <select id="live-pages" aria-label="Seite der Live-Vorschau"></select>
+              <button id="live-next" type="button" aria-label="Nächste Seite">›</button>
+              <select id="live-zoom" aria-label="Zoom der Live-Vorschau">
+                <option value="fit">Einpassen</option>
+                <option value="1">100 %</option>
+                <option value="1.5">150 %</option>
+                <option value="2">200 %</option>
+              </select>
+            </div>
+            <div class="pdf-paper live-paper" tabindex="0" role="region" aria-label="A4-Vorschau">
+              <div class="live-stage">
+                <div class="live-page" lang="de-CH">
+                  <div class="live-angle"></div>
+                  <img class="live-logo" alt="Musikkollegium Winterthur" loading="lazy" src="pdf-engine/runtime/brand-positive.svg">
+                  <div class="live-columns"></div>
+                  <div class="live-folio"></div>
+                  <div class="live-cue" hidden></div>
+                  <div id="first-view" hidden><canvas role="img" aria-label="Titelseite"></canvas></div>
+                </div>
+              </div>
+            </div>
           </div>
             <div id="pdf-viewer" hidden>
               <div class="pdf-navigation" role="group" aria-label="PDF-Seitennavigation">

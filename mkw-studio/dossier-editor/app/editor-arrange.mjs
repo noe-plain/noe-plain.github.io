@@ -39,6 +39,10 @@ export const toolGroups = [
 ];
 
 const paths = {
+  edit: '<path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/>',
+  up: '<path d="M12 20V4m-7 7 7-7 7 7"/>',
+  down: '<path d="M12 4v16m-7-7 7 7 7-7"/>',
+  bookmark: '<path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4z"/>',
   text: '<path d="M4 6h16M4 10h16M4 14h12M4 18h10"/>',
   title: '<path d="M4 6h16M12 6v13m-3 0h6"/>',
   list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',

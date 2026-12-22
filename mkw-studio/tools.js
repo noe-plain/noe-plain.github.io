@@ -38,4 +38,13 @@ window.MKW_TOOLS = [
     status: "available",
     features: ["Vorlagen", "Budget", "PDF-Export"],
   },
+  {
+    id: "daten-trennen",
+    name: "Daten trennen",
+    description: "Private Angaben in Texten und Tabellen durch Kürzel ersetzen und nach der KI-Bearbeitung wieder einsetzen.",
+    icon: "lock",
+    path: "./daten-trennen/",
+    status: "available",
+    features: ["Excel", "Google Docs", "Lokale Zuordnung"],
+  },
 ];

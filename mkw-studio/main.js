@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const iconPath = "studio/static/icons/material-symbols.svg#",
-    icons = new Set(["shapes", "image", "note_add", "text_fields"]);
+    icons = new Set(["shapes", "image", "note_add", "text_fields", "lock"]);
   const symbol = (name) => {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"),
       use = document.createElementNS(svg.namespaceURI, "use");
@@ -64,7 +64,9 @@
             ? "Signatur erstellen"
             : tool.id === "dossier-editor"
               ? "Dossier öffnen"
-              : "Konverter öffnen";
+              : tool.id === "daten-trennen"
+                ? "Daten trennen"
+                : "Konverter öffnen";
       if (tool.id !== "signaturgenerator")
         link.setAttribute("aria-label", tool.name + " öffnen");
       link.append(symbol("chevron_right"));

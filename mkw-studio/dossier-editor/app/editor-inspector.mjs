@@ -1,6 +1,5 @@
 import { focusFlow } from "./editor-flow.mjs";
 import { arrangeIcon, toolGroups } from "./editor-arrange.mjs";
-import { outlineBlockTitle } from "./editor-outline.mjs";
 import { canAdjustFlow, readRichRuns } from "./dossier-model.mjs";
 
 const byId = id => document.getElementById(id);
@@ -62,7 +61,7 @@ export function applyStandard(block) {
 
 function divider() {
   const grip = byId("rail-grip"), rail = byId("left-rail");
-  let ratio = 55, origin;
+  let ratio = 44, origin;
   function set(value) {
     ratio = Math.max(30, Math.min(75, Math.round(value)));
     rail.style.setProperty("--top-part", ratio + "fr");
@@ -81,7 +80,7 @@ function divider() {
   };
   grip.onpointercancel = () => { if (origin) set(origin.ratio); };
   grip.onlostpointercapture = () => { origin = null; };
-  grip.ondblclick = () => set(55);
+  grip.ondblclick = () => set(44);
   grip.onkeydown = event => {
     const target = { ArrowUp: ratio - 5, ArrowDown: ratio + 5, Home: 30, End: 75 }[event.key];
     if (target === undefined) return;
@@ -127,12 +126,14 @@ export function bindInspector({ shell, arrange, outline, names, status, current,
     event.preventDefault();
     shell.dismissPicker(true);
   });
+  const blockName = block => block.title?.trim() || block.name?.trim() || names[block.type];
   let marked, key;
   function render(block) {
     const card = block && byId("block-" + block.id);
     const nextKey = standardKey(block);
     if (card && marked === card && nextKey === key) {
-      panel.querySelector(".inspector-title").textContent = outlineBlockTitle(block, names[block.type]);
+      const label = panel.querySelector(".inspector-title");
+      label.title = label.textContent = blockName(block);
       return;
     }
     key = nextKey;
@@ -142,25 +143,40 @@ export function bindInspector({ shell, arrange, outline, names, status, current,
     panel.replaceChildren();
     if (!block) return;
     const title = document.createElement("h3");
-    title.textContent = outlineBlockTitle(block, names[block.type]);
+    title.title = title.textContent = blockName(block);
     title.className = "inspector-title";
-    panel.append(title);
+    const heading = document.createElement("div");
+    heading.className = "inspector-heading";
+    heading.append(arrangeIcon(block.type), title);
     const actions = document.createElement("div");
-    actions.className = "actions";
-    actions.append(button("Bearbeiten", () => { shell.showField(); outline.focusBlock(block.id); }));
-    for (const control of marked?.querySelectorAll(".block-menu-actions button") ?? []) {
-      const proxy = button(control.textContent, () => { shell.showField(); control.click(); });
-      proxy.disabled = control.disabled;
-      actions.append(proxy);
-    }
+    actions.className = "inspector-primary";
+    const edit = button("Bearbeiten", () => { shell.showField(); outline.focusBlock(block.id); });
+    edit.prepend(arrangeIcon("edit"));
+    actions.append(edit);
     if (canAdjustFlow(block.type)) {
-      actions.append(button("Seitenfluss", () => {
-        shell.showField();
-        focusFlow(block.id);
-      }));
+      const flow = button("Seitenfluss", () => { shell.showField(); focusFlow(block.id); });
+      flow.prepend(arrangeIcon("break"));
+      actions.append(flow);
     }
-    panel.append(actions);
+    panel.append(heading, actions);
+    const tools = document.createElement("div");
+    tools.className = "inspector-tools";
+    tools.setAttribute("role", "group");
+    tools.setAttribute("aria-label", "Baustein anordnen");
+    for (const control of marked?.querySelectorAll(".block-menu-actions button") ?? []) {
+      const proxy = button("", () => { shell.showField(); control.click(); });
+      proxy.disabled = control.disabled;
+      proxy.title = control.textContent;
+      proxy.setAttribute("aria-label", control.textContent);
+      proxy.append(arrangeIcon(control.dataset.action));
+      proxy.className = control.dataset.action;
+      tools.append(proxy);
+    }
+    if (tools.childElementCount) panel.append(tools);
     if (!standardKey(block)) return;
+    const defaults = document.createElement("div");
+    defaults.className = "inspector-defaults";
+    panel.append(defaults);
     const saved = savedText(block);
     function remember(remove) {
       const next = current();
@@ -172,12 +188,14 @@ export function bindInspector({ shell, arrange, outline, names, status, current,
         standardTitles();
         key = null;
         render(next);
-        panel.querySelector("button")?.focus({ preventScroll: true });
+        panel.querySelector(".inspector-defaults button")?.focus({ preventScroll: true });
         status(remove ? "Vorgabe gelöscht. Der Dossiertext bleibt erhalten." : "Standardtext für neue Abschnitte in diesem Browser gespeichert.");
       } catch { status("Standardtext konnte nicht lokal gespeichert werden.", true); }
     }
-    actions.append(button(saved ? "Standardtext aktualisieren" : "Als Standardtext speichern", () => remember(false)));
-    if (saved) actions.append(button("Vorgabe löschen", () => remember(true)));
+    const save = button(saved ? "Standardtext aktualisieren" : "Als Standardtext speichern", () => remember(false));
+    save.prepend(arrangeIcon("bookmark"));
+    defaults.append(save);
+    if (saved) defaults.append(button("Vorgabe löschen", () => remember(true)));
   }
   return render;
 }

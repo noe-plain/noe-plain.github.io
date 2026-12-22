@@ -61,7 +61,7 @@ const assert = require("node:assert/strict"),
       await page.locator(".tool-card").evaluateAll((cards) =>
         cards.map((card) => card.dataset.tool).sort(),
       ),
-      ["dossier-editor", "signaturgenerator", "studio", "webp-konverter"],
+      ["daten-trennen", "dossier-editor", "signaturgenerator", "studio", "webp-konverter"],
     );
     assert(
       !requests.some((url) => url.includes("/signaturgenerator/")),

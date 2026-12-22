@@ -143,6 +143,7 @@ async function checkDocument(page) {
       const field = block.getByLabel("Text", { exact:true });
       await field.fill("Text mit Betonung");
       await field.press("Tab");
+      await showOutput(page);
       await page.waitForSelector("#pdf-download[href]", {state:"attached"});
       const original = await page.locator("#pdf-download").getAttribute("href");
       assert.ok(!called.slice(got).some(p => p.includes("/Harriet")));
@@ -1403,7 +1404,7 @@ async function checkDocument(page) {
       assert.equal(await action.isVisible(), false);
       assert.equal(await action.getAttribute("href"), null);
     }
-    assert.equal(await page.locator("#pdf-viewer").isVisible(), true);
+    assert.equal(await page.locator("#live-view").isVisible(), true);
     await amount.fill("1800.50");
     await amount.press("Tab");
     await download.waitFor();
@@ -1545,8 +1546,9 @@ async function checkDocument(page) {
       () => document.querySelector("#title").value === "Satzlauf Konzert",
     );
 
-    await fallback.getByText("Die Vorschau ist nicht verfügbar.", { exact: false }).waitFor();
     await showOutput(fallback);
+    await fallback.getByText("Die Vorschau ist nicht verfügbar.", { exact: false }).waitFor();
+    await fallback.locator("#live-view").waitFor();
     const fallbackLink = fallback.locator("#pdf-download");
     await fallbackLink.waitFor();
     assert.equal(

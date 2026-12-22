@@ -131,6 +131,7 @@ const currentMedia = (model = project) =>
   new Map(model.assets.map(({ hash }) => [hash, assets.get(hash)]));
 const pdf = bindPdf({
   panel: $("pdf-panel"),
+  edit: id => { if (!busy && project) { shell.showField(); outline.focusBlock(id); } },
   followSwitch: $("pdf-follow"),
   writingJump: $("pdf-writing-jump"),
   openPdf: $("pdf-open"),
@@ -613,6 +614,9 @@ function render(focus) {
       const contents = element("div", undefined, "block-menu-actions");
       up.textContent = "Nach oben";
       down.textContent = "Nach unten";
+      Array.from(actions.children).forEach((item, i) => {
+        item.dataset.action = ["up", "down", "duplicate", "remove"][i];
+      });
       contents.append(...actions.children);
       menu.append(opener, contents);
       contents.addEventListener("click", () => { menu.open = false; });
