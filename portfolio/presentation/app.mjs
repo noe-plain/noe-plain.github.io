@@ -1,4 +1,4 @@
-import { inspectPhotoHeader, decodePhotoWithTimeout } from './image-header.mjs';
+import { inspectPhotoHeader, decodePhotoWithTimeout } from './image-header.mjs?v=20261227-shared';
 import { MAX_PREPARED_PHOTO_BYTES, MAX_PHOTO_NAME, MAX_PROJECT_MEDIA_BYTES, mediaFits } from './limits.mjs';
 import { TYPES, TRANSITIONS, transitionValue, MAX_SLIDES, MAX_PER_SHOW, MAX_PHOTOS, MAX_FILE_BYTES, MAX_PIXELS, uid, colourValue, contrastText, secondsValue, newSlide, normalizeProject, movement, wrapPhoto, validCue, cuesForRun, photoKey, localDay, photoDimensions, PHOTO_QUALITY, pointerTravelled, focalPoint } from './model.mjs?v=20261227-archive';
 import { DraftConflict, openStorage, readDraft, save } from './storage.mjs?v=20261211-draft-revision';
@@ -1007,7 +1007,14 @@ $('focus-apply').addEventListener('click',()=>{
   }
   focusDialog.close();
 });
-focusDialog.addEventListener('close',()=>{focusDraft=null;focusPointer=null;$('focus-image').removeAttribute('src');$('photo-focus').focus();});
+focusDialog.addEventListener('close',()=>{
+  // The native dialog restores focus on close. Its queued close event must
+  // not clear a newly opened editor or steal focus from the next action.
+  if(focusDialog.open)return;
+  focusDraft=null;focusPointer=null;$('focus-image').removeAttribute('src');
+  const active=document.activeElement;
+  if(!active||active===document.body||focusDialog.contains(active))$('photo-focus').focus();
+});
 for (const button of $('add-menu').querySelectorAll('[data-add]')) button.addEventListener('click',()=>{
   if (busy||!ready||project.slides.length>=MAX_SLIDES) return;
   remember();project.slides.splice(selected+1,0,newSlide(button.dataset.add));select(selected+1);changed(true);
@@ -1147,7 +1154,7 @@ async function saveToFile() {
   const operation=beginArchive('Präsentation speichern','save-file');
   notice('');
   try {
-    const {packPresentation,filename}=await import('./archive.mjs?v=20261227-archive-progress');
+    const {packPresentation,filename}=await import('./archive.mjs?v=20261227-shared');
     const blob=await packPresentation(structuredClone(project),assets,operation);
     operation.signal.throwIfAborted();
     const name=filename(project.name);
@@ -1160,7 +1167,7 @@ async function inspectFile(file) {
   const operation=beginArchive('Präsentation prüfen','open-file');
   notice('');
   try {
-    const {loadPresentation}=await import('./archive.mjs?v=20261227-archive-progress');
+    const {loadPresentation}=await import('./archive.mjs?v=20261227-shared');
     openedProject=await loadPresentation(file,operation);
     operation.signal.throwIfAborted();
     const slides=openedProject.project.slides.length, photos=openedProject.photos.size;

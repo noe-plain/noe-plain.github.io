@@ -1,10 +1,11 @@
+import { inspectImageHeader } from '../shared/image-header.mjs';
 import { decodeWithTimeout } from './image-decode.mjs';
 import { DEFAULT_DURATION, MAX_IMAGES, MAX_PIXELS, durationValue, wrap, moveImage, scheduleTime, validScheduledAt, scheduleDayLabel, clockLabel, pointerTravelled, imageFileError, Playback, PresentationSession } from './model.mjs?v=20261227-deadline';
 import { playableTextSlides, textSlideContent, resolveTextSlideImage } from './text-model.mjs';
 import { createTextView } from './text-view.mjs';
 import { createTextEditor } from './text-editor.mjs';
 import { readRecord, writeRecord, writeRecords } from './storage.mjs';
-import { createProjectUI } from './project-ui.mjs?v=20261227-store-photos';
+import { createProjectUI } from './project-ui.mjs?v=20261227-image-header';
 import { createScreenAwake } from './screen-awake.mjs';
 import { normalizeSections, pruneSections, sectionItems, availableSections, createSectionsEditor, createSectionSwitcher } from './sections.mjs';
 
@@ -554,16 +555,18 @@ async function importImages(files, { mode = 'album', id } = {}) {
     if (invalid) errors.push(`${file.name.slice(0, 100)}: ${invalid}`);
     else if (accepted.length >= available) errors.push(`${file.name.slice(0, 100)}: Maximal ${MAX_IMAGES} Bilder insgesamt.`);
     else {
-      let source, thumb, img;
+      let source, thumb, img, canvas;
       try {
+        const type = file.type || 'image/' + file.name.split('.').pop().toLowerCase().replace(/^jpg$/, 'jpeg');
+        await inspectImageHeader(file,{maxPixels:MAX_PIXELS,type});
         const sourceDigest = await contentDigest(file);
         if (fingerprinted.has(sourceDigest)) {
           errors.push(`${file.name.slice(0, 100)}: Datei mit identischem Inhalt bereits vorhanden.`);
           continue;
         }
-        source = newURL(file); img = new Image(); img.src = source; await img.decode();
+        source = newURL(file); img = new Image(); img.src = source; await decodeWithTimeout(img);
         if (!img.naturalWidth || !img.naturalHeight || img.naturalWidth * img.naturalHeight > MAX_PIXELS) throw Error('Das Bild ist zu gross oder nicht lesbar.');
-        const canvas = document.createElement('canvas'), scale = Math.min(1, 480 / img.naturalWidth, 270 / img.naturalHeight);
+        canvas = document.createElement('canvas'); const scale = Math.min(1, 480 / img.naturalWidth, 270 / img.naturalHeight);
         canvas.width = Math.max(1, Math.round(img.naturalWidth * scale)); canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
         canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
         const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', .8)); if (!blob) throw Error('Vorschaubild konnte nicht erstellt werden.');
@@ -575,9 +578,8 @@ async function importImages(files, { mode = 'album', id } = {}) {
         releaseURL(source); source = newURL(display);
         fingerprinted.add(sourceDigest);
         accepted.push({ id: mode === 'replace' ? id : crypto.randomUUID(), sourceDigest, name: file.name, src: source, thumb, file: display, thumbnail: blob, width: canvas.width, height: canvas.height });
-        canvas.width = canvas.height = 1;
       } catch (error) { if (source) releaseURL(source); if (thumb) releaseURL(thumb); errors.push(`${file.name.slice(0, 100)}: Die Datei ist beschädigt, zu gross oder konnte nicht als Bild geöffnet werden.`); }
-      finally { img?.removeAttribute('src'); progress.value = index + 1; }
+      finally { img?.removeAttribute('src'); if(canvas)canvas.width=canvas.height=1; progress.value = index + 1; }
     }
     progress.value = index + 1; await new Promise(resolve => setTimeout(resolve, 0));
   }

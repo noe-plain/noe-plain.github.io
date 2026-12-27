@@ -1,10 +1,11 @@
 name: Diashow checks
 on:
   push:
-    branches: [main, 'codex/diashow-*']
+    branches: [main, 'codex/diashow-*', 'codex/shared-*']
     paths: &diashow-paths
       - 'diashow*.html'
       - 'portfolio/diashow/**'
+      - 'portfolio/shared/**'
       - 'css/diashow*.css'
       - 'images/diashow/**'
       - 'fonts/diashow/**'
@@ -27,6 +28,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             portfolio/diashow
+            portfolio/shared
             images/diashow/irland
       - uses: actions/setup-node@v5
         with:
@@ -53,6 +55,7 @@ jobs:
           sparse-checkout: |
             /diashow*.html
             /portfolio/diashow/
+            /portfolio/shared/
             /css/diashow*.css
             /fonts/diashow/
             /mkw-studio/studio/static/numeric-expression.js

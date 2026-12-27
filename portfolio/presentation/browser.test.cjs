@@ -9,7 +9,7 @@ const { chromium, firefox } = require(process.env.PLAYWRIGHT_MODULE || '../diash
 const root = join(__dirname, '../..');
 const server = createServer(async (req,res)=>{
   const path = new URL(req.url,'http://localhost').pathname;
-  if (!/^\/(presentation(?:-ausgabe)?\.html|css\/diashow-header\.css|portfolio\/presentation\/[\w-]+\.(mjs|css|svg)|fonts\/diashow\/[\w-]+\.woff2)$/.test(path)) {res.writeHead(404).end();return;}
+  if (!/^\/(presentation(?:-ausgabe)?\.html|css\/diashow-header\.css|portfolio\/presentation\/[\w-]+\.(mjs|css|svg)|portfolio\/shared\/[\w-]+\.mjs|fonts\/diashow\/[\w-]+\.woff2)$/.test(path)) {res.writeHead(404).end();return;}
   try { const data=await readFile(join(root,path));res.writeHead(200,{'Content-Type':path.endsWith('.mjs')?'text/javascript':path.endsWith('.css')?'text/css':path.endsWith('.woff2')?'font/woff2':path.endsWith('.svg')?'image/svg+xml':'text/html'}).end(data); }
   catch {res.writeHead(404).end();}
 });
@@ -191,6 +191,10 @@ test('controls reveal only after 50px, and dual output follows the operator', {t
   await id(page,'focus-cancel').click();
   await page.waitForFunction(()=>!document.querySelector('#focus-dialog').open&&document.activeElement===document.querySelector('#photo-focus'));
   const startButton=id(page,'present');
+  await startButton.focus();
+  // Simulate the queued close event arriving after the next control was focused.
+  await id(page,'focus-dialog').dispatchEvent('close');
+  assert.equal(await startButton.evaluate(el=>document.activeElement===el),true);
   await startButton.press('Enter');
   await id(page,'viewer').waitFor();
   assert.equal(await page.locator('.view-body.show-controls').count(),0);

@@ -1,10 +1,11 @@
 name: Presentation checks
 on:
   push:
-    branches: [main, 'codex/presentation-*']
+    branches: [main, 'codex/presentation-*', 'codex/shared-*']
     paths: &presentation-paths
       - presentation*.html
       - portfolio/presentation/**
+      - portfolio/shared/**
       - fonts/diashow/**
       - css/diashow-header.css
       - portfolio/diashow/tests/package-lock.json
@@ -34,6 +35,7 @@ jobs:
           sparse-checkout: |
             /presentation*.html
             /portfolio/presentation/
+            /portfolio/shared/
             /fonts/diashow/
             /css/diashow-header.css
             /portfolio/diashow/tests/package.json

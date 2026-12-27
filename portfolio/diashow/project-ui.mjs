@@ -1,7 +1,9 @@
+import { inspectImageHeader } from '../shared/image-header.mjs';
+import { MAX_PIXELS } from './model.mjs?v=20261227-deadline';
 function job(action, payload, signal, onProgress) {
   return new Promise((resolve, reject) => {
     if (signal.aborted) { reject(new DOMException('Abgebrochen', 'AbortError')); return; }
-    const worker = new Worker(new URL('./project-worker.mjs?v=20261227-store-photos', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./project-worker.mjs?v=20261227-image-header', import.meta.url), { type: 'module' });
     const finish = (error, value) => { worker.terminate(); signal.removeEventListener('abort', abort); error ? reject(error) : resolve(value); };
     const abort = () => finish(new DOMException('Abgebrochen', 'AbortError'));
     signal.addEventListener('abort', abort, { once: true });
@@ -13,18 +15,20 @@ function job(action, payload, signal, onProgress) {
 
 // Decode only to validate and make a thumbnail. The archive's full image bytes stay untouched.
 async function thumbnail(image, signal) {
-  const url = URL.createObjectURL(image.file), img = new Image(); let timer;
+  await inspectImageHeader(image.file,{maxPixels:MAX_PIXELS,maxEdge:3840});
+  signal.throwIfAborted();
+  const url = URL.createObjectURL(image.file), img = new Image(); let timer,canvas;
   try {
     img.src = url;
     await Promise.race([img.decode(), new Promise((_, reject) => { timer = setTimeout(() => reject(Error('Ein Bild konnte nicht rechtzeitig geöffnet werden.')), 15000); })]);
     signal.throwIfAborted();
     if (img.naturalWidth !== image.width || img.naturalHeight !== image.height || img.naturalWidth > 3840 || img.naturalHeight > 3840) throw Error('Die Bildabmessungen in der ZIP stimmen nicht. Deine aktuelle Diashow bleibt erhalten.');
-    const canvas = document.createElement('canvas'), scale = Math.min(1, 480 / img.naturalWidth, 270 / img.naturalHeight);
+    canvas = document.createElement('canvas'); const scale = Math.min(1, 480 / img.naturalWidth, 270 / img.naturalHeight);
     canvas.width = Math.max(1, Math.round(img.naturalWidth * scale)); canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
     canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-    const result = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', .8)); canvas.width = canvas.height = 1;
+    const result = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', .8));
     if (!result) throw Error('Ein Vorschaubild konnte nicht erstellt werden.'); return result;
-  } finally { clearTimeout(timer); img.removeAttribute('src'); URL.revokeObjectURL(url); }
+  } finally { clearTimeout(timer); if(canvas)canvas.width=canvas.height=1; img.removeAttribute('src'); URL.revokeObjectURL(url); }
 }
 
 export function createProjectUI({ snapshot, apply, busyChanged, saved, editor }) {

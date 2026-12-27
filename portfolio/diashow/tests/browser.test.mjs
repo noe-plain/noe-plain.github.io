@@ -40,7 +40,7 @@ const server = createServer(async (request, response) => {
     response.end(photos[pathname.slice(prefix.length)]);
     return;
   }
-  if (/^(?:\/diashow(?:-ausgabe)?\.html|\/css\/diashow[\w-]*\.css|\/fonts\/diashow\/[\w-]+\.woff2|\/portfolio\/diashow\/(?:vendor\/)?[\w-]+\.m?js|\/mkw-studio\/studio\/static\/numeric-expression\.js)$/.test(pathname)) {
+  if (/^(?:\/diashow(?:-ausgabe)?\.html|\/css\/diashow[\w-]*\.css|\/fonts\/diashow\/[\w-]+\.woff2|\/portfolio\/diashow\/(?:vendor\/)?[\w-]+\.m?js|\/portfolio\/shared\/[\w-]+\.mjs|\/mkw-studio\/studio\/static\/numeric-expression\.js)$/.test(pathname)) {
     try {
       const data = await readFile(join(root, pathname));
       response.writeHead(200, { 'Content-Type': mime[extname(pathname)] });
@@ -474,4 +474,68 @@ test('300 distinct photos import and round-trip through the actual ZIP worker', 
   const recovered = await loadProject(new Blob([await download(fresh)]));
   assert.deepEqual(recovered.images.map(i => [i.id,i.name,i.sha256,i.width,i.height]),
     original.images.map(i => [i.id,i.name,i.sha256,i.width,i.height]));
+});
+
+test('oversized source images are rejected before decoding and a stalled decode does not replace the album', {timeout:18_000}, async t => {
+  const page = await open(t);
+  const input = byId(page, 'image-files');
+  await input.setInputFiles([upload('Rot.png'),upload('Blau.png')]);
+  await page.waitForFunction(() => document.querySelector('#collection-count').textContent === '2 Bilder' &&
+    !document.querySelector('#launch').disabled);
+  await page.evaluate(() => {
+    const decode = HTMLImageElement.prototype.decode;
+    window.sourceDecodes = 0;
+    const sources = new Set(), create = URL.createObjectURL;
+    URL.createObjectURL = function(blob) {
+      const url = create.call(this,blob);
+      if(blob instanceof File && /^(riesig|stockend)\.png$/i.test(blob.name)) sources.add(url);
+      return url;
+    };
+    HTMLImageElement.prototype.decode = function() {
+      if(sources.has(this.src)) {
+        window.sourceDecodes++;
+        if(window.stallImport) return new Promise(()=>{});
+        return Promise.reject(Error('Testdecoder'));
+      }
+      return decode.call(this);
+    };
+    const timeout = window.setTimeout;
+    window.setTimeout = (fn,ms,...args)=>timeout(fn,ms===12000&&window.stallImport?20:ms,...args);
+  });
+  const huge = Buffer.from(photos['Rot.png']); huge.writeUInt32BE(20000,16); huge.writeUInt32BE(20000,20);
+  await input.setInputFiles(upload('riesig.png',huge));
+  await page.waitForFunction(() => document.querySelector('#import-status').textContent.includes('riesig.png') && !document.querySelector('#launch').disabled);
+  assert.equal(await page.evaluate(()=>window.sourceDecodes),0);
+  assert.equal(await byId(page,'collection-count').textContent(),'2 Bilder');
+  await page.evaluate(()=>window.stallImport=true);
+  await input.setInputFiles(upload('stockend.png',photos['Rot.png']));
+  await page.waitForFunction(() => document.querySelector('#import-status').textContent.includes('stockend.png') && !document.querySelector('#launch').disabled);
+  assert.equal(await page.evaluate(()=>window.sourceDecodes),1);
+  assert.equal(await byId(page,'collection-count').textContent(),'2 Bilder');
+  await page.evaluate(()=>window.stallImport=false);
+  // Archive claims a normal 32x20 photo, but the real header is larger than the prepared-image limit.
+  const {saveProject}=await import('../project.mjs');
+  const archivePNG=Buffer.from(photos['Rot.png']);archivePNG.writeUInt32BE(5000,16);archivePNG.writeUInt32BE(5000,20);
+  const archive=await saveProject({name:'Übergrösse',collection:{id:'test',kind:'custom'},images:[{
+    id:'photo-test',name:'bad.png',alt:'',width:32,height:20,file:new Blob([archivePNG],{type:'image/png'})
+  }],slides:[],selectedSlideId:null,settings:{seconds:5,fit:'contain',scheduled:false,startTime:'',startImageId:'photo-test',previewImageId:'photo-test'}});
+  await byId(page,'project-file').setInputFiles({name:'bad.zip',mimeType:'application/zip',buffer:Buffer.from(await archive.arrayBuffer())});
+  await byId(page,'project-error').waitFor({state:'visible'});
+  assert.match(await byId(page,'project-error').textContent(),/gross oder ungültig/);
+  await byId(page,'project-cancel').click();
+  assert.equal(await byId(page,'collection-count').textContent(),'2 Bilder');
+  // Native valid JPEG, WebP, PNG and AVIF remain accepted, including an empty JPEG MIME.
+  await page.evaluate(async () => {
+    const canvas=document.createElement('canvas');canvas.width=32;canvas.height=20;
+    const ctx=canvas.getContext('2d'),dt=new DataTransfer();
+    for(const [ext,type,colour] of [['jpg','image/jpeg','#345678'],['webp','image/webp','#abc012'],['png','image/png','#255678']]){
+      ctx.fillStyle=colour;ctx.fillRect(0,0,32,20);
+      const blob=await new Promise(r=>canvas.toBlob(r,type));
+      dt.items.add(new File([blob],'ok.'+ext,{type:ext==='jpg'?'':type}));
+    }
+    const bytes=Uint8Array.from(atob('AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAAD5bWV0YQAAAAAAAAAvaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAFBpY3R1cmVIYW5kbGVyAAAAAA5waXRtAAAAAAABAAAAHmlsb2MAAAAARAAAAQABAAAAAQAAASEAAAAdAAAAKGlpbmYAAAAAAAEAAAAaaW5mZQIAAAAAAQAAYXYwMUNvbG9yAAAAAGppcHJwAAAAS2lwY28AAAAUaXNwZQAAAAAAAAAgAAAAFAAAABBwaXhpAAAAAAMICAgAAAAMYXYxQ4EADAAAAAATY29scm5jbHgAAgACAAIAAAAAF2lwbWEAAAAAAAAAAQABBAECgwQAAAAlbWRhdAoGGBE/NsAgMhMYAAAAUAAAAALl1zvfFr3MGFzI'),c=>c.charCodeAt(0));
+    dt.items.add(new File([bytes],'ok.avif',{type:'image/avif'}));
+    const input=document.querySelector('#image-files');input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));
+  });
+  await page.waitForFunction(()=>document.querySelector('#collection-count').textContent==='4 Bilder'&&!document.querySelector('#launch').disabled);
 });

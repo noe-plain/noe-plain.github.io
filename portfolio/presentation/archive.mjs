@@ -1,4 +1,4 @@
-import { inspectPhotoHeader } from './image-header.mjs';
+import { inspectPhotoHeader } from './image-header.mjs?v=20261227-shared';
 // Portable .pre files are a versioned, uncompressed ZIP. Photos are already compressed.
 import { normalizeProject, photoKey } from './model.mjs?v=20261227-archive';
 import { MAX_PHOTOS, MAX_PHOTO_NAME, MAX_ARCHIVE_MB, MAX_ARCHIVE_BYTES as MAX_ARCHIVE, MAX_ENTRY_NAME_BYTES, MAX_PREPARED_PHOTO_BYTES as MAX_PHOTO, MAX_MANIFEST_BYTES as MAX_JSON } from './limits.mjs';

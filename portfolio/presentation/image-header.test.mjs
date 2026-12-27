@@ -42,3 +42,11 @@ test('native decode timeout rejects a stalled image and propagates real decoder 
   await assert.rejects(decodePhotoWithTimeout({decode:()=>Promise.reject(Error('kaputt'))}),/kaputt/);
   await decodePhotoWithTimeout({decode:()=>Promise.resolve()});
 });
+
+test('shared reader applies the caller edge limit and accepts explicitly supplied MIME',async()=>{
+  const {inspectImageHeader}=await import('../shared/image-header.mjs');
+  const photo=png(4000,2000);
+  assert.deepEqual(await inspectImageHeader(photo.slice(0,photo.size),{type:'image/png',maxPixels:100_000_000}),{width:4000,height:2000});
+  await assert.rejects(inspectImageHeader(photo,{maxPixels:100_000_000,maxEdge:3840}),/gross oder ungültig/);
+  assert.deepEqual(await inspectImageHeader(png(3840,2160),{maxPixels:100_000_000,maxEdge:3840}),{width:3840,height:2160});
+});

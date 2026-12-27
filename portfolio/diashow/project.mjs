@@ -24,7 +24,7 @@ export function validateProject(data) {
     if (!image || !shortString(image.id) || ids.has(image.id) || !shortString(image.name, 1000) || typeof image.alt !== 'string' || image.alt.length > 2000 || !validPath(image.path) || !image.path.startsWith('bilder/') || !/^[a-f0-9]{64}$/.test(image.sha256) || !Number.isInteger(image.bytes) || image.bytes < 1 || image.bytes > MAX_ENTRY_BYTES || ![image.width, image.height].every(n => Number.isInteger(n) && n > 0 && n <= 3840)) throw invalid();
     if (image.sourceDigest !== undefined && !/^[a-f0-9]{64}$/.test(image.sourceDigest)) throw invalid();
     const previous = paths.get(image.path);
-    if (previous && (previous.sha256 !== image.sha256 || previous.bytes !== image.bytes)) throw invalid();
+    if (previous && (previous.sha256 !== image.sha256 || previous.bytes !== image.bytes || previous.width !== image.width || previous.height !== image.height)) throw invalid();
     if (!previous) total += image.bytes;
     ids.add(image.id); paths.set(image.path, image);
   }

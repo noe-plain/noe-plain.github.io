@@ -61,7 +61,7 @@ test('Broken settings, duplicate identities, extreme text, unknown versions and 
     data => data.version = 99, data => data.settings.seconds = 0, data => data.settings.startTime = '24:60',
     data => data.settings.previewImageId = 'missing', data => data.images[1].id = data.images[0].id,
     data => data.slides[0].body = 'x'.repeat(12001), data => data.slides[1].id = data.slides[0].id,
-    data => data.images[0].width = 100000, data => data.images[0].path = '../outside.jpg'
+    data => data.images[0].width = 100000, data => data.images[1].width = data.images[0].width - 1, data => data.images[0].path = '../outside.jpg'
   ]) {
     const bad = structuredClone(good); mutate(bad); assert.throws(() => validateProject(bad));
   }
