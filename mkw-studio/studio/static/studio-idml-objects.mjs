@@ -71,10 +71,16 @@ async function pngAsset(bitmap) {
   );
   try {
     exportContext(canvas).drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    // Keep the PNG/XML contract, but let the browser encode off the
+    // interactive path instead of synchronously building a large data URL.
+    const blob = await new Promise((resolve) =>
+      canvas.toBlob(resolve, "image/png"),
+    );
+    if (!blob) throw Error("Ein Bild konnte nicht erstellt werden.");
     return {
       width: canvas.width,
       height: canvas.height,
-      base64: canvas.toDataURL("image/png").split(",")[1],
+      base64: (await dataURL(blob)).split(",")[1],
     };
   } finally {
     canvas.width = canvas.height = 1;

@@ -138,7 +138,58 @@ const { launch, startTestProject, artifact } = require("./browser.cjs");
       const { prepareObjectIDML } = await import(
         "./static/studio-idml-objects.mjs"
       );
-      const plan = await prepareObjectIDML(snapshot, "Originallagen");
+      // Hold the real PNG encoder callback once. The export must wait
+      // without blocking the event loop and retain the previous PNG bytes.
+      const nativeBlob = HTMLCanvasElement.prototype.toBlob;
+      let allowEncoding, observedEncoding;
+      const held = new Promise((resolve) => (allowEncoding = resolve));
+      const observed = new Promise((resolve) => (observedEncoding = resolve));
+      let expectedPNG,
+        settled = false,
+        encodingHeld = false;
+      HTMLCanvasElement.prototype.toBlob = function (callback, type, quality) {
+        if (
+          !encodingHeld &&
+          this.width === 150 &&
+          this.height === 100 &&
+          type === "image/png"
+        ) {
+          encodingHeld = true;
+          expectedPNG = this.toDataURL(type).split(",")[1];
+          return nativeBlob.call(
+            this,
+            async (blob) => {
+              observedEncoding();
+              await held;
+              callback(blob);
+            },
+            type,
+            quality,
+          );
+        }
+        return nativeBlob.call(this, callback, type, quality);
+      };
+      let plan;
+      try {
+        const work = prepareObjectIDML(snapshot, "Originallagen").finally(
+          () => {
+            settled = true;
+          },
+        );
+        await Promise.race([observed, work]);
+        if (!encodingHeld || settled)
+          throw Error("PNG encoder did not yield before completing the IDML");
+        allowEncoding();
+        plan = await work;
+      } finally {
+        allowEncoding();
+        HTMLCanvasElement.prototype.toBlob = nativeBlob;
+      }
+      const angle = plan.pages[0].items.find(
+        (item) => item.kind === "image" && item.format !== "psd",
+      );
+      if (!angle || angle.base64 !== expectedPNG)
+        throw Error("Asynchronous PNG changed embedded native image bytes");
       if (JSON.stringify(snapshot) !== before)
         throw Error("Snapshot was changed");
       if (plan.pages.map(({ items }) => items.length).join(",") !== "3,0,6")
