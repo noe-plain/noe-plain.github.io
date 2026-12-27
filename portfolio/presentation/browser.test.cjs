@@ -833,3 +833,25 @@ test('a stale editor must not overwrite another editor’s newer draft', {timeou
  await id(c,'project-name').fill('Weiterarbeiten');await saved(c);
  await ready(c);assert.equal(await id(c,'project-name').inputValue(),'Weiterarbeiten');
 });
+
+test('A prepared image exceeding the portable-file limit is refused without replacing the existing photo', {timeout:18_000}, async t=>{
+  const page=await browser.newPage({viewport:{width:1100,height:820}});
+  t.after(()=>page.close());page.setDefaultTimeout(5500);
+  await page.goto(url);await page.waitForFunction(()=>!document.querySelector('#present').disabled);
+  await page.locator('[data-add="image"]').click();
+  await id(page,'files').setInputFiles([asset('Wartebild.png')]);
+  await page.waitForFunction(()=>!document.querySelector('#present').disabled && document.querySelector('#preview img'));
+  const before=await id(page,'preview').locator('img').getAttribute('src');
+  await page.evaluate(()=>{
+    const original=HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob=function(cb,...args){
+      original.call(this,blob=>{
+        class Oversized extends Blob {get size(){return 20*1024**2+1;} arrayBuffer(){throw Error('Must not hash oversized blob');}}
+        cb(new Oversized([blob],{type:blob.type}));
+      },...args);
+    };
+  });
+  await id(page,'files').setInputFiles([asset('Zweites-Foto.png')]);
+  await page.waitForFunction(()=>!document.querySelector('#present').disabled && document.querySelector('#notice').textContent.includes('20 MB'));
+  assert.equal(await id(page,'preview').locator('img').getAttribute('src'),before);
+});

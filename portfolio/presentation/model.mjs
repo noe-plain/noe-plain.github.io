@@ -1,10 +1,9 @@
+import { MAX_SLIDES, MAX_PHOTOS, MAX_PER_SHOW } from './limits.mjs';
+export { MAX_SLIDES, MAX_PHOTOS, MAX_PER_SHOW };
 export const TYPES = Object.freeze({ text:'Text', split:'Text mit Seitenbild', image:'Bild', show:'Diashow' });
 export const DEFAULT_THEME = '#db5461';
 export const TRANSITIONS = Object.freeze({none:'Ohne Übergang',fade:'Überblenden',slide:'Schieben',dip:'Über Schwarz'});
 export const transitionValue = value => Object.hasOwn(TRANSITIONS,value) ? value : 'none';
-export const MAX_SLIDES = 50;
-export const MAX_PHOTOS = 500;
-export const MAX_PER_SHOW = MAX_PHOTOS;
 export const MAX_FILE_BYTES = 50 * 1024 * 1024;
 export const uid = () => globalThis.crypto.randomUUID();
 export const colourValue = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : DEFAULT_THEME;

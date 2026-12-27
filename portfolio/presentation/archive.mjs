@@ -1,13 +1,8 @@
 // Portable .pre files are a versioned, uncompressed ZIP. Photos are already compressed.
-import { normalizeProject, MAX_PHOTOS, photoKey } from './model.mjs?v=20261211-bilderlimit';
-
-const MAX_ARCHIVE_MB = 768;
-const MAX_ARCHIVE = MAX_ARCHIVE_MB * 1024 ** 2;
-const MAX_ENTRY_NAME_BYTES = 128;
+import { normalizeProject, photoKey } from './model.mjs?v=20261227-archive';
+import { MAX_PHOTOS, MAX_PHOTO_NAME, MAX_ARCHIVE_MB, MAX_ARCHIVE_BYTES as MAX_ARCHIVE, MAX_ENTRY_NAME_BYTES, MAX_PREPARED_PHOTO_BYTES as MAX_PHOTO, MAX_MANIFEST_BYTES as MAX_JSON } from './limits.mjs';
 // Bound central directory allocation by entry count and permitted name length.
 const MAX_DIRECTORY = (MAX_PHOTOS + 1) * (46 + MAX_ENTRY_NAME_BYTES);
-const MAX_PHOTO = 20 * 1024 ** 2;
-const MAX_JSON = 256 * 1024;
 const encoder = new TextEncoder(), decoder = new TextDecoder('utf-8',{fatal:true});
 const manifestName = 'presentation.json';
 const validPath = name => name === manifestName || /^bilder\/[0-9a-z-]{8,64}\.(webp|png|jpg)$/.test(name);
@@ -31,10 +26,15 @@ async function checksum(blob) {
 async function zip(items) {
   const parts=[],index=[],used=new Set();let offset=0,directoryLength=0;
   if(!items.length || items.length>MAX_PHOTOS+1) throw fail();
-  if(items.reduce((sum,[,blob])=>sum+blob.size,0)>MAX_ARCHIVE) throw tooLarge();
+  let total=22;
   for(const [name,blob] of items) {
-    if(!validPath(name)||used.has(name)||!blob.size||blob.size>(name===manifestName?MAX_JSON:MAX_PHOTO))throw fail();
-    used.add(name);
+    if(!validPath(name)||used.has(name)||!(blob instanceof Blob)||!blob.size||blob.size>(name===manifestName?MAX_JSON:MAX_PHOTO))throw fail();
+    used.add(name); const nameBytes=encoder.encode(name).byteLength;
+    total+=blob.size+30+46+2*nameBytes;
+  }
+  // Check the complete STORE size before computing any CRCs or building headers.
+  if(total>MAX_ARCHIVE) throw tooLarge();
+  for(const [name,blob] of items) {
     const bytes=encoder.encode(name),crc=await checksum(blob),header=new Uint8Array(30+bytes.length),h=dataView(header);
     h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x800,true);
     h.setUint16(12,33,true);h.setUint32(14,crc,true);h.setUint32(18,blob.size,true);h.setUint32(22,blob.size,true);h.setUint16(26,bytes.length,true);header.set(bytes,30);
@@ -80,17 +80,34 @@ async function unzip(file) {
     if(await checksum(blob)!==entry.crc)throw fail();return blob;
   }};
 }
+// Normalization is used for legacy defaults, not to silently drop photos or slides.
+function checkedProject(input) {
+  if (!Array.isArray(input?.slides) || !input.slides.length) throw fail();
+  const project=normalizeProject(input);
+  if(project.slides.length!==input.slides.length || project.slides.some((slide,i)=>{
+    const raw=input.slides[i];
+    return slide.id!==raw.id || (raw.photos!==undefined && (!Array.isArray(raw.photos) || raw.photos.length!==slide.photos.length || raw.photos.some((id,n)=>id!==slide.photos[n])));
+  }))throw fail();
+  return project;
+}
 export async function packPresentation(project, assets) {
+  project=checkedProject(project);
   const refs=[...new Set(project.slides.flatMap(slide=>slide.photos))];
   const paths=new Map(), metadata=[], files=[], stored=new Set();
   for(const reference of refs){
+    const record=assets.get(reference);
+    if(!(record?.blob instanceof Blob)||!Object.hasOwn(formats,record.blob.type)||!record.blob.size)throw fail();
+    if(record.blob.size>MAX_PHOTO)throw new RangeError('Ein Bild überschreitet die Dateigrenze von 20 MB. Bitte das Bild verkleinern.');
+  }
+  let bytes=0;
+  for(const reference of refs){
     const record=assets.get(reference),ext=record?.blob instanceof Blob && formats[record.blob.type];
-    if(!ext)throw fail();
     const id=await photoKey(record.blob);
     paths.set(reference,id);
     if(stored.has(id)) continue;
-    stored.add(id);
-    metadata.push({id,name:record.name,mime:record.blob.type});
+    stored.add(id);bytes+=record.blob.size;
+    if(bytes>MAX_ARCHIVE)throw tooLarge();
+    metadata.push({id,name:typeof record.name==='string'?record.name.slice(0,MAX_PHOTO_NAME):'Bild',mime:record.blob.type});
     files.push([`bilder/${id}.${ext}`,record.blob]);
   }
   const portable={...project,slides:project.slides.map(slide=>{
@@ -108,7 +125,7 @@ export async function loadPresentation(file) {
   const archive=await unzip(file);
   const manifest=JSON.parse(await (await archive.extract(manifestName,'application/json')).text());
   if(manifest?.format!=='noe-presentation'||manifest.version!==1||!Array.isArray(manifest.project?.slides)||!Array.isArray(manifest.photos)||manifest.photos.length>MAX_PHOTOS||archive.entries.size!==manifest.photos.length+1)throw fail();
-  const project=normalizeProject(manifest.project),refs=new Set(project.slides.flatMap(slide=>slide.photos)),photos=new Map();
+  const project=checkedProject(manifest.project),refs=new Set(project.slides.flatMap(slide=>slide.photos)),photos=new Map();
   if(refs.size!==manifest.photos.length||project.slides.length!==manifest.project.slides.length)throw fail();
   for(const item of manifest.photos) {
     if(!item||!refs.has(item.id)||photos.has(item.id)||typeof item.name!=='string'||!Object.hasOwn(formats,item.mime))throw fail();
@@ -117,7 +134,7 @@ export async function loadPresentation(file) {
     const ok=item.mime==='image/png'?magic[0]===137&&magic[1]===80&&magic[2]===78&&magic[3]===71:item.mime==='image/jpeg'?magic[0]===255&&magic[1]===216:
       magic[0]===82&&magic[1]===73&&magic[2]===70&&magic[3]===70&&magic[8]===87&&magic[9]===69&&magic[10]===66&&magic[11]===80;
     if(!ok||await photoKey(blob)!==item.id)throw fail();
-    photos.set(item.id,{name:item.name.slice(0,160),blob});
+    photos.set(item.id,{name:item.name.slice(0,MAX_PHOTO_NAME),blob});
   }
   return {project,photos};
 }

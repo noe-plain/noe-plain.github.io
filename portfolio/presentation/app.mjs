@@ -1,4 +1,5 @@
-import { TYPES, TRANSITIONS, transitionValue, MAX_SLIDES, MAX_PER_SHOW, MAX_PHOTOS, MAX_FILE_BYTES, MAX_PIXELS, uid, colourValue, contrastText, secondsValue, newSlide, normalizeProject, movement, wrapPhoto, validCue, cuesForRun, photoKey, localDay, photoDimensions, PHOTO_QUALITY, pointerTravelled, focalPoint } from './model.mjs?v=20261211-bilderlimit';
+import { MAX_PREPARED_PHOTO_BYTES, MAX_PHOTO_NAME, MAX_PROJECT_MEDIA_BYTES, mediaFits } from './limits.mjs';
+import { TYPES, TRANSITIONS, transitionValue, MAX_SLIDES, MAX_PER_SHOW, MAX_PHOTOS, MAX_FILE_BYTES, MAX_PIXELS, uid, colourValue, contrastText, secondsValue, newSlide, normalizeProject, movement, wrapPhoto, validCue, cuesForRun, photoKey, localDay, photoDimensions, PHOTO_QUALITY, pointerTravelled, focalPoint } from './model.mjs?v=20261227-archive';
 import { DraftConflict, openStorage, readDraft, save } from './storage.mjs?v=20261211-draft-revision';
 import { createColourPicker, interfaceAccent } from './colour-picker.mjs?v=20261211-folienkontrast';
 import { createTimePicker, canonicalTime } from './time-picker.mjs?v=20261211-zeigeruhr';
@@ -14,6 +15,8 @@ const make = (tag,text = '',className = '') => {
 const action = (text,fn,label) => { const b = make('button',text); b.type='button'; if (label) b.setAttribute('aria-label',label); b.addEventListener('click',fn); return b; };
 const assets = new Map();
 const photoIds = (deck = project) => new Set(deck.slides.flatMap(slide => slide.photos));
+const assetBytes = ids => [...ids].reduce((sum,id)=>sum+(assets.get(id)?.blob.size??0),0);
+const mediaLimitNotice = 'Die Präsentation ist zu gross für eine .pre-Datei. Verwende kleinere Bilder oder teile die Präsentation auf.';
 let persistedIds = new Set(), revision = null, draftConflict = false;
 const conflictHint = 'In einem anderen Tab wurde gespeichert. Sichere deine Änderungen hier als .pre, bevor du diesen Tab neu lädst.';
 const past = [], future = [];
@@ -331,11 +334,12 @@ async function decodePhoto(file) {
     canvas.getContext('2d').drawImage(pic,0,0,canvas.width,canvas.height);
     const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',PHOTO_QUALITY));
     if (!blob) throw new Error('Bild nicht lesbar');
+    if (blob.size>MAX_PREPARED_PHOTO_BYTES) throw new DOMException('Bilddatei zu gross','PreparedPhotoTooLarge');
     const mini=Math.min(1,480/pic.naturalWidth,270/pic.naturalHeight);
     canvas.width=Math.max(1,Math.round(pic.naturalWidth*mini));canvas.height=Math.max(1,Math.round(pic.naturalHeight*mini));
     canvas.getContext('2d').drawImage(pic,0,0,canvas.width,canvas.height);
     const thumb=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.80));
-    return {name:file.name.slice(0,160),blob,thumb};
+    return {name:file.name.slice(0,MAX_PHOTO_NAME),blob,thumb};
   } finally { URL.revokeObjectURL(url); }
 }
 async function importPhotos(files) {
@@ -347,7 +351,7 @@ async function importPhotos(files) {
   const added=[], errors=[], seen=new Set(show?slide.photos:[]);
   const batch=files.slice(0,show?MAX_PER_SHOW*2:1);
   const common=new Set(project.slides.filter(other=>show||other!==slide).flatMap(other=>other.photos));
-  let skipped=0, atLimit=false;
+  let skipped=0, atLimit=false, atByteLimit=false, oversized=[], mediaBytes=assetBytes(common);
   for (const [index,file] of batch.entries()) {
     if(added.length>=room){atLimit=true;break;}
     notice(`Bild ${index+1} von ${batch.length} wird vorbereitet …`);
@@ -355,9 +359,13 @@ async function importPhotos(files) {
       const record=await decodePhoto(file), id=await photoKey(record.blob);
       if(seen.has(id)){skipped++;continue;}
       if(!common.has(id)&&common.size>=MAX_PHOTOS){atLimit=true;continue;}
+      if(!common.has(id)){
+        if(!mediaFits(mediaBytes,record.blob.size)){atByteLimit=true;continue;}
+        mediaBytes+=record.blob.size;
+      }
       seen.add(id);common.add(id);if(!assets.has(id))addAsset(id,record);
       added.push(id);
-    } catch {errors.push(file.name);}
+    } catch(error) {if(error?.name==='PreparedPhotoTooLarge')oversized.push(file.name);else errors.push(file.name);}
   }
   if (added.length) {
     remember();
@@ -367,7 +375,7 @@ async function importPhotos(files) {
     previewPhoto=show?slide.photos.length-added.length:0;changed(true);
   }
   setBusy(false);renderEditor();
-  notice([(files.length>room||atLimit)&&`Bildlimit erreicht: maximal ${MAX_PER_SHOW} pro Diashow und ${MAX_PHOTOS} unterschiedliche Bilder pro Präsentation.`,skipped>0&&'Identische Bilder sind bereits auf dieser Folie.',errors.length&&`Nicht lesbar oder nicht unterstützt: ${errors.slice(0,3).join(', ')}${errors.length>3?` und ${errors.length-3} weitere`:''}.`].filter(Boolean).join(' ')||'');
+  notice([atByteLimit&&mediaLimitNotice,oversized.length&&`Bild nach Aufbereitung grösser als 20 MB: ${oversized.slice(0,3).join(', ')}. Bitte verkleinern.`,(files.length>room||atLimit)&&`Bildlimit erreicht: maximal ${MAX_PER_SHOW} pro Diashow und ${MAX_PHOTOS} unterschiedliche Bilder pro Präsentation.`,skipped>0&&'Identische Bilder sind bereits auf dieser Folie.',errors.length&&`Nicht lesbar oder nicht unterstützt: ${errors.slice(0,3).join(', ')}${errors.length>3?` und ${errors.length-3} weitere`:''}.`].filter(Boolean).join(' ')||'');
 }
 
 // Registry entries are shared by ID. Only images still used in this project are offered.
@@ -795,12 +803,16 @@ $('photo-undo').addEventListener('click',()=>{
   if(slide.photos.length>=(slide.type==='show'?MAX_PER_SHOW:1)||(!photoIds().has(id)&&photoIds().size>=MAX_PHOTOS)){
     notice('Entferne zuerst ein anderes Bild, bevor du dieses wiederherstellst.');return;
   }
+  const ids=photoIds();ids.add(id);
+  if(assetBytes(ids)>MAX_PROJECT_MEDIA_BYTES){notice(mediaLimitNotice);return;}
   remember();removedPhoto=null;previewPhoto=Math.min(index,slide.photos.length);
   slide.photos.splice(previewPhoto,0,id);if(focus)(slide.focus??={})[id]=focus;renderEditor();changed(true);focusPhoto(previewPhoto);
 });
 $('undo').addEventListener('click',()=>{
   if (!removed || busy || project.slides.length>=MAX_SLIDES) return;
-  if (photoIds().size+removed.slide.photos.length>MAX_PHOTOS) {notice('Zum Wiederherstellen zuerst andere Bilder entfernen.');return;}
+  const ids=photoIds();for(const id of removed.slide.photos)ids.add(id);
+  if (ids.size>MAX_PHOTOS) {notice('Zum Wiederherstellen zuerst andere Bilder entfernen.');return;}
+  if(assetBytes(ids)>MAX_PROJECT_MEDIA_BYTES){notice(mediaLimitNotice);return;}
   remember();const {index,slide}=removed;removed=null;project.slides.splice(index,0,slide);select(index,true);changed(true);
 });
 const focusDialog=$('focus-dialog');
@@ -949,7 +961,7 @@ async function saveToFile() {
   if(busy||!ready)return;
   setBusy(true);notice('Präsentationsdatei wird erstellt …');
   try {
-    const {packPresentation,filename}=await import('./archive.mjs?v=20261211-bilderlimit');
+    const {packPresentation,filename}=await import('./archive.mjs?v=20261227-archive');
     const blob=await packPresentation(structuredClone(project),assets);
     const name=filename(project.name);
     prepareDownload(blob,name);notice(name+' wurde zum Download bereitgestellt.');
@@ -960,7 +972,7 @@ async function inspectFile(file) {
   if(!file||busy||!ready)return;
   setBusy(true);notice('Präsentationsdatei wird geprüft …');
   try {
-    const {loadPresentation}=await import('./archive.mjs?v=20261211-bilderlimit');
+    const {loadPresentation}=await import('./archive.mjs?v=20261227-archive');
     openedProject=await loadPresentation(file);
     const slides=openedProject.project.slides.length, photos=openedProject.photos.size;
     $('open-description').textContent=`«${openedProject.project.name}» – ${slides} ${slides===1?'Folie':'Folien'}, ${photos} ${photos===1?'Bild':'Bilder'}.`;

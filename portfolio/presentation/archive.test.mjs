@@ -46,3 +46,45 @@ test('two slides can use different focal points on the same packed image',async(
  assert.equal(opened.photos.size,1);
  assert.deepEqual(opened.project.slides.map(item=>item.focus[key]),[{x:.25,y:.8},{x:.6,y:.2}]);
 });
+
+test('50 full slides can reuse 500 unique photos and keep every focus and text field',async()=>{
+  const {MAX_SLIDES,MAX_PHOTOS,MAX_MANIFEST_BYTES}=await import('./limits.mjs');
+  const images=new Map();
+  for(let i=0;i<MAX_PHOTOS;i++){
+    const blob=new Blob([Uint8Array.of(137,80,78,71,13,10,26,10,i&255,i>>>8)],{type:'image/png'});
+    images.set(await photoKey(blob),{name:'\u0001'.repeat(160),blob});
+  }
+  const photos=[...images.keys()];
+  const input={name:'\u0001'.repeat(90),colour:'#db5461',transition:'fade',slides:Array.from({length:MAX_SLIDES},()=>({
+    ...newSlide('show'), title:'\u0001'.repeat(80),body:'\u0001'.repeat(420),notes:'\u0001'.repeat(1200),
+    photos:[...photos],focus:Object.fromEntries(photos.map(id=>[id,{x:.999,y:.999}]))
+  }))};
+  const packed=await packPresentation(input,images);
+  const local=new DataView(await packed.slice(0,30).arrayBuffer());
+  const manifestBytes=local.getUint32(22,true);
+  assert(manifestBytes>256*1024,'reproduces the old limit failure');
+  assert(manifestBytes<=MAX_MANIFEST_BYTES);
+  const opened=await loadPresentation(packed);
+  assert.deepEqual(opened.project,input);
+  assert.equal(opened.photos.size,MAX_PHOTOS);
+  assert.equal(opened.photos.get(photos[0]).name,images.get(photos[0]).name);
+  // Alter only the advertised local manifest size; import must reject before reading it.
+  const badHeader=new Uint8Array(await packed.slice(0,30).arrayBuffer());
+  new DataView(badHeader.buffer).setUint32(22,MAX_MANIFEST_BYTES+1,true);
+  await assert.rejects(loadPresentation(new Blob([badHeader,packed.slice(30)])));
+});
+
+test('per-image and aggregate media budgets are bounded before expensive archive work',async()=>{
+  const {MAX_PREPARED_PHOTO_BYTES,MAX_PROJECT_MEDIA_BYTES,mediaFits}=await import('./limits.mjs');
+  class OversizedPhoto extends Blob {
+    get size(){return MAX_PREPARED_PHOTO_BYTES+1;}
+    arrayBuffer(){assert.fail('A too-large image must not be read or hashed');}
+  }
+  const invalidMedia=new Map([[id,{name:'Zu gross.png',blob:new OversizedPhoto([Uint8Array.of(137)],{type:'image/png'})}]]);
+  await assert.rejects(packPresentation(original,invalidMedia),/20 MB/);
+  assert.equal(mediaFits(MAX_PROJECT_MEDIA_BYTES-10,10),true);
+  assert.equal(mediaFits(MAX_PROJECT_MEDIA_BYTES-10,11),false);
+  assert.equal(mediaFits(0,Infinity),false);
+  assert.equal(mediaFits(-1,12),false);
+  await assert.rejects(packPresentation({...original,slides:[{...slide,photos:[id,id]}]},media));
+});
