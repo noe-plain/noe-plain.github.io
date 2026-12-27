@@ -855,3 +855,64 @@ test('A prepared image exceeding the portable-file limit is refused without repl
   await page.waitForFunction(()=>!document.querySelector('#present').disabled && document.querySelector('#notice').textContent.includes('20 MB'));
   assert.equal(await id(page,'preview').locator('img').getAttribute('src'),before);
 });
+
+test('An unresponsive projector shows recovery actions and retry keeps the current slide', {timeout:24_000}, async t=>{
+  const context=await browser.newContext({viewport:{width:1100,height:820}});
+  t.after(()=>context.close());
+  const page=await context.newPage();page.setDefaultTimeout(6000);
+  await page.clock.install({time:new Date('2026-12-10T16:58:00+01:00')});
+  await page.goto(url);await page.waitForFunction(()=>!document.querySelector('#present').disabled);
+  await id(page,'title').fill('Erste Folie');
+  await page.locator('[data-add="text"]').click();await id(page,'title').fill('Zweite Folie');
+  const match='**/presentation-ausgabe.html?*';
+  await context.route(match,route=>route.fulfill({contentType:'text/html',body:'<title>Test ohne Beamer-Antwort</title>'}));
+  const popup=page.waitForEvent('popup');await id(page,'present-second').click();
+  const out=await popup;await out.waitForLoadState();
+  await page.keyboard.press('ArrowRight');
+  assert.match(await id(page,'show-position').textContent(),/Folie 2 \/ 2/);
+  // Malformed or old-session acknowledgement cannot make the connection ready.
+  await out.evaluate(()=>window.opener.postMessage({type:'presentation-output-ready',session:'old-connection',canFullscreen:true},location.origin));
+  await page.clock.fastForward(8500);
+  await id(page,'retry-output').waitFor();
+  assert.match(await id(page,'operator-status').textContent(),/antwortet nicht/);
+  assert(await id(page,'local-output').isVisible());
+  await context.unroute(match);
+  await id(page,'retry-output').click();
+  await out.locator('#audience-stage h2').filter({hasText:'Zweite Folie'}).waitFor();
+  await page.waitForFunction(()=>document.querySelector('#retry-output').hidden);
+  assert.match(await id(page,'show-position').textContent(),/Folie 2 \/ 2/);
+  assert(!await id(page,'local-output').isVisible());
+});
+
+test('A projector without a confirmed first image offers a local continuation', {timeout:24_000}, async t=>{
+  const context=await browser.newContext({viewport:{width:1100,height:820}});
+  t.after(()=>context.close());
+  await context.addInitScript(()=>{
+    if(location.pathname.endsWith('presentation-ausgabe.html')||window.opener){
+      window.decodeCalls=0;
+      HTMLImageElement.prototype.decode=()=>{window.decodeCalls++;return new Promise(()=>{});};
+    }
+  });
+  const page=await context.newPage();page.setDefaultTimeout(6000);
+  await page.clock.install({time:new Date('2026-12-10T16:58:00+01:00')});
+  await page.goto(url);await page.waitForFunction(()=>!document.querySelector('#present').disabled);
+  await page.locator('[data-add="image"]').click();
+  await id(page,'files').setInputFiles([asset('Wartebild.png')]);
+  await page.waitForFunction(()=>!document.querySelector('#present').disabled&&document.querySelector('#preview img'));
+  // Make the image the first slide, so the first-frame acknowledgement is mandatory.
+  await id(page,'earlier').click();
+  const popup=page.waitForEvent('popup');await id(page,'present-second').click();
+  const out=await popup;await out.locator('#audience').waitFor();
+  await out.waitForFunction(()=>window.decodeCalls>0);
+  await page.waitForFunction(()=>!document.querySelector('#full').disabled);
+  await page.clock.fastForward(12500);
+  await id(page,'local-output').waitFor();
+  assert.match(await id(page,'operator-status').textContent(),/nicht bestätigt|nicht angezeigt/);
+  await out.evaluate(()=>window.opener.postMessage({type:'presentation-output-rendered',session:new URLSearchParams(location.search).get('connection'),sequence:-1},location.origin));
+  assert(await id(page,'local-output').isVisible());
+  await id(page,'local-output').click();
+  assert.match(await id(page,'show-position').textContent(),/Folie 1 \/ 2/);
+  assert(await id(page,'viewer').isVisible());
+  assert.equal(await id(page,'projection').locator('.face img').count(),1);
+  assert(out.isClosed());
+});
