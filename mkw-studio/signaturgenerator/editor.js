@@ -1,3 +1,4 @@
+import { prepareImage } from './image-input.mjs';
 (() => {
   "use strict";
   let pendingImages = 0,
@@ -328,75 +329,76 @@
     $("personSummary").textContent =
       $("personName").value.trim() || "Bitte ergänzen";
   }
-  ["url", "hosted", "logoUrl"].forEach((id) =>
-    $(id).addEventListener("input", render),
-  );
-  async function read(file, isLogo = false, designer = false) {
-    if (!file || !["image/png", "image/jpeg", "image/webp"].includes(file.type))
-      throw Error("Bitte PNG, JPG oder WebP auswählen.");
-    let bmp = await createImageBitmap(file);
-    if (designer && (bmp.width !== 840 || bmp.height !== 360)) {
-      bmp.close();
-      throw Error("Der Konzertbanner muss 840 × 360 px gross sein.");
+  // Each slot keeps at most one decoder plus its newest queued selection.
+  // A superseded result never changes the current image or any link.
+  const imageSlots = {banner:{latest:null,running:null,queued:null},logo:{latest:null,running:null,queued:null}};
+  function syncImageBusy() {
+    pendingImages = Object.values(imageSlots).filter(slot => slot.latest).length;
+    $("drop").setAttribute("aria-busy", String(pendingImages > 0));
+    render();
+  }
+  function cancelImage(slot) {
+    if (slot.latest) {
+      slot.latest.controller.abort();
+      slot.latest.resolve(false);
+      slot.latest = null;
     }
-    let c = document.createElement("canvas");
-    c.width = Math.min(bmp.width, isLogo ? 640 : 840);
-    c.height = Math.max(1, Math.round((bmp.height * c.width) / bmp.width));
-    let ctx = c.getContext("2d");
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, c.width, c.height);
-    ctx.drawImage(bmp, 0, 0, c.width, c.height);
-    bmp.close();
-    let data = designer
-      ? await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result);
-          reader.onerror = () =>
-            reject(Error("Das Bannerbild konnte nicht gelesen werden."));
-          reader.readAsDataURL(file);
-        })
-      : c.toDataURL(isLogo ? "image/png" : "image/jpeg", 0.92);
-    if (isLogo) {
+    slot.queued = null;
+  }
+  $("url").addEventListener("input", render);
+  for (const [id, slot] of [["hosted",imageSlots.banner],["logoUrl",imageSlots.logo]]) {
+    $(id).addEventListener("input", () => { cancelImage(slot); syncImageBusy(); });
+  }
+  function commitImage(job, {data,width,height}) {
+    if (job.isLogo) {
       logo = data;
       $("logoUrl").value = "";
     } else {
       banner = data;
-      ratio = c.width / c.height;
+      ratio = width / height;
       $("hosted").value = "";
-      $("info").textContent =
-        file.name +
-        " – " +
-        c.width +
-        " × " +
-        c.height +
-        " px" +
-        (Math.abs(ratio - 7 / 3) > 0.15
-          ? " (abweichendes Seitenverhältnis)"
-          : "");
+      $("info").textContent = job.file.name+" – "+width+" × "+height+" px"+
+        (Math.abs(ratio - 7 / 3) > 0.15 ? " (abweichendes Seitenverhältnis)" : "");
     }
-    render();
+    const hasConcertURL = Boolean(geturl("url"));
+    if (job.designer) {
+      signatureStatus(hasConcertURL
+        ? "Neuer Konzertbanner übernommen. Konzert-URL beibehalten."
+        : "Neuer Konzertbanner übernommen. Bitte die Konzert-URL eintragen.");
+      if (!hasConcertURL) $("url").focus({preventScroll:true});
+    } else signatureStatus(job.isLogo || hasConcertURL
+      ? "Bild übernommen."
+      : "Bild übernommen. Bitte die Konzert-URL eintragen.");
   }
-  async function load(f, l) {
-    if (!f) return;
-    pendingImages++;
-    $("drop").setAttribute("aria-busy", "true");
-    render();
+  async function drainImage(slot) {
+    if (slot.running || !slot.queued) return;
+    const job = slot.queued;
+    slot.queued = null; slot.running = job;
+    let ok = false;
     try {
-      await read(f, l);
-      signatureStatus(
-        l || geturl("url")
-          ? "Bild übernommen."
-          : "Bild übernommen. Bitte die Konzert-URL eintragen.",
-      );
-      $("status").dataset.error = "false";
-    } catch (e) {
-      signatureStatus(e.message);
-      $("status").dataset.error = "true";
+      const result = await prepareImage(job.file, {isLogo:job.isLogo,designer:job.designer,signal:job.controller.signal});
+      if (slot.latest !== job || job.controller.signal.aborted) return;
+      commitImage(job,result); ok = true;
+    } catch (error) {
+      if (slot.latest === job && !job.controller.signal.aborted) {
+        signatureStatus(error?.message || "Das Bild konnte nicht gelesen werden.");
+        $("status").dataset.error = "true";
+      }
     } finally {
-      pendingImages--;
-      $("drop").setAttribute("aria-busy", String(pendingImages > 0));
-      render();
+      if (slot.latest === job) slot.latest = null;
+      slot.running = null; job.resolve(ok); syncImageBusy();
+      void drainImage(slot);
     }
+  }
+  function load(file, isLogo = false, designer = false) {
+    if (!file) return Promise.resolve(false);
+    const slot = isLogo ? imageSlots.logo : imageSlots.banner;
+    cancelImage(slot);
+    return new Promise(resolve=>{
+      const job = {file,isLogo,designer,controller:new AbortController(),resolve};
+      slot.latest = slot.queued = job; syncImageBusy();
+      void drainImage(slot);
+    });
   }
   let bannerChannel;
   $("designBanner").onclick = () => {
@@ -408,6 +410,7 @@
       return;
     }
     bannerChannel?.close();
+    if (imageSlots.banner.latest?.designer) { cancelImage(imageSlots.banner); syncImageBusy(); }
     const token = crypto.randomUUID();
     const channel = (bannerChannel = new BroadcastChannel(
       "mkw-banner:" + token,
@@ -423,38 +426,14 @@
         data.blob.size > 2 * 1024 * 1024
       )
         return;
-      if (pendingImages) {
-        channel.postMessage({ kind: "result", id: data.id, ok: false });
-        return;
-      }
-      pendingImages++;
-      render();
-      try {
-        await read(
-          new File([data.blob], "Konzertbanner.jpg", { type: data.blob.type }),
-          false,
-          true,
-        );
-        const hasConcertURL = Boolean(geturl("url"));
-        signatureStatus(
-          hasConcertURL
-            ? "Neuer Konzertbanner übernommen. Konzert-URL beibehalten."
-            : "Neuer Konzertbanner übernommen. Bitte die Konzert-URL eintragen.",
-        );
-        $("status").dataset.error = "false";
-        if (!hasConcertURL) $("url").focus({ preventScroll: true });
-        channel.postMessage({
-          kind: "result",
-          id: data.id,
-          ok: true,
-          hasConcertURL,
-        });
-      } catch {
-        channel.postMessage({ kind: "result", id: data.id, ok: false });
-      } finally {
-        pendingImages--;
-        render();
-      }
+      const ok = await load(
+        new File([data.blob], "Konzertbanner.jpg", {type:data.blob.type}),
+        false, true,
+      );
+      if (bannerChannel !== channel) return;
+      try { channel.postMessage({kind:"result",id:data.id,ok,hasConcertURL:ok && Boolean(geturl("url"))}); }
+      catch {} // The originating designer may already have been closed.
+
     };
     window.open(
       "../studio/?vorlage=e-mail-signatur#" + token,
@@ -616,5 +595,6 @@
   $("helpDialog").addEventListener("close", () =>
     $("openHelp").focus({ preventScroll: true }),
   );
-  window.addEventListener("pagehide", () => previewObserver?.disconnect());
+  window.addEventListener("pagehide", () => { previewObserver?.disconnect(); for(const slot of Object.values(imageSlots))cancelImage(slot); });
+  window.addEventListener("pageshow", (event) => { if(event.persisted){connectPreview();syncImageBusy();} });
 })();

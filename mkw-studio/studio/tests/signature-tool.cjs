@@ -11,6 +11,7 @@ const assert = require("node:assert/strict"),
       ".html": "text/html; charset=utf-8",
       ".css": "text/css",
       ".js": "text/javascript",
+      ".mjs": "text/javascript",
       ".svg": "image/svg+xml",
       ".otf": "font/otf",
     },
@@ -419,6 +420,79 @@ const assert = require("node:assert/strict"),
     );
     assert(await page.locator("#copy").isEnabled());
     await page.locator("#linkSettings > summary").click();
+    // Latest local selection wins; a hosted URL or an updated designer transfer
+    // can supersede an active decoder without losing the existing banner/link.
+    await page.evaluate(() => {
+      window.signatureOriginalBitmap = window.createImageBitmap;
+      window.signatureDelayed = [];
+      window.signatureInfoHistory = [];
+      new MutationObserver(() => window.signatureInfoHistory.push(document.querySelector("#info").textContent))
+        .observe(document.querySelector("#info"), {childList:true,subtree:true,characterData:true});
+      window.createImageBitmap = file => {
+        if (file.name?.startsWith("slow-") || file.name === "Konzertbanner.jpg")
+          return new Promise(resolve => window.signatureDelayed.push(() => resolve(window.signatureOriginalBitmap(file))));
+        return window.signatureOriginalBitmap(file);
+      };
+    });
+    const uploadBanner = name => page.locator("#file").setInputFiles({name,mimeType:"image/png",buffer:Buffer.from(data,"base64")});
+    await uploadBanner("slow-old.png");
+    await page.waitForFunction(()=>window.signatureDelayed.length===1);
+    await uploadBanner("newest.png");
+    await page.evaluate(()=>window.signatureDelayed.shift()());
+    await page.waitForFunction(()=>document.querySelector("#info").textContent.includes("newest.png"));
+    assert(!(await page.evaluate(()=>window.signatureInfoHistory.some(text=>text.includes("slow-old.png")))));
+    assert.equal(await page.locator("#url").inputValue(),"https://example.org/konzert-neu");
+    const newestSrc=await banner.getAttribute("src");
+    await uploadBanner("slow-hosted.png");
+    await page.waitForFunction(()=>window.signatureDelayed.length===1);
+    await page.evaluate(()=>{
+      const field=document.querySelector("#hosted");field.value="https://example.org/new-hosted.png";field.dispatchEvent(new Event("input",{bubbles:true}));
+      window.signatureDelayed.shift()();
+    });
+    assert.equal(await page.locator("#hosted").inputValue(),"https://example.org/new-hosted.png");
+    assert.match((await html()).toString(),/https:\/\/example.org\/new-hosted.png/);
+    assert.equal(await banner.getAttribute("src"),newestSrc);
+
+    // Simulate a designer transfer using the real local BroadcastChannel.
+    await page.evaluate(()=>{
+      const originalOpen=window.open;
+      window.open=(url)=>{window.signatureDesignerToken=url.split("#").at(-1);return null;};
+      document.querySelector("#designBanner").click();window.open=originalOpen;
+      const canvas=document.createElement("canvas");canvas.width=840;canvas.height=360;
+      canvas.getContext("2d").fillRect(0,0,840,360);
+      window.signatureDesignerResults=[];
+      const channel=new BroadcastChannel("mkw-banner:"+window.signatureDesignerToken);
+      window.signatureTestChannel=channel;channel.onmessage=event=>window.signatureDesignerResults.push(event.data);
+      canvas.toBlob(blob=>channel.postMessage({kind:"banner",id:"race-test",blob}),"image/jpeg");
+    });
+    await page.waitForFunction(()=>window.signatureDelayed.length===1);
+    await uploadBanner("manual-wins.png");
+    await page.waitForFunction(()=>window.signatureDesignerResults.some(result=>result.id==="race-test"&&result.ok===false));
+    await page.evaluate(()=>window.signatureDelayed.shift()());
+    await page.waitForFunction(()=>document.querySelector("#info").textContent.includes("manual-wins.png"));
+    assert.equal(await page.locator("#url").inputValue(),"https://example.org/konzert-neu");
+    assert.equal(await page.locator("#hosted").inputValue(),"");
+    for (const encoded of [
+      "UklGRh4AAABXRUJQVlA4TBEAAAAvF8ACAAdQqKIUuf+BiOh/AAA=",
+      "UklGRkQAAABXRUJQVlA4IDgAAADQAgCdASoYAAwAPm0skUWkIqGYBABABsSgB2AAEDYAAP7wG9///SbP+QZ/5Bn5+//+LaR0KTwAAA==",
+    ]) {
+      const name = encoded.length > 60 ? "lossy.webp" : "lossless.webp";
+      await page.locator("#file").setInputFiles({name,mimeType:"image/webp",buffer:Buffer.from(encoded,"base64")});
+      await page.waitForFunction(name=>document.querySelector("#info").textContent.includes(name),name);
+      assert.match(await page.locator("#info").textContent(),/24 × 12/);
+    }
+    const lastGood=await banner.getAttribute("src");
+    // Mutate only PNG header dimensions; no full bitmap allocation is necessary.
+    const oversized=Buffer.from(data,"base64");oversized.writeUInt32BE(12000,16);oversized.writeUInt32BE(12000,20);
+    await page.evaluate(()=>{
+      window.signatureUnexpectedDecode=0;
+      window.createImageBitmap=(...args)=>{window.signatureUnexpectedDecode++;return window.signatureOriginalBitmap(...args);};
+    });
+    await page.locator("#file").setInputFiles({name:"oversize.png",mimeType:"image/png",buffer:oversized});
+    await page.locator("#status").filter({hasText:"zu gross"}).waitFor();
+    assert.equal(await page.evaluate(()=>window.signatureUnexpectedDecode),0);
+    assert.equal(await banner.getAttribute("src"),lastGood);
+    await page.evaluate(()=>{window.createImageBitmap=window.signatureOriginalBitmap;window.signatureTestChannel.close();});
     await page.locator("#logoFile").setInputFiles({
       name: "logo.png",
       mimeType: "image/png",
