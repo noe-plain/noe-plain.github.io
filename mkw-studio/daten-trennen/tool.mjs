@@ -1,5 +1,5 @@
 import { bindTables } from "./tables.mjs";
-import { types, suggestions, columnType, asText, parseTable, separate, restore, validate } from "./mapping.mjs";
+import { types, suggestions, columnType, asText, parseTable, separate, restore, validate } from "./mapping.mjs?v=20261227-list-bind";
 import { officeFile, openOffice } from "./office.mjs";
 
 const $ = id => document.getElementById(id);
@@ -52,7 +52,7 @@ function download(blob, name) {
 }
 const keyFor = list => list.id.slice(0,8).toUpperCase();
 function describe(list) {
-  return keyFor(list)+" · "+new Date(list.created).toLocaleString("de-CH",{dateStyle:"short",timeStyle:"short"})+" · "+list.entries.length+" Kürzel";
+  return keyFor(list)+(list.format==="MKW-Privat-1" ? " (alt)" : "")+" · "+new Date(list.created).toLocaleString("de-CH",{dateStyle:"short",timeStyle:"short"})+" · "+list.entries.length+" Kürzel";
 }
 function listMenu(id) {
   chooser.replaceChildren(new Option("Liste wählen …",""));
@@ -140,7 +140,7 @@ function delimiter() { return $("delimiter").value==="tab" ? "\t" : $("delimiter
 function parse() {
   const text = input.value;
   if (text.length>4_000_000) throw Error("Bitte einen kleineren Ausschnitt verarbeiten.");
-  if (text.includes('"MKW-Privat-1"')) throw Error("Diese Datei enthält private Originalwerte. Öffne sie über «Zuordnungen».");
+  if (/"MKW-Privat-[12]"/.test(text)) throw Error("Diese Datei enthält private Originalwerte. Öffne sie über «Zuordnungen».");
   rows = table.checked ? parseTable(text,delimiter()) : [[text]];
   if (!rows.some(r=>r.some(v=>v.trim()))) throw Error("Füge zuerst einen Text oder eine Tabelle ein.");
   const width = rows.reduce((n,r)=>Math.max(n,r.length),0);
@@ -365,7 +365,9 @@ $("run").onclick=()=>{
     if (back) {
       active=lists.get(chooser.value);
       if (!active) throw Error("Wähle die private Zuordnung zur KI-Fassung.");
-      const restored=restore(rows,active);
+      const legacy=active.format==="MKW-Privat-1";
+      if (legacy && !confirm("Diese ältere Liste enthält keine eindeutige Kennung in den Kürzeln. Stammen die Kürzel sicher aus genau dieser Liste ("+keyFor(active)+")?")) return;
+      const restored=restore(rows,active,{allowLegacy:legacy});
       $("missing").hidden=!restored.unused.length;
       $("unused").textContent=restored.unused.join(", ");
       output=restored.output;
@@ -379,7 +381,7 @@ $("run").onclick=()=>{
       ].filter(Boolean).join(" ");
     } else {
       const result=separate(rows,table.checked ? columns : [],table.checked && $("header").checked,selected);
-      active=validate({format:"MKW-Privat-1",entries:result.entries,id:crypto.randomUUID(),created:Date.now()});
+      active=validate({format:"MKW-Privat-2",entries:result.entries,id:result.id,created:Date.now()});
       output=result.output;
       const stored=save(active);
       $("report").textContent=result.entries.length+" Kürzel · Liste "+keyFor(active)+(stored ? " im Browser gespeichert" : " nur in diesem Tab");

@@ -3,7 +3,10 @@ export const types = {
   ADRESSE:"Adresse", ORT:"Ort", DATUM:"Datum", BETRAG:"Betrag", IBAN:"IBAN",
   NUMMER:"Nummer", DATEN:"Sonstige Angabe",
 };
-const token = /\[[A-Z][A-Z0-9]{1,20}_\d+\]/gi;
+const token = /\[[A-Z][A-Z0-9]{1,20}_\d+(?:_[A-F0-9]{32})?\]/gi;
+const entryToken = /^\[([A-Z]+)_\d{3,6}(?:_([A-F0-9]{32}))?\]$/;
+const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+const namespace = id => id.replaceAll("-", "").toUpperCase();
 const limit = 25000;
 const word = /[\p{L}\p{M}\p{N}]/u;
 
@@ -59,7 +62,9 @@ export function suggestions(text) {
   return found;
 }
 
-export function separate(rows, columns, header, selected) {
+export function separate(rows, columns, header, selected, id = crypto.randomUUID()) {
+  if (!uuid.test(id)) throw Error("Ungültige Listenkennung.");
+  const scope = namespace(id);
   const entries = [], counters = new Map(), used = new Map();
   const code = (value,kind) => {
     if (!Object.hasOwn(types,kind)) throw Error("Unbekannte Kategorie.");
@@ -68,7 +73,7 @@ export function separate(rows, columns, header, selected) {
       if (entries.length >= limit) throw Error("Bitte weniger als 25 000 unterschiedliche Angaben auswählen.");
       const n = (counters.get(kind)||0)+1;
       counters.set(kind,n);
-      const short = "["+kind+"_"+String(n).padStart(3,"0")+"]";
+      const short = "["+kind+"_"+String(n).padStart(3,"0")+"_"+scope+"]";
       entries.push([short,value]);
       used.set(key,short);
     }
@@ -118,24 +123,39 @@ export function separate(rows, columns, header, selected) {
     return result;
   }));
   if (!entries.length) throw Error("Wähle mindestens eine Angabe aus, die im Inhalt vorkommt.");
-  return {output,entries};
+  return {output,entries,id};
 }
 export function validate(input) {
-  if (input?.format !== "MKW-Privat-1" || !/^[a-f0-9-]{36}$/.test(input.id) ||
+  const legacy = input?.format === "MKW-Privat-1";
+  if ((!legacy && input?.format !== "MKW-Privat-2") || typeof input?.id !== "string" ||
+      !(legacy ? /^[a-f0-9-]{36}$/ : uuid).test(input.id) ||
       !Number.isSafeInteger(input.created) || !Number.isFinite(new Date(input.created).valueOf()) || !Array.isArray(input.entries) ||
       !input.entries.length || input.entries.length>limit) throw Error("Ungültige Zuordnungsdatei.");
   const used = new Set();
   for (const pair of input.entries) {
-    if (!Array.isArray(pair) || pair.length!==2 || typeof pair[0]!=="string" ||
-        !/^\[[A-Z]+_\d{3,6}\]$/.test(pair[0]) || !Object.hasOwn(types,pair[0].slice(1).split("_")[0]) ||
+    const match = Array.isArray(pair) && typeof pair[0] === "string" && pair[0].match(entryToken);
+    if (!match || pair.length!==2 || !Object.hasOwn(types,match[1]) ||
+        (legacy ? !!match[2] : match[2] !== namespace(input.id)) ||
         used.has(pair[0]) || typeof pair[1]!=="string" || !pair[1].trim() || pair[1].match(token))
       throw Error("Die Zuordnung ist unvollständig oder enthält doppelte Kürzel.");
     used.add(pair[0]);
   }
   return {format:input.format,id:input.id,created:input.created,entries:input.entries};
 }
-export function restore(rows, list) {
-  const lookup = new Map(validate(list).entries);
+export function restore(rows, list, {allowLegacy = false} = {}) {
+  const validated = validate(list);
+  const legacy = validated.format === "MKW-Privat-1";
+  if (legacy && !allowLegacy) throw Error("Alte Zugehörigkeit muss bestätigt werden.");
+  const scope = namespace(validated.id);
+  // Preflight all cells before replacing anything. A response from a different
+  // list must never produce a partial result containing originals.
+  for (const row of rows) for (const value of row)
+    for (const match of value.matchAll(token)) {
+      const found = match[0].match(/_([A-F0-9]{32})\]$/i)?.[1];
+      if (legacy ? !!found : found?.toUpperCase() !== scope)
+        throw Error("Die Kürzel gehören nicht eindeutig zu dieser Liste. Wähle die passende Zuordnung.");
+    }
+  const lookup = new Map(validated.entries);
   let hits = 0, length = 0;
   const unknown = new Set(), unused = new Set(lookup.keys());
   const output = rows.map(row=>row.map(v=>v.replace(token,key=>{
