@@ -21,9 +21,10 @@ const view = bytes => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLen
 
 export class ZipWriter {
   constructor() { this.parts = []; this.directory = []; this.names = new Set(); this.offset = 0; this.total = 0; }
-  add(name, bytes) {
+  add(name, bytes, { compress = true } = {}) {
     if (!validPath(name) || this.names.has(name) || this.names.size >= 501 || !(bytes instanceof Uint8Array) || !bytes.length || bytes.length > MAX_ENTRY_BYTES) throw invalid();
-    const packed = deflateSync(bytes, { level: 9 });
+    if (this.total + bytes.length > MAX_ARCHIVE_BYTES) throw Error('Diese Diashow ist zu gross. Höchstens 2 GB sind möglich.');
+    const packed = compress ? deflateSync(bytes, { level: 9 }) : bytes;
     const method = packed.length < bytes.length ? 8 : 0, data = method ? packed : bytes;
     const filename = encoder.encode(name), crc = crc32(bytes), header = new Uint8Array(30 + filename.length), local = view(header);
     local.setUint32(0, 0x04034b50, true); local.setUint16(4, 20, true); local.setUint16(6, 0x800, true); local.setUint16(8, method, true); local.setUint16(12, 33, true);
@@ -31,7 +32,6 @@ export class ZipWriter {
     const record = new Uint8Array(46 + filename.length), central = view(record);
     central.setUint32(0, 0x02014b50, true); central.setUint16(4, 20, true); record.set(header.subarray(4, 26), 6); central.setUint16(28, filename.length, true); central.setUint32(42, this.offset, true); record.set(filename, 46);
     this.total += bytes.length;
-    if (this.total > MAX_ARCHIVE_BYTES) throw Error('Diese Diashow ist zu gross. Höchstens 2 GB sind möglich.');
     this.names.add(name); this.directory.push(record); this.parts.push(header, new Blob([data])); this.offset += header.length + data.length;
   }
   finish() {

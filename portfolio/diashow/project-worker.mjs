@@ -1,4 +1,4 @@
-import { saveProject, loadProject } from './project.mjs';
+import { saveProject, loadProject } from './project.mjs?v=20261227-store-photos';
 
 self.onmessage = async event => {
   try {

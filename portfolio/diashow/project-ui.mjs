@@ -1,7 +1,7 @@
 function job(action, payload, signal, onProgress) {
   return new Promise((resolve, reject) => {
     if (signal.aborted) { reject(new DOMException('Abgebrochen', 'AbortError')); return; }
-    const worker = new Worker(new URL('./project-worker.mjs', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./project-worker.mjs?v=20261227-store-photos', import.meta.url), { type: 'module' });
     const finish = (error, value) => { worker.terminate(); signal.removeEventListener('abort', abort); error ? reject(error) : resolve(value); };
     const abort = () => finish(new DOMException('Abgebrochen', 'AbortError'));
     signal.addEventListener('abort', abort, { once: true });

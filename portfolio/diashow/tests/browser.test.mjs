@@ -434,3 +434,44 @@ test('A late audience decode cannot replace a newer slide', { timeout: 18_000 },
   });
   assert.equal(stayed, true);
 });
+
+test('300 distinct photos import and round-trip through the actual ZIP worker', { timeout: 60_000 }, async t => {
+  const page = await open(t);
+  await page.evaluate(async () => {
+    const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+    canvas.width = 64; canvas.height = 48;
+    const photos = new DataTransfer();
+    for (let i = 0; i < 300; i++) {
+      ctx.fillStyle = '#f6dec5'; ctx.fillRect(0, 0, 64, 48);
+      ctx.fillStyle = '#1f5e48';
+      for (let bit = 0; bit < 9; bit++) if (i & (1 << bit)) ctx.fillRect(4 + bit % 3 * 20, 4 + Math.floor(bit / 3) * 14, 12, 9);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      photos.items.add(new File([blob], 'Foto-' + (i + 1) + '.png', {type:'image/png'}));
+    }
+    const input = document.querySelector('#image-files'); input.files = photos.files;
+    input.dispatchEvent(new Event('change', { bubbles:true }));
+  });
+  await page.waitForFunction(() => document.querySelector('#collection-count').textContent === '300 Bilder' &&
+    !document.querySelector('#launch').disabled, null, {timeout:30_000});
+  const download = async page => {
+    await byId(page, 'project-save').click();
+    await byId(page, 'project-name').fill('300 Fotos');
+    const pending = page.waitForEvent('download', {timeout:20_000});
+    await byId(page, 'project-confirm').click();
+    return readFile(await (await pending).path());
+  };
+  const archive = await download(page);
+  const { openZip } = await import('../zip.mjs'), { loadProject } = await import('../project.mjs');
+  const zip = await openZip(new Blob([archive]));
+  assert.equal(zip.entries.size, 301);
+  assert.equal([...zip.entries.values()].filter(entry => entry.name.startsWith('bilder/') && entry.method === 0).length, 300);
+  const original = await loadProject(new Blob([archive]));
+  const fresh = await open(t);
+  await byId(fresh, 'project-file').setInputFiles({name:'300 Fotos.zip',buffer:archive,mimeType:'application/zip'});
+  await button(fresh, 'Diashow übernehmen').click({timeout:20_000});
+  await fresh.waitForFunction(() => document.querySelector('#collection-count').textContent === '300 Bilder' &&
+    !document.querySelector('#launch').disabled, null, {timeout:20_000});
+  const recovered = await loadProject(new Blob([await download(fresh)]));
+  assert.deepEqual(recovered.images.map(i => [i.id,i.name,i.sha256,i.width,i.height]),
+    original.images.map(i => [i.id,i.name,i.sha256,i.width,i.height]));
+});

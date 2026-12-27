@@ -4,7 +4,7 @@ import { playableTextSlides, textSlideContent, resolveTextSlideImage } from './t
 import { createTextView } from './text-view.mjs';
 import { createTextEditor } from './text-editor.mjs';
 import { readRecord, writeRecord, writeRecords } from './storage.mjs';
-import { createProjectUI } from './project-ui.mjs';
+import { createProjectUI } from './project-ui.mjs?v=20261227-store-photos';
 import { createScreenAwake } from './screen-awake.mjs';
 import { normalizeSections, pruneSections, sectionItems, availableSections, createSectionsEditor, createSectionSwitcher } from './sections.mjs';
 

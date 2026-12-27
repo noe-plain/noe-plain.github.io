@@ -1,4 +1,4 @@
-import { ZipWriter, openZip, MAX_ARCHIVE_BYTES, MAX_ENTRY_BYTES, MAX_MANIFEST_BYTES, validPath } from './zip.mjs';
+import { ZipWriter, openZip, MAX_ARCHIVE_BYTES, MAX_ENTRY_BYTES, MAX_MANIFEST_BYTES, validPath } from './zip.mjs?v=20261227-store-photos';
 import { MAX_IMAGES, durationValue, validScheduledAt } from './model.mjs?v=20261227-deadline';
 import { validSections } from './sections.mjs';
 import { MAX_TEXT_SLIDES, MAX_TITLE, MAX_BODY, validImageId } from './text-model.mjs';
@@ -58,7 +58,8 @@ export async function saveProject(project, { onProgress = () => {}, resolveImage
     if (!(blob instanceof Blob) || blob.size > MAX_ENTRY_BYTES) throw Error('Ein Bild fehlt oder ist zu gross. Bitte die Diashow prüfen.');
     const bytes = new Uint8Array(await blob.arrayBuffer()), type = imageType(bytes), hash = await sha256(bytes);
     let path = deduplicated.get(hash);
-    if (!path) { path = imagePath(index, image.name, type.ext); writer.add(path, bytes); deduplicated.set(hash, path); }
+    // Prepared photos are already compressed. STORE avoids a second expensive encode.
+    if (!path) { path = imagePath(index, image.name, type.ext); writer.add(path, bytes, { compress: false }); deduplicated.set(hash, path); }
     images.push({ id: image.id, name: image.name, alt: image.alt || '', width: image.width, height: image.height, path, sha256: hash, bytes: bytes.length, ...(image.sourceDigest ? { sourceDigest: image.sourceDigest } : {}) });
   }
   const data = validateProject({ ...project, images, format: 'noe-diashow-project', version: 1 });

@@ -119,3 +119,28 @@ test('ZIP preserves photo identity across a changed order and accepts legacy ver
   delete restored.slides[1].imageId;
   assert.equal(resolveTextSlideImage(restored.slides[1], restored.images, restored.collection.id), 1);
 });
+
+test('new archives store encoded photos without DEFLATE but still read legacy compressed photo entries', async () => {
+  const input = snapshot();
+  // A valid WebP RIFF with a large compressible unknown chunk exercises both methods.
+  const header = Buffer.from(original.subarray(0, 12)), chunk = Buffer.alloc(8 + 16384);
+  chunk.write('JUNK'); chunk.writeUInt32LE(16384, 4);
+  header.writeUInt32LE(original.length + chunk.length - 8, 4);
+  const prepared = new Uint8Array(Buffer.concat([header, original.subarray(12), chunk]));
+  input.images = input.images.map(i => ({ ...i, file: new Blob([prepared], { type: 'image/webp' }) }));
+  const packed = await saveProject(input), zip = await openZip(packed);
+  const path = [...zip.entries.keys()].find(name => name.startsWith('bilder/'));
+  assert.equal(zip.entries.get(path).method, 0);
+  assert.equal(zip.entries.get('diashow.json').method, 8);
+  assert.equal(zip.entries.size, 2);
+  assert.deepEqual(await zip.read(path), prepared);
+  const legacy = new ZipWriter();
+  legacy.add(path, prepared); legacy.add('diashow.json', await zip.read('diashow.json'));
+  const old = legacy.finish(), oldZip = await openZip(old);
+  assert.equal(oldZip.entries.get(path).method, 8);
+  const restored = await loadProject(old);
+  assert.deepEqual(new Uint8Array(await restored.images[0].file.arrayBuffer()), prepared);
+  const repacked = await loadProject(await saveProject(restored));
+  assert.deepEqual(new Uint8Array(await repacked.images[0].file.arrayBuffer()), prepared);
+  assert.deepEqual(repacked.settings, input.settings);
+});
