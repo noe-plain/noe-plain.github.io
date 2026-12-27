@@ -132,14 +132,16 @@ const pdfProfiles = Object.freeze({
   high: Object.freeze({ edge: 3000, quality: 0.95, compressOpaque: false }),
 });
 
-export async function pdfRaster(blob, placement, profile = "high", {cover = false} = {}) {
+export async function pdfRaster(blob, placement, profile = "high", {cover = false, checkCurrent = () => {}} = {}) {
   if (!Object.hasOwn(pdfProfiles, profile))
     throw new Error("Unbekannte PDF-Qualität.");
   if (!(blob instanceof Blob) || !blob.size || blob.size > maxFile) throw bad();
   const options = pdfProfiles[profile];
   const info = rasterInfo(new Uint8Array(await blob.arrayBuffer()));
+  checkCurrent();
   const bitmap = await createImageBitmap(blob);
   try {
+    checkCurrent();
     const { x, y, w, h } = cover ? photoCrop(bitmap.width, bitmap.height, placement.focus)
       : cropRaster(bitmap.width, bitmap.height, placement);
     const scale = Math.min(1, options.edge / Math.max(w, h));

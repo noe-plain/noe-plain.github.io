@@ -210,6 +210,7 @@ export function bindPdf({
   const previous = () =>
     url ? " Das PDF vom vorherigen Stand ist gesperrt." : "";
   function onChange(project = current()) {
+    engine.cancelPreparation();
     if (model?.id !== project?.id) {
       engine.clearCrops();
       anchor = null;

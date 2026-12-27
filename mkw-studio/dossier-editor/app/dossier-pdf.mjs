@@ -68,10 +68,13 @@ export function makePdfWorker(onProgress = () => {}) {
     }
     return front.task;
   }
-  function clearCrops() { front = null; crops.clear(); cachedBytes = 0; }
+  // Only invalidate image preparation. A running compiler keeps its warm
+  // fonts and WASM; the editor separately rejects obsolete PDF results.
+  function cancelPreparation() { generation++; }
+  function clearCrops() { cancelPreparation(); front = null; crops.clear(); cachedBytes = 0; }
   let worker, withItalics,
     nextId = 0,
-    active, generation = 0;
+    active, generation = 0, preparing = false;
   function stop(message) {
     worker?.terminate();
     worker = null;
@@ -125,118 +128,130 @@ export function makePdfWorker(onProgress = () => {}) {
     });
   }
   return {
-    clearCrops, coverRaster,
-    reset() { generation++; stop("Der Schriftsatz wurde geändert."); },
+    clearCrops, coverRaster, cancelPreparation,
+    reset() { cancelPreparation(); stop("Der Schriftsatz wurde geändert."); },
     async build(project, media, profile, fonts) {
+      if (active || preparing) throw new Error("Ein PDF wird bereits erstellt.");
       const version = generation;
-      const model = pdfData(project, { deferHyphenation: true });
-      if (active) throw new Error("Ein PDF wird bereits erstellt.");
-      if (!model.blocks[0]?.image) front = null;
-      const rasters = [];
-      const reuse = new Map();
-      for (const [key, cached] of crops) {
-        if (media.get(cached.asset) !== cached.blob) {
-          cachedBytes -= cached.raster.bytes.byteLength;
-          crops.delete(key);
+      const checkCurrent = () => {
+        if (version !== generation) throw new Error("Der Schriftsatz wurde geändert.");
+      };
+      preparing = true;
+      try {
+        const model = pdfData(project, { deferHyphenation: true });
+        if (!model.blocks[0]?.image) front = null;
+        const rasters = [];
+        const reuse = new Map();
+        for (const [key, cached] of crops) {
+          if (media.get(cached.asset) !== cached.blob) {
+            cachedBytes -= cached.raster.bytes.byteLength;
+            crops.delete(key);
+          }
         }
-      }
-      // Protect crops needed by this build. A document larger than the cache
-      // must not evict its own useful entries on every text edit.
-      const requested = new Set();
-      for (const [index, block] of model.blocks.entries()) {
-        for (const photo of block.photos ?? []) requested.add(cropKey(photoPlacement(photo), false, profile));
-        if (block.image && !(index === 0 && block.type === "cover"))
-          requested.add(cropKey(bodyPlacement(block), false, profile));
-        for (const logo of block.logos ?? []) requested.add(cropKey(logoPlacement(logo), false, profile));
-      }
-      let byteCount = 0;
-      async function prepareImage(placement, cover = false) {
-        const key = cropKey(placement, cover, profile);
-        let raster = reuse.get(key);
-        if (!raster) {
-          const blob = media.get(placement.asset);
-          const cached = crops.get(key);
-          const result = cover ? await coverRaster(blob, placement, profile)
-            : cached?.raster ?? await pdfRaster(blob, placement, profile);
-          const { bytes, ext, ratio, pixels, sourcePixels, coverInks } = result;
-          if (!cover && !cached && bytes.byteLength <= limit) {
-            for (const [oldKey, old] of crops) {
-              if (cachedBytes + bytes.byteLength <= limit) break;
-              if (requested.has(oldKey)) continue;
-              cachedBytes -= old.raster.bytes.byteLength;
-              crops.delete(oldKey);
+        // Protect crops needed by this build. A document larger than the cache
+        // must not evict its own useful entries on every text edit.
+        const requested = new Set();
+        for (const [index, block] of model.blocks.entries()) {
+          for (const photo of block.photos ?? []) requested.add(cropKey(photoPlacement(photo), false, profile));
+          if (block.image && !(index === 0 && block.type === "cover"))
+            requested.add(cropKey(bodyPlacement(block), false, profile));
+          for (const logo of block.logos ?? []) requested.add(cropKey(logoPlacement(logo), false, profile));
+        }
+        let byteCount = 0;
+        async function prepareImage(placement, cover = false) {
+          checkCurrent();
+          const key = cropKey(placement, cover, profile);
+          let raster = reuse.get(key);
+          if (!raster) {
+            const blob = media.get(placement.asset);
+            const cached = crops.get(key);
+            const result = cover ? await coverRaster(blob, placement, profile)
+              : cached?.raster ?? await pdfRaster(blob, placement, profile, { checkCurrent });
+            // A project/font change during the decode must not repopulate
+            // a cleared cache or trigger further raster work.
+            checkCurrent();
+            const { bytes, ext, ratio, pixels, sourcePixels, coverInks } = result;
+            if (!cover && !cached && bytes.byteLength <= limit) {
+              for (const [oldKey, old] of crops) {
+                if (cachedBytes + bytes.byteLength <= limit) break;
+                if (requested.has(oldKey)) continue;
+                cachedBytes -= old.raster.bytes.byteLength;
+                crops.delete(oldKey);
+              }
+              if (cachedBytes + bytes.byteLength <= limit) {
+                crops.set(key, { asset: placement.asset, blob, raster: result });
+                cachedBytes += bytes.byteLength;
+              }
             }
-            if (cachedBytes + bytes.byteLength <= limit) {
-              crops.set(key, { asset: placement.asset, blob, raster: result });
-              cachedBytes += bytes.byteLength;
+            byteCount += bytes.byteLength;
+            if (byteCount > 80 * 1024 ** 2)
+              throw new Error("Die Bilder für das PDF sind zu umfangreich.");
+            raster = {
+              path: "/media-" + rasters.length + "." + ext,
+              // The worker takes ownership of the transferred buffer.
+              bytes: cover || crops.has(key) ? bytes.slice() : bytes,
+              ratio,
+              pixels,
+              sourcePixels,
+              coverInks,
+            };
+            rasters.push(raster);
+            reuse.set(key, raster);
+          }
+          return { path: raster.path, ratio: raster.ratio, pixels: raster.pixels, sourcePixels: raster.sourcePixels, coverInks: raster.coverInks };
+        }
+        for (const [index, block] of model.blocks.entries()) {
+          if (block.photos) {
+            block.pdfPhotos = [];
+            for (const photo of block.photos) {
+              const raster = await prepareImage(photoPlacement(photo));
+              block.pdfPhotos.push({ ...raster, alt: photo.alt });
             }
           }
-          byteCount += bytes.byteLength;
-          if (byteCount > 80 * 1024 ** 2)
-            throw new Error("Die Bilder für das PDF sind zu umfangreich.");
-          raster = {
-            path: "/media-" + rasters.length + "." + ext,
-            // The worker takes ownership of the transferred buffer.
-            bytes: cover || crops.has(key) ? bytes.slice() : bytes,
-            ratio,
-            pixels,
-            sourcePixels,
-            coverInks,
-          };
-          rasters.push(raster);
-          reuse.set(key, raster);
-        }
-        return { path: raster.path, ratio: raster.ratio, pixels: raster.pixels, sourcePixels: raster.sourcePixels, coverInks: raster.coverInks };
-      }
-      for (const [index, block] of model.blocks.entries()) {
-        if (block.photos) {
-          block.pdfPhotos = [];
-          for (const photo of block.photos) {
-            const raster = await prepareImage(photoPlacement(photo));
-            block.pdfPhotos.push({ ...raster, alt: photo.alt });
+          if (block.image) {
+            if (index === 0 && block.type === "cover") {
+              const image = await prepareImage(block.image, true);
+              model.cover = { image, layout: coverLayout };
+            } else block.pdfImage = await prepareImage(bodyPlacement(block));
+          }
+          if (block.logos?.length) {
+            block.pdfLogos = [];
+            for (const { asset, alt } of block.logos) {
+              const raster = await prepareImage(logoPlacement({ asset }));
+              block.pdfLogos.push({ ...raster, alt });
+            }
           }
         }
-        if (block.image) {
-          if (index === 0 && block.type === "cover") {
-            const image = await prepareImage(block.image, true);
-            model.cover = { image, layout: coverLayout };
-          } else block.pdfImage = await prepareImage(bodyPlacement(block));
-        }
-        if (block.logos?.length) {
-          block.pdfLogos = [];
-          for (const { asset, alt } of block.logos) {
-            const raster = await prepareImage(logoPlacement({ asset }));
-            block.pdfLogos.push({ ...raster, alt });
+        checkCurrent();
+        // Typst fixes the font set at initialization. Upgrade once, only for
+        // explicit italic text. Subsequent edits keep the same worker and crops.
+        const italic = run => run.italic === true;
+        const needsItalics = fonts === undefined && model.blocks.some(block =>
+          block.runs?.some(italic) || block.items?.some(item => item.some(italic)));
+        if (worker && needsItalics && !withItalics) stop();
+        if (!worker) withItalics = needsItalics;
+        const pdfFonts = worker ? undefined : [fonts?.heading, fonts?.body].flatMap((slot) => slot?.faces ?? []);
+        model.fonts = Object.fromEntries(["heading", "body"].flatMap((name) => fonts?.[name] ? [[name, fonts[name].family]] : []));
+        const starting = !worker;
+        ensureWorker();
+        return new Promise((resolve, reject) => {
+          const id = ++nextId;
+          active = { id, resolve, reject };
+          watchWorker(starting ? 240000 : 45000);
+          try {
+            worker.postMessage(
+              { id, model, rasters, pdfFonts, useStudioFonts: fonts === undefined, withItalics },
+              rasters.map((r) => r.bytes.buffer),
+            );
+          } catch {
+            stop(
+              "Der Inhalt konnte nicht an die lokale PDF-Engine übergeben werden.",
+            );
           }
-        }
+        });
+      } finally {
+        preparing = false;
       }
-      if (version !== generation) throw new Error("Der Schriftsatz wurde geändert.");
-      // Typst fixes the font set at initialization. Upgrade once, only for
-      // explicit italic text. Subsequent edits keep the same worker and crops.
-      const italic = run => run.italic === true;
-      const needsItalics = fonts === undefined && model.blocks.some(block =>
-        block.runs?.some(italic) || block.items?.some(item => item.some(italic)));
-      if (worker && needsItalics && !withItalics) stop();
-      if (!worker) withItalics = needsItalics;
-      const pdfFonts = worker ? undefined : [fonts?.heading, fonts?.body].flatMap((slot) => slot?.faces ?? []);
-      model.fonts = Object.fromEntries(["heading", "body"].flatMap((name) => fonts?.[name] ? [[name, fonts[name].family]] : []));
-      const starting = !worker;
-      ensureWorker();
-      return new Promise((resolve, reject) => {
-        const id = ++nextId;
-        active = { id, resolve, reject };
-        watchWorker(starting ? 240000 : 45000);
-        try {
-          worker.postMessage(
-            { id, model, rasters, pdfFonts, useStudioFonts: fonts === undefined, withItalics },
-            rasters.map((r) => r.bytes.buffer),
-          );
-        } catch {
-          stop(
-            "Der Inhalt konnte nicht an die lokale PDF-Engine übergeben werden.",
-          );
-        }
-      });
     },
   };
 }
