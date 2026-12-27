@@ -1,6 +1,9 @@
 // Portable v1: plain UTF-8 project.json and content-addressed media in STORED ZIP.
 import { rasterInfo } from "./dossier-media.mjs";
-import { maxProjectJSONBytes as maxJSON, readDossier } from "./dossier-model.mjs";
+import {
+  maxProjectJSONBytes as maxJSON,
+  readDossier,
+} from "./dossier-model.mjs";
 import { crc32, sha256 } from "../../studio/static/mkw-zip/zip-reader.mjs";
 import { archiveBlob } from "../../studio/static/mkw-zip/zip-writer.mjs";
 
@@ -16,7 +19,7 @@ const mediaPath = (hash) => "media/" + hash + ".bin";
 const view = (bytes) =>
   new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
-async function checkedAsset(blob, meta) {
+export async function checkedAsset(blob, meta) {
   if (!(blob instanceof Blob) || blob.size !== meta.bytes) throw invalid();
   const bytes = new Uint8Array(await blob.arrayBuffer());
   let info;
@@ -38,7 +41,7 @@ async function checkedAsset(blob, meta) {
   return { blob: blob.slice(0, blob.size, meta.mime), crc: crc32(bytes) };
 }
 
-export async function encodeDossier(project, assets = new Map()) {
+export function prepareDossierMetadata(project, assets = new Map()) {
   const data = readDossier(project);
   const json = encode.encode(JSON.stringify(data));
   let size = json.byteLength + 22;
@@ -51,6 +54,23 @@ export async function encodeDossier(project, assets = new Map()) {
   for (const meta of data.assets) size += meta.bytes + 220;
   if (size > maxArchive)
     throw Error("Die Dossierdatei wäre grösser als 128 MB.");
+  // The previous estimate is conservative for content but omits some
+  // ZIP headers. Apply the exact stored-ZIP size before a draft is accepted.
+  const overhead = 76 + 2 * "project.json".length;
+  const exact =
+    json.byteLength +
+    22 +
+    overhead +
+    data.assets.reduce(
+      (sum, meta) => sum + meta.bytes + 76 + 2 * mediaPath(meta.hash).length,
+      0,
+    );
+  if (exact > maxArchive) throw invalid();
+  return { data, json };
+}
+
+export async function encodeDossier(project, assets = new Map()) {
+  const { data, json } = prepareDossierMetadata(project, assets);
   const items = [{ name: "project.json", data: json, crc: crc32(json) }];
   for (const meta of data.assets) {
     const checked = await checkedAsset(assets.get(meta.hash), meta);

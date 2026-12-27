@@ -9,8 +9,11 @@ und extrahiert nichts auf die Platte. Die Grössenlimits sind 128 MiB insgesamt,
 4 MiB JSON und 50 MiB pro Bild. SVG-Import wartet auf eine ausdrücklich geprüfte
 Normalisierung. Es werden keine Schriften eingepackt.
 
-Der Browser-Entwurf ist ein einzelner atomar gespeicherter Dateistand in einer
-eigenen IndexedDB, ohne Cloud und ohne Server-Upload. Eine Revisionsprüfung
+Der Browser-Entwurf speichert das Dokument und seine nach SHA-256 deduplizierten
+Originalbilder atomar in zwei IndexedDB-Tabellen, ohne Cloud oder Server-Upload.
+Textänderungen schreiben nur das Dokument; unveränderte, bereits geprüfte Bilder
+werden nicht erneut gehasht oder kopiert. Entwürfe aus Version 1 bleiben lesbar
+und werden erst beim nächsten erfolgreichen Speichern atomar migriert. Eine Revisionsprüfung
 verhindert das stille Überschreiben durch einen zweiten Tab. «Speichern» und
 «Speichern unter» in der Oberfläche bleiben separate Dateifunktionen. Der
 Browser-Entwurf ist kein Backup und schützt nicht vor gelöschten Browserdaten.
@@ -23,7 +26,8 @@ Tests vom Ordner app aus:
 Der Chromium-Test lädt eine echte Projektdatei herunter und öffnet sie wieder,
 schliesst und öffnet den Tab, liest den Entwurf erneut und prüft konkurrierende
 Schreibzugriffe und «Entwurf löschen». Der Node-Test verifiziert Mediendeduplikation
-und die Ablehnung beschädigter Einträge. Es gibt noch keine veröffentlichte UI.
+und die Ablehnung beschädigter Einträge. Der Browsertest prüft zudem die Migration, unveränderte Mediendaten,
+Fehler-Rollback und das Entfernen nicht mehr referenzierter Bilder.
 
 «Projekt herunterladen» startet den Download mit dem Projekttitel.
 Unter «Dateioptionen» ändert «Speichern unter» nur den Dateinamen. «Dossier
