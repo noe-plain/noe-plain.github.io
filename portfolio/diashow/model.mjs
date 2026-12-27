@@ -23,6 +23,18 @@ export function scheduleTime(value, now = Date.now()) {
   if (date.getTime() < Math.floor(now / 60000) * 60000) date.setDate(date.getDate() + 1);
   return Math.max(now, date.getTime());
 }
+// Persist the chosen instant, not a relative "next occurrence" on reload.
+export function validScheduledAt(value) {
+  return Number.isSafeInteger(value) && value > 0 && value <= 253402300799999;
+}
+export function scheduleDayLabel(value, now = Date.now()) {
+  if (!validScheduledAt(value)) return '';
+  const date = new Date(value), today = new Date(now), tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  if (date.toDateString() === today.toDateString()) return 'Heute';
+  if (date.toDateString() === tomorrow.toDateString()) return 'Morgen';
+  return date.toLocaleDateString('de-CH', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
 export function pointerTravelled(origin, point, threshold = 50) {
   return !!origin && !!point && Number.isFinite(origin.x) && Number.isFinite(origin.y) && Number.isFinite(point.x) && Number.isFinite(point.y) && Math.hypot(point.x - origin.x, point.y - origin.y) >= threshold;
 }

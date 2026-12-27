@@ -296,3 +296,47 @@ test('Browser save failure retains the last committed images and the newest unsa
   assert.deepEqual(await readMedia(), newer);
   assert.equal(await guarded(), true);
 });
+
+test('A saved start time stays on its intended date across reload and midnight', { timeout: 18_000 }, async t => {
+  const page = await open(t);
+  await page.clock.setFixedTime(new Date('2026-12-10T23:57:00+01:00'));
+  await byId(page, 'scheduled').check();
+  await byId(page, 'start-time').fill('23:59');
+  const first = await page.evaluate(() => JSON.parse(localStorage.getItem('noe.diashow.settings.v1')));
+  assert.equal(first.scheduledAt, Date.parse('2026-12-10T23:59:00+01:00'));
+  await page.waitForFunction(async expected => {
+    const { readRecord } = await import('/portfolio/diashow/storage.mjs');
+    return (await readRecord('layout-irland-v1'))?.data?.settings?.scheduledAt === expected;
+  }, first.scheduledAt);
+  await page.clock.setFixedTime(new Date('2026-12-11T00:01:00+01:00'));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => !document.querySelector('#launch').disabled);
+  assert.equal(await byId(page, 'schedule-day').textContent(), '10.12.2026');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('noe.diashow.settings.v1')).scheduledAt), first.scheduledAt);
+  await button(page, 'Diashow starten').click();
+  await byId(page, 'missed-start-dialog').waitFor();
+  await button(page, 'Heute warten').click();
+  await byId(page, 'presentation-dialog').waitFor();
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('noe.diashow.settings.v1')).scheduledAt), Date.parse('2026-12-11T23:59:00+01:00'));
+});
+
+test('Legacy saved start times require explicit confirmation, never silently defer', { timeout: 18_000 }, async t => {
+  const page = await open(t);
+  await page.clock.setFixedTime(new Date('2026-12-10T17:02:00+01:00'));
+  await page.evaluate(async () => {
+    const { readRecord, writeRecord } = await import('/portfolio/diashow/storage.mjs');
+    const layout = await readRecord('layout-irland-v1');
+    const settings = { seconds: 60, fit: 'cover', scheduled: true, startTime: '17:00', name: 'Diashow' };
+    localStorage.setItem('noe.diashow.settings.v1', JSON.stringify(settings));
+    if (layout) await writeRecord('layout-irland-v1', { ...layout.data, settings }, layout.revision);
+  });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => !document.querySelector('#launch').disabled);
+  assert.match(await byId(page, 'schedule-note').textContent(), /Datum fehlt/);
+  await button(page, 'Diashow starten').click();
+  await byId(page, 'missed-start-dialog').waitFor();
+  assert.equal(await byId(page, 'missed-start-title').textContent(), 'Startzeit bestätigen');
+  await button(page, 'Jetzt starten').click();
+  await current(page).waitFor({ state: 'attached' });
+  assert.equal(await current(page).getAttribute('alt'), 'Rot.png');
+});

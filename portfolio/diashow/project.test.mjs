@@ -30,6 +30,15 @@ test('Full ZIP round trip preserves exact image bytes, Unicode filenames, text, 
   assert.deepEqual(new Uint8Array(await savedAgain.images[0].file.arrayBuffer()), original, 'opening and saving never re-encodes the prepared image');
 });
 
+test('The chosen date and time is portable; legacy projects still open for confirmation', async () => {
+  const input = snapshot();
+  assert.equal((await loadProject(await saveProject(input))).settings.scheduledAt, undefined);
+  input.settings.scheduledAt = Date.parse('2026-12-10T23:59:00+01:00');
+  assert.equal((await loadProject(await saveProject(input))).settings.scheduledAt, input.settings.scheduledAt);
+  input.settings.scheduledAt = '23:59';
+  await assert.rejects(saveProject(input));
+});
+
 test('Text-only projects remain portable without any image or external image URLs', async () => {
   const input = snapshot(); input.images = []; input.settings.startImageId = input.settings.previewImageId = null;
   const restored = await loadProject(await saveProject(input));

@@ -1,5 +1,5 @@
 import { ZipWriter, openZip, MAX_ARCHIVE_BYTES, MAX_ENTRY_BYTES, MAX_MANIFEST_BYTES, validPath } from './zip.mjs';
-import { MAX_IMAGES, durationValue } from './model.mjs';
+import { MAX_IMAGES, durationValue, validScheduledAt } from './model.mjs?v=20261227-deadline';
 import { validSections } from './sections.mjs';
 import { MAX_TEXT_SLIDES, MAX_TITLE, MAX_BODY, validImageId } from './text-model.mjs';
 
@@ -35,6 +35,7 @@ export function validateProject(data) {
     slideIds.add(slide.id);
   }
   if (!settings || durationValue(settings.seconds) === null || !['cover', 'contain'].includes(settings.fit) || typeof settings.scheduled !== 'boolean' || typeof settings.startTime !== 'string' || settings.startTime !== '' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(settings.startTime) || settings.scheduled && !settings.startTime || images.length && (!ids.has(settings.startImageId) || !ids.has(settings.previewImageId)) || data.selectedSlideId !== null && !slideIds.has(data.selectedSlideId)) throw invalid();
+  if (settings.scheduledAt !== undefined && settings.scheduledAt !== null && (!settings.scheduled || !validScheduledAt(settings.scheduledAt))) throw invalid();
   if (settings.sections !== undefined && !validSections(settings.sections)) throw invalid();
   if (settings.focusById !== undefined) {
     const focus = settings.focusById;

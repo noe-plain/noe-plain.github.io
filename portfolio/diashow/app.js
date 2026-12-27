@@ -1,4 +1,4 @@
-import { DEFAULT_DURATION, MAX_IMAGES, MAX_PIXELS, durationValue, wrap, moveImage, scheduleTime, clockLabel, pointerTravelled, imageFileError, Playback, PresentationSession } from './model.mjs';
+import { DEFAULT_DURATION, MAX_IMAGES, MAX_PIXELS, durationValue, wrap, moveImage, scheduleTime, validScheduledAt, scheduleDayLabel, clockLabel, pointerTravelled, imageFileError, Playback, PresentationSession } from './model.mjs?v=20261227-deadline';
 import { playableTextSlides, textSlideContent, resolveTextSlideImage } from './text-model.mjs';
 import { createTextView } from './text-view.mjs';
 import { createTextEditor } from './text-editor.mjs';
@@ -122,7 +122,7 @@ function durationInputValue() {
   const integer = globalThis.MKWNumericExpression?.parse(raw);
   return durationValue(integer ?? raw);
 }
-function canLaunch(mode = 'images') { if (state.projectBusy) return false; if (mode === 'texts') return state.textDeck.length > 0 && !state.importing && !state.restoring; return state.images.length > 0 && state.startReady && !state.importing && !state.restoring && durationInputValue() !== null && (!$('scheduled').checked || state.scheduledAt !== null); }
+function canLaunch(mode = 'images') { if (state.projectBusy) return false; if (mode === 'texts') return state.textDeck.length > 0 && !state.importing && !state.restoring; return state.images.length > 0 && state.startReady && !state.importing && !state.restoring && durationInputValue() !== null && (!$('scheduled').checked || scheduleTime($('start-time').value) !== null); }
 function updateAvailability() {
   syncUnloadGuard();
   state.textDeck = playableTextSlides(textEditor?.slides || [], state.images, state.collectionId);
@@ -143,13 +143,14 @@ function updateAvailability() {
   if ($('image-picker').open) syncGalleryControls(); else $('manage-images').disabled = galleryBusy();
 }
 function rememberSettings() {
-  try { localStorage.setItem('noe.diashow.settings.v1', JSON.stringify({ seconds: state.seconds, fit: state.fit, scheduled: $('scheduled').checked, startTime: $('start-time').value, name: state.projectName })); } catch {}
+  try { localStorage.setItem('noe.diashow.settings.v1', JSON.stringify({ seconds: state.seconds, fit: state.fit, scheduled: $('scheduled').checked, startTime: $('start-time').value, scheduledAt: state.scheduledAt, name: state.projectName })); } catch {}
   scheduleMediaSave();
 }
 function applySettings(saved) {
   state.seconds = durationValue(saved?.seconds) || DEFAULT_DURATION; state.fit = saved?.fit === 'contain' ? 'contain' : 'cover';
   state.projectName = typeof saved?.name === 'string' && saved.name.trim() ? saved.name.slice(0, 100) : 'Diashow';
   $('scheduled').checked = saved?.scheduled === true && !!scheduleTime(saved.startTime); $('start-time').value = typeof saved?.startTime === 'string' ? saved.startTime : '';
+  state.scheduledAt = $('scheduled').checked && validScheduledAt(saved?.scheduledAt) ? saved.scheduledAt : null;
   $('duration').value = state.seconds; document.querySelector(`input[name="fit"][value="${state.fit}"]`).checked = true;
   updateDuration(); updateFit(); updateSchedule();
 }
@@ -167,7 +168,10 @@ function updateDuration(commit = true) {
   if (valid && commit) { $('duration').value = value; state.seconds = value; rememberSettings(); }
   updateAvailability();
 }
-function rememberSchedule() { updateSchedule(); rememberSettings(); }
+function rememberSchedule() {
+  state.scheduledAt = $('scheduled').checked ? scheduleTime($('start-time').value) : null;
+  updateSchedule(); rememberSettings();
+}
 function updateFit() {
   state.fit = document.querySelector('input[name="fit"]:checked').value;
   previewView.fit(state.fit); presentationView.fit(state.fit);
@@ -176,17 +180,19 @@ function updateFit() {
 }
 function updateSchedule() {
   const enabled = $('scheduled').checked; $('schedule-field').hidden = !enabled;
-  state.scheduledAt = enabled ? scheduleTime($('start-time').value) : null;
-  const valid = !enabled || state.scheduledAt !== null;
+  const valid = !enabled || scheduleTime($('start-time').value) !== null;
+  if (!enabled || !valid) state.scheduledAt = null;
+  const confirm = enabled && valid && state.scheduledAt === null;
   $('start-time').setAttribute('aria-invalid', String(!valid)); $('schedule-note').classList.toggle('is-error', !valid);
-  $('schedule-note').classList.toggle('sr-only', valid); $('schedule-note').classList.toggle('field-note', !valid);
-  if (!valid) text($('schedule-day'), '');
+  $('schedule-note').classList.toggle('sr-only', valid && !confirm); $('schedule-note').classList.toggle('field-note', !valid || confirm);
+  if (!enabled || !valid || confirm) text($('schedule-day'), '');
   if (!enabled) text($('schedule-note'), 'Startet direkt beim Öffnen.');
   else if (!valid) text($('schedule-note'), 'Bitte eine Startuhrzeit wählen.');
+  else if (confirm) text($('schedule-note'), 'Datum fehlt. Bitte beim Start bestätigen oder die Uhrzeit neu wählen.');
   else {
-    const today = new Date().toDateString() === new Date(state.scheduledAt).toDateString();
-    text($('schedule-day'), today ? 'Heute' : 'Morgen');
-    text($('schedule-note'), `${today ? 'Heute' : 'Morgen'} um ${clockLabel(state.scheduledAt)}. Grossansicht vorher öffnen.`);
+    const day = scheduleDayLabel(state.scheduledAt);
+    text($('schedule-day'), day);
+    text($('schedule-note'), `${day} um ${clockLabel(state.scheduledAt)}. Grossansicht vorher öffnen.`);
   }
   updateAvailability();
 }
@@ -393,7 +399,7 @@ async function saveMedia() {
       writingFullMedia = fullMediaSave; fullMediaSave = false;
       const id = state.collectionId, snapshot = [...state.images], custom = state.custom;
       const startId = snapshot[state.startIndex]?.id, previewId = snapshot[state.previewIndex]?.id;
-      const settings = { seconds: state.seconds, fit: state.fit, scheduled: $('scheduled').checked, startTime: $('start-time').value, name: state.projectName, ...settingsExtras() };
+      const settings = { seconds: state.seconds, fit: state.fit, scheduled: $('scheduled').checked, startTime: $('start-time').value, scheduledAt: state.scheduledAt, name: state.projectName, ...settingsExtras() };
       const layoutData = { collectionId: id, order: snapshot.map(image => image.id), startId, previewId, settings };
       if (writingFullMedia) {
         const data = { id, custom, kind: state.collectionKind, images: snapshot.map(({ id, name, alt, width, height, file, thumbnail, sourceDigest, stock }) => ({ id, name, alt, width, height, file, thumbnail, sourceDigest, stock })) };
@@ -817,12 +823,23 @@ function wakeWarning(mode, timing) { wakeAction = { mode, timing }; if (!$('wake
 function openPresentation(event, mode = 'images', allowUnprotected = false, timing = 'normal') {
   const now = Date.now();
   const previousDeadline = state.scheduledAt;
-  if (mode === 'images' && timing === 'normal' && $('scheduled').checked && previousDeadline !== null &&
-      previousDeadline < Math.floor(now / 60000) * 60000 && scheduleTime($('start-time').value, now) > now) {
+  const hasSchedule = mode === 'images' && $('scheduled').checked && scheduleTime($('start-time').value, now) !== null;
+  if (hasSchedule && timing === 'normal' &&
+      (previousDeadline === null || previousDeadline < Math.floor(now / 60000) * 60000)) {
+    const next = scheduleTime($('start-time').value, now);
     missedMode = mode;
-    text($('missed-start-message'), `Der angekündigte Start um ${clockLabel(previousDeadline)} ist vorbei. Jetzt starten oder bis morgen warten?`);
+    text($('missed-start-title'), previousDeadline === null ? 'Startzeit bestätigen' : 'Startzeit verpasst');
+    text($('missed-start-message'), previousDeadline === null
+      ? `Für ${$('start-time').value} ist kein Datum gespeichert. Jetzt starten oder auf die nächste Startzeit warten?`
+      : `Der angekündigte Start (${scheduleDayLabel(previousDeadline, now)}, ${clockLabel(previousDeadline)}) ist vorbei. Jetzt starten oder auf die nächste Startzeit warten?`);
+    text($('missed-start-tomorrow'), `${scheduleDayLabel(next, now)} warten`);
     $('missed-start-dialog').showModal();
     return;
+  }
+  if (hasSchedule && timing === 'tomorrow') {
+    state.scheduledAt = scheduleTime($('start-time').value, now);
+    timing = 'confirmed';
+    rememberSettings();
   }
   updateSchedule();
   if (!canLaunch(mode) || state.presenting) return;
@@ -1008,7 +1025,7 @@ createProjectUI({
       name: state.projectName, collection: { id: state.collectionId, kind: state.collectionKind },
       images: state.images.map(({ id, name, alt, width, height, file, src, sourceDigest }) => ({ id, name, alt: alt || '', width, height, file, src, sourceDigest })),
       slides: structuredClone(textEditor.slides), selectedSlideId: textEditor.selectedSlide?.id || null,
-      settings: { seconds: state.seconds, fit: state.fit, scheduled: $('scheduled').checked, startTime: $('start-time').value, startImageId: state.images[state.startIndex]?.id || null, previewImageId: state.images[state.previewIndex]?.id || null, ...settingsExtras({ prune: true }) }
+      settings: { seconds: state.seconds, fit: state.fit, scheduled: $('scheduled').checked, startTime: $('start-time').value, scheduledAt: state.scheduledAt, startImageId: state.images[state.startIndex]?.id || null, previewImageId: state.images[state.previewIndex]?.id || null, ...settingsExtras({ prune: true }) }
     };
   },
   busyChanged(value) { state.projectBusy = value; updateAvailability(); },
@@ -1039,6 +1056,7 @@ createProjectUI({
       state.projectName = project.name; mediaRevision = result.media.revision; layoutRevision = result[layoutKey].revision; layoutRevisionId = id;
       $('duration').value = project.settings.seconds; document.querySelector(`input[name="fit"][value="${project.settings.fit}"]`).checked = true;
       $('scheduled').checked = project.settings.scheduled; $('start-time').value = project.settings.startTime;
+      state.scheduledAt = project.settings.scheduled && validScheduledAt(project.settings.scheduledAt) ? project.settings.scheduledAt : null;
       useCollection(images.map(image => ({ ...image, src: newURL(image.file), thumb: newURL(image.thumbnail) })), true, { id, kind: project.collection.kind, startId: project.settings.startImageId, previewId: project.settings.previewImageId, save: false });
       state.sections = normalizeSections(project.settings.sections); state.focusById = cleanFocus(project.settings.focusById, images);
       previewView.position(state.images[state.previewIndex]); refreshFocusControls();
