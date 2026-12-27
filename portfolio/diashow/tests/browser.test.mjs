@@ -73,8 +73,14 @@ async function open(t, { missingPhoto, ...options } = {}) {
   // OS wake lock is not available on all headless Linux machines.
   // Its availability and release paths are covered by screen-awake.test.mjs.
   await context.addInitScript(() => {
+    window.testWakeLocks = [];
     Object.defineProperty(navigator, 'wakeLock', {
-      value: { request: async () => Object.assign(new EventTarget(), { released: false, release: async () => {} }) },
+      value: { request: async () => {
+        const lock = Object.assign(new EventTarget(), { released: false, async release() {
+          if (!this.released) { this.released = true; this.dispatchEvent(new Event('release')); }
+        } });
+        window.testWakeLocks.push(lock); return lock;
+      } },
     });
   });
   context.on('page', page => {
@@ -339,4 +345,92 @@ test('Legacy saved start times require explicit confirmation, never silently def
   await button(page, 'Jetzt starten').click();
   await current(page).waitFor({ state: 'attached' });
   assert.equal(await current(page).getAttribute('alt'), 'Rot.png');
+});
+
+test('Projector has its own session wake lock and next image follows the selected section', { timeout: 18_000 }, async t => {
+  const page = await open(t);
+  await page.locator('.operator-options summary').click();
+  const popup = page.waitForEvent('popup');
+  await button(page, 'Publikumsfenster öffnen').click();
+  const audience = await popup; await outputIs(audience, 'standby');
+  assert.equal(await audience.evaluate(() => window.testWakeLocks.length), 0, 'idle audience does not keep a screen awake');
+  await audience.evaluate(() => {
+    window.outputMessages = [];
+    window.addEventListener('message', ({ data }) => { if (data?.type === 'mkw-diashow-output') window.outputMessages.push(data); });
+    // Real browser visibility is platform-dependent in headless tests.
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+  });
+  await byId(page, 'open-sections').click();
+  const phases = page.locator('#section-editor fieldset').first().locator('select');
+  await phases.nth(0).selectOption('before');
+  await phases.nth(2).selectOption('before');
+  await phases.nth(1).selectOption('after');
+  await byId(page, 'close-sections').click();
+  await start(page);
+  await outputIs(audience, 'image');
+  await audience.waitForFunction(() => window.testWakeLocks.some(lock => !lock.released));
+  await page.locator('#section-switcher').getByRole('button', { name: 'Vor dem Konzert' }).click();
+  await audience.waitForFunction(() => {
+    const last = window.outputMessages.at(-1);
+    return last?.payload.positionKey?.startsWith('before:') && last.nextSrc?.endsWith('Gruen.png');
+  });
+  await page.keyboard.press('ArrowRight');
+  await audience.locator('#output-image img[alt="Gruen.png"]').waitFor({ state: 'visible' });
+  await page.keyboard.press('k'); await outputIs(audience, 'black');
+  assert.equal(await audience.evaluate(() => window.testWakeLocks.filter(lock => !lock.released).length), 1);
+  await page.keyboard.press('k'); await outputIs(audience, 'image');
+
+  // Visibility change after a system release reacquires the audience's own lock.
+  const count = await audience.evaluate(async () => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    const lock = window.testWakeLocks.at(-1);
+    await lock.release(); return window.testWakeLocks.length;
+  });
+  await audience.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await audience.waitForFunction(previous => window.testWakeLocks.length > previous && !window.testWakeLocks.at(-1).released, count);
+  await page.evaluate(() => {
+    window.outputPulses = 0;
+    window.addEventListener('message', ({ data }) => { if (data?.type === 'mkw-diashow-output-tick') window.outputPulses++; });
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+  });
+  await page.waitForFunction(() => window.outputPulses > 0);
+  await page.evaluate(() => { delete document.hidden; });
+  await page.keyboard.press('Escape'); await outputIs(audience, 'standby');
+  await audience.waitForFunction(() => window.testWakeLocks.every(lock => lock.released));
+});
+
+test('A late audience decode cannot replace a newer slide', { timeout: 18_000 }, async t => {
+  const page = await open(t);
+  await page.locator('.operator-options summary').click();
+  const popup = page.waitForEvent('popup');
+  await button(page, 'Publikumsfenster öffnen').click();
+  const audience = await popup; await outputIs(audience, 'standby');
+  await audience.evaluate(() => {
+    const original = HTMLImageElement.prototype.decode;
+    window.delayedDecodes = [];
+    HTMLImageElement.prototype.decode = function () {
+      if (this.src.endsWith('Blau.png')) return new Promise(resolve => window.delayedDecodes.push(resolve));
+      return original.call(this);
+    };
+    window.seenBlue = false;
+    new MutationObserver(() => {
+      if (document.querySelector('#output-image img[alt="Blau.png"]')) window.seenBlue = true;
+    }).observe(document.querySelector('#output-image'), { childList: true });
+  });
+  await start(page);
+  await audience.locator('#output-image img[alt="Rot.png"]').waitFor({ state: 'visible' });
+  await page.keyboard.press('ArrowRight');
+  await audience.waitForFunction(() => window.delayedDecodes.length >= 2);
+  await page.keyboard.press('ArrowRight');
+  await audience.locator('#output-image img[alt="Gruen.png"]').waitFor({ state: 'visible' });
+  const stayed = await audience.evaluate(async () => {
+    for (const resolve of window.delayedDecodes.splice(0)) resolve();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    return !window.seenBlue && document.querySelector('#output-image img')?.alt === 'Gruen.png';
+  });
+  assert.equal(stayed, true);
 });

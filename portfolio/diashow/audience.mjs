@@ -1,3 +1,5 @@
+import { createScreenAwake } from './screen-awake.mjs';
+import { decodeWithTimeout } from './image-decode.mjs';
 import { createTextView } from './text-view.mjs';
 import { MAX_BODY, MAX_TITLE, textSlideContent } from './text-model.mjs';
 
@@ -12,7 +14,33 @@ const origin = window.location.origin;
 let revision = 0;
 let shownImage = null;
 let shownText = null;
-let pendingImage = null;
+let pendingImage = null, preparedImage = null;
+let presenting = false, heartbeat;
+const screenAwake = createScreenAwake({ api: navigator.wakeLock, visible: () => !document.hidden,
+  status: status => tellOpener('mkw-diashow-output-wake', { status }) });
+function stopHeartbeat() { clearInterval(heartbeat); heartbeat = undefined; }
+function syncVisibility() {
+  stopHeartbeat();
+  if (!presenting || document.hidden) return;
+  screenAwake.ensure();
+  const pulse = () => {
+    if (!opener || opener.closed) { setPresenting(false); return; }
+    // Only a hidden operator needs assistance. A navigated opener no longer owns this output.
+    try {
+      if (opener.document.hidden) tellOpener('mkw-diashow-output-tick');
+    } catch { setPresenting(false); }
+  };
+  heartbeat = setInterval(pulse, 250); pulse();
+}
+function setPresenting(active) {
+  if (active === presenting) return;
+  presenting = active;
+  if (active) { screenAwake.start(); syncVisibility(); }
+  else { stopHeartbeat(); screenAwake.stop(); prepareNext(null); }
+}
+document.addEventListener('visibilitychange', syncVisibility);
+window.addEventListener('pagehide', () => setPresenting(false));
+window.addEventListener('pageshow', event => { if (event.persisted) tellOpener('mkw-diashow-output-ready'); });
 
 function tellOpener(type, detail = {}) {
   if (opener && !opener.closed) opener.postMessage({ type, ...detail }, origin);
@@ -52,13 +80,14 @@ function displayImage(payload, source, version) {
     return;
   }
 
-  const image = new Image();
+  const image = preparedImage?.src === source ? preparedImage : new Image();
+  if (image === preparedImage) preparedImage = null;
   pendingImage = { image, payload };
   setImageDetails(image, payload);
   image.draggable = false;
   image.decoding = 'async';
-  image.src = source;
-  image.decode().then(() => {
+  if (image.src !== source) image.src = source;
+  decodeWithTimeout(image).then(() => {
     if (version !== revision) return;
     pendingImage = null;
     shownImage = image;
@@ -67,7 +96,7 @@ function displayImage(payload, source, version) {
   }).catch(() => {
     if (version !== revision) return;
     const latest = pendingImage.payload;
-    pendingImage = null;
+    image.removeAttribute('src'); pendingImage = null;
     reportImageError(latest);
   });
 }
@@ -83,16 +112,27 @@ function imageSource(src) {
   }
 }
 
+function prepareNext(source) {
+  const src = imageSource(source);
+  if (src && preparedImage?.src === src) return;
+  preparedImage?.removeAttribute('src'); preparedImage = null;
+  if (!src || src === shownImage?.src || src === pendingImage?.image.src) return;
+  const image = new Image(); image.decoding = 'async'; image.src = src;
+  preparedImage = image;
+  decodeWithTimeout(image).catch(() => { if (preparedImage === image) { image.removeAttribute('src'); preparedImage = null; } });
+}
 window.addEventListener('message', ({ origin: senderOrigin, source, data }) => {
   if (!opener || source !== opener || senderOrigin !== origin || data?.type !== 'mkw-diashow-output') return;
   const payload = data.payload;
   if (!payload || !['standby', 'black', 'image', 'text'].includes(payload.kind)) return;
 
+  setPresenting(data.active === true);
+  const nextSrc = presenting ? data.nextSrc : null;
   const src = payload.kind === 'image' ? imageSource(payload.src) : null;
   if (src && pendingImage?.image.src === src) {
     pendingImage.payload = payload;
     setImageDetails(pendingImage.image, payload);
-    return;
+    prepareNext(nextSrc); return;
   }
 
   const version = ++revision;
@@ -110,7 +150,7 @@ window.addEventListener('message', ({ origin: senderOrigin, source, data }) => {
       show('standby');
       return;
     }
-    if (shownText?.title === slide.title && shownText.body === slide.body) return;
+    if (shownText?.title === slide.title && shownText.body === slide.body) { prepareNext(nextSrc); return; }
     shownText = slide;
     show('text');
     textView.show(slide);
@@ -118,6 +158,7 @@ window.addEventListener('message', ({ origin: senderOrigin, source, data }) => {
     if (payload.kind === 'black') fullscreen.blur();
     show(payload.kind);
   }
+  prepareNext(nextSrc);
 });
 
 async function toggleFullscreen() {

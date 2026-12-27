@@ -1,3 +1,4 @@
+import { decodeWithTimeout } from './image-decode.mjs';
 import { DEFAULT_DURATION, MAX_IMAGES, MAX_PIXELS, durationValue, wrap, moveImage, scheduleTime, validScheduledAt, scheduleDayLabel, clockLabel, pointerTravelled, imageFileError, Playback, PresentationSession } from './model.mjs?v=20261227-deadline';
 import { playableTextSlides, textSlideContent, resolveTextSlideImage } from './text-model.mjs';
 import { createTextView } from './text-view.mjs';
@@ -12,7 +13,7 @@ const state = { restoring: true, projectBusy: false, projectName: 'Diashow', col
 let layoutRevisionId = 'irland-v1';
 let mediaRevision = 0, layoutRevision = 0, mediaSaving = false, mediaDirty = false, fullMediaSave = false, mediaSaveBlocked = false;
 let controlsPressed = false, wakeGeneration = 0, wakeAction = { mode: 'images', timing: 'normal' }, missedMode = 'images';
-let audience = null, audienceReady = false, lastAudiencePayload = '', presentationPayload = { kind: 'standby' }, masked = '', previousModeForMask = '', activePhase = 'all', activeImages = [], failures = new Set();
+let audience = null, audienceReady = false, audienceWakeStatus = '', lastAudiencePayload = '', presentationPayload = { kind: 'standby' }, masked = '', previousModeForMask = '', activePhase = 'all', activeImages = [], failures = new Set();
 let preflightGeneration = 0, preflightPattern = false;
 state.sections = normalizeSections();
 state.focusById = {};
@@ -91,21 +92,22 @@ function viewport(element, onError) {
       target.classList.remove('is-current'); target.setAttribute('aria-hidden', 'true'); target.alt = image.alt || `${state.custom ? 'Eigenes Bild' : 'Irland'}, Bild ${index + 1} von ${count}`; target.src = image.src;
       try {
         try {
-          await target.decode();
+          await decodeWithTimeout(target);
         } catch (error) {
           if (request !== version) return false;
+          if (error?.name === 'TimeoutError') throw error;
           // A reused image layer can reject decode while it changes source in Firefox.
           // Check that the new source itself decodes before retrying the layer once.
           const probe = new Image(); probe.src = image.src;
-          await probe.decode();
+          await decodeWithTimeout(probe);
           if (request !== version) return false;
-          if (!(target.complete && target.currentSrc === probe.currentSrc && target.naturalWidth)) await target.decode();
+          if (!(target.complete && target.currentSrc === probe.currentSrc && target.naturalWidth)) await decodeWithTimeout(target);
         }
         if (request !== version || !target.naturalWidth) return false;
         layers[active].classList.remove('is-current'); layers[active].setAttribute('aria-hidden', 'true'); target.setAttribute('aria-hidden', 'false'); target.classList.add('is-current'); active = 1 - active; loaded = image.src;
         return true;
       } catch {
-        if (request === version) onError?.(image, index);
+        if (request === version) { target.removeAttribute('src'); onError?.(image, index); }
         return false;
       }
     }
@@ -196,11 +198,24 @@ function updateSchedule() {
   }
   updateAvailability();
 }
-function preloadNext(index) {
-  preload = [];
-  for (let n = 1; n <= Math.min(2, state.images.length - 1); n++) {
-    const image = new Image(); image.decoding = 'async'; image.src = state.images[wrap(index + n, state.images.length)].src; image.decode().catch(() => {}); preload.push(image);
+function preloadPhotos(photos) {
+  const wanted = new Set(photos.filter(Boolean).map(photo => photo.src));
+  for (const image of preload) if (!wanted.has(image.src)) image.removeAttribute('src');
+  preload = preload.filter(image => wanted.has(image.src));
+  for (const src of wanted) {
+    if (preload.some(image => image.src === src)) continue;
+    const image = new Image(); image.decoding = 'async'; image.src = src;
+    decodeWithTimeout(image).catch(() => {}); preload.push(image);
   }
+}
+function nextPhotos(images, index) {
+  return Array.from({ length: Math.min(2, Math.max(0, images.length - 1)) }, (_, n) => images[wrap(index + n + 1, images.length)]);
+}
+function upcomingPhotos(snapshot) {
+  if (!snapshot) return [];
+  if (snapshot.mode === 'texts') return state.activeTextDeck.slice(snapshot.index + 1, snapshot.index + 3)
+    .map(slide => state.images[resolveTextSlideImage(slide, state.images, state.collectionId)]).filter(Boolean);
+  return nextPhotos(activeImages, snapshot.index).filter(image => !failures.has(image.id));
 }
 async function showPreview(index = state.previewIndex) {
   if (!state.images.length) return;
@@ -213,7 +228,7 @@ async function showPreview(index = state.previewIndex) {
   const ready = await previewView.show(state.images[selected], selected, state.images.length);
   if (request !== previewVersion) return;
   state.previewReady = ready; refreshFocusControls(); if (ready) $('preview-loading').hidden = true;
-  updateAvailability(); if (ready) preloadNext(selected);
+  updateAvailability(); if (ready && !state.presenting) preloadPhotos(nextPhotos(state.images, selected));
 }
 async function updateStartImage() {
   scheduleMediaSave();
@@ -225,7 +240,7 @@ async function updateStartImage() {
   state.startReady = false; $('start-image-error').hidden = true; $('choose-start').removeAttribute('aria-describedby'); updateAvailability();
   const asset = new Image(); asset.decoding = 'async'; asset.src = image.src; startAsset = asset;
   try {
-    await asset.decode();
+    await decodeWithTimeout(asset);
     if (request !== startVersion) return;
     state.startReady = asset.naturalWidth > 0;
   } catch { if (request !== startVersion) return; state.startReady = false; }
@@ -592,12 +607,14 @@ async function importImages(files, { mode = 'album', id } = {}) {
   updateAvailability();
 }
 
-function sendAudience(payload = presentationPayload, force = false) {
+function sendAudience(payload = presentationPayload, force = false, active = state.presenting) {
   if (!audienceReady || !audience || audience.closed) return;
-  const key = JSON.stringify(payload);
+  const nextSrc = active && !masked ? upcomingPhotos(state.playback?.snapshot())[0]?.src ?? null : null;
+  const message = { type: 'mkw-diashow-output', payload, active, nextSrc };
+  const key = JSON.stringify(message);
   if (!force && lastAudiencePayload === key) return;
   lastAudiencePayload = key;
-  audience.postMessage({ type: 'mkw-diashow-output', payload }, location.origin);
+  audience.postMessage(message, location.origin);
 }
 const hasAudience = () => !!audience && !audience.closed;
 function setOperatorMode() {
@@ -608,7 +625,7 @@ function setOperatorMode() {
 }
 function openAudience() {
   if (hasAudience()) { audience.focus(); return; }
-  audienceReady = false; lastAudiencePayload = '';
+  audienceReady = false; audienceWakeStatus = ''; lastAudiencePayload = '';
   audience = window.open(new URL('./diashow-ausgabe.html', location.href), 'mkw-diashow-publikum', 'popup,width=1000,height=650');
   text($('audience-setup-status'), audience ? 'Publikumsfenster geöffnet. Auf den Saalscreen ziehen und dort Vollbild wählen.' : 'Das Fenster wurde blockiert. Bitte Pop-ups für diese Seite erlauben.');
   setOperatorMode();
@@ -619,6 +636,11 @@ window.addEventListener('message', event => {
     audienceReady = true;
     sendAudience(masked ? { kind: masked } : presentationPayload, true);
   }
+  if (event.data?.type === 'mkw-diashow-output-wake' && ['active', 'released', 'unavailable', 'inactive'].includes(event.data.status)) {
+    audienceWakeStatus = event.data.status;
+  }
+  // A visible projector can prompt a hidden operator tab to update its wall-clock timeline.
+  if (event.data?.type === 'mkw-diashow-output-tick' && state.presenting && document.hidden) tick();
   if (event.data?.type === 'mkw-diashow-output-error' && event.data.reason === 'image' && event.data.positionKey === presentationPayload.positionKey && presentationPayload.kind === 'image')
     skipFailed(state.images[presentationPayload.index], presentationPayload.index);
   if (event.data?.type === 'mkw-diashow-output-error' && event.data.reason === 'fullscreen')
@@ -674,7 +696,7 @@ $('open-preflight').addEventListener('click', async () => {
   async function assets() {
     const missing = [];
     for (let i=0; i<state.images.length && round===preflightGeneration; i+=4) {
-      await Promise.all(state.images.slice(i,i+4).map(async image => { const probe = new Image(); probe.src = image.src; try { await probe.decode(); } catch { missing.push(image.name); } }));
+      await Promise.all(state.images.slice(i,i+4).map(async image => { const probe = new Image(); probe.src = image.src; try { await decodeWithTimeout(probe); } catch { missing.push(image.name); } finally { probe.removeAttribute('src'); } }));
     }
     if (round===preflightGeneration) text(asset, missing.length ? `${missing.length} Bilder fehlen: ${missing.slice(0,5).join(', ')}` : state.images.length ? `${state.images.length} Bilder lesbar.` : 'Keine Bilder ausgewählt.');
   }
@@ -744,7 +766,8 @@ function tick() {
   $('section-switcher').inert = !!masked;
   if (hasAudience()) {
     text($('operator-clock'), clockLabel(Date.now()));
-    text($('operator-status'), masked ? masked === 'black' ? 'Schwarzbild aktiv' : 'Wartebild aktiv' : audienceReady ? 'Publikumsfenster verbunden' : 'Publikumsfenster wird verbunden …');
+    const outputStatus = masked ? masked === 'black' ? 'Schwarzbild aktiv' : 'Wartebild aktiv' : audienceReady ? 'Publikumsfenster verbunden' : 'Publikumsfenster wird verbunden …';
+    text($('operator-status'), outputStatus + (['released', 'unavailable'].includes(audienceWakeStatus) ? ' – Wachhalten prüfen' : ''));
     const nextSlide = isText ? state.activeTextDeck[snapshot.index + 1] : null;
     const nextImage = isText ? nextSlide && state.images[resolveTextSlideImage(nextSlide, state.images, state.collectionId)] : activeImages.length > 1 && activeImages[wrap(snapshot.index + 1, activeImages.length)];
     const thumb = $('operator-next-photo');
@@ -792,9 +815,11 @@ function tick() {
       if (!image) { $('presentation-missing').hidden = false; presentationPayload = { kind:'standby' }; sendAudience(); return; }
       presentationPayload = { kind: 'image', src: image.src, alt: image.alt || image.name, fit: state.fit, objectPosition: imagePosition(image), positionKey: activePhase + ':' + key + ':' + image.id, index };
       if (failures.delete(image.id)) { skipFailed(image, index); return; }
-      presentationView.show(image, index, state.images.length); preloadNext(index);
+      presentationView.show(image, index, state.images.length);
       surface.setAttribute('aria-label', image?.alt || image?.name || `Bild ${index + 1}`);
     }
+    // The projector prepares its own next asset; do not decode the whole album in both windows.
+    preloadPhotos(hasAudience() ? [] : upcomingPhotos(snapshot));
     sendAudience();
     text($('presentation-announcement'), isText ? `Textfolie ${slideNumber} · ${snapshot.index + 1} von ${snapshot.count} bereit` : `Bild ${snapshot.index + 1} von ${snapshot.count}`);
   }
@@ -863,7 +888,7 @@ function closePresentation() {
   closing = true;
   const session = state.playback;
   state.textIndex = session.textIndex; state.presenting = false; state.playback = null; masked = ''; setOperatorMode(); hideControls();
-  presentationPayload = { kind: 'standby' }; sendAudience();
+  presentationPayload = { kind: 'standby' }; sendAudience(); preloadPhotos([]);
   if (dialog.open) dialog.close(); document.body.style.overflow = ''; ++wakeGeneration; screenAwake.stop();
   if (document.fullscreenElement === presenter) document.exitFullscreen().catch(() => {});
   textEditor?.setSelected(state.activeTextDeck[state.textIndex]);
@@ -1015,7 +1040,8 @@ document.addEventListener('drop', event => { if ([...event.dataTransfer.types].i
 $('dropzone').addEventListener('dragenter', event => { if (![...event.dataTransfer.types].includes('Files') || state.presenting) return; event.preventDefault(); dragDepth++; $('dropzone').classList.add('is-dragging'); });
 $('dropzone').addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('dropzone').classList.remove('is-dragging'); } });
 $('dropzone').addEventListener('drop', event => { event.preventDefault(); dragDepth = 0; $('dropzone').classList.remove('is-dragging'); importImages([...event.dataTransfer.files]); });
-window.addEventListener('pagehide', () => { ++wakeGeneration; screenAwake.stop(); });
+window.addEventListener('pagehide', () => { ++wakeGeneration; screenAwake.stop(); sendAudience({ kind: 'standby' }, true, false); preloadPhotos([]); });
+window.addEventListener('pageshow', event => { if (event.persisted && state.presenting) { screenAwake.start(); state.lastIndex = -1; tick(); sendAudience(masked ? { kind: masked } : presentationPayload, true); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden && !mediaSaveBlocked) saveMedia(); });
 textEditor = createTextEditor(() => updateAvailability(), { imagePosition });
 createProjectUI({
