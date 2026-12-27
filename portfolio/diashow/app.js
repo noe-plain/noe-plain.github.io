@@ -124,6 +124,7 @@ function durationInputValue() {
 }
 function canLaunch(mode = 'images') { if (state.projectBusy) return false; if (mode === 'texts') return state.textDeck.length > 0 && !state.importing && !state.restoring; return state.images.length > 0 && state.startReady && !state.importing && !state.restoring && durationInputValue() !== null && (!$('scheduled').checked || state.scheduledAt !== null); }
 function updateAvailability() {
+  syncUnloadGuard();
   state.textDeck = playableTextSlides(textEditor?.slides || [], state.images, state.collectionId);
   textEditor?.setImages(state.images, state.fit, state.collectionId);
   $('launch-texts').disabled = !canLaunch('texts') || !state.textDeck.includes(textEditor?.selectedSlide);
@@ -229,9 +230,8 @@ async function updateStartImage() {
 function useCollection(images, custom, { id = custom ? crypto.randomUUID() : 'irland-v1', kind = custom ? 'custom' : 'irland', startId, previewId, save = true } = {}) {
   if (state.collectionId !== id) { state.sections = normalizeSections(); state.focusById = {}; }
   if (id !== state.collectionId || !custom) discardRemoval();
-  state.collectionId = id; mediaSaveBlocked = false;
+  state.collectionId = id;
   state.collectionKind = kind;
-  $('media-storage-error').hidden = true;
   state.images = [...images]; state.custom = custom;
   state.startIndex = custom ? 0 : Math.max(0, images.findIndex(image => image.id === state.defaultStartId));
   if (startId) state.startIndex = Math.max(0, images.findIndex(image => image.id === startId));
@@ -368,23 +368,34 @@ async function loadDefaults() {
     text($('preview-loading'), 'Die Standardbilder konnten nicht geladen werden.'); notice('Du kannst stattdessen eigene Bilder auswählen.', true); updateAvailability();
   }
 }
+function guardUnsavedMedia(event) {
+  event.preventDefault(); event.returnValue = '';
+}
+function syncUnloadGuard() {
+  // A failed transaction is still unsaved work, even when automatic retries stop.
+  if (state.projectBusy || state.importing || mediaSaving || mediaDirty) window.addEventListener('beforeunload', guardUnsavedMedia);
+  else window.removeEventListener('beforeunload', guardUnsavedMedia);
+}
 function scheduleMediaSave(full = false) {
-  if (state.restoring || mediaSaveBlocked || !state.images.length && !state.custom) return;
+  if (state.restoring || !state.images.length && !state.custom) return;
   mediaDirty = true; fullMediaSave ||= full;
-  queueMicrotask(saveMedia);
+  syncUnloadGuard();
+  if (!mediaSaveBlocked) queueMicrotask(saveMedia);
+  else $('media-storage-retry').hidden = false;
 }
 async function saveMedia() {
   if (mediaSaving || !mediaDirty || state.restoring || mediaSaveBlocked) return;
   mediaSaving = true;
+  let writingFullMedia = false;
   try {
     while (mediaDirty) {
       mediaDirty = false;
+      writingFullMedia = fullMediaSave; fullMediaSave = false;
       const id = state.collectionId, snapshot = [...state.images], custom = state.custom;
       const startId = snapshot[state.startIndex]?.id, previewId = snapshot[state.previewIndex]?.id;
       const settings = { seconds: state.seconds, fit: state.fit, scheduled: $('scheduled').checked, startTime: $('start-time').value, name: state.projectName, ...settingsExtras() };
       const layoutData = { collectionId: id, order: snapshot.map(image => image.id), startId, previewId, settings };
-      if (fullMediaSave) {
-        fullMediaSave = false;
+      if (writingFullMedia) {
         const data = { id, custom, kind: state.collectionKind, images: snapshot.map(({ id, name, alt, width, height, file, thumbnail, sourceDigest, stock }) => ({ id, name, alt, width, height, file, thumbnail, sourceDigest, stock })) };
         const layoutKey = `layout-${id}`;
         const expectedLayout = id === layoutRevisionId ? layoutRevision : (await readRecord(layoutKey))?.revision || 0;
@@ -396,18 +407,38 @@ async function saveMedia() {
       } else {
         const saved = await writeRecord(`layout-${id}`, layoutData, layoutRevision); layoutRevision = saved.revision;
       }
+      writingFullMedia = false;
       if (id !== state.collectionId) { mediaDirty = true; fullMediaSave = true; }
     }
+    $('media-storage-error').hidden = true;
+    $('media-storage-retry').hidden = true;
     if (state.custom && state.collectionKind !== 'irland') text($('collection-name'), 'Deine Bilder · gespeichert');
-  } catch {
-    mediaSaveBlocked = true; $('media-storage-error').hidden = false;
-    text($('media-storage-error'), 'Diese Auswahl konnte nicht dauerhaft gespeichert werden. Möglicherweise ist der Browserspeicher voll oder ein anderer Tab hat den Stand geändert. Die Bilder bleiben für diese Präsentation verfügbar.');
-  } finally { mediaSaving = false; }
+  } catch (error) {
+    // Only a successfully committed transaction can acknowledge the snapshot.
+    mediaDirty = true; fullMediaSave ||= writingFullMedia; mediaSaveBlocked = true;
+    $('media-storage-error').hidden = false;
+    $('media-storage-retry').hidden = false;
+    text($('media-storage-error'), error?.name === 'RevisionConflict'
+      ? 'Ein anderer Tab hat die Diashow geändert. Deine Änderungen sind nur in diesem Fenster. Speichere sie zuerst als ZIP, bevor du neu lädst.'
+      : 'Die Änderungen konnten nicht dauerhaft gespeichert werden. Versuche es erneut oder speichere die Diashow als ZIP, bevor du diese Seite verlässt.');
+    if (state.custom && state.collectionKind !== 'irland') text($('collection-name'), 'Deine Bilder');
+  } finally {
+    mediaSaving = false;
+    $('media-storage-retry').disabled = false;
+    syncUnloadGuard();
+  }
 }
+$('media-storage-retry').addEventListener('click', () => {
+  if (mediaSaving || !mediaDirty) return;
+  mediaSaveBlocked = false;
+  $('media-storage-retry').disabled = true;
+  saveMedia();
+});
 async function initializeMedia() {
   const results = await Promise.allSettled([loadDefaults(), readRecord('media')]);
   let saved = results[1].status === 'fulfilled' ? results[1].value : null;
   try {
+    if (results[1].status === 'rejected') throw results[1].reason;
     mediaRevision = saved?.revision || 0;
     let images = state.defaults, custom = false, id = 'irland-v1';
     if (saved?.data?.custom && Array.isArray(saved.data.images) && saved.data.images.length <= MAX_IMAGES) {
@@ -428,6 +459,7 @@ async function initializeMedia() {
       applySettings(layout.data.settings); previewView.position(state.images[state.previewIndex]); refreshFocusControls();
     }
   } catch {
+    mediaSaveBlocked = true;
     if (state.defaults.length) useCollection(state.defaults, false, { save: false });
     $('media-storage-error').hidden = false; text($('media-storage-error'), 'Gespeicherte Bilder konnten nicht geladen werden. Bildverweise auf andere Sammlungen müssen vor der Wiedergabe neu bestätigt werden.');
   } finally { state.restoring = false; updateAvailability(); }
@@ -967,9 +999,7 @@ $('dropzone').addEventListener('dragenter', event => { if (![...event.dataTransf
 $('dropzone').addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('dropzone').classList.remove('is-dragging'); } });
 $('dropzone').addEventListener('drop', event => { event.preventDefault(); dragDepth = 0; $('dropzone').classList.remove('is-dragging'); importImages([...event.dataTransfer.files]); });
 window.addEventListener('pagehide', () => { ++wakeGeneration; screenAwake.stop(); });
-window.addEventListener('beforeunload', event => {
-  if (state.projectBusy || state.importing || mediaSaving || mediaDirty && !mediaSaveBlocked) { event.preventDefault(); event.returnValue = ''; }
-});
+document.addEventListener('visibilitychange', () => { if (document.hidden && !mediaSaveBlocked) saveMedia(); });
 textEditor = createTextEditor(() => updateAvailability(), { imagePosition });
 createProjectUI({
   editor: textEditor,
@@ -1004,6 +1034,8 @@ createProjectUI({
     const previous = state.custom ? state.images : [];
     state.restoring = true;
     try {
+      mediaDirty = fullMediaSave = mediaSaveBlocked = false;
+      $('media-storage-error').hidden = $('media-storage-retry').hidden = true;
       state.projectName = project.name; mediaRevision = result.media.revision; layoutRevision = result[layoutKey].revision; layoutRevisionId = id;
       $('duration').value = project.settings.seconds; document.querySelector(`input[name="fit"][value="${project.settings.fit}"]`).checked = true;
       $('scheduled').checked = project.settings.scheduled; $('start-time').value = project.settings.startTime;

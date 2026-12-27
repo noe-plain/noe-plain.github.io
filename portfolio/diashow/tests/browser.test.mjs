@@ -242,3 +242,57 @@ test('Search and edit the gallery without losing a linked photo on ZIP round-tri
   await byId(fresh, 'open-text-editor').click();
   await fresh.locator('#text-preview-image[alt="Blau.png"]').waitFor();
 });
+
+test('Browser save failure retains the last committed images and the newest unsaved edit', { timeout: 18_000 }, async t => {
+  const page = await open(t);
+  const uploadInput = byId(page, 'image-files');
+  await uploadInput.setInputFiles([upload('Rot.png')]);
+  await page.waitForFunction(() => document.querySelector('#collection-name').textContent.includes('gespeichert'));
+  const readMedia = () => page.evaluate(async () => {
+    const { readRecord } = await import('/portfolio/diashow/storage.mjs');
+    const record = await readRecord('media');
+    return { revision: record.revision, names: record.data.images.map(image => image.name) };
+  });
+  const before = await readMedia();
+  assert.deepEqual(before.names, ['Rot.png']);
+  const guarded = () => page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
+  assert.equal(await guarded(), false);
+  await page.evaluate(() => {
+    const original = IDBDatabase.prototype.transaction;
+    window.restoreWrites = () => { IDBDatabase.prototype.transaction = original; };
+    IDBDatabase.prototype.transaction = function (stores, mode, ...args) {
+      if (mode === 'readwrite') throw new DOMException('Simulated quota error', 'QuotaExceededError');
+      return original.call(this, stores, mode, ...args);
+    };
+  });
+  await uploadInput.setInputFiles([upload('Blau.png')]);
+  await byId(page, 'media-storage-error').waitFor();
+  assert.equal(await guarded(), true);
+  assert.deepEqual(await readMedia(), before);
+  assert(await byId(page, 'project-save').isEnabled());
+  await uploadInput.setInputFiles([upload('Gruen.png')]);
+  await page.waitForFunction(() => document.querySelector('#preview-viewport img.is-current')?.alt.endsWith('Bild 1 von 1') &&
+    document.querySelector('#launch').disabled === false);
+  assert.equal(await guarded(), true);
+  assert(await byId(page, 'media-storage-error').isVisible());
+  assert.deepEqual(await readMedia(), before);
+  await page.evaluate(() => window.restoreWrites());
+  await byId(page, 'media-storage-retry').click();
+  await page.waitForFunction(() => document.querySelector('#collection-name').textContent.includes('gespeichert'));
+  assert.deepEqual((await readMedia()).names, ['Gruen.png']);
+  assert.equal(await guarded(), false);
+  // Another tab's newer record must not be overwritten by Retry.
+  await page.evaluate(async () => {
+    const { readRecord, writeRecord } = await import('/portfolio/diashow/storage.mjs');
+    const media = await readRecord('media');
+    await writeRecord('media', media.data, media.revision);
+  });
+  const newer = await readMedia();
+  await uploadInput.setInputFiles([upload('Blau.png')]);
+  await byId(page, 'media-storage-error').waitFor();
+  assert.match(await byId(page, 'media-storage-error').textContent(), /anderer Tab/);
+  await byId(page, 'media-storage-retry').click();
+  await page.waitForFunction(() => !document.querySelector('#media-storage-retry').disabled);
+  assert.deepEqual(await readMedia(), newer);
+  assert.equal(await guarded(), true);
+});
