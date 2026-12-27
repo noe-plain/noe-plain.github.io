@@ -1,6 +1,6 @@
 import { bindTables } from "./tables.mjs";
 import { types, suggestions, columnType, asText, parseTable, detectCsvDelimiter, separate, restore, validate } from "./mapping.mjs?v=20261227-csv";
-import { officeFile, openOffice } from "./office.mjs?v=20261227-csv";
+import { officeFile, openOffice } from "./office.mjs?v=20261227-office";
 
 const $ = id => document.getElementById(id);
 const input = $("input"), table = $("table"), chooser = $("maps"), dialog = $("lists");
@@ -10,6 +10,35 @@ const excluded = new Set(), drafts = new Map();
 // Textareas normalise CR/CRLF to LF. Retain untouched imported table text
 // separately so quoted cell line endings survive the round trip.
 let importedTableText = null;
+let importJob = null, exportJob = null, loadedSheet = 0;
+function cancelImport() {
+  if (importJob) importJob.abort();
+  importJob = null;
+  $("run").disabled=false;
+}
+function beginImport() {
+  cancelImport();
+  if (delay) analyse();
+  hideResult();
+  const job = new AbortController();
+  importJob=job;
+  $("run").disabled=true;
+  say("Datei wird gelesen …");
+  return job;
+}
+function finishImport(job) {
+  if (importJob!==job) return false;
+  importJob=null;
+  $("run").disabled=false;
+  return true;
+}
+function cancelExport() {
+  if (!exportJob) return;
+  exportJob.abort();
+  exportJob=null;
+  $("download").disabled=false;
+  $("download").textContent=table.checked ? "Excel (.xlsx)" : "Word (.docx)";
+}
 const tables = bindTables({
   input, result:$("result"), columns:$("columns"),
   onTerm:s=>{ if(s && !/[\t\n]/.test(s) && input.value.includes(s)) $("term").value=s; },
@@ -26,6 +55,7 @@ function say(message = "", error = false) {
   if (message && error) $("notice").scrollIntoView({block:"nearest"});
 }
 function hideResult() {
+  cancelExport();
   output = null;
   tables.output(null);
   $("empty").hidden = false;
@@ -195,6 +225,7 @@ function resetOptions() {
   $("delimiter").value="tab";
 }
 function clearInput() {
+  cancelImport();
   version++;
   input.value="";
   importedTableText=null;
@@ -209,7 +240,7 @@ function changeMode(next, id) {
   if (next!==back) {
     drafts.set(back, {
       value:input.value, importedTableText, table:table.checked, delimiter:$("delimiter").value, header:$("header").checked,
-      note:$("importNote").textContent, sheets, sheet:$("sheet").value, columns,
+      note:$("importNote").textContent, sheets, sheet:String(loadedSheet), columns,
       selected:new Map(selected), excluded:new Set(excluded), term:$("term").value,
       list:chooser.value,
     });
@@ -228,6 +259,7 @@ function changeMode(next, id) {
       if (sheets) {
         $("sheet").replaceChildren(...sheets.map((s,i)=>new Option(s.name,String(i))));
         $("sheet").value=d.sheet;
+        loadedSheet=Number(d.sheet);
         $("chooseSheet").hidden=sheets.length<2;
       }
       columns=d.columns;
@@ -258,6 +290,8 @@ $("back").onclick=()=>{if(!back) changeMode(true,active?.id);};
 $("continue").onclick=()=>changeMode(true,active.id);
 $("clear").onclick=()=>{clearInput();input.focus();};
 input.oninput=e=>{
+  cancelImport();
+  if (sheets) $("sheet").value=String(loadedSheet);
   importedTableText=null;
   version++;
   hideResult();
@@ -288,8 +322,9 @@ function add() {
 $("add").onclick=add;
 $("term").onkeydown=e=>{if(e.key==="Enter") add();};
 
-function showSheet(index) {
-  const {rows:values, missing} = sheets[index].read();
+function showSheet(index,{rows:values,missing}) {
+  loadedSheet=index;
+  $("sheet").value=String(index);
   resetOptions();
   table.checked=true;
   importedTableText=asText(values,true);
@@ -298,38 +333,52 @@ function showSheet(index) {
     (missing ? " "+missing+" Formeln ohne gespeicherten Wert sind leer." : "");
   analyse(true);
 }
-$("sheet").onchange=()=>{
-  try { showSheet(Number($("sheet").value)); }
-  catch(e) { input.value="";importedTableText=null;hideResult();say(e.message,true); }
+$("sheet").onchange=async()=>{
+  const index=Number($("sheet").value);
+  const job=beginImport();
+  try {
+    const source=await sheets[index].read(job.signal);
+    if (!finishImport(job)) return;
+    showSheet(index,source);
+  } catch(e) {
+    if (job.signal.aborted || (importJob && importJob!==job)) return;
+    finishImport(job);
+    $("sheet").value=String(loadedSheet);
+    say(e.message,true);
+  }
 };
 async function load(file, asList=false) {
   if (!file) return;
+  const job=beginImport();
   let current=++version;
   const name=file.name.toLowerCase();
   try {
     if (file.size>12_000_000) throw Error("Datei zu gross. Verwende einen kleineren Ausschnitt.");
     if (asList || name.endsWith(".mkw-liste") || name.endsWith(".json")) {
       const list=validate(JSON.parse(await file.text()));
-      if (current!==version) return;
+      if (current!==version || importJob!==job) return;
       if (lists.has(list.id) && JSON.stringify(lists.get(list.id))!==JSON.stringify(list))
         throw Error("Eine andere Liste hat dieselbe Kennung. Die vorhandene Zuordnung bleibt erhalten.");
       const stored=save(list);
+      finishImport(job);
       changeMode(true,list.id);
       chooser.value=list.id;
       say(stored ? "Private Zuordnung geöffnet." : "Nur in diesem Tab verfügbar. Bewahre die Datei auf.",!stored);
       return;
     }
     if (!/\.(xlsx|docx|csv|tsv|txt)$/.test(name)) throw Error("Nutze XLSX, DOCX, CSV, TSV oder TXT. Google Docs kannst du als DOCX herunterladen oder direkt einfügen.");
-    const source=/\.(xlsx|docx)$/.test(name) ? await openOffice(file) : {text:await file.text()};
-    if (current!==version) return;
+    const source=/\.(xlsx|docx)$/.test(name) ? await openOffice(file,job.signal) : {text:await file.text()};
+    if (current!==version || importJob!==job) return;
     if (source.sheets && !source.sheets.length) throw Error("Die Datei enthält kein sichtbares Tabellenblatt.");
+    const firstSheet=source.sheets ? await source.sheets[0].read(job.signal) : null;
+    if (current!==version || !finishImport(job)) return;
     clearInput();
     current=version;
     if (source.sheets) {
       sheets=source.sheets;
       $("sheet").replaceChildren(...sheets.map((s,i)=>new Option(s.name,String(i))));
       $("chooseSheet").hidden=sheets.length<2;
-      showSheet(0);
+      showSheet(0,firstSheet);
     } else {
       input.value=source.text;
       table.checked=/\.(csv|tsv)$/.test(name) || (input.value.includes("\t") && !name.endsWith(".docx"));
@@ -344,7 +393,7 @@ async function load(file, asList=false) {
       chooser.value=matches.length===1 ? matches[0] : "";
     }
   } catch(e) {
-    if (current===version) say(asList || e instanceof SyntaxError ? "Diese Zuordnungsdatei ist ungültig." :
+    if (current===version && (finishImport(job) || (!importJob && !job.signal.aborted))) say(asList || e instanceof SyntaxError ? "Diese Zuordnungsdatei ist ungültig." :
       "Datei konnte nicht gelesen werden. Verwende eine ungeschützte Datei oder füge den Inhalt direkt ein. "+e.message,true);
   }
 }
@@ -366,6 +415,7 @@ document.addEventListener("drop",e=>{
 });
 
 $("run").onclick=()=>{
+  if (importJob) return;
   if (delay) analyse();
   hideResult();
   try {
@@ -408,9 +458,26 @@ $("run").onclick=()=>{
   } catch (e) { say(e.message,true); }
 };
 function filename() { return (back ? "Original-" : "KI-")+keyFor(active); }
-$("download").onclick=()=>{
-  try {download(officeFile(output,table.checked),filename()+(table.checked?".xlsx":".docx"));}
-  catch(e) {say(e.message,true);}
+$("download").onclick=async()=>{
+  if (!output || exportJob) return;
+  const job=new AbortController(), excel=table.checked, values=output;
+  const name=filename()+(excel?".xlsx":".docx");
+  exportJob=job;
+  $("download").disabled=true;
+  $("download").textContent="Export wird erstellt …";
+  try {
+    const file=await officeFile(values,excel,job.signal);
+    if (exportJob!==job || output!==values) return;
+    download(file,name);
+  } catch(e) {
+    if (exportJob===job) say(e.message,true);
+  } finally {
+    if (exportJob===job) {
+      exportJob=null;
+      $("download").disabled=false;
+      $("download").textContent=excel ? "Excel (.xlsx)" : "Word (.docx)";
+    }
+  }
 };
 $("txt").onclick=()=>download(new Blob([asText(output,table.checked)],{type:"text/plain;charset=utf-8"}),filename()+".txt");
 $("copy").onclick=async()=>{

@@ -99,6 +99,58 @@ const {launch} = require("./browser.cjs");
     assert.deepEqual(cells,["Anna",'Zeile 1\r\nZeile 2, "Zitat"',"=1+1"]);
     assert.equal(await page.locator("#originalGrid tbody tr").nth(1).locator("td").nth(2).textContent(),"007");
     console.log("PASS CSV with BOM, quoted separators, CRLF, exact TXT and XLSX round trip");
+    // Worker operations remain cancellable: once the document is cleared,
+    // neither a stale download nor a stale spreadsheet may appear.
+    await page.evaluate(()=>{
+      const post=Worker.prototype.postMessage, stop=Worker.prototype.terminate;
+      window.officeWorkerEvents=[];
+      const operations=new WeakMap();
+      Worker.prototype.postMessage=function(message,...rest){
+        operations.set(this,message.operation);
+        window.officeWorkerEvents.push("start:"+message.operation);
+        if (message.operation===window.holdOfficeOperation) return;
+        return post.call(this,message,...rest);
+      };
+      Worker.prototype.terminate=function(){
+        window.officeWorkerEvents.push("stop:"+operations.get(this));
+        return stop.call(this);
+      };
+    });
+    await page.locator("#run").click();
+    await page.locator("#output").waitFor();
+    await page.evaluate(()=>{window.holdOfficeOperation="export";});
+    let staleDownloads=0;
+    page.on("download",()=>staleDownloads++);
+    await page.locator("#download").click();
+    assert(await page.locator("#download").isDisabled());
+    await page.locator("#clear").click();
+    assert(await page.evaluate(()=>window.officeWorkerEvents.includes("stop:export")));
+    assert.equal(await page.locator("#output").isVisible(),false);
+    await page.evaluate(()=>{window.holdOfficeOperation="unpack";});
+    await page.locator("#file").setInputFiles({name:"held.xlsx",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",buffer:await fs.readFile(await xlsx.path())});
+    await page.waitForFunction(()=>window.officeWorkerEvents.includes("start:unpack"));
+    assert(await page.locator("#run").isDisabled());
+    await page.locator("#input").fill("Frau Neue Person.");
+    await page.locator("#choices input[type=checkbox]").first().waitFor();
+    assert(await page.evaluate(()=>window.officeWorkerEvents.includes("stop:unpack")));
+    assert.equal(await page.locator("#run").isDisabled(),false);
+    assert.equal(await page.locator("#input").inputValue(),"Frau Neue Person.");
+    assert.equal(staleDownloads,0);
+    await page.evaluate(()=>{window.holdOfficeOperation=null;});
+    // Both ordinary worker round trips and bad archive failure remain local.
+    const doc=await page.evaluate(async()=>{
+      const {officeFile,openOffice}=await import("./office.mjs?v=20261227-office");
+      const text="Frau Beispiel.\nÄ & < >\n";
+      const file=await officeFile([[text]],false);
+      const result=await openOffice(new File([file],"test.docx"));
+      return result.text;
+    });
+    assert.equal(doc,"Frau Beispiel.\nÄ & < >\n");
+    await page.locator("#file").setInputFiles({name:"kaputt.xlsx",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",buffer:Buffer.from("keine ZIP-Datei")});
+    await page.waitForFunction(()=>document.getElementById("notice").textContent.includes("Datei konnte nicht gelesen werden"));
+    assert.equal(await page.locator("#input").inputValue(),"Frau Neue Person.");
+    assert.equal(await page.locator("#run").isDisabled(),false);
+    console.log("PASS Office worker cancellation, no stale downloads, DOCX round trip, invalid archive recovery");
     assert.deepEqual(errors,[]);
     console.log("PASS list-bound tokens, download, mixed/wrong list blocked, legacy confirmation");
   } finally {if(browser) await browser.close();server.close();}
