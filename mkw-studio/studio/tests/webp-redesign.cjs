@@ -350,6 +350,131 @@ const basePath = path.resolve(__dirname, "..", "..");
         await fallback.close();
       }
     }
+    const large = await browser.newPage({
+      viewport: { width: 1440, height: 950 },
+    });
+    try {
+      await large.goto(home + "webp-konverter/");
+      await large.evaluate(async () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 1800;
+        canvas.height = 1200;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#376e94";
+        ctx.fillRect(0, 0, 1800, 1200);
+        const blob = await new Promise((resolve) =>
+          canvas.toBlob(resolve, "image/jpeg", 0.9),
+        );
+        const files = new DataTransfer();
+        for (let i = 0; i < 12; i++)
+          files.items.add(
+            new File([blob], "Foto-" + i + ".jpg", { type: "image/jpeg" }),
+          );
+        const input = document.querySelector("#fileInput");
+        input.files = files.files;
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      await large.waitForFunction(
+        () =>
+          document.querySelectorAll(".artboard").length === 12 &&
+          document.querySelector(".board-frame canvas")?.width > 1 &&
+          !document.querySelector("#workflowExport").disabled,
+      );
+      const initial = await large.evaluate(() => ({
+        allocated: [...document.querySelectorAll(".board-frame canvas")].filter(
+          (c) => c.width > 1,
+        ).length,
+        lastHeight: document
+          .querySelectorAll(".board-frame")
+          .item(11)
+          .getBoundingClientRect().height,
+      }));
+      assert(
+        initial.allocated <= 5,
+        "only nearby artboards have a backing store",
+      );
+      assert(
+        initial.lastHeight > 100,
+        "offscreen layout keeps its complete aspect ratio",
+      );
+      await large.evaluate(() => {
+        window.previewDraws = 0;
+        const draw = CanvasRenderingContext2D.prototype.drawImage;
+        CanvasRenderingContext2D.prototype.drawImage = function (...args) {
+          previewDraws++;
+          return draw.apply(this, args);
+        };
+        const slider = document.querySelector("#viewZoom");
+        for (let i = 0; i < 8; i++) {
+          slider.value = 100 + i * 5;
+          slider.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      });
+      await large.waitForFunction(
+        () => document.querySelector(".board-frame canvas").width === 1296,
+      );
+      assert(
+        await large.evaluate(() => previewDraws <= 5),
+        "zoom input coalesces drawing to visible previews",
+      );
+      const first = large.locator(".board-frame canvas").first();
+      const last = large.locator(".board-frame canvas").last();
+      await large.locator(".artboard").last().scrollIntoViewIfNeeded();
+      await large.waitForFunction(() => {
+        const canvases = document.querySelectorAll(".board-frame canvas");
+        return canvases[0].width === 1 && canvases[11].width > 1;
+      });
+      assert.equal(await first.evaluate((c) => c.width), 1);
+      const color = await last.evaluate((c) => [
+        ...c.getContext("2d").getImageData(1, 1, 1, 1).data,
+      ]);
+      assert(
+        color[1] > 90 && color[3] === 255,
+        "scrolled preview is painted with original pixels",
+      );
+      await large.locator("#workflowExport").click();
+      await large.waitForFunction(
+        () =>
+          document.querySelectorAll(".export-card").length === 12 &&
+          [...document.querySelectorAll(".export-preview canvas")].some(
+            (c) => c.width > 1,
+          ),
+      );
+      assert.equal(
+        await large
+          .locator(".board-frame canvas")
+          .evaluateAll((cs) => cs.every((c) => c.width === 1)),
+        true,
+      );
+      await large.evaluate(
+        () => (window.firstExportCard = document.querySelector(".export-card")),
+      );
+      await large.locator("#exportSelectNone").click();
+      assert.equal(
+        await large.locator(".export-card input:checked").count(),
+        0,
+      );
+      await large.locator("#exportSelectAll").click();
+      assert.equal(
+        await large.locator(".export-card input:checked").count(),
+        12,
+      );
+      assert.equal(
+        await large.evaluate(
+          () => firstExportCard === document.querySelector(".export-card"),
+        ),
+        true,
+      );
+      await large.locator("#closeExport").click();
+      assert.equal(await large.locator(".export-preview canvas").count(), 0);
+      await large.locator(".artboard").last().scrollIntoViewIfNeeded();
+      await large.waitForFunction(
+        () =>
+          document.querySelectorAll(".board-frame canvas").item(11).width > 1,
+      );
+    } finally {
+      await large.close();
+    }
     console.log(
       "PASS compact WebP entry, keyboard and focus, transparent single download, JPG ZIP in two sizes, local-only and hub return",
     );

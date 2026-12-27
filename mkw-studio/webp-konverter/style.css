@@ -54,7 +54,7 @@
 .board-frame{position:relative;max-width:100%;line-height:0;outline-offset:4px;background:repeating-conic-gradient(var(--raised) 0% 25%,var(--panel) 0% 50%) 0/16px 16px;box-shadow:0 5px 12px #0003,0 18px 40px #0004}
 .artboard.selected .board-frame{outline:2px solid var(--accent);outline-offset:4px}
 .board-frame:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
-.board-frame canvas{display:block;width:100%;height:auto;max-width:100%;max-height:none}
+.board-frame canvas{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:100%;max-height:none}
 .board-frame.draggable{cursor:grab;touch-action:none}.board-frame.draggable:active{cursor:grabbing}
 .guides{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 1px 2px #000c)}
 .guides line{stroke:#e9edff;stroke-opacity:.83;stroke-width:1;vector-effect:non-scaling-stroke}

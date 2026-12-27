@@ -10,7 +10,41 @@
   const prettyBytes = n => n < 1_000_000 ? `${(n / 1000).toFixed(1)} KB` : `${(n / 1_000_000).toFixed(2)} MB`;
   const codecURL = new URL('assets/webp-codec.js', document.currentScript.src);
   const busy = () => s.loading || s.exporting;
-  let codecPromise;
+  let codecPromise, zoomFrame;
+  // Canvas backing stores are allocated only for nearby previews. Layout
+  // dimensions remain independent, so scrolling never shifts the boards.
+  const releaseCanvas = canvas => {
+    if (canvas.width !== 1 || canvas.height !== 1) canvas.width = canvas.height = 1;
+  };
+  function previewObserver(onVisible) {
+    const entries = new Map();
+    const observer = typeof IntersectionObserver === 'function' ? new IntersectionObserver(changes => {
+      for (const change of changes) {
+        const entry = entries.get(change.target);
+        if (!entry) continue;
+        entry.visible = change.isIntersecting;
+        if (entry.visible) onVisible(entry); else releaseCanvas(entry.canvas);
+      }
+    }, { rootMargin: '160px' }) : null;
+    return {
+      watch(node, entry) {
+        entries.set(node, entry);
+        if (observer) observer.observe(node);
+        else { entry.visible = true; onVisible(entry); }
+      },
+      clear() {
+        observer?.disconnect();
+        for (const entry of entries.values()) releaseCanvas(entry.canvas);
+        entries.clear();
+      }
+    };
+  }
+  const boardPreviews = previewObserver(paintBoard);
+  const exportPreviews = previewObserver(card => {
+    if (s.step !== 'export' || !card.valid) return;
+    card.canvas.width = card.width; card.canvas.height = card.height;
+    paint(card.canvas, card.job, s.format);
+  });
 
   function status(message, error = false) {
     $('status').textContent = s.step === 'edit' ? message : '';
@@ -63,13 +97,14 @@
   const jobKey = job => `${job.imageIndex}:${job.sizeId}`;
   const selectedJobs = () => jobs().filter(job => !s.excluded.has(jobKey(job)));
   function renderExportCards() {
+    exportPreviews.clear();
     s.exportCards = jobs().map(job => {
       const label = element('label', 'export-card'), preview = element('div', 'export-preview'), canvas = element('canvas');
       const factor = Math.min(1, 320 / job.w, 260 / job.h);
-      if (validSize(job) || !job.resize) {
-        canvas.width = Math.max(1, Math.round(job.w * factor)); canvas.height = Math.max(1, Math.round(job.h * factor));
-        paint(canvas, job, s.format);
-      }
+      const valid = validSize(job) || !job.resize;
+      const width = valid ? Math.max(1, Math.round(job.w * factor)) : 1;
+      const height = valid ? Math.max(1, Math.round(job.h * factor)) : 1;
+      releaseCanvas(canvas);
       canvas.setAttribute('aria-label', job.name); preview.append(canvas);
       const checkbox = element('input'); checkbox.type = 'checkbox'; checkbox.checked = !s.excluded.has(jobKey(job)); checkbox.setAttribute('aria-label', `${job.name} exportieren`);
       const meta = element('small', '', `${job.w} × ${job.h} px`), name = element('span', 'export-name', job.name), choice = element('div', 'export-choice');
@@ -80,21 +115,31 @@
         if (checkbox.checked) s.excluded.delete(jobKey(job)); else s.excluded.add(jobKey(job));
         label.classList.toggle('checked', checkbox.checked); ready();
       });
-      return { label, checkbox };
+      return { label, checkbox, preview, canvas, width, height, valid, job, visible: false };
     });
     $('exportGrid').replaceChildren(...s.exportCards.map(card => card.label));
+    for (const card of s.exportCards) exportPreviews.watch(card.preview, card);
+  }
+  function updateExportSelection() {
+    for (const card of s.exportCards) {
+      card.checkbox.checked = !s.excluded.has(jobKey(card.job));
+      card.label.classList.toggle('checked', card.checkbox.checked);
+    }
+    ready();
   }
   function setViewZoom(value) {
     s.viewZoom = Math.min(200, Math.max(25, Number(value) || 100));
-    s.boards.forEach(drawBoard);
-    $('viewZoom').value = s.viewZoom; $('viewZoomReset').textContent = `${s.viewZoom} %`; updateControls();
+    $('viewZoom').value = s.viewZoom; $('viewZoomReset').textContent = `${s.viewZoom} %`;
+    if (zoomFrame === undefined) zoomFrame = requestAnimationFrame(() => {
+      zoomFrame = undefined; s.boards.forEach(drawBoard); updateControls();
+    });
   }
   $('viewZoom').addEventListener('input', event => setViewZoom(event.target.value));
   $('viewZoomOut').addEventListener('click', () => setViewZoom(s.viewZoom - 10));
   $('viewZoomIn').addEventListener('click', () => setViewZoom(s.viewZoom + 10));
   $('viewZoomReset').addEventListener('click', () => setViewZoom(100));
-  $('exportSelectAll').addEventListener('click', () => { if (busy()) return; s.excluded.clear(); renderExportCards(); ready(); });
-  $('exportSelectNone').addEventListener('click', () => { if (busy()) return; s.excluded = new Set(jobs().map(jobKey)); renderExportCards(); ready(); });
+  $('exportSelectAll').addEventListener('click', () => { if (busy()) return; s.excluded.clear(); updateExportSelection(); });
+  $('exportSelectNone').addEventListener('click', () => { if (busy()) return; s.excluded = new Set(jobs().map(jobKey)); updateExportSelection(); });
   $('closeExport').addEventListener('click', () => setStep('edit'));
   $('exportDialog').addEventListener('cancel', event => { event.preventDefault(); if (!busy()) setStep('edit'); });
   function updateControls() {
@@ -207,19 +252,30 @@
     board.title.textContent = valid ? `${target.w / divisor}:${target.h / divisor}` : 'Format';
     board.dimensions.textContent = valid ? `${target.w} × ${target.h} px` : 'Grösse prüfen';
     board.frame.hidden = !valid; board.invalid.hidden = valid;
-    if (!valid) return;
+    if (!valid) { releaseCanvas(board.canvas); board.paintJob = null; return; }
     const displayScale = Math.min(.75, 480 / target.w, 540 / target.h) * s.viewZoom / 100;
     const displayWidth = Math.max(1, Math.round(target.w * displayScale));
     board.card.style.width = `${Math.max(150, displayWidth)}px`;
     board.frame.style.width = `${displayWidth}px`;
     const factor = Math.min(1, displayScale * 2);
-    board.canvas.width = Math.max(1, Math.round(target.w * factor));
-    board.canvas.height = Math.max(1, Math.round(target.h * factor));
+    board.pixelWidth = Math.max(1, Math.round(target.w * factor));
+    board.pixelHeight = Math.max(1, Math.round(target.h * factor));
+    board.frame.style.aspectRatio = `${board.pixelWidth} / ${board.pixelHeight}`;
     const crop = cropFor(item, board.sizeId);
-    paint(board.canvas, { image: source.image, ...target, resize: item.resize, crop }, s.format);
+    if (item.resize) geometry(source.image, target.w, target.h, crop);
+    board.paintJob = { image: source.image, ...target, resize: item.resize, crop };
+    if (board.visible && s.step === 'edit') paintBoard(board);
+    else releaseCanvas(board.canvas);
     board.sourceLabel.textContent = source.file.name;
     board.canvas.setAttribute('aria-label', `${source.file.name}, ${target.w} × ${target.h} Pixel`);
     board.frame.classList.toggle('draggable', item.resize && s.step === 'edit'); drawGuides(board.guides, item.resize);
+  }
+  function paintBoard(board) {
+    if (!board.paintJob || s.step !== 'edit') return;
+    const canvas = board.canvas;
+    if (canvas.width !== board.pixelWidth) canvas.width = board.pixelWidth;
+    if (canvas.height !== board.pixelHeight) canvas.height = board.pixelHeight;
+    paint(canvas, board.paintJob, s.format);
   }
   function element(tag, className, text) {
     const node = document.createElement(tag); if (className) node.className = className;
@@ -256,6 +312,7 @@
   }
   function rebuildBoards() {
     s.drag = null;
+    boardPreviews.clear();
     s.boards = jobs().map(job => {
       const card = element('article', 'artboard'), select = element('button', 'artboard-heading');
       select.type = 'button';
@@ -276,7 +333,7 @@
       });
       header.append(select, replace);
       const sourceLabel = element('small', 'board-source'), filename = element('div', 'artboard-filename'); card.append(header, sourceLabel, body, filename);
-      const board = { ...job, card, select, title, dimensions, frame, canvas, guides, invalid, filename, sourceLabel }; bindArtboard(board); drawBoard(board); return board;
+      const board = { ...job, card, select, title, dimensions, frame, canvas, guides, invalid, filename, sourceLabel, visible: false }; bindArtboard(board); drawBoard(board); return board;
     });
     s.groups = s.items.map((item, imageIndex) => {
       const group = element('section', 'image-group');
@@ -316,6 +373,7 @@
     $('artboardGrid').replaceChildren(...s.groups.map(group => group.group));
     $('emptyState').hidden = !!s.items.length; $('previewState').hidden = !s.items.length;
     $('dropArea').classList.toggle('has-artboards', !!s.items.length);
+    for (const board of s.boards) boardPreviews.watch(board.frame, board);
     syncSelection(); ready();
   }
   function renderSizes() {
@@ -356,8 +414,11 @@
     $('exportSection').hidden = step !== 'export';
     $('toolsTitle').textContent = 'Grösse und Ausschnitt';
     s.boards.forEach(drawBoard);
-    if (step === 'export') { renderExportCards(); if (!$('exportDialog').open) $('exportDialog').showModal(); }
-    else if ($('exportDialog').open) { $('exportDialog').close(); $('workflowExport').focus(); }
+    if (step === 'export') { if (!$('exportDialog').open) $('exportDialog').showModal(); renderExportCards(); }
+    else {
+      exportPreviews.clear(); s.exportCards = []; $('exportGrid').replaceChildren();
+      if ($('exportDialog').open) { $('exportDialog').close(); $('workflowExport').focus(); }
+    }
     ready();
   }
   $('workflowExport').addEventListener('click', () => setStep('export'));
