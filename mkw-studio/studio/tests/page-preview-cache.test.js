@@ -12,3 +12,17 @@ test('changed assets invalidate keys without retaining removed libraries; stale 
  p.images[0].data='two';assert.notEqual(cache.tokens(p)('image:i'),before);p.images=[];assert.equal(cache.tokens(p)('image:i'),0);
  let finish;const pending=cache.get(p,'old',()=>new Promise(r=>finish=r));const newer={images:[],logos:[],fonts:[]};await new Promise(setImmediate);cache.tokens(newer);finish({width:64,height:80});assert.equal(await pending,null);assert.equal(cache.stats().entries,0);cache.release();
 });
+
+test('obsolete queued previews are skipped, but a live caller can reuse identical work',async()=>{
+ cache.release();const p={};let finish,obsolete=true,renders=0,shared=0;
+ const first=cache.get(p,'running',()=>new Promise(r=>finish=r));await new Promise(setImmediate);
+ const old=Array.from({length:100},(_,i)=>cache.get(p,'old-'+i,async()=>{renders++;return {width:64,height:80}},()=>obsolete));
+ const former=cache.get(p,'shared',async()=>{shared++;return {width:64,height:80}},()=>obsolete);
+ obsolete=false;
+ const live=cache.get(p,'shared',async()=>{throw Error('must reuse shared renderer')},()=>true);
+ const fresh=cache.get(p,'fresh',async()=>({width:64,height:80}));
+ finish({width:64,height:80});
+ assert((await Promise.all(old)).every(x=>x===null));assert.equal(renders,0);
+ assert.equal(await former,await live);assert.equal(shared,1);assert(await fresh);await first;
+ assert.deepEqual(cache.stats(),{entries:3,pending:0});cache.release();
+});

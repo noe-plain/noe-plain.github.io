@@ -490,7 +490,14 @@ const MKWSpreadUI = (() => {
       objects,
       c.folders
         ?.filter((f) => relevant.some((o) => o.folderId === f.id))
-        .map((f) => ({ id: f.id, visible: f.visible })),
+        .map((f) => ({
+          id: f.id,
+          visible: f.visible,
+          blur: carouselEffectValue(f, "blur"),
+          noise: carouselEffectValue(f, "noise"),
+          // Folder grain is seeded by document coordinates.
+          origin: carouselEffectValue(f, "noise") ? [a.x, a.y] : undefined,
+        })),
       assets,
       sponsors,
       [...sponsorIDs].map((id) => token("logo:" + id)),
@@ -551,6 +558,7 @@ const MKWSpreadUI = (() => {
           );
           return out;
         },
+        current,
       );
       if (preview && current()) {
         canvas.width = preview.width;

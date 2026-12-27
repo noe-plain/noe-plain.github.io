@@ -36,6 +36,17 @@ const assert=require('node:assert/strict');const {launch,artifact,waitForProject
  assert.equal(await page.evaluate(()=>carouselUI.slide),beforeCollapse,'The independent disclosure does not activate a canvas page');
  await page.waitForFunction(()=>MKWPagePreviewCache.stats().pending===0);
  assert.equal(await page.evaluate(()=>MKWPagePreviewCache.stats().entries),cached,'opening and closing a row does not invalidate existing bitmap previews');
+
+ // Folder effects are part of the preview's painted content, not just row metadata.
+ const paintThumb=async()=>{await page.waitForFunction(()=>{const canvas=document.querySelector('.pages-thumb canvas');return canvas?.width>1&&MKWPagePreviewCache.stats().pending===0});return page.locator('.pages-thumb canvas').first().evaluate(canvas=>canvas.toDataURL())};
+ await page.evaluate(()=>{const gradient=p.carousel.objects.find(o=>o.type==='gradient');p.carousel.folders??=[];p.carousel.folders.push({id:'audit-preview-folder',name:'Vorschau-Effekt',visible:true,locked:false,collapsed:false,effects:{noise:0,noiseEnabled:true}});gradient.folderId='audit-preview-folder';carouselRender()});
+ const noGrain=await paintThumb();
+ await page.evaluate(()=>{p.carousel.folders.find(f=>f.id==='audit-preview-folder').effects.noise=80;carouselRender()});
+ const grain=await paintThumb();assert.notEqual(grain,noGrain,'folder grain must invalidate the rendered thumbnail');
+ await page.evaluate(()=>{p.carousel.folders.find(f=>f.id==='audit-preview-folder').effects.noiseEnabled=false;carouselRender()});
+ assert.equal(await paintThumb(),noGrain,'disabling folder grain restores identical cached pixels');
+ await page.evaluate(()=>{const gradient=p.carousel.objects.find(o=>o.type==='gradient');delete gradient.folderId;p.carousel.folders=p.carousel.folders.filter(f=>f.id!=='audit-preview-folder');carouselRender()});
+ await paintThumb();
  await page.locator('.pages-thumb').nth(1).click();assert.equal(await page.evaluate(()=>carouselUI.slide),1);assert.equal(await page.locator('[data-artboard=w]').inputValue(),'1080');
  await page.locator('.pages-board-menu').first().click();await page.locator('[data-active-row-action=duplicate]').click();assert.equal(await page.evaluate(()=>p.carousel.n),4);assert(await page.evaluate(()=>p.carousel.pageStructure.artboardInfo.some(a=>a.name==='Sommerreihe Kopie')));
  await page.evaluate(()=>undo());

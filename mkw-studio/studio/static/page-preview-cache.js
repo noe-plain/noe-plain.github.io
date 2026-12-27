@@ -37,7 +37,8 @@
     for (const id of sources.keys()) if (!alive.has(id)) sources.delete(id);
     return (id) => sources.get(id)?.token || 0;
   }
-  async function get(project, key, render) {
+  async function get(project, key, render, wanted = () => true) {
+    if (!wanted()) return null;
     if (owner !== project) {
       release();
       owner = project;
@@ -48,12 +49,24 @@
       entries.set(key, canvas);
       return canvas;
     }
-    if (pending.has(key)) return pending.get(key);
-    const current = generation;
+    const existing = pending.get(key);
+    if (existing) {
+      existing.consumers.add(wanted);
+      return existing.task;
+    }
+    const current = generation,
+      consumers = new Set([wanted]);
     const task = queue
       .catch(() => {})
       .then(async () => {
-        if (current !== generation || owner !== project) return null;
+        // A detached sidebar can leave many obsolete jobs behind. Keep
+        // shared work if a newer sidebar has requested the same fingerprint.
+        if (
+          current !== generation ||
+          owner !== project ||
+          ![...consumers].some((consumer) => consumer())
+        )
+          return null;
         const canvas = await render(
           () => generation === current && owner === project,
         );
@@ -74,11 +87,11 @@
       () => undefined,
       () => undefined,
     );
-    pending.set(key, task);
+    pending.set(key, { task, consumers });
     try {
       return await task;
     } finally {
-      if (pending.get(key) === task) pending.delete(key);
+      if (pending.get(key)?.task === task) pending.delete(key);
     }
   }
   const api = Object.freeze({
