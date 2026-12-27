@@ -715,20 +715,52 @@
     return blob;
   }
   // ZIP with stored entries: image formats are already compressed.
-  async function zipFiles(files){
-    const local=[],central=[];let offset=0,centralSize=0;
-    for(const file of files){
-      const data=new Uint8Array(await file.blob.arrayBuffer()),name=new TextEncoder().encode(file.name);
-      let crc=0xffffffff;for(const byte of data){crc^=byte;for(let bit=0;bit<8;bit++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}crc=(crc^0xffffffff)>>>0;
-      const header=new Uint8Array(30+name.length),view=new DataView(header.buffer);
-      view.setUint32(0,0x04034b50,true);view.setUint16(4,20,true);view.setUint16(6,0x800,true);view.setUint16(12,33,true);view.setUint32(14,crc,true);view.setUint32(18,data.length,true);view.setUint32(22,data.length,true);view.setUint16(26,name.length,true);header.set(name,30);
-      const entry=new Uint8Array(46+name.length),cv=new DataView(entry.buffer);
-      cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);entry.set(header.subarray(4,30),6);cv.setUint32(42,offset,true);entry.set(name,46);
-      local.push(header,data);central.push(entry);offset+=header.length+data.length;centralSize+=entry.length;
-      if(offset+centralSize>0xffffffff||files.length>65535)throw Error('Die Auswahl ist zu gross für eine ZIP-Datei. Bitte weniger Bilder auswählen.');
+  const ZIP32_MAX = 0xffffffff, ZIP_CRC_CHUNK = 1024 * 1024;
+  const zipCrcTable = Uint32Array.from({ length: 256 }, (_, byte) => {
+    let crc = byte;
+    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+    return crc >>> 0;
+  });
+  async function zipCrc32(blob) {
+    let crc = 0xffffffff;
+    // Read bounded chunks; the final ZIP references the existing encoded blobs.
+    for (let start = 0; start < blob.size; start += ZIP_CRC_CHUNK) {
+      const bytes = new Uint8Array(await blob.slice(start, start + ZIP_CRC_CHUNK).arrayBuffer());
+      for (let i = 0; i < bytes.length; i++) crc = (crc >>> 8) ^ zipCrcTable[(crc ^ bytes[i]) & 255];
     }
-    const end=new Uint8Array(22),ev=new DataView(end.buffer);ev.setUint32(0,0x06054b50,true);ev.setUint16(8,files.length,true);ev.setUint16(10,files.length,true);ev.setUint32(12,centralSize,true);ev.setUint32(16,offset,true);
-    return new Blob([...local,...central,end],{type:'application/zip'});
+    return (crc ^ 0xffffffff) >>> 0;
+  }
+  async function zipFiles(files) {
+    const tooLarge = () => Error('Die Auswahl ist zu gross für eine ZIP-Datei. Bitte weniger Bilder auswählen.');
+    if (files.length > 65535) throw tooLarge();
+    const encoder = new TextEncoder();
+    let archiveSize = 22; // Include end of central directory in the ZIP32 limit.
+    const entries = files.map(({ name, blob }) => {
+      const encoded = encoder.encode(name);
+      if (encoded.length > 65535 || blob.size > ZIP32_MAX) throw tooLarge();
+      archiveSize += 30 + 46 + 2 * encoded.length + blob.size;
+      if (archiveSize > ZIP32_MAX) throw tooLarge();
+      return { name: encoded, blob };
+    });
+    const local = [], central = [];
+    let offset = 0, centralSize = 0;
+    for (const { name, blob } of entries) {
+      const crc = await zipCrc32(blob);
+      const header = new Uint8Array(30 + name.length), view = new DataView(header.buffer);
+      view.setUint32(0, 0x04034b50, true);
+      view.setUint16(4, 20, true); view.setUint16(6, 0x800, true); view.setUint16(12, 33, true);
+      view.setUint32(14, crc, true); view.setUint32(18, blob.size, true); view.setUint32(22, blob.size, true);
+      view.setUint16(26, name.length, true); header.set(name, 30);
+      const entry = new Uint8Array(46 + name.length), cv = new DataView(entry.buffer);
+      cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); entry.set(header.subarray(4, 30), 6);
+      cv.setUint32(42, offset, true); entry.set(name, 46);
+      local.push(header, blob); central.push(entry);
+      offset += header.length + blob.size; centralSize += entry.length;
+    }
+    const end = new Uint8Array(22), ev = new DataView(end.buffer);
+    ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true);
+    ev.setUint32(12, centralSize, true); ev.setUint32(16, offset, true);
+    return new Blob([...local, ...central, end], { type: 'application/zip' });
   }
   $('download').addEventListener('click', async () => {
     if (busy() || s.step !== 'export' || !s.items.length || sizeError()) return;

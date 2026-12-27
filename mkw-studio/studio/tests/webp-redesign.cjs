@@ -3,6 +3,7 @@ const fs = require("node:fs/promises");
 const http = require("node:http");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { crc32 } = require("node:zlib");
 const { launch, artifact } = require("./browser.cjs");
 const basePath = path.resolve(__dirname, "..", "..");
 
@@ -250,7 +251,9 @@ const basePath = path.resolve(__dirname, "..", "..");
         extra = archive.readUInt16LE(p + 28);
       const name = archive.toString("utf8", p + 30, p + 30 + n),
         start = p + 30 + n + extra;
-      entries.push([name, archive.subarray(start, start + size)]);
+      const data = archive.subarray(start, start + size);
+      assert.equal(archive.readUInt32LE(p + 14), crc32(data));
+      entries.push([name, data]);
       p = start + size;
     }
     assert.equal(entries.length, 2);
@@ -602,6 +605,120 @@ const basePath = path.resolve(__dirname, "..", "..");
       );
     } finally {
       await large.close();
+    }
+    // Exercise the actual ZIP implementation on a test-only page, including
+    // data spanning multiple chunks and limits without allocating huge files.
+    const zipPage = await context.newPage();
+    try {
+      await zipPage.route("**/webp-konverter/app.js?*", async (route) => {
+        const response = await route.fetch();
+        const source = await response.text();
+        assert(source.trimEnd().endsWith("})();"));
+        await route.fulfill({
+          response,
+          body: source.replace(
+            /\}\)\(\);\s*$/,
+            "window.testZip = zipFiles;})();",
+          ),
+        });
+      });
+      await zipPage.goto(home + "webp-konverter/");
+      const result = await zipPage.evaluate(async () => {
+        const bytes = Uint8Array.from(
+          { length: 2 * 1024 * 1024 + 37 },
+          (_, i) => (i * 31 + (i >>> 13)) & 255,
+        );
+        const reads = [];
+        const original = Blob.prototype.arrayBuffer;
+        Blob.prototype.arrayBuffer = function () {
+          reads.push(this.size);
+          return original.call(this);
+        };
+        let archive;
+        try {
+          archive = await window.testZip([
+            { name: "Bühne.jpg", blob: new Blob([bytes]) },
+            { name: "leer.webp", blob: new Blob([]) },
+            { name: "text.webp", blob: new Blob(["123456789"]) },
+          ]);
+          const rejected = [];
+          for (const entries of [
+            Array.from({ length: 65536 }, () => ({
+              name: "x",
+              blob: new Blob([]),
+            })),
+            [{ name: "é".repeat(32768), blob: new Blob([]) }],
+            [{ name: "x", blob: { size: 0xffffffff - 99 } }],
+            [
+              { name: "small", blob: new Blob(["test"]) },
+              { name: "big", blob: { size: 0xffffffff } },
+            ],
+          ]) {
+            const before = reads.length;
+            try {
+              await window.testZip(entries);
+              rejected.push(false);
+            } catch (e) {
+              rejected.push(
+                /zu gross/.test(e.message) && reads.length === before,
+              );
+            }
+          }
+          const header = new Uint8Array(
+            await original.call(archive.slice(0, 30)),
+          );
+          const tail = new Uint8Array(await original.call(archive.slice(-22)));
+          const offset = new DataView(tail.buffer).getUint32(16, true);
+          const directory = new Uint8Array(
+            await original.call(archive.slice(offset, -22)),
+          );
+          const data = new Uint8Array(
+            await original.call(archive.slice(30 + 10, 30 + 10 + bytes.length)),
+          );
+          const h = new DataView(header.buffer),
+            c = new DataView(directory.buffer),
+            e = new DataView(tail.buffer);
+          return {
+            reads,
+            rejected,
+            firstCrc: h.getUint32(14, true),
+            centralCrc: c.getUint32(16, true),
+            firstName: new TextDecoder().decode(
+              directory.slice(46, 46 + c.getUint16(28, true)),
+            ),
+            firstSize: h.getUint32(18, true),
+            count: e.getUint16(10, true),
+            directorySize: e.getUint32(12, true),
+            archiveSize: archive.size,
+            offset,
+            firstByte: data[0],
+            lastByte: data.at(-1),
+            payloadMatches: data.every((b, i) => b === bytes[i]),
+          };
+        } finally {
+          Blob.prototype.arrayBuffer = original;
+        }
+      });
+      const expected = Buffer.from(
+        Uint8Array.from(
+          { length: 2 * 1024 * 1024 + 37 },
+          (_, i) => (i * 31 + (i >>> 13)) & 255,
+        ),
+      );
+      assert.deepEqual(result.reads, [1048576, 1048576, 37, 9]);
+      assert.deepEqual(result.rejected, [true, true, true, true]);
+      assert.equal(result.firstCrc, crc32(expected));
+      assert.equal(result.centralCrc, result.firstCrc);
+      assert.equal(result.firstName, "Bühne.jpg");
+      assert.equal(result.firstSize, expected.length);
+      assert.equal(result.count, 3);
+      assert.equal(
+        result.offset + result.directorySize + 22,
+        result.archiveSize,
+      );
+      assert(result.payloadMatches);
+    } finally {
+      await zipPage.close();
     }
     console.log(
       "PASS compact WebP entry, keyboard and focus, transparent single download, JPG ZIP in two sizes, local-only and hub return",
