@@ -10,6 +10,9 @@ let exportOptions = {
   },
   exportGeneration = 0,
   previewTimer;
+let pendingPreviewGeneration = null,
+  previewRefreshTask = null,
+  previewScrollRevision = 0;
 const exportCache = new Map();
 let exportCacheBytes = 0,
   exportCacheEpoch = 0,
@@ -18,6 +21,7 @@ let exportCacheBytes = 0,
   reviewGeneration = 0;
 function clearExportCache() {
   exportCacheEpoch++;
+  pendingPreviewGeneration = null;
   MKWJXL.cancel();
   for (const entry of exportCache.values()) URL.revokeObjectURL(entry.url);
   exportCache.clear();
@@ -108,22 +112,95 @@ function exportSRGBProfile() {
     }));
 }
 const exportEncodings = new Map();
-async function encodedBoard(b, settings) {
-  const key = exportKey(b, settings);
-  if (exportEncodings.has(key)) return exportEncodings.get(key);
-  const work = encodeBoardFile(b, settings);
-  exportEncodings.set(key, work);
-  try {
-    return await work;
-  } finally {
-    if (exportEncodings.get(key) === work) exportEncodings.delete(key);
-  }
+let activeExportEncoding = null;
+const exportCancelled = () =>
+  new DOMException("Vorschau abgebrochen.", "AbortError");
+function exportEpochGuard(epoch) {
+  if (epoch !== exportCacheEpoch) throw exportCancelled();
 }
-async function encodeBoardFile(b, settings) {
-  if (settings.format === "pdf") return carouselEncodePDFPage(b, settings);
+// One encoder at a time, with real downloads and the review ahead of the grid.
+// Identical requests share the same result. A newer consumer can rescue an
+// already queued request when the older preview no longer needs it.
+function encodedBoard(
+  b,
+  settings,
+  { priority = 2, current = () => true } = {},
+) {
+  if (!current()) return Promise.reject(exportCancelled());
   const key = exportKey(b, settings);
+  if (exportCache.has(key)) return Promise.resolve(exportCache.get(key));
+  const existing = exportEncodings.get(key);
+  if (existing) {
+    existing.priority = Math.max(existing.priority, priority);
+    existing.consumers.push(current);
+    return existing.promise;
+  }
+  let resolve, reject;
+  const promise = new Promise((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
+  exportEncodings.set(key, {
+    key,
+    b,
+    settings,
+    epoch: exportCacheEpoch,
+    priority,
+    consumers: [current],
+    promise,
+    resolve,
+    reject,
+  });
+  queueMicrotask(pumpExportEncodings);
+  return promise;
+}
+function pumpExportEncodings() {
+  if (activeExportEncoding) return;
+  for (const job of [...exportEncodings.values()]) {
+    if (
+      job.epoch !== exportCacheEpoch ||
+      !job.consumers.some((check) => check())
+    ) {
+      exportEncodings.delete(job.key);
+      job.reject(exportCancelled());
+    }
+  }
+  const job = [...exportEncodings.values()].sort(
+    (a, b) => b.priority - a.priority,
+  )[0];
+  if (!job) return;
+  activeExportEncoding = job;
+  const guard = () => {
+    exportEpochGuard(job.epoch);
+    if (!job.consumers.some((check) => check())) throw exportCancelled();
+  };
+  Promise.resolve()
+    .then(async () => {
+      guard();
+      return encodeBoardFile(job.b, job.settings, { key: job.key, guard });
+    })
+    .then(job.resolve, job.reject)
+    .finally(() => {
+      if (exportEncodings.get(job.key) === job) exportEncodings.delete(job.key);
+      activeExportEncoding = null;
+      pumpExportEncodings();
+    });
+}
+async function encodeBoardFile(
+  b,
+  settings,
+  {
+    key = exportKey(b, settings),
+    guard = () => exportEpochGuard(epoch),
+    epoch = exportCacheEpoch,
+  } = {},
+) {
+  guard();
+  if (settings.format === "pdf")
+    return carouselEncodePDFPage(b, settings, { key, guard });
   if (exportCache.has(key)) return exportCache.get(key);
   await document.fonts.ready;
+  guard();
   const c = makeCanvas(b.w, b.h);
   const mime = {
     jpg: "image/jpeg",
@@ -138,6 +215,7 @@ async function encodeBoardFile(b, settings) {
     await paint(exportContext(c), b, 1, {
       transparent: settings.transparent,
     });
+    guard();
     if (settings.format === "jxl") {
       const encoded = await MKWJXL.encode(c, settings.quality),
         ctx = c.getContext("2d");
@@ -174,6 +252,7 @@ async function encodeBoardFile(b, settings) {
                 settings.quality / 100,
               ),
             );
+    guard();
     if (settings.transparent) {
       const pixels = c
         .getContext("2d")
@@ -187,6 +266,7 @@ async function encodeBoardFile(b, settings) {
   } finally {
     c.width = c.height = 1;
   }
+  guard();
   if (blob.type !== mime)
     throw Error("Dieses Bildformat wird von deinem Browser nicht unterstützt.");
   if (exportCache.has(key)) return exportCache.get(key);
@@ -374,7 +454,36 @@ function scheduleExportPreviews() {
     if ($("#reviewDialog").open) showReview();
   }, 220);
 }
-async function refreshExportPreviews(generation) {
+function refreshExportPreviews(generation) {
+  if (generation !== exportGeneration || busy || !$("#exportDialog").open)
+    return Promise.resolve();
+  pendingPreviewGeneration = generation;
+  if (previewRefreshTask) return previewRefreshTask;
+  previewRefreshTask = Promise.resolve()
+    .then(async () => {
+      while (pendingPreviewGeneration !== null) {
+        const requested = pendingPreviewGeneration;
+        pendingPreviewGeneration = null;
+        await performExportPreviewRefresh(requested);
+      }
+    })
+    .finally(() => {
+      previewRefreshTask = null;
+      if (pendingPreviewGeneration !== null)
+        refreshExportPreviews(pendingPreviewGeneration);
+    });
+  return previewRefreshTask;
+}
+async function performExportPreviewRefresh(generation) {
+  const epoch = exportCacheEpoch,
+    project = p;
+  const current = () =>
+    epoch === exportCacheEpoch &&
+    p === project &&
+    generation === exportGeneration &&
+    !busy &&
+    $("#exportDialog").open;
+  if (!current()) return;
   const finishLoading = MKWUIControls.loading("#exportTotal");
   try {
     const settings = exportSettings();
@@ -384,26 +493,46 @@ async function refreshExportPreviews(generation) {
         cell,
       ]),
     );
-    for (const b of orderedBoards()) {
-      if (generation !== exportGeneration || !$("#exportDialog").open) return;
-      const cell = cells.get(b.id);
-      if (!cell) continue;
-      const boardSettings = MKWQuickExport.preview(b, settings);
-      if (boardSettings.format === "jxl") {
-        const root = $("#exportNames").getBoundingClientRect(),
-          rect = cell.getBoundingClientRect();
-        if (
-          !root.height ||
-          rect.bottom < root.top ||
-          rect.top > root.bottom ||
-          rect.right < root.left ||
-          rect.left > root.right
-        )
-          continue;
+    const queue = orderedBoards().filter((b) => {
+      const size = cells.get(b.id)?.querySelector(".export-size");
+      return size && size.dataset.generation !== String(generation);
+    });
+    let sortedAt = -1;
+    function visible(cell, root) {
+      const rect = cell.getBoundingClientRect();
+      return (
+        root.height > 0 &&
+        rect.bottom > root.top &&
+        rect.top < root.bottom &&
+        rect.right > root.left &&
+        rect.left < root.right
+      );
+    }
+    while (queue.length && current()) {
+      const root = $("#exportNames").getBoundingClientRect();
+      if (sortedAt !== previewScrollRevision) {
+        // Read each rectangle once per scroll revision, not once per
+        // comparator. Keep requested/visible slides ahead of the rest.
+        const scores = new Map(
+          queue.map((b) => [
+            b.id,
+            Number(visible(cells.get(b.id), root)) * 2 + Number(b.checked),
+          ]),
+        );
+        queue.sort((a, b) => scores.get(b.id) - scores.get(a.id));
+        sortedAt = previewScrollRevision;
       }
+      const b = queue.shift(),
+        cell = cells.get(b.id);
+      const boardSettings = MKWQuickExport.preview(b, settings);
+      if (boardSettings.format === "jxl" && !visible(cell, root)) continue;
+      const size = cell.querySelector(".export-size");
       try {
-        const entry = await encodedBoard(clone(b), boardSettings);
-        if (generation !== exportGeneration) return;
+        const entry = await encodedBoard(clone(b), boardSettings, {
+          priority: 0,
+          current,
+        });
+        if (!current()) return;
         const img = new Image();
         img.src = entry.url;
         img.alt = asset(b).name;
@@ -413,15 +542,14 @@ async function refreshExportPreviews(generation) {
           .querySelector(".export-preview")
           .classList.toggle("checkerboard", entry.hasTransparency);
         MKWExportPanel.thumbnail(b.id, img);
-        const size = cell.querySelector(".export-size");
         size.textContent = "ca. " + exportBytes(entry.blob.size);
         size.dataset.bytes = entry.blob.size;
       } catch (e) {
-        if (generation !== exportGeneration) return;
-        const size = cell.querySelector(".export-size");
+        if (!current()) return;
         size.textContent = e.message;
         size.dataset.exportError = "true";
       }
+      size.dataset.generation = generation;
       updateExportTotal();
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
@@ -666,7 +794,6 @@ $("#closeExport").onclick = () => {
   exportGeneration++;
   clearTimeout(previewTimer);
   $("#exportDialog").close();
-  clearExportCache();
   step = "text";
   renderPanel();
   updateDock();
@@ -675,7 +802,7 @@ $("#closeExport").onclick = () => {
 $("#exportDialog").addEventListener("close", () => {
   exportGeneration++;
   clearTimeout(previewTimer);
-  MKWJXL.cancel();
+  clearExportCache();
   if ($("#reviewDialog").open) $("#reviewDialog").close();
   MKWExportPanel.review(false);
 });
@@ -684,7 +811,8 @@ let exportScrollTimer;
 $("#exportNames").addEventListener(
   "scroll",
   () => {
-    if (busy || exportOptions.format !== "jxl") return;
+    if (busy) return;
+    previewScrollRevision++;
     clearTimeout(exportScrollTimer);
     exportScrollTimer = setTimeout(
       () => refreshExportPreviews(exportGeneration),
@@ -762,15 +890,22 @@ async function showReview(direction = 0) {
   const finishLoading = motion
     ? () => {}
     : MKWUIControls.loading("#reviewMessage");
+  const epoch = exportCacheEpoch,
+    project = p;
+  const isCurrent = () =>
+    epoch === exportCacheEpoch &&
+    p === project &&
+    generation === reviewGeneration &&
+    index === reviewIndex &&
+    $("#reviewDialog").open;
   let pendingURL;
   try {
-    const entry = await encodedBoard(clone(b), settings),
+    const entry = await encodedBoard(clone(b), settings, {
+        priority: 1,
+        current: isCurrent,
+      }),
       blob = entry.previewBlob || entry.blob,
       hasTransparency = entry.hasTransparency;
-    const isCurrent = () =>
-      generation === reviewGeneration &&
-      index === reviewIndex &&
-      $("#reviewDialog").open;
     if (!isCurrent()) return;
 
     // Decode on a fresh element: reassigning the shared image while its last

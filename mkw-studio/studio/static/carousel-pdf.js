@@ -66,13 +66,22 @@ function carouselValidatePDF(settings, board) {
     /^#[0-9a-f]{6}$/i.test(settings.paper)
   );
 }
-async function carouselEncodePDFPage(b, settings) {
-  const key = exportKey(b, settings);
+async function carouselEncodePDFPage(
+  b,
+  settings,
+  {
+    key = exportKey(b, settings),
+    epoch = exportCacheEpoch,
+    guard = () => exportEpochGuard(epoch),
+  } = {},
+) {
+  guard();
   if (exportCache.has(key)) return exportCache.get(key);
   const opts = carouselPDFPageSettings(settings.pdf, b);
   if (!carouselValidatePDF(settings.pdf, b))
     throw Error("PDF-Seitengrösse oder Einstellungen sind ungültig.");
   await document.fonts.ready;
+  guard();
   const c = makeCanvas(opts.w, opts.h),
     ctx = exportContext(c);
   let data, filter, previewBlob;
@@ -105,6 +114,7 @@ async function carouselEncodePDFPage(b, settings) {
       );
     } else await paint(ctx, b, scale, { transparent: false });
     ctx.restore();
+    guard();
     if (opts.compression === "jpeg") {
       previewBlob = await new Promise((resolve) =>
         c.toBlob(resolve, "image/jpeg", opts.quality / 100),
@@ -136,7 +146,13 @@ async function carouselEncodePDFPage(b, settings) {
   } finally {
     c.width = c.height = 1;
   }
+  guard();
   if (exportCache.has(key)) return exportCache.get(key);
+  const text =
+    opts.preset === "quick-linkedin" &&
+    (!p.carousel || !Number.isInteger(b.carouselSlide))
+      ? []
+      : carouselPDFText(b, opts);
   const blob = new Blob([data]),
     entry = {
       blob,
@@ -149,11 +165,7 @@ async function carouselEncodePDFPage(b, settings) {
         w: opts.w,
         h: opts.h,
         source: previewBlob,
-        text:
-          opts.preset === "quick-linkedin" &&
-          (!p.carousel || !Number.isInteger(b.carouselSlide))
-            ? []
-            : carouselPDFText(b, opts),
+        text,
       },
     };
   while (

@@ -226,6 +226,7 @@ const assert = require("node:assert/strict"),
     assert(await scope.isVisible());
     assert.equal(await scope.inputValue(), "row");
     await checkAdditionalEdges(browser);
+    await require("./export-queue-check.cjs")(browser);
     console.log(
       "PASS identical row/single fitted preview, row scope accessible in Selection, fixed navigation and bounded export at narrow/short sizes",
     );
