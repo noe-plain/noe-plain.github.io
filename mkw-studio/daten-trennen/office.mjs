@@ -97,7 +97,7 @@ export async function openOffice(file) {
   return {sheets:workbook(parts)};
 }
 function safe(s) {
-  return s.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+  return s.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll("\r","&#13;");
 }
 export function officeFile(rows, excel) {
   const base = excel ? "xl/workbook.xml" : "word/document.xml";

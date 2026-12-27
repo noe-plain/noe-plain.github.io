@@ -10,31 +10,62 @@ const namespace = id => id.replaceAll("-", "").toUpperCase();
 const limit = 25000;
 const word = /[\p{L}\p{M}\p{N}]/u;
 
+// Count separators in the first logical record, not inside quoted headers.
+export function detectCsvDelimiter(text) {
+  let commas = 0, semicolons = 0, quoted = false, start = true;
+  for (let i = text.charCodeAt(0) === 0xFEFF ? 1 : 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"') {
+        if (text[i+1] === '"') i++;
+        else quoted = false;
+      }
+    } else if (c === '"' && start) {
+      quoted = true; start = false;
+    } else if (c === "\r" || c === "\n") break;
+    else if (c === "," || c === ";") {
+      if (c === ",") commas++;
+      else semicolons++;
+      start = true;
+    } else start = false;
+  }
+  return semicolons > commas ? ";" : ",";
+}
+
 export function parseTable(text, delimiter = "\t") {
-  let value = "", quoted = false, row = [], count = 0;
+  let value = "", quoted = false, started = false, closed = false, row = [], count = 0;
   const rows = [];
   const add = () => {
     if (++count > 200000) throw Error("Zu viele Zellen. Bitte einen kleineren Bereich verwenden.");
     row.push(value);
     value = "";
+    started = closed = false;
   };
-  for (let i=0; i<text.length; i++) {
+  for (let i=text.charCodeAt(0) === 0xFEFF ? 1 : 0; i<text.length; i++) {
     const c = text[i];
-    if (c === '"' && (quoted || !value)) {
-      if (quoted && text[i+1] === '"') { value += '"'; i++; }
-      else quoted = !quoted;
-    } else if (!quoted && c === delimiter) add();
-    else if (!quoted && c === "\n") { add(); rows.push(row); row = []; }
-    else value += c;
+    if (quoted) {
+      if (c === '"') {
+        if (text[i+1] === '"') { value += '"'; i++; }
+        else { quoted = false; closed = true; }
+      } else value += c;
+    } else if (c === delimiter) add();
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i+1] === "\n") i++;
+      add(); rows.push(row); row = [];
+    } else if (closed) {
+      throw Error("Ungültige Zeichen nach einem abgeschlossenen Tabellenfeld.");
+    } else if (c === '"' && !started) {
+      quoted = started = true;
+    } else { started = true; value += c; }
   }
   if (quoted) throw Error("Nicht abgeschlossene Anführungszeichen in der Tabelle.");
-  if (row.length || value || !rows.length) { add(); rows.push(row); }
+  if (row.length || started || !rows.length) { add(); rows.push(row); }
   return rows;
 }
 export function asText(rows, table) {
   if (!table) return rows[0][0];
-  const quote = s => /[\t"\n]/.test(s) ? '"'+s.replaceAll('"','""')+'"' : s;
-  return rows.map(row=>row.map(quote).join("\t")).join("\n");
+  const quote = s => /[\t"\r\n]|^\uFEFF/.test(s) ? '"'+s.replaceAll('"','""')+'"' : s;
+  return rows.map(row=>row.length === 1 && row[0] === "" ? '""' : row.map(quote).join("\t")).join("\n");
 }
 export function columnType(title) {
   for (const [pattern,key] of [

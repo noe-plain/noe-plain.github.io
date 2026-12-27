@@ -85,3 +85,16 @@ test("Legacy lists require confirmation and never restore namespaced replies", a
   const modern = separate([["Neu"]], ["PERSON"], false, new Map());
   assert.throws(() => restore(modern.output, old, {allowLegacy:true}), /Liste/);
 });
+
+test("CSV dialect and quoted record breaks retain exact cell values", async () => {
+  const { parseTable, asText, detectCsvDelimiter } = await lib;
+  const comma = '\uFEFF"Name; intern",Notiz\r\nAnna,"Zeile 1\r\nZeile 2, ""Zitat"""\r\nBerta,""\r\n';
+  const expected = [["Name; intern","Notiz"],["Anna",'Zeile 1\r\nZeile 2, "Zitat"'],["Berta",""]];
+  assert.deepEqual(parseTable(comma, ","), expected);
+  assert.equal(detectCsvDelimiter(comma), ",");
+  assert.equal(detectCsvDelimiter('"Name, intern";Notiz\r\nAnna;Text'), ";");
+  assert.equal(detectCsvDelimiter('"Name\n; intern",Notiz\r\nAnna,Text'), ",");
+  assert.deepEqual(parseTable('A;B\rC;D\r', ";"), [["A","B"],["C","D"]]);
+  assert.deepEqual(parseTable(asText([...expected,[""]], true)), [...expected,[""]]);
+  assert.deepEqual(parseTable('a\n""'), [["a"],[""]]);
+});

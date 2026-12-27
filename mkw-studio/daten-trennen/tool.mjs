@@ -1,12 +1,15 @@
 import { bindTables } from "./tables.mjs";
-import { types, suggestions, columnType, asText, parseTable, separate, restore, validate } from "./mapping.mjs?v=20261227-list-bind";
-import { officeFile, openOffice } from "./office.mjs";
+import { types, suggestions, columnType, asText, parseTable, detectCsvDelimiter, separate, restore, validate } from "./mapping.mjs?v=20261227-csv";
+import { officeFile, openOffice } from "./office.mjs?v=20261227-csv";
 
 const $ = id => document.getElementById(id);
 const input = $("input"), table = $("table"), chooser = $("maps"), dialog = $("lists");
 const prefix = "mkw-private-list:", lists = new Map(), selected = new Map(), found = new Map();
 let back = false, rows = [], columns = [], sheets, output, active, page = 0, delay, version = 0;
 const excluded = new Set(), drafts = new Map();
+// Textareas normalise CR/CRLF to LF. Retain untouched imported table text
+// separately so quoted cell line endings survive the round trip.
+let importedTableText = null;
 const tables = bindTables({
   input, result:$("result"), columns:$("columns"),
   onTerm:s=>{ if(s && !/[\t\n]/.test(s) && input.value.includes(s)) $("term").value=s; },
@@ -138,7 +141,7 @@ $("next").onclick = ()=>{page++;listChoices();};
 $("previous").onclick = ()=>{page--;listChoices();};
 function delimiter() { return $("delimiter").value==="tab" ? "\t" : $("delimiter").value; }
 function parse() {
-  const text = input.value;
+  const text = table.checked ? importedTableText ?? input.value : input.value;
   if (text.length>4_000_000) throw Error("Bitte einen kleineren Ausschnitt verarbeiten.");
   if (/"MKW-Privat-[12]"/.test(text)) throw Error("Diese Datei enthält private Originalwerte. Öffne sie über «Zuordnungen».");
   rows = table.checked ? parseTable(text,delimiter()) : [[text]];
@@ -194,6 +197,7 @@ function resetOptions() {
 function clearInput() {
   version++;
   input.value="";
+  importedTableText=null;
   table.checked=false;
   sheets=null;
   $("sheet").replaceChildren();
@@ -204,7 +208,7 @@ function clearInput() {
 function changeMode(next, id) {
   if (next!==back) {
     drafts.set(back, {
-      value:input.value, table:table.checked, delimiter:$("delimiter").value, header:$("header").checked,
+      value:input.value, importedTableText, table:table.checked, delimiter:$("delimiter").value, header:$("header").checked,
       note:$("importNote").textContent, sheets, sheet:$("sheet").value, columns,
       selected:new Map(selected), excluded:new Set(excluded), term:$("term").value,
       list:chooser.value,
@@ -215,6 +219,7 @@ function changeMode(next, id) {
     drafts.delete(back);
     if (d) {
       input.value=d.value;
+      importedTableText=d.importedTableText;
       table.checked=d.table;
       $("delimiter").value=d.delimiter;
       $("header").checked=d.header;
@@ -253,6 +258,7 @@ $("back").onclick=()=>{if(!back) changeMode(true,active?.id);};
 $("continue").onclick=()=>changeMode(true,active.id);
 $("clear").onclick=()=>{clearInput();input.focus();};
 input.oninput=e=>{
+  importedTableText=null;
   version++;
   hideResult();
   if (!input.value || input.value.includes("\t")) table.checked=input.value.includes("\t");
@@ -286,14 +292,15 @@ function showSheet(index) {
   const {rows:values, missing} = sheets[index].read();
   resetOptions();
   table.checked=true;
-  input.value=asText(values,true);
+  importedTableText=asText(values,true);
+  input.value=importedTableText;
   $("importNote").textContent="Nur sichtbare Zellwerte dieses Blatts. Formeln und Formatierung werden nicht übertragen."+
     (missing ? " "+missing+" Formeln ohne gespeicherten Wert sind leer." : "");
   analyse(true);
 }
 $("sheet").onchange=()=>{
   try { showSheet(Number($("sheet").value)); }
-  catch(e) { input.value="";hideResult();say(e.message,true); }
+  catch(e) { input.value="";importedTableText=null;hideResult();say(e.message,true); }
 };
 async function load(file, asList=false) {
   if (!file) return;
@@ -326,7 +333,8 @@ async function load(file, asList=false) {
     } else {
       input.value=source.text;
       table.checked=/\.(csv|tsv)$/.test(name) || (input.value.includes("\t") && !name.endsWith(".docx"));
-      if (name.endsWith(".csv")) $("delimiter").value=input.value.split("\n")[0].includes(";") ? ";" : ",";
+      if (table.checked) importedTableText=source.text;
+      if (name.endsWith(".csv")) $("delimiter").value=detectCsvDelimiter(source.text);
       if (name.endsWith(".docx")) $("importNote").textContent="Nur Haupttext und Tabellen als Text. Bilder, Formatierungen und Kommentare entfallen.";
       analyse(true);
     }
@@ -404,10 +412,10 @@ $("download").onclick=()=>{
   try {download(officeFile(output,table.checked),filename()+(table.checked?".xlsx":".docx"));}
   catch(e) {say(e.message,true);}
 };
-$("txt").onclick=()=>download(new Blob([$("result").value],{type:"text/plain;charset=utf-8"}),filename()+".txt");
+$("txt").onclick=()=>download(new Blob([asText(output,table.checked)],{type:"text/plain;charset=utf-8"}),filename()+".txt");
 $("copy").onclick=async()=>{
   if (table.checked && output.some(row=>row.some(cell=>/^\s*[=+@-]/.test(cell))) &&
       !confirm("Einige Werte könnten beim Einfügen in Excel als Formel gelten. Der Excel-Download speichert sie als Text. Trotzdem kopieren?")) return;
-  try {await navigator.clipboard.writeText($("result").value);say(back?"Originalwerte kopiert.":"KI-Fassung kopiert.");}
+  try {await navigator.clipboard.writeText(asText(output,table.checked));say(back?"Originalwerte kopiert.":"KI-Fassung kopiert.");}
   catch {tables.reveal();$("result").select();say("Der Text ist markiert. Kopiere ihn mit ⌘C oder Strg+C.",true);}
 };
