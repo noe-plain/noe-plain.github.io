@@ -44,6 +44,12 @@ export function pdfData(project, { deferHyphenation = false } = {}) {
   return data;
 }
 
+const photoPlacement = ({ asset }) => ({ asset, format: "auto", focus: { x: 0.5, y: 0.5 } });
+const logoPlacement = ({ asset }) => ({ asset, focus: { x: 0.5, y: 0.5 }, format: "auto" });
+const bodyPlacement = block => block.type === "portrait"
+  ? { ...block.image, format: "square" } : block.image;
+const cropKey = (placement, cover, profile) => JSON.stringify([placement, cover, profile]);
+
 export function makePdfWorker(onProgress = () => {}) {
   // Keep compressed crops, never decoded bitmaps. A text-only edit should
   // not decode and encode every image in the document again.
@@ -134,9 +140,18 @@ export function makePdfWorker(onProgress = () => {}) {
           crops.delete(key);
         }
       }
+      // Protect crops needed by this build. A document larger than the cache
+      // must not evict its own useful entries on every text edit.
+      const requested = new Set();
+      for (const [index, block] of model.blocks.entries()) {
+        for (const photo of block.photos ?? []) requested.add(cropKey(photoPlacement(photo), false, profile));
+        if (block.image && !(index === 0 && block.type === "cover"))
+          requested.add(cropKey(bodyPlacement(block), false, profile));
+        for (const logo of block.logos ?? []) requested.add(cropKey(logoPlacement(logo), false, profile));
+      }
       let byteCount = 0;
       async function prepareImage(placement, cover = false) {
-        const key = JSON.stringify([placement, cover, profile]);
+        const key = cropKey(placement, cover, profile);
         let raster = reuse.get(key);
         if (!raster) {
           const blob = media.get(placement.asset);
@@ -145,13 +160,16 @@ export function makePdfWorker(onProgress = () => {}) {
             : cached?.raster ?? await pdfRaster(blob, placement, profile);
           const { bytes, ext, ratio, pixels, sourcePixels, coverInks } = result;
           if (!cover && !cached && bytes.byteLength <= limit) {
-            while (cachedBytes + bytes.byteLength > limit) {
-              const oldest = crops.keys().next().value;
-              cachedBytes -= crops.get(oldest).raster.bytes.byteLength;
-              crops.delete(oldest);
+            for (const [oldKey, old] of crops) {
+              if (cachedBytes + bytes.byteLength <= limit) break;
+              if (requested.has(oldKey)) continue;
+              cachedBytes -= old.raster.bytes.byteLength;
+              crops.delete(oldKey);
             }
-            crops.set(key, { asset: placement.asset, blob, raster: result });
-            cachedBytes += bytes.byteLength;
+            if (cachedBytes + bytes.byteLength <= limit) {
+              crops.set(key, { asset: placement.asset, blob, raster: result });
+              cachedBytes += bytes.byteLength;
+            }
           }
           byteCount += bytes.byteLength;
           if (byteCount > 80 * 1024 ** 2)
@@ -174,7 +192,7 @@ export function makePdfWorker(onProgress = () => {}) {
         if (block.photos) {
           block.pdfPhotos = [];
           for (const photo of block.photos) {
-            const raster = await prepareImage({ asset: photo.asset, format: "auto", focus: { x: 0.5, y: 0.5 } });
+            const raster = await prepareImage(photoPlacement(photo));
             block.pdfPhotos.push({ ...raster, alt: photo.alt });
           }
         }
@@ -182,14 +200,12 @@ export function makePdfWorker(onProgress = () => {}) {
           if (index === 0 && block.type === "cover") {
             const image = await prepareImage(block.image, true);
             model.cover = { image, layout: coverLayout };
-          } else block.pdfImage = await prepareImage(block.type === "portrait"
-            ? { ...block.image, format: "square" }
-            : block.image);
+          } else block.pdfImage = await prepareImage(bodyPlacement(block));
         }
         if (block.logos?.length) {
           block.pdfLogos = [];
           for (const { asset, alt } of block.logos) {
-            const raster = await prepareImage({ asset, focus: { x: 0.5, y: 0.5 }, format: "auto" });
+            const raster = await prepareImage(logoPlacement({ asset }));
             block.pdfLogos.push({ ...raster, alt });
           }
         }
