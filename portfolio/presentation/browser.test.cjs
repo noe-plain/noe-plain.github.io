@@ -985,3 +985,55 @@ test('A projector without a confirmed first image offers a local continuation', 
   assert.equal(await id(page,'projection').locator('.face img').count(),1);
   assert(out.isClosed());
 });
+
+test('archive progress can be cancelled during save and open without replacing the draft', {timeout:30_000}, async t=>{
+  const page=await browser.newPage();t.after(()=>page.close());
+  await page.goto(url);await page.waitForFunction(()=>!document.querySelector('#present').disabled);
+  await id(page,'project-name').fill('Original');
+  await page.locator('[data-add=show]').click();
+  await id(page,'files').setInputFiles(asset('Programm.png'));
+  await page.waitForFunction(()=>document.querySelectorAll('#photo-list img').length===1);
+  await page.waitForFunction(()=>document.querySelector('#save-status').textContent.includes('gespeichert'));
+  const baseline=await getFile(page);
+  // Pause the first read in the real archive phase, not the application startup or autosave.
+  await page.evaluate(()=>{
+    const original=Blob.prototype.arrayBuffer;
+    window.holdArchivePhase='hash';
+    Blob.prototype.arrayBuffer=async function(){
+      if(document.querySelector('#archive-dialog').open&&document.querySelector('#archive-progress').dataset.phase===window.holdArchivePhase){
+        window.holdArchivePhase='';await new Promise(resolve=>window.releaseArchiveRead=resolve);
+      }
+      return original.call(this);
+    };
+  });
+  let downloads=0;page.on('download',()=>downloads++);
+  await id(page,'save-file').click();
+  await page.waitForFunction(()=>typeof window.releaseArchiveRead==='function');
+  assert.equal(await id(page,'archive-dialog').isVisible(),true);
+  assert.equal(await id(page,'archive-count').textContent(),'0 von 1');
+  await id(page,'archive-cancel').click();
+  assert.equal(await id(page,'archive-cancel').isDisabled(),true);
+  await page.evaluate(()=>{window.releaseArchiveRead();delete window.releaseArchiveRead;});
+  await id(page,'archive-dialog').waitFor({state:'hidden'});
+  assert.match(await id(page,'notice').textContent(),/Speichern abgebrochen/);
+  assert.equal(downloads,0);
+  assert.equal(await id(page,'project-name').inputValue(),'Original');
+  await id(page,'project-name').fill('Aktueller Entwurf');
+  await page.waitForFunction(()=>document.querySelector('#save-status').textContent.includes('gespeichert'));
+  await page.evaluate(()=>window.holdArchivePhase='read');
+  await id(page,'project-file').setInputFiles({name:'Original.pre',mimeType:'application/zip',buffer:baseline});
+  await page.waitForFunction(()=>typeof window.releaseArchiveRead==='function');
+  assert.equal(await id(page,'archive-count').textContent(),'0 von 1');
+  await page.keyboard.press('Escape');
+  await page.evaluate(()=>{window.releaseArchiveRead();delete window.releaseArchiveRead;});
+  await id(page,'archive-dialog').waitFor({state:'hidden'});
+  assert.match(await id(page,'notice').textContent(),/Öffnen abgebrochen/);
+  assert.equal(await id(page,'open-dialog').isVisible(),false);
+  assert.equal(await id(page,'project-name').inputValue(),'Aktueller Entwurf');
+  await page.reload();await page.waitForFunction(()=>!document.querySelector('#present').disabled);
+  assert.equal(await id(page,'project-name').inputValue(),'Aktueller Entwurf');
+  await selectPre(page,baseline);
+  await id(page,'open-confirm').click();await id(page,'open-dialog').waitFor({state:'hidden'});
+  assert.equal(await id(page,'project-name').inputValue(),'Original');
+  assert.deepEqual(await getFile(page),baseline);
+});

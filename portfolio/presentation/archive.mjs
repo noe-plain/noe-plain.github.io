@@ -15,16 +15,18 @@ const table = Uint32Array.from({length:256},(_,n)=>{
   return n;
 });
 const dataView = bytes => new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
-async function checksum(blob) {
+async function checksum(blob, signal) {
+  signal?.throwIfAborted();
   let crc=0xffffffff;
   // Work on small blocks rather than duplicating the entire archive.
   for(let offset=0;offset<blob.size;offset+=262144) {
     const bytes=new Uint8Array(await blob.slice(offset,offset+262144).arrayBuffer());
+    signal?.throwIfAborted();
     for(const value of bytes) crc=table[(crc^value)&255]^(crc>>>8);
   }
   return (crc^0xffffffff)>>>0;
 }
-async function zip(items) {
+async function zip(items, {signal, onProgress}={}) {
   const parts=[],index=[],used=new Set();let offset=0,directoryLength=0;
   if(!items.length || items.length>MAX_PHOTOS+1) throw fail();
   let total=22;
@@ -35,25 +37,32 @@ async function zip(items) {
   }
   // Check the complete STORE size before computing any CRCs or building headers.
   if(total>MAX_ARCHIVE) throw tooLarge();
+  onProgress?.({phase:'write',done:0,total:items.length});
   for(const [name,blob] of items) {
-    const bytes=encoder.encode(name),crc=await checksum(blob),header=new Uint8Array(30+bytes.length),h=dataView(header);
+    signal?.throwIfAborted();
+    const bytes=encoder.encode(name),crc=await checksum(blob,signal),header=new Uint8Array(30+bytes.length),h=dataView(header);
     h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x800,true);
     h.setUint16(12,33,true);h.setUint32(14,crc,true);h.setUint32(18,blob.size,true);h.setUint32(22,blob.size,true);h.setUint16(26,bytes.length,true);header.set(bytes,30);
     const central=new Uint8Array(46+bytes.length),c=dataView(central);
     c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);central.set(header.subarray(4,26),6);
     c.setUint16(28,bytes.length,true);c.setUint32(42,offset,true);central.set(bytes,46);
     parts.push(header,blob);index.push(central);offset+=header.length+blob.size;directoryLength+=central.length;
+    onProgress?.({phase:'write',done:index.length,total:items.length});
   }
   const tail=new Uint8Array(22),e=dataView(tail);
   e.setUint32(0,0x06054b50,true);e.setUint16(8,index.length,true);e.setUint16(10,index.length,true);e.setUint32(12,directoryLength,true);e.setUint32(16,offset,true);
   if(offset+directoryLength+tail.length>MAX_ARCHIVE) throw tooLarge();
+  signal?.throwIfAborted();
   return new Blob([...parts,...index,tail],{type:'application/zip'});
 }
-async function unzip(file) {
+async function unzip(file, signal) {
   if(!(file instanceof Blob)||file.size<22||file.size>MAX_ARCHIVE)throw fail();
   const read=async(offset,length)=> {
     if(offset<0||length<0||offset+length>file.size)throw fail();
-    return new Uint8Array(await file.slice(offset,offset+length).arrayBuffer());
+    signal?.throwIfAborted();
+    const bytes=new Uint8Array(await file.slice(offset,offset+length).arrayBuffer());
+    signal?.throwIfAborted();
+    return bytes;
   };
   const end=dataView(await read(file.size-22,22)),count=end.getUint16(10,true);
   const size=end.getUint32(12,true),offset=end.getUint32(16,true);
@@ -78,7 +87,7 @@ async function unzip(file) {
   return {entries,async extract(name,type){
     const entry=entries.get(name);if(!entry)throw fail();
     const blob=file.slice(entry.start,entry.start+entry.length,type);
-    if(await checksum(blob)!==entry.crc)throw fail();return blob;
+    if(await checksum(blob,signal)!==entry.crc)throw fail();return blob;
   }};
 }
 // Normalization is used for legacy defaults, not to silently drop photos or slides.
@@ -91,7 +100,9 @@ function checkedProject(input) {
   }))throw fail();
   return project;
 }
-export async function packPresentation(project, assets) {
+export async function packPresentation(project, assets, options={}) {
+  const {signal,onProgress}=options;
+  signal?.throwIfAborted();
   project=checkedProject(project);
   const refs=[...new Set(project.slides.flatMap(slide=>slide.photos))];
   const paths=new Map(), metadata=[], files=[], stored=new Set();
@@ -100,11 +111,15 @@ export async function packPresentation(project, assets) {
     if(!(record?.blob instanceof Blob)||!Object.hasOwn(formats,record.blob.type)||!record.blob.size)throw fail();
     if(record.blob.size>MAX_PHOTO)throw new RangeError('Ein Bild überschreitet die Dateigrenze von 20 MB. Bitte das Bild verkleinern.');
   }
-  let bytes=0;
+  let bytes=0, done=0;
+  onProgress?.({phase:'hash',done,total:refs.length});
   for(const reference of refs){
+    signal?.throwIfAborted();
     const record=assets.get(reference),ext=record?.blob instanceof Blob && formats[record.blob.type];
     const id=await photoKey(record.blob);
+    signal?.throwIfAborted();
     paths.set(reference,id);
+    onProgress?.({phase:'hash',done:++done,total:refs.length});
     if(stored.has(id)) continue;
     stored.add(id);bytes+=record.blob.size;
     if(bytes>MAX_ARCHIVE)throw tooLarge();
@@ -120,21 +135,28 @@ export async function packPresentation(project, assets) {
     return {...slide,focus,photos:[...new Set(slide.photos.map(id=>paths.get(id)))]};
   })};
   const manifest=new Blob([JSON.stringify({format:'noe-presentation',version:1,project:portable,photos:metadata})],{type:'application/json'});
-  return zip([[manifestName,manifest],...files]);
+  return zip([[manifestName,manifest],...files],options);
 }
-export async function loadPresentation(file) {
-  const archive=await unzip(file);
+export async function loadPresentation(file, {signal,onProgress}={}) {
+  signal?.throwIfAborted();
+  const archive=await unzip(file,signal);
   const manifest=JSON.parse(await (await archive.extract(manifestName,'application/json')).text());
   if(manifest?.format!=='noe-presentation'||manifest.version!==1||!Array.isArray(manifest.project?.slides)||!Array.isArray(manifest.photos)||manifest.photos.length>MAX_PHOTOS||archive.entries.size!==manifest.photos.length+1)throw fail();
   const project=checkedProject(manifest.project),refs=new Set(project.slides.flatMap(slide=>slide.photos)),photos=new Map();
   if(refs.size!==manifest.photos.length||project.slides.length!==manifest.project.slides.length)throw fail();
+  onProgress?.({phase:'read',done:0,total:manifest.photos.length});
   for(const item of manifest.photos) {
+    signal?.throwIfAborted();
     if(!item||!refs.has(item.id)||photos.has(item.id)||typeof item.name!=='string'||!Object.hasOwn(formats,item.mime))throw fail();
     const blob=await archive.extract(`bilder/${item.id}.${formats[item.mime]}`,item.mime);
     await inspectPhotoHeader(blob);
+    signal?.throwIfAborted();
     if(await photoKey(blob)!==item.id)throw fail();
+    signal?.throwIfAborted();
     photos.set(item.id,{name:item.name.slice(0,MAX_PHOTO_NAME),blob});
+    onProgress?.({phase:'read',done:photos.size,total:manifest.photos.length});
   }
+  signal?.throwIfAborted();
   return {project,photos};
 }
 export function filename(value) {

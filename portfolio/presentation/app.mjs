@@ -1094,28 +1094,80 @@ function prepareDownload(blob,name) {
   link.href=url;link.download=name;link.hidden=true;document.body.append(link);
   link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),10_000);
 }
+// Keep the portable-file check separate from the atomic IndexedDB replacement.
+const archiveDialog=$('archive-dialog'),archiveProgress=$('archive-progress');
+let archiveOperation=null;
+function beginArchive(title,opener) {
+  const controller=new AbortController();
+  archiveOperation=controller;
+  setBusy(true);
+  $('archive-title').textContent=title;
+  $('archive-phase').textContent='Datei wird vorbereitet …';
+  archiveProgress.removeAttribute('value');
+  $('archive-count').textContent='';
+  $('archive-cancel').disabled=false;
+  archiveDialog.showModal();
+  $('archive-cancel').focus();
+  const labels={hash:'Bilder prüfen',write:'Datei schreiben',read:'Bilder prüfen'};
+  return {
+    signal:controller.signal,
+    onProgress({phase,done,total}) {
+      if(controller.signal.aborted)return;
+      // Avoid announcing every individual image to assistive technology.
+      if(archiveProgress.dataset.phase!==phase){
+        $('archive-phase').textContent=labels[phase];
+        archiveProgress.dataset.phase=phase;
+      }
+      archiveProgress.max=Math.max(1,total);
+      archiveProgress.value=total?done:1;
+      const count=total?done+' von '+total:'Fertig';
+      $('archive-count').textContent=count;
+      archiveProgress.setAttribute('aria-valuetext',count);
+    },
+    finish() {
+      archiveOperation=null;
+      archiveProgress.removeAttribute('data-phase');
+      archiveProgress.removeAttribute('aria-valuetext');
+      archiveDialog.close();
+      setBusy(false);
+      $(opener).focus();
+    }
+  };
+}
+function cancelArchive() {
+  if(!archiveOperation||archiveOperation.signal.aborted)return;
+  archiveOperation.abort();
+  $('archive-cancel').disabled=true;
+  $('archive-phase').textContent='Wird abgebrochen …';
+}
+$('archive-cancel').addEventListener('click',cancelArchive);
+archiveDialog.addEventListener('cancel',event=>{event.preventDefault();cancelArchive();});
 async function saveToFile() {
   if(busy||!ready)return;
-  setBusy(true);notice('Präsentationsdatei wird erstellt …');
+  const operation=beginArchive('Präsentation speichern','save-file');
+  notice('');
   try {
-    const {packPresentation,filename}=await import('./archive.mjs?v=20261227-image-header');
-    const blob=await packPresentation(structuredClone(project),assets);
+    const {packPresentation,filename}=await import('./archive.mjs?v=20261227-archive-progress');
+    const blob=await packPresentation(structuredClone(project),assets,operation);
+    operation.signal.throwIfAborted();
     const name=filename(project.name);
     prepareDownload(blob,name);notice(name+' wurde zum Download bereitgestellt.');
-  } catch(error) { notice(error instanceof RangeError?error.message:'Datei konnte nicht erstellt werden.'); }
-  finally {setBusy(false);}
+  } catch(error) { notice(operation.signal.aborted?'Speichern abgebrochen. Dein Entwurf bleibt unverändert.':error instanceof RangeError?error.message:'Datei konnte nicht erstellt werden.'); }
+  finally {operation.finish();}
 }
 async function inspectFile(file) {
   if(!file||busy||!ready)return;
-  setBusy(true);notice('Präsentationsdatei wird geprüft …');
+  const operation=beginArchive('Präsentation prüfen','open-file');
+  notice('');
   try {
-    const {loadPresentation}=await import('./archive.mjs?v=20261227-image-header');
-    openedProject=await loadPresentation(file);
+    const {loadPresentation}=await import('./archive.mjs?v=20261227-archive-progress');
+    openedProject=await loadPresentation(file,operation);
+    operation.signal.throwIfAborted();
     const slides=openedProject.project.slides.length, photos=openedProject.photos.size;
     $('open-description').textContent=`«${openedProject.project.name}» – ${slides} ${slides===1?'Folie':'Folien'}, ${photos} ${photos===1?'Bild':'Bilder'}.`;
-    notice('');openDialog.showModal();
-  } catch { openedProject=null;notice('Diese .pre-Datei konnte nicht gelesen werden. Dein Entwurf bleibt unverändert.'); }
-  finally {setBusy(false);}
+  } catch { openedProject=null;notice(operation.signal.aborted?'Öffnen abgebrochen. Dein Entwurf bleibt unverändert.':'Diese .pre-Datei konnte nicht gelesen werden. Dein Entwurf bleibt unverändert.'); }
+  finally {operation.finish();}
+  if(openedProject)openDialog.showModal();
 }
 async function replaceProject() {
   if(!openedProject||busy)return;

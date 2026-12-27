@@ -105,3 +105,24 @@ test('archive rejects oversized or incomplete image headers before replacing the
     await assert.rejects(loadPresentation(blob),/Bild/);
   }
 });
+
+test('portable progress reports actual phases and abort prevents subsequent work',async()=>{
+  const progress=[];
+  const baseline=await packPresentation(original,media);
+  const packed=await packPresentation(original,media,{onProgress:value=>progress.push(value)});
+  assert.deepEqual(await packed.arrayBuffer(),await baseline.arrayBuffer());
+  assert.deepEqual(progress,[{phase:'hash',done:0,total:1},{phase:'hash',done:1,total:1},{phase:'write',done:0,total:2},{phase:'write',done:1,total:2},{phase:'write',done:2,total:2}]);
+  const controller=new AbortController(), seen=[];
+  await assert.rejects(packPresentation(original,media,{signal:controller.signal,onProgress(value){
+    seen.push(value);if(value.phase==='write'&&value.done===1)controller.abort();
+  }}),{name:'AbortError'});
+  assert.equal(seen.at(-1).done,1);
+  const openController=new AbortController(), read=[];
+  await assert.rejects(loadPresentation(packed,{signal:openController.signal,onProgress(value){
+    read.push(value);if(value.done===0)openController.abort();
+  }}),{name:'AbortError'});
+  assert.deepEqual(read,[{phase:'read',done:0,total:1}]);
+  const opened=await loadPresentation(packed,{onProgress:value=>read.push(value)});
+  assert.equal(opened.photos.size,1);
+  assert.deepEqual(read.at(-1),{phase:'read',done:1,total:1});
+});
