@@ -225,7 +225,11 @@ import { prepareImage } from './image-input.mjs';
   const website = "https://www.musikkollegium.ch/";
   const a = (url, text, colour = "#0563c1") =>
     `<a href="${esc(url)}" style="color:${colour};text-decoration:underline;">${text}</a>`;
-  function signature({ localPreview = false } = {}) {
+  const wrapStyle = "overflow-wrap:anywhere;word-wrap:break-word;",
+    greetingStyle = `${font}font-size:12pt;line-height:15pt;${wrapStyle}`,
+    rowStyle = `${font}font-size:10pt;line-height:13pt;${wrapStyle}`;
+  const tableStart = `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${signatureWidth}" style="width:${signatureWidth}px;max-width:100%;table-layout:fixed;border-collapse:collapse;${rowStyle}background-color:#ffffff;">`;
+  function signatureRows({ localPreview = false } = {}) {
     const url = geturl("url"),
       b = (localPreview ? "" : geturl("hosted")) || banner,
       l = (localPreview ? "" : geturl("logoUrl")) || logo,
@@ -235,18 +239,111 @@ import { prepareImage } from './image-input.mjs';
       greetingName = $("greetingName").value.trim(),
       contact = [name, position].filter(Boolean).map(esc).join(" | "),
       phone = phoneHTML(),
-      social = (index, label = links[index][0]) =>
-        a(geturl("s" + index) || links[index][1], label),
-      wrapStyle = "overflow-wrap:anywhere;word-wrap:break-word;",
-      greetingStyle = `${font}font-size:12pt;line-height:15pt;${wrapStyle}`,
-      rowStyle = `${font}font-size:10pt;line-height:13pt;${wrapStyle}`;
-    return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${signatureWidth}" style="width:${signatureWidth}px;max-width:100%;table-layout:fixed;border-collapse:collapse;${rowStyle}background-color:#ffffff;">
-      ${greetingName ? `<tr><td style="${greetingStyle}padding:0 0 16px;">Liebe Grüsse<br>${esc(greetingName)}</td></tr>` : ""}
-      <tr><td style="padding:0 0 14px;">${a(website, `<img src="${esc(l)}" width="160" alt="Musikkollegium Winterthur" style="display:block;width:160px;height:auto;border:0;">`)}</td></tr>
-      <tr><td style="${rowStyle}padding:0 0 18px;">${contact}${season ? " (" + esc(season) + ")" : ""}${contact || season ? "<br>" : ""}Rychenbergstrasse 94 | CH-8400 Winterthur<br>${phone ? phone + "<br>" : ""}<strong>${a(website, "www.musikkollegium.ch")}</strong></td></tr>
-      ${b && (url || localPreview) ? `<tr><td style="padding:0;">${a(url || "#", `<img src="${esc(b)}" width="${signatureWidth}" alt="Aktueller Konzerttipp – Musikkollegium Winterthur" style="display:block;width:${signatureWidth}px;max-width:100%;height:auto;border:0;">`)}</td></tr>` : ""}
-      <tr><td style="${rowStyle}padding:4px 0 0;"><strong>Bleiben Sie informiert mit unserem ${social(0)} und<br>folgen Sie uns auf ${social(2)}, ${social(1)}, ${social(3, "Youtube")} und ${social(4)}.</strong></td></tr>
-    </table>`;
+      socialUrls = links.map(([, fallback], i) => geturl("s" + i) || fallback),
+      social = (index, label = links[index][0]) => a(socialUrls[index], label);
+    return [
+      {
+        key: "greeting",
+        values: [greetingName],
+        visible: Boolean(greetingName),
+        html: () =>
+          greetingName
+            ? `<tr><td style="${greetingStyle}padding:0 0 16px;">Liebe Grüsse<br>${esc(greetingName)}</td></tr>`
+            : "",
+      },
+      {
+        key: "logo",
+        values: [l],
+        visible: true,
+        html: () =>
+          `<tr><td style="padding:0 0 14px;">${a(website, `<img src="${esc(l)}" width="160" alt="Musikkollegium Winterthur" style="display:block;width:160px;height:auto;border:0;">`)}</td></tr>`,
+      },
+      {
+        key: "contact",
+        values: [contact, season, phone],
+        visible: true,
+        html: () =>
+          `<tr><td style="${rowStyle}padding:0 0 18px;">${contact}${season ? " (" + esc(season) + ")" : ""}${contact || season ? "<br>" : ""}Rychenbergstrasse 94 | CH-8400 Winterthur<br>${phone ? phone + "<br>" : ""}<strong>${a(website, "www.musikkollegium.ch")}</strong></td></tr>`,
+      },
+      {
+        key: "banner",
+        values: [b, url],
+        visible: Boolean(b && (url || localPreview)),
+        image: true,
+        html: () =>
+          b && (url || localPreview)
+            ? `<tr><td style="padding:0;">${a(url || "#", `<img src="${esc(b)}" width="${signatureWidth}" alt="Aktueller Konzerttipp – Musikkollegium Winterthur" style="display:block;width:${signatureWidth}px;max-width:100%;height:auto;border:0;">`)}</td></tr>`
+            : "",
+      },
+      {
+        key: "social",
+        values: socialUrls,
+        visible: true,
+        html: () =>
+          `<tr><td style="${rowStyle}padding:4px 0 0;"><strong>Bleiben Sie informiert mit unserem ${social(0)} und<br>folgen Sie uns auf ${social(2)}, ${social(1)}, ${social(3, "Youtube")} und ${social(4)}.</strong></td></tr>`,
+      },
+    ];
+  }
+  function signature() {
+    // Keep the exact mail-client markup and whitespace used by HTML export.
+    return (
+      tableStart +
+      "\n      " +
+      signatureRows()
+        .map((row) => row.html())
+        .join("\n      ") +
+      "\n    </table>"
+    );
+  }
+  let previewTarget, previewBody;
+  const previewRows = new Map();
+  function updatePreview(target) {
+    let layoutChanged = false;
+    if (previewTarget !== target || !previewBody?.isConnected) {
+      previewTarget = target;
+      target.innerHTML = tableStart + "</table>";
+      previewBody = target.firstElementChild.createTBody();
+      previewRows.clear();
+      layoutChanged = true;
+    }
+    let previous = null;
+    for (const row of signatureRows({ localPreview: true })) {
+      const old = previewRows.get(row.key);
+      if (!row.visible) {
+        if (old) {
+          old.node.remove();
+          previewRows.delete(row.key);
+          layoutChanged = true;
+        }
+        continue;
+      }
+      if (old && row.values.every((value, i) => value === old.values[i])) {
+        previous = old.node;
+        continue;
+      }
+      if (old && row.image && old.values[0] === row.values[0]) {
+        // A concert URL edit need not recreate the encoded image.
+        old.node.querySelector("a").setAttribute("href", row.values[1] || "#");
+        old.values = row.values;
+        previous = old.node;
+        continue;
+      }
+      const template = target.ownerDocument.createElement("template");
+      template.innerHTML = "<table><tbody>" + row.html() + "</tbody></table>";
+      const node = template.content.querySelector("tr");
+      if (old) old.node.replaceWith(node);
+      else
+        previewBody.insertBefore(
+          node,
+          previous
+            ? previous.nextElementSibling
+            : previewBody.firstElementChild,
+        );
+      previewRows.set(row.key, { node, values: row.values });
+      previous = node;
+      layoutChanged = true;
+    }
+    if (layoutChanged) fitPreview();
   }
   function fieldError(id, message) {
     const field = $(id);
@@ -272,8 +369,7 @@ import { prepareImage } from './image-input.mjs';
     const target = $("preview").contentDocument?.getElementById("signature");
     $("url").required = needsConcertURL;
     if (target) {
-      target.innerHTML = signature({ localPreview: true });
-      fitPreview();
+      updatePreview(target);
     }
     fieldError(
       "personName",
@@ -561,6 +657,9 @@ import { prepareImage } from './image-input.mjs';
     setTimeout(() => URL.revokeObjectURL(u), 1000);
   };
   render();
+  function preventPreviewNavigation(event) {
+    if (event.target.closest("a")) event.preventDefault();
+  }
   function connectPreview() {
     const doc = $("preview").contentDocument,
       target = doc?.getElementById("signature");
@@ -568,9 +667,7 @@ import { prepareImage } from './image-input.mjs';
     previewObserver?.disconnect();
     previewObserver = new ResizeObserver(fitPreview);
     previewObserver.observe(target);
-    doc.addEventListener("click", (event) => {
-      if (event.target.closest("a")) event.preventDefault();
-    });
+    doc.addEventListener("click", preventPreviewNavigation);
     render();
   }
   $("preview").addEventListener("load", connectPreview);

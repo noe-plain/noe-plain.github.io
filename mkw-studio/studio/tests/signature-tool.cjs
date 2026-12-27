@@ -370,6 +370,52 @@ const assert = require("node:assert/strict"),
       160,
     );
     const src = await banner.getAttribute("src");
+    // The same decoded images, table and footer survive text edits; entering
+    // a concert URL only changes the link, not the image data or image node.
+    const beforeEdits = await html();
+    const incremental = await page.evaluate(() => {
+      const doc = document.getElementById("preview").contentDocument;
+      const table = doc.querySelector("#signature table");
+      const logo = table.querySelector('img[width="160"]');
+      const banner = table.querySelector('img[width="480"]');
+      const footer = table.rows[table.rows.length - 1];
+      const fields = ["personName", "greetingName", "url"];
+      const initial = Object.fromEntries(
+        fields.map((id) => [id, document.getElementById(id).value]),
+      );
+      const set = (id, value) => {
+        const input = document.getElementById(id);
+        input.value = value;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      };
+      for (let i = 0; i < 30; i++) set("personName", "Vorschautest " + i);
+      set("greetingName", "");
+      const greetingRemoved = !table.textContent.includes("Liebe Grüsse");
+      set("greetingName", "Testgruss");
+      set("url", "https://example.org/anderes-konzert");
+      const updated =
+        table.textContent.includes("Vorschautest 29") &&
+        table.rows[0].textContent.includes("Testgruss") &&
+        banner.closest("a").getAttribute("href") ===
+          "https://example.org/anderes-konzert";
+      const sameNodes =
+        doc.querySelector("#signature table") === table &&
+        table.querySelector('img[width="160"]') === logo &&
+        table.querySelector('img[width="480"]') === banner &&
+        table.rows[table.rows.length - 1] === footer;
+      for (const id of fields) set(id, initial[id]);
+      return { greetingRemoved, updated, sameNodes };
+    });
+    assert.deepEqual(incremental, {
+      greetingRemoved: true,
+      updated: true,
+      sameNodes: true,
+    });
+    assert.deepEqual(
+      await html(),
+      beforeEdits,
+      "preview edits leave restored export byte-identical",
+    );
     await page.locator("#file").setInputFiles({
       name: "invalid.txt",
       mimeType: "text/plain",
