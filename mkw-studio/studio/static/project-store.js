@@ -91,6 +91,14 @@ const MKWProjectStore = (() => {
         mediaFields.map(([, ref]) => item[ref]).filter(Boolean),
       ),
     );
+  function sameStoredMedia(before, after) {
+    const oldRefs = new Set(storedMedia(before));
+    const newRefs = new Set(storedMedia(after));
+    return (
+      oldRefs.size === newRefs.size &&
+      [...newRefs].every((ref) => oldRefs.has(ref))
+    );
+  }
   async function pack(project, { lossless = false } = {}) {
     const document = lossless
       ? MKWProjectAssets.capture(project)
@@ -101,10 +109,16 @@ const MKWProjectStore = (() => {
         document[collection] = document[collection].map((item) => ({
           ...item,
         }));
+      // Match source items once, preserving the first occurrence and the
+      // original object identity used by the per-item hash cache.
+      const originals = new Map();
+      for (const source of project[collection]) {
+        if (!originals.has(source.id)) originals.set(source.id, new Map());
+        const roles = originals.get(source.id);
+        if (!roles.has(source.role)) roles.set(source.role, source);
+      }
       for (const item of document[collection]) {
-        const original = project[collection].find(
-          (source) => source.id === item.id && source.role === item.role,
-        );
+        const original = originals.get(item.id)?.get(item.role);
         if (collection === "images" && item.original === item.data)
           delete item.original;
         for (const [field, ref] of mediaFields) {
@@ -330,10 +344,19 @@ const MKWProjectStore = (() => {
             }
           };
         }
-        maintainProjects(transaction, {
-          keepId: id,
-          preserveId: options.preserveId,
-        });
+        // Opening the database and creating/removing projects maintain the
+        // retention limit. An existing, non-conflicting save with the same
+        // media references cannot create orphans or increase project count.
+        // Keep the asset existence checks above so a missing asset is repaired.
+        if (
+          conflict ||
+          !previous?.document ||
+          !sameStoredMedia(previous.document, document)
+        )
+          maintainProjects(transaction, {
+            keepId: id,
+            preserveId: options.preserveId,
+          });
         outcome = { id, version, conflict, missing, record };
       };
       transaction.oncomplete = () => {

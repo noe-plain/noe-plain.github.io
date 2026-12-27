@@ -35,6 +35,26 @@ const {launch, artifact} = require('./browser.cjs');
   return {ids:(await MKWProjectStore.list()).map(r=>r.id),id:created.id,updated:updated.version,assets:await retentionAssetKeys(),last:(await MKWProjectStore.last({metadataOnly:true})).id};
  });
  assert.equal(saved.ids.length,5);assert(saved.ids.includes('seed-4'));assert(!saved.ids.includes('seed-5'));assert.equal(saved.updated,2);assert.equal(saved.last,saved.id);assert.equal(saved.assets.length,5);
+
+ // Title/position edits retain the same refs: do not scan all backups or
+ // enumerate the asset store, while still repairing a missing referenced asset.
+ const incremental=await page.evaluate(async()=>{
+  const record=await MKWProjectStore.open('seed-4'),oldRef=record.document.images[1].assetRef;
+  await new Promise((resolve,reject)=>{const r=indexedDB.open('mkw-studio:/',2);r.onsuccess=()=>{const db=r.result,tx=db.transaction('assets','readwrite');tx.objectStore('assets').delete(oldRef);tx.oncomplete=()=>{db.close();resolve()};tx.onabort=()=>reject(tx.error)};r.onerror=()=>reject(r.error)});
+  const counts={getAll:0,openKeyCursor:0,getKey:0},native={};
+  for(const name of Object.keys(counts)){native[name]=IDBObjectStore.prototype[name];IDBObjectStore.prototype[name]=function(...args){counts[name]++;return native[name].apply(this,args)}}
+  let updated;
+  try{record.project.meta.title='Nur Titel';updated=await MKWProjectStore.save(record.project,record.version)}
+  finally{for(const name of Object.keys(native))IDBObjectStore.prototype[name]=native[name]}
+  const repaired=await MKWProjectStore.open(record.id);
+  const original=repaired.project.images[1].data;
+  const c=makeCanvas(20,20),ctx=c.getContext('2d');ctx.fillStyle='#c7a901';ctx.fillRect(0,0,20,20);
+  repaired.project.images[1].data=c.toDataURL();
+  const changed=await MKWProjectStore.save(repaired.project,repaired.version);
+  const final=await MKWProjectStore.open(record.id),keys=await retentionAssetKeys();
+  return {counts,version:updated.version,repaired:original===record.project.images[1].data,changed:final.project.images[1].data===repaired.project.images[1].data&&final.project.images[1].data!==original,oldDeleted:!keys.includes(oldRef),sharedRetained:keys.includes(record.document.images[0].assetRef),newRetained:keys.includes(changed.record.document.images[1].assetRef),last:(await MKWProjectStore.last({metadataOnly:true})).id}
+ });
+ assert.deepEqual(incremental.counts,{getAll:0,openKeyCursor:0,getKey:2});assert.equal(incremental.version,3);assert(incremental.repaired&&incremental.changed&&incremental.oldDeleted&&incremental.sharedRetained&&incremental.newRetained);assert.equal(incremental.last,'seed-4');
  // Force a failure after queuing the sixth save: retention and blob deletion must roll back together.
  const rollback=await page.evaluate(async()=>{
   const before=await MKWProjectStore.list(),assets=await retentionAssetKeys(),native=IDBObjectStore.prototype.delete;
