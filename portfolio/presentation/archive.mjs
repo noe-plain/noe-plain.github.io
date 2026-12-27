@@ -1,3 +1,4 @@
+import { inspectPhotoHeader } from './image-header.mjs';
 // Portable .pre files are a versioned, uncompressed ZIP. Photos are already compressed.
 import { normalizeProject, photoKey } from './model.mjs?v=20261227-archive';
 import { MAX_PHOTOS, MAX_PHOTO_NAME, MAX_ARCHIVE_MB, MAX_ARCHIVE_BYTES as MAX_ARCHIVE, MAX_ENTRY_NAME_BYTES, MAX_PREPARED_PHOTO_BYTES as MAX_PHOTO, MAX_MANIFEST_BYTES as MAX_JSON } from './limits.mjs';
@@ -130,10 +131,8 @@ export async function loadPresentation(file) {
   for(const item of manifest.photos) {
     if(!item||!refs.has(item.id)||photos.has(item.id)||typeof item.name!=='string'||!Object.hasOwn(formats,item.mime))throw fail();
     const blob=await archive.extract(`bilder/${item.id}.${formats[item.mime]}`,item.mime);
-    const magic=new Uint8Array(await blob.slice(0,12).arrayBuffer());
-    const ok=item.mime==='image/png'?magic[0]===137&&magic[1]===80&&magic[2]===78&&magic[3]===71:item.mime==='image/jpeg'?magic[0]===255&&magic[1]===216:
-      magic[0]===82&&magic[1]===73&&magic[2]===70&&magic[3]===70&&magic[8]===87&&magic[9]===69&&magic[10]===66&&magic[11]===80;
-    if(!ok||await photoKey(blob)!==item.id)throw fail();
+    await inspectPhotoHeader(blob);
+    if(await photoKey(blob)!==item.id)throw fail();
     photos.set(item.id,{name:item.name.slice(0,MAX_PHOTO_NAME),blob});
   }
   return {project,photos};

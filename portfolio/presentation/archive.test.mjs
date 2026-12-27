@@ -1,12 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { crc32 } from 'node:zlib';
 import { newSlide, photoKey } from './model.mjs';
 import { packPresentation, loadPresentation, filename } from './archive.mjs';
 
 const slide=newSlide('show'), id='test-photo-image';
 slide.photos=[id];slide.cue='2026-12-10T17:00';slide.notes='Private Notiz für die Moderation';
 const original={name:'Konzert',colour:'#ffd80c',transition:'slide',slides:[slide]};
-const media=new Map([[id,{name:'Foto.png',blob:new Blob([Uint8Array.of(137,80,78,71,13,10,26,10,0)],{type:'image/png'})}]]);
+// Real PNG fixture; optional standard tEXt chunk supplies distinct content.
+const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAKCAIAAAAy3EnLAAAAFElEQVR4nGNICZhGEmIY1TA0NQAAUXXOQZI2Q5QAAAAASUVORK5CYII=','base64');
+function photo(index){
+  if(index===undefined)return new Blob([png],{type:'image/png'});
+  const data=Buffer.from('Index\0'+index),type=Buffer.from('tEXt'),head=Buffer.alloc(4),tail=Buffer.alloc(4);
+  head.writeUInt32BE(data.length);tail.writeUInt32BE(crc32(Buffer.concat([type,data])));
+  return new Blob([png.subarray(0,-12),head,type,data,tail,png.subarray(-12)],{type:'image/png'});
+}
+const media=new Map([[id,{name:'Foto.png',blob:photo()}]]);
 test('portable file retains all content and uses a three-letter extension',async()=>{
   const blob=await packPresentation(original,media);
   const result=await loadPresentation(blob);
@@ -51,7 +60,7 @@ test('50 full slides can reuse 500 unique photos and keep every focus and text f
   const {MAX_SLIDES,MAX_PHOTOS,MAX_MANIFEST_BYTES}=await import('./limits.mjs');
   const images=new Map();
   for(let i=0;i<MAX_PHOTOS;i++){
-    const blob=new Blob([Uint8Array.of(137,80,78,71,13,10,26,10,i&255,i>>>8)],{type:'image/png'});
+    const blob=photo(i);
     images.set(await photoKey(blob),{name:'\u0001'.repeat(160),blob});
   }
   const photos=[...images.keys()];
@@ -87,4 +96,12 @@ test('per-image and aggregate media budgets are bounded before expensive archive
   assert.equal(mediaFits(0,Infinity),false);
   assert.equal(mediaFits(-1,12),false);
   await assert.rejects(packPresentation({...original,slides:[{...slide,photos:[id,id]}]},media));
+});
+
+test('archive rejects oversized or incomplete image headers before replacing the project',async()=>{
+  const huge=Buffer.from(png);huge.writeUInt32BE(20000,16);huge.writeUInt32BE(20000,20);
+  for(const bytes of [huge,png.subarray(0,12)]){
+    const blob=await packPresentation(original,new Map([[id,{name:'Bild.png',blob:new Blob([bytes],{type:'image/png'})}]]));
+    await assert.rejects(loadPresentation(blob),/Bild/);
+  }
 });

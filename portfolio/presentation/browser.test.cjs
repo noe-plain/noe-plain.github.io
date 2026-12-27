@@ -877,6 +877,32 @@ test('a stale editor must not overwrite another editor’s newer draft', {timeou
  await ready(c);assert.equal(await id(c,'project-name').inputValue(),'Weiterarbeiten');
 });
 
+test('oversized source headers are rejected before browser decode and valid photographs still import', {timeout:20_000},async t=>{
+  const page=await browser.newPage();t.after(()=>page.close());
+  await page.addInitScript(()=>{
+    window.sourceDecodes=0;const decode=HTMLImageElement.prototype.decode;
+    HTMLImageElement.prototype.decode=function(){if(this.src.startsWith('blob:'))window.sourceDecodes++;return decode.call(this);};
+  });
+  await page.goto(url);await page.waitForFunction(()=>!document.querySelector('#present').disabled);
+  await page.locator('[data-add=show]').click();
+  const huge=Buffer.from(pixel);huge.writeUInt32BE(20000,16);huge.writeUInt32BE(20000,20);
+  await id(page,'files').setInputFiles({name:'Zu gross.png',mimeType:'image/png',buffer:huge});
+  await page.waitForFunction(()=>!document.querySelector('#present').disabled&&document.querySelector('#notice').textContent.includes('Zu gross.png'));
+  assert.equal(await page.evaluate(()=>window.sourceDecodes),0);
+  assert.equal(await id(page,'photo-list').locator('img').count(),0);
+  await page.evaluate(async()=>{
+    const c=document.createElement('canvas');c.width=128;c.height=96;const ctx=c.getContext('2d'),dt=new DataTransfer();
+    for(const [type,colour] of [['jpeg','#bb3311'],['webp','#1133bb'],['png','#11bb33']]){
+      ctx.fillStyle=colour;ctx.fillRect(0,0,128,96);
+      const blob=await new Promise(resolve=>c.toBlob(resolve,'image/'+type,.9));
+      dt.items.add(new File([blob],'Foto.'+type,{type:blob.type}));
+    }
+    const input=document.querySelector('#files');input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));
+  });
+  await page.waitForFunction(()=>!document.querySelector('#present').disabled&&document.querySelectorAll('#photo-list img').length===3);
+  assert.equal(await page.evaluate(()=>window.sourceDecodes),3);
+});
+
 test('A prepared image exceeding the portable-file limit is refused without replacing the existing photo', {timeout:18_000}, async t=>{
   const page=await browser.newPage({viewport:{width:1100,height:820}});
   t.after(()=>page.close());page.setDefaultTimeout(5500);

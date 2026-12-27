@@ -1,3 +1,4 @@
+import { inspectPhotoHeader, decodePhotoWithTimeout } from './image-header.mjs';
 import { MAX_PREPARED_PHOTO_BYTES, MAX_PHOTO_NAME, MAX_PROJECT_MEDIA_BYTES, mediaFits } from './limits.mjs';
 import { TYPES, TRANSITIONS, transitionValue, MAX_SLIDES, MAX_PER_SHOW, MAX_PHOTOS, MAX_FILE_BYTES, MAX_PIXELS, uid, colourValue, contrastText, secondsValue, newSlide, normalizeProject, movement, wrapPhoto, validCue, cuesForRun, photoKey, localDay, photoDimensions, PHOTO_QUALITY, pointerTravelled, focalPoint } from './model.mjs?v=20261227-archive';
 import { DraftConflict, openStorage, readDraft, save } from './storage.mjs?v=20261211-draft-revision';
@@ -159,12 +160,10 @@ function forgetThumbnails(host){
   }
 }
 async function createThumbnail(record){
-  const source=new Image(),canvas=document.createElement('canvas');let timer;
+  const source=new Image(),canvas=document.createElement('canvas');
   try{
     source.src=record.src;
-    await Promise.race([source.decode(),new Promise((_,reject)=>{
-      timer=setTimeout(()=>reject(Error('Vorschaubild konnte nicht geladen werden.')),12000);
-    })]);
+    await decodePhotoWithTimeout(source,12000);
     if(record.released||!source.naturalWidth||!source.naturalHeight||
       source.naturalWidth*source.naturalHeight>MAX_PIXELS)return null;
     const scale=Math.min(1,480/source.naturalWidth,270/source.naturalHeight);
@@ -173,7 +172,7 @@ async function createThumbnail(record){
     canvas.getContext('2d').drawImage(source,0,0,canvas.width,canvas.height);
     return await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.80));
   }finally{
-    clearTimeout(timer);source.removeAttribute('src');canvas.width=canvas.height=1;
+    source.removeAttribute('src');canvas.width=canvas.height=1;
   }
 }
 async function drainThumbnails(){
@@ -395,11 +394,12 @@ function bindReorder(container,move){
 }
 async function decodePhoto(file) {
   if (!/^image\/(jpeg|png|webp|avif)$/.test(file.type) || !file.size || file.size>MAX_FILE_BYTES) throw new Error('Format oder Dateigrösse nicht unterstützt');
-  const url=URL.createObjectURL(file);
+  await inspectPhotoHeader(file);
+  const url=URL.createObjectURL(file),pic=new Image();let canvas;
   try {
-    const pic=new Image();pic.src=url;await pic.decode();
+    pic.src=url;await decodePhotoWithTimeout(pic);
     if (!pic.naturalWidth || pic.naturalWidth * pic.naturalHeight > MAX_PIXELS) throw new Error('Bild zu gross');
-    const canvas=document.createElement('canvas');
+    canvas=document.createElement('canvas');
     const {width,height}=photoDimensions(pic.naturalWidth,pic.naturalHeight);canvas.width=width;canvas.height=height;
     canvas.getContext('2d').drawImage(pic,0,0,canvas.width,canvas.height);
     const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',PHOTO_QUALITY));
@@ -410,7 +410,7 @@ async function decodePhoto(file) {
     canvas.getContext('2d').drawImage(pic,0,0,canvas.width,canvas.height);
     const thumb=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.80));
     return {name:file.name.slice(0,MAX_PHOTO_NAME),blob,thumb};
-  } finally { URL.revokeObjectURL(url); }
+  } finally { pic.removeAttribute('src');if(canvas)canvas.width=canvas.height=1;URL.revokeObjectURL(url); }
 }
 async function importPhotos(files) {
   if (!files.length || busy || !ready) return;
@@ -1098,7 +1098,7 @@ async function saveToFile() {
   if(busy||!ready)return;
   setBusy(true);notice('Präsentationsdatei wird erstellt …');
   try {
-    const {packPresentation,filename}=await import('./archive.mjs?v=20261227-archive');
+    const {packPresentation,filename}=await import('./archive.mjs?v=20261227-image-header');
     const blob=await packPresentation(structuredClone(project),assets);
     const name=filename(project.name);
     prepareDownload(blob,name);notice(name+' wurde zum Download bereitgestellt.');
@@ -1109,7 +1109,7 @@ async function inspectFile(file) {
   if(!file||busy||!ready)return;
   setBusy(true);notice('Präsentationsdatei wird geprüft …');
   try {
-    const {loadPresentation}=await import('./archive.mjs?v=20261227-archive');
+    const {loadPresentation}=await import('./archive.mjs?v=20261227-image-header');
     openedProject=await loadPresentation(file);
     const slides=openedProject.project.slides.length, photos=openedProject.photos.size;
     $('open-description').textContent=`«${openedProject.project.name}» – ${slides} ${slides===1?'Folie':'Folien'}, ${photos} ${photos===1?'Bild':'Bilder'}.`;
