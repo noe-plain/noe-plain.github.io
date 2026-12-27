@@ -11,6 +11,89 @@
   const codecURL = new URL('assets/webp-codec.js', document.currentScript.src);
   const busy = () => s.loading || s.exporting;
   let codecPromise, zoomFrame;
+  // Originals remain immutable Files. Only a bounded set of decoded images
+  // is kept for painting; exports always use the original source pixels.
+  const previewImages = new Map(), previewRequests = new Map();
+  const previewPixelBudget = 50_000_000;
+  let previewPixels = 0, previewEpoch = 0, previewRunning = false;
+  async function openImage(file) {
+    const url = URL.createObjectURL(file), image = new Image();
+    try {
+      await new Promise((resolve, reject) => {
+        image.onload = resolve; image.onerror = () => reject(Error('Bild konnte nicht gelesen werden'));
+        image.src = url;
+      });
+      if (!image.naturalWidth || !image.naturalHeight) throw Error('Keine lesbaren Pixel');
+      if (image.naturalWidth * image.naturalHeight > maxSourcePixels) throw Error('Das Ausgangsbild überschreitet 50 Megapixel.');
+      return { image, url };
+    } catch (error) {
+      releaseImage({ image, url }); throw error;
+    } finally { image.onload = image.onerror = null; }
+  }
+  function releaseImage(loaded) {
+    if (!loaded) return;
+    loaded.image.removeAttribute('src'); URL.revokeObjectURL(loaded.url);
+  }
+  async function readImageSource(file) {
+    const loaded = await openImage(file);
+    try { return { file, naturalWidth: loaded.image.naturalWidth, naturalHeight: loaded.image.naturalHeight }; }
+    finally { releaseImage(loaded); }
+  }
+  async function loadSource(source) {
+    const loaded = await openImage(source.file);
+    if (loaded.image.naturalWidth !== source.naturalWidth || loaded.image.naturalHeight !== source.naturalHeight) {
+      releaseImage(loaded); throw Error('Die Bildmasse haben sich geändert.');
+    }
+    return loaded;
+  }
+  function removePreviewSource(source) {
+    const loaded = previewImages.get(source);
+    if (!loaded) return;
+    previewImages.delete(source); previewPixels -= source.naturalWidth * source.naturalHeight;
+    releaseImage(loaded);
+  }
+  function clearPreviewSources() {
+    previewEpoch++; previewRequests.clear();
+    for (const source of previewImages.keys()) removePreviewSource(source);
+  }
+  function requestPreview(canvas, source, current, render) {
+    previewRequests.delete(canvas);
+    const loaded = previewImages.get(source);
+    if (loaded && !s.exporting && current()) {
+      previewImages.delete(source); previewImages.set(source, loaded);
+      render(loaded.image); return;
+    }
+    previewRequests.set(canvas, { source, current, render });
+    void drainPreviews();
+  }
+  async function drainPreviews() {
+    if (previewRunning || s.exporting) return;
+    previewRunning = true;
+    try {
+      while (previewRequests.size && !s.exporting) {
+        const [canvas, request] = previewRequests.entries().next().value;
+        previewRequests.delete(canvas);
+        if (!request.current()) continue;
+        const source = request.source, epoch = previewEpoch;
+        try {
+          let loaded = previewImages.get(source);
+          if (!loaded) {
+            const pixels = source.naturalWidth * source.naturalHeight;
+            while (previewImages.size && (previewImages.size >= 2 || previewPixels + pixels > previewPixelBudget))
+              removePreviewSource(previewImages.keys().next().value);
+            loaded = await loadSource(source);
+            if (epoch !== previewEpoch || s.exporting || (!request.current() && !previewRequests.has(canvas))) {
+              releaseImage(loaded); continue;
+            }
+            previewImages.set(source, loaded); previewPixels += pixels;
+          }
+          if (request.current() && !previewRequests.has(canvas)) request.render(loaded.image);
+        } catch (error) {
+          if (epoch === previewEpoch && request.current()) status(error.message, true);
+        }
+      }
+    } finally { previewRunning = false; }
+  }
   // Canvas backing stores are allocated only for nearby previews. Layout
   // dimensions remain independent, so scrolling never shifts the boards.
   const releaseCanvas = canvas => {
@@ -23,7 +106,8 @@
         const entry = entries.get(change.target);
         if (!entry) continue;
         entry.visible = change.isIntersecting;
-        if (entry.visible) onVisible(entry); else releaseCanvas(entry.canvas);
+        if (entry.visible) onVisible(entry);
+        else { previewRequests.delete(entry.canvas); releaseCanvas(entry.canvas); }
       }
     }, { rootMargin: '160px' }) : null;
     return {
@@ -34,17 +118,24 @@
       },
       clear() {
         observer?.disconnect();
-        for (const entry of entries.values()) releaseCanvas(entry.canvas);
+        for (const entry of entries.values()) {
+          entry.visible = false; previewRequests.delete(entry.canvas); releaseCanvas(entry.canvas);
+        }
         entries.clear();
       }
     };
   }
   const boardPreviews = previewObserver(paintBoard);
-  const exportPreviews = previewObserver(card => {
-    if (s.step !== 'export' || !card.valid) return;
-    card.canvas.width = card.width; card.canvas.height = card.height;
-    paint(card.canvas, card.job, s.format);
-  });
+  const exportPreviews = previewObserver(paintExportCard);
+  function paintExportCard(card) {
+    if (s.step !== 'export' || !card.valid || !card.visible) return;
+    const format = s.format;
+    requestPreview(card.canvas, card.job.source, () => card.visible && s.step === 'export' && s.format === format,
+      image => {
+        card.canvas.width = card.width; card.canvas.height = card.height;
+        paint(card.canvas, card.job, format, image);
+      });
+  }
 
   function status(message, error = false) {
     $('status').textContent = s.step === 'edit' ? message : '';
@@ -82,13 +173,13 @@
   function jobs() {
     const used = new Set();
     return s.items.flatMap((item, imageIndex) => {
-      const targets = item.resize ? item.sizes : [{ id: 0, w: item.image.naturalWidth, h: item.image.naturalHeight }];
+      const targets = item.resize ? item.sizes : [{ id: 0, w: item.naturalWidth, h: item.naturalHeight }];
       return targets.map(target => {
         const base = webSafeName(item.name), dimensions = item.resize ? `-${target.w}x${target.h}` : '';
         let name = `${base}${dimensions}.${s.format}`, suffix = 2;
         while (used.has(name)) name = `${base}-${suffix++}${dimensions}.${s.format}`;
         used.add(name);
-        return { image: boardSource(item, target.id).image, imageIndex, sizeId: target.id, w: target.w, h: target.h,
+        return { source: boardSource(item, target.id), imageIndex, sizeId: target.id, w: target.w, h: target.h,
           resize: item.resize, crop: item.resize ? { ...cropFor(item, target.id) } : { zoom: 1, panX: 0, panY: 0 }, name };
       });
     });
@@ -177,16 +268,16 @@
     crop.panY = Math.min(my, Math.max(-my, crop.panY));
     return { scale, x: (w - image.naturalWidth * scale) / 2 + crop.panX, y: (h - image.naturalHeight * scale) / 2 + crop.panY };
   }
-  function paint(canvas, job, format) {
+  function paint(canvas, job, format, image) {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw Error('Die Bildfläche konnte nicht erstellt werden.');
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (format === 'jpg') { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-    if (!job.resize) { ctx.drawImage(job.image, 0, 0, canvas.width, canvas.height); return; }
-    const { scale, x, y } = geometry(job.image, job.w, job.h, job.crop);
+    if (!job.resize) { ctx.drawImage(image, 0, 0, canvas.width, canvas.height); return; }
+    const { scale, x, y } = geometry(job.source, job.w, job.h, job.crop);
     ctx.save(); ctx.scale(canvas.width / job.w, canvas.height / job.h);
-    ctx.drawImage(job.image, x, y, job.image.naturalWidth * scale, job.image.naturalHeight * scale); ctx.restore();
+    ctx.drawImage(image, x, y, job.source.naturalWidth * scale, job.source.naturalHeight * scale); ctx.restore();
   }
   function drawGuides(svg, resize) {
     const type = resize && s.step === 'edit' ? $('guideType').value : 'none';
@@ -222,7 +313,7 @@
     for (const id of ['targetWidth', 'targetHeight']) $(id).removeAttribute('aria-invalid');
     $('dimensionFeedback').textContent = '';
     $('selectedImageNumber').textContent = item ? String(s.selected + 1).padStart(2, '0') : '–';
-    $('selectedImageMeta').textContent = activeSource ? `${activeSource.image.naturalWidth} × ${activeSource.image.naturalHeight} px · ${prettyBytes(activeSource.file.size)}` : 'Wähle ein Bild auf der Arbeitsfläche.';
+    $('selectedImageMeta').textContent = activeSource ? `${activeSource.naturalWidth} × ${activeSource.naturalHeight} px · ${prettyBytes(activeSource.file.size)}` : 'Wähle ein Bild auf der Arbeitsfläche.';
     const crop = item ? cropFor(item, target.id) : { zoom: 1 };
     $('zoom').value = Math.round(crop.zoom * 100); $('zoomValue').textContent = `${Math.round(crop.zoom * 100)} %`;
     $('activeArtboard').textContent = item ? `${item.file.name} · ${target.w} × ${target.h} px` : 'Noch kein Bild ausgewählt';
@@ -245,7 +336,7 @@
   }
   function drawBoard(board) {
     const item = s.items[board.imageIndex], source = boardSource(item, board.sizeId);
-    const target = item.resize ? item.sizes.find(size => size.id === board.sizeId) : { w: item.image.naturalWidth, h: item.image.naturalHeight };
+    const target = item.resize ? item.sizes.find(size => size.id === board.sizeId) : { w: item.naturalWidth, h: item.naturalHeight };
     const valid = item.resize ? validSize(target) : target.w > 0 && target.h > 0;
     const gcd = (a, b) => b ? gcd(b, a % b) : a;
     const divisor = valid ? gcd(target.w, target.h) : 1;
@@ -262,8 +353,8 @@
     board.pixelHeight = Math.max(1, Math.round(target.h * factor));
     board.frame.style.aspectRatio = `${board.pixelWidth} / ${board.pixelHeight}`;
     const crop = cropFor(item, board.sizeId);
-    if (item.resize) geometry(source.image, target.w, target.h, crop);
-    board.paintJob = { image: source.image, ...target, resize: item.resize, crop };
+    if (item.resize) geometry(source, target.w, target.h, crop);
+    board.paintJob = { source, ...target, resize: item.resize, crop };
     if (board.visible && s.step === 'edit') paintBoard(board);
     else releaseCanvas(board.canvas);
     board.sourceLabel.textContent = source.file.name;
@@ -272,10 +363,13 @@
   }
   function paintBoard(board) {
     if (!board.paintJob || s.step !== 'edit') return;
-    const canvas = board.canvas;
-    if (canvas.width !== board.pixelWidth) canvas.width = board.pixelWidth;
-    if (canvas.height !== board.pixelHeight) canvas.height = board.pixelHeight;
-    paint(canvas, board.paintJob, s.format);
+    const canvas = board.canvas, job = board.paintJob, format = s.format;
+    requestPreview(canvas, job.source, () => board.visible && s.step === 'edit' && board.paintJob === job && s.format === format,
+      image => {
+        if (canvas.width !== board.pixelWidth) canvas.width = board.pixelWidth;
+        if (canvas.height !== board.pixelHeight) canvas.height = board.pixelHeight;
+        paint(canvas, job, format, image);
+      });
   }
   function element(tag, className, text) {
     const node = document.createElement(tag); if (className) node.className = className;
@@ -342,7 +436,7 @@
       const number = element('span', 'image-number', String(imageIndex + 1).padStart(2, '0'));
       const caption = element('span', 'image-caption'), name = element('strong', '', item.file.name); name.title = item.file.name;
       const boards = s.boards.filter(board => board.imageIndex === imageIndex);
-      const metadata = element('small', 'image-metadata', `${item.image.naturalWidth} × ${item.image.naturalHeight} px · ${prettyBytes(item.file.size)} · ${boards.length} ${boards.length === 1 ? 'Zeichenfläche' : 'Zeichenflächen'}`);
+      const metadata = element('small', 'image-metadata', `${item.naturalWidth} × ${item.naturalHeight} px · ${prettyBytes(item.file.size)} · ${boards.length} ${boards.length === 1 ? 'Zeichenfläche' : 'Zeichenflächen'}`);
       caption.append(name, metadata); identify.append(number, caption);
       identify.addEventListener('click', () => selectBoard(imageIndex, boards[0].sizeId));
       const actions = element('div', 'group-actions'), add = element('button', 'group-add', '＋ Format'); add.type = 'button'; add.dataset.addBoard = imageIndex;
@@ -389,7 +483,7 @@
         selectedItem().sizes = sizes().filter(value => value.id !== size.id);
         delete selectedItem().crops[size.id];
         const oldSource = selectedItem().sources?.[size.id];
-        if (oldSource) { URL.revokeObjectURL(oldSource.url); delete selectedItem().sources[size.id]; }
+        if (oldSource) { clearPreviewSources(); delete selectedItem().sources[size.id]; }
         if (s.selectedSize === size.id) s.selectedSize = sizes()[0].id;
         renderSizes(); rebuildBoards();
       });
@@ -504,31 +598,30 @@
 
   async function loadFiles(files, append = false) {
     if (busy() || s.step !== 'edit' || !files.length) return;
-    s.loading = true; updateControls(); const items = [], errors = [];
+    s.loading = true; updateControls(); clearPreviewSources();
+    const items = [], errors = [];
     try {
       for (const file of files) {
         status(`Lade ${file.name} …`);
         const supported = /^image\/(jpeg|png|webp)$/.test(file.type) || (!file.type && /\.(jpe?g|png|webp)$/i.test(file.name));
         if (!supported) { errors.push(`${file.name}: Dateiformat nicht unterstützt`); continue; }
-        const url = URL.createObjectURL(file), image = new Image();
         try {
-          await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = () => reject(Error('Bild konnte nicht gelesen werden')); image.src = url; });
-          if (!image.naturalWidth || !image.naturalHeight) throw Error('Keine lesbaren Pixel');
-          if (image.naturalWidth * image.naturalHeight > maxSourcePixels) throw Error('Das Ausgangsbild überschreitet 50 Megapixel.');
-          const factor = Math.min(1, 10000 / Math.max(image.naturalWidth, image.naturalHeight));
-          items.push({ image, file, url, name: file.name.replace(/\.[^.]+$/, '') || 'bild', crops: {}, resize: false,
-            sizes: [{ id: s.nextSizeId++, w: Math.max(1, Math.round(image.naturalWidth * factor)), h: Math.max(1, Math.round(image.naturalHeight * factor)) }] });
-        } catch (error) { URL.revokeObjectURL(url); errors.push(`${file.name}: ${error.message}`); }
+          const source = await readImageSource(file);
+          const factor = Math.min(1, 10000 / Math.max(source.naturalWidth, source.naturalHeight));
+          const item = { ...source, name: file.name.replace(/\.[^.]+$/, '') || 'bild', crops: {}, resize: false,
+            sizes: [{ id: s.nextSizeId++, w: Math.max(1, Math.round(source.naturalWidth * factor)), h: Math.max(1, Math.round(source.naturalHeight * factor)) }] };
+          items.push(item);
+          // Show the first valid image before the rest of a batch finishes.
+          // Controls remain locked until validation is complete.
+          if (items.length === 1) {
+            if (append) { s.selected = s.items.length; s.items.push(item); }
+            else { s.items = [item]; s.excluded.clear(); s.selected = 0; }
+            s.selectedSize = item.sizes[0].id; renderSizes(); rebuildBoards();
+          }
+        } catch (error) { errors.push(`${file.name}: ${error.message}`); }
       }
-      if (items.length) {
-        if (append) {
-          const firstNew = s.items.length;
-          s.items.push(...items); s.selected = firstNew;
-        } else {
-          s.items.forEach(item => { URL.revokeObjectURL(item.url); Object.values(item.sources || {}).forEach(source => URL.revokeObjectURL(source.url)); }); s.items = items;
-          s.excluded.clear(); s.selected = 0;
-        }
-        s.selectedSize = items[0].sizes[0].id; renderSizes(); rebuildBoards();
+      if (items.length > 1) {
+        s.items.push(...items.slice(1)); rebuildBoards();
       }
     } finally { s.loading = false; ready(); if (errors.length) status(errors.join(' · '), true); }
   }
@@ -536,22 +629,20 @@
   async function replaceBoardImage(file, target) {
     if (!file || !target || busy() || s.step !== 'edit' || !s.items.includes(target.item)) return;
     if (!(/^image\/(jpeg|png|webp)$/.test(file.type) || (!file.type && /\.(jpe?g|png|webp)$/i.test(file.name)))) { status('Bitte JPG, PNG oder WebP auswählen.', true); return; }
-    s.loading = true; updateControls(); const url = URL.createObjectURL(file), image = new Image();
+    s.loading = true; updateControls(); clearPreviewSources();
     try {
-      await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = () => reject(Error('Bild konnte nicht gelesen werden.')); image.src = url; });
-      if (!image.naturalWidth || !image.naturalHeight || image.naturalWidth * image.naturalHeight > maxSourcePixels) throw Error('Das Bild ist ungültig oder überschreitet 50 Megapixel.');
+      const source = await readImageSource(file);
       const item = target.item, sizeId = target.sizeId || item.sizes[0].id;
       if (!item.sizes.some(size => size.id === sizeId)) throw Error('Die Zeichenfläche existiert nicht mehr.');
       item.sources ||= {};
-      if (item.sources[sizeId]) URL.revokeObjectURL(item.sources[sizeId].url);
-      item.sources[sizeId] = { image, file, url };
+      item.sources[sizeId] = source;
       if (!item.resize) {
         item.resize = true;
         if (s.excluded.delete(`${s.items.indexOf(item)}:0`)) s.excluded.add(`${s.items.indexOf(item)}:${sizeId}`);
       }
       s.selected = s.items.indexOf(item); s.selectedSize = sizeId;
       renderSizes(); rebuildBoards(); status('Bild dieser Zeichenfläche ersetzt.');
-    } catch (error) { URL.revokeObjectURL(url); status(error.message, true); }
+    } catch (error) { status(error.message, true); }
     finally { s.loading = false; updateControls(); }
   }
   $('replaceFileInput').addEventListener('change', event => {
@@ -643,17 +734,23 @@
     if (busy() || s.step !== 'export' || !s.items.length || sizeError()) return;
     const plan = selectedJobs(), format = s.format, quality = Number($('quality').value) / 100, files = [];
     if (!plan.length) return;
-    s.exporting = true; updateControls(); $('exportProgress').hidden = false; $('exportProgress').value = 0;
+    s.exporting = true; clearPreviewSources(); updateControls(); $('exportProgress').hidden = false; $('exportProgress').value = 0;
+    let activeSource, loaded;
     try {
       for (const [index, job] of plan.entries()) {
         status(`Zeichenfläche ${index + 1} von ${plan.length}: ${job.name}`);
+        if (activeSource !== job.source) {
+          releaseImage(loaded); loaded = null;
+          loaded = await loadSource(job.source); activeSource = job.source;
+        }
         const canvas = document.createElement('canvas'); canvas.width = job.w; canvas.height = job.h;
         if (canvas.width !== job.w || canvas.height !== job.h) throw Error('Diese Bildgrösse ist im Browser zu hoch.');
         let blob;
-        try { paint(canvas, job, format); blob = await (format === 'jpg' ? encodeJPG(canvas, quality) : encodeWebP(canvas, quality)); }
+        try { paint(canvas, job, format, loaded.image); blob = await (format === 'jpg' ? encodeJPG(canvas, quality) : encodeWebP(canvas, quality)); }
         finally { canvas.width = canvas.height = 1; }
         files.push({ name: job.name, blob }); $('exportProgress').value = Math.round((index + 1) / plan.length * 100);
       }
+      releaseImage(loaded); loaded = null;
       if (files.length > 1) status('ZIP wird erstellt …');
       const blob = files.length === 1 ? files[0].blob : await zipFiles(files);
       const name = files.length === 1 ? files[0].name : `bilder-${format}.zip`;
@@ -661,7 +758,11 @@
       document.body.appendChild(anchor); anchor.click(); anchor.remove(); setTimeout(() => URL.revokeObjectURL(url), 60_000);
       status(`${name} · ${files.length} ${files.length === 1 ? 'Datei' : 'Dateien'} · ${prettyBytes(blob.size)}`);
     } catch (error) { status(error.message || String(error), true); }
-    finally { s.exporting = false; $('exportProgress').hidden = true; updateControls(); }
+    finally {
+      releaseImage(loaded); s.exporting = false; $('exportProgress').hidden = true; updateControls();
+      for (const card of s.exportCards) if (card.visible && card.canvas.width === 1 && card.width > 1) paintExportCard(card);
+      void drainPreviews();
+    }
   });
   renderSizes(); syncSelection(); ready();
 })();

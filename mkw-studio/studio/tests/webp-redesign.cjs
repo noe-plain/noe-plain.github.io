@@ -356,6 +356,46 @@ const basePath = path.resolve(__dirname, "..", "..");
     try {
       await large.goto(home + "webp-konverter/");
       await large.evaluate(async () => {
+        window.sourceURLs = new Map();
+        window.sourcePeak = 0;
+        const create = URL.createObjectURL,
+          revoke = URL.revokeObjectURL;
+        URL.createObjectURL = function (blob) {
+          const url = create.call(this, blob);
+          if (blob.type.startsWith("image/")) {
+            sourceURLs.set(url, blob.name);
+            sourcePeak = Math.max(sourcePeak, sourceURLs.size);
+          }
+          return url;
+        };
+        URL.revokeObjectURL = function (url) {
+          sourceURLs.delete(url);
+          return revoke.call(this, url);
+        };
+        const src = Object.getOwnPropertyDescriptor(
+          HTMLImageElement.prototype,
+          "src",
+        );
+        let heldImport = false;
+        Object.defineProperty(HTMLImageElement.prototype, "src", {
+          ...src,
+          set(value) {
+            if (!heldImport && sourceURLs.get(value) === "Foto-1.jpg") {
+              heldImport = true;
+              window.releaseImport = () => src.set.call(this, value);
+              return;
+            }
+            if (
+              window.holdScrollName &&
+              sourceURLs.get(value) === window.holdScrollName
+            ) {
+              window.holdScrollName = null;
+              window.releaseScroll = () => src.set.call(this, value);
+              return;
+            }
+            src.set.call(this, value);
+          },
+        });
         const canvas = document.createElement("canvas");
         canvas.width = 1800;
         canvas.height = 1200;
@@ -376,9 +416,24 @@ const basePath = path.resolve(__dirname, "..", "..");
       });
       await large.waitForFunction(
         () =>
+          typeof releaseImport === "function" &&
+          document.querySelectorAll(".artboard").length === 1 &&
+          document.querySelector(".board-frame canvas").width > 1,
+      );
+      assert(
+        await large.locator("#workflowExport").isDisabled(),
+        "first preview appears while batch is still locked",
+      );
+      await large.evaluate(() => releaseImport());
+      await large.waitForFunction(
+        () =>
           document.querySelectorAll(".artboard").length === 12 &&
           document.querySelector(".board-frame canvas")?.width > 1 &&
           !document.querySelector("#workflowExport").disabled,
+      );
+      assert(
+        await large.evaluate(() => sourceURLs.size <= 2 && sourcePeak <= 3),
+        "at most two cached originals plus one import are retained",
       );
       const initial = await large.evaluate(() => ({
         allocated: [...document.querySelectorAll(".board-frame canvas")].filter(
@@ -419,12 +474,34 @@ const basePath = path.resolve(__dirname, "..", "..");
       );
       const first = large.locator(".board-frame canvas").first();
       const last = large.locator(".board-frame canvas").last();
+      await large.evaluate(() => (window.holdScrollName = "Foto-5.jpg"));
+      await large.locator(".artboard").nth(5).scrollIntoViewIfNeeded();
+      await large.waitForFunction(() => typeof releaseScroll === "function");
       await large.locator(".artboard").last().scrollIntoViewIfNeeded();
+      await large.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          ),
+      );
+      await large.evaluate(() => releaseScroll());
       await large.waitForFunction(() => {
         const canvases = document.querySelectorAll(".board-frame canvas");
         return canvases[0].width === 1 && canvases[11].width > 1;
       });
       assert.equal(await first.evaluate((c) => c.width), 1);
+      assert.equal(
+        await large
+          .locator(".board-frame canvas")
+          .nth(5)
+          .evaluate((c) => c.width),
+        1,
+        "obsolete decode never paints an offscreen board",
+      );
+      assert(
+        await large.evaluate(() => sourceURLs.size <= 2),
+        "scroll does not accumulate originals",
+      );
       const color = await last.evaluate((c) => [
         ...c.getContext("2d").getImageData(1, 1, 1, 1).data,
       ]);
@@ -471,6 +548,57 @@ const basePath = path.resolve(__dirname, "..", "..");
       await large.waitForFunction(
         () =>
           document.querySelectorAll(".board-frame canvas").item(11).width > 1,
+      );
+      const replacement = await large.evaluate(() => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 320;
+        canvas.height = 160;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#d82a25";
+        ctx.fillRect(0, 0, 320, 160);
+        return canvas.toDataURL("image/png").split(",")[1];
+      });
+      await large
+        .locator(".artboard")
+        .last()
+        .locator("[data-replace-board]")
+        .click();
+      await large.locator("#replaceFileInput").setInputFiles({
+        name: "Ersatz.png",
+        mimeType: "image/png",
+        buffer: Buffer.from(replacement, "base64"),
+      });
+      await large.waitForFunction(
+        () =>
+          document.querySelectorAll(".board-source").item(11).textContent ===
+          "Ersatz.png",
+      );
+      await large.locator(".artboard").last().scrollIntoViewIfNeeded();
+      await large.waitForFunction(() => {
+        const c = document.querySelectorAll(".board-frame canvas").item(11);
+        return (
+          c.width > 1 &&
+          c.getContext("2d").getImageData(1, 1, 1, 1).data[0] > 180
+        );
+      });
+      await large.locator("#workflowExport").click();
+      await large.locator("#exportSelectNone").click();
+      await large.locator(".export-card input").last().check();
+      const [d] = await Promise.all([
+        large.waitForEvent("download"),
+        large.locator("#download").click(),
+      ]);
+      const bytes = await fs.readFile(await d.path());
+      const pixels = await decode(bytes, "image/webp");
+      assert.deepEqual(pixels.slice(0, 2), [1800, 1200]);
+      assert(
+        pixels[2][0] > 180 && pixels[2][1] < 90,
+        "export decodes the replacement original",
+      );
+      await large.locator("#closeExport:enabled").click();
+      assert(
+        await large.evaluate(() => sourceURLs.size <= 2),
+        "export releases original source URLs",
       );
     } finally {
       await large.close();
