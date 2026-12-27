@@ -1,6 +1,7 @@
 const { before, after, test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createServer } = require('node:http');
+const { createHash } = require('node:crypto');
 const { readFile } = require('node:fs/promises');
 const { join } = require('node:path');
 const { chromium, firefox } = require(process.env.PLAYWRIGHT_MODULE || '../diashow/tests/node_modules/playwright');
@@ -724,6 +725,48 @@ test('300 photos import, persist, play and round-trip in one slideshow', {timeou
   await fresh.locator('#projection img[alt="Foto-1.png"]').waitFor();
   await fresh.keyboard.press('Shift+ArrowRight');
   await fresh.locator('#projection img[alt="Foto-2.png"]').waitFor();
+});
+
+test('reopened archives prepare bounded thumbnails without changing original photos', {timeout:30_000}, async t=>{
+  const page=await browser.newPage({viewport:{width:1024,height:850}});t.after(()=>page.close());page.setDefaultTimeout(9000);
+  await page.goto(url);await page.waitForFunction(()=>!document.querySelector('#open-file').disabled);
+  const expected=await page.evaluate(async()=>{
+    const {packPresentation}=await import('/portfolio/presentation/archive.mjs');
+    const {newSlide}=await import('/portfolio/presentation/model.mjs');
+    const canvas=document.createElement('canvas');canvas.width=1920;canvas.height=1080;
+    const ctx=canvas.getContext('2d'), gradient=ctx.createLinearGradient(0,0,1920,1080);
+    gradient.addColorStop(0,'#c43724');gradient.addColorStop(1,'#3261d8');
+    ctx.fillStyle=gradient;ctx.fillRect(0,0,1920,1080);
+    const original=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.9));
+    const photos=new Map(),slide=newSlide('show');
+    for(let i=0;i<30;i++){
+      const id='image-'+String(i).padStart(6,'0');
+      photos.set(id,{name:'Foto-'+i+'.jpg',blob:new Blob([original,String(i)],{type:'image/jpeg'})});slide.photos.push(id);
+    }
+    const blob=await packPresentation({name:'Grosse Bilder',slides:[slide]},photos);
+    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
+    const dt=new DataTransfer();dt.items.add(new File([blob],'Bilder.pre',{type:'application/zip'}));
+    const input=document.querySelector('#project-file');input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));
+    return hash;
+  });
+  await id(page,'open-dialog').waitFor();await id(page,'open-confirm').click();
+  await page.waitForFunction(()=>document.querySelectorAll('#photo-list img').length===30);
+  await page.waitForFunction(()=>document.querySelector('#photo-list img').naturalWidth===480);
+  assert(await page.evaluate(()=>{
+    const imgs=[...document.querySelectorAll('#photo-list img')];
+    return imgs.every(img=>img.naturalWidth<=480)&&!imgs.at(-1).hasAttribute('src');
+  }));
+  const last=id(page,'photo-list').getByRole('button',{name:'Bild 30 anzeigen',exact:true});
+  await last.scrollIntoViewIfNeeded();
+  await page.waitForFunction(()=>[...document.querySelectorAll('#photo-list img')].at(-1).naturalWidth===480);
+  await last.click();
+  await page.waitForFunction(()=>document.querySelector('#preview img')?.naturalWidth===1920);
+  assert(await page.evaluate(()=>[...document.querySelectorAll('#photo-list img')].every(img=>img.naturalWidth<=480)));
+  const download=page.waitForEvent('download');await id(page,'save-file').click();
+  assert.equal(createHash('sha256').update(await readFile(await (await download).path())).digest('hex'),expected);
+  await page.reload();await page.waitForFunction(()=>!document.querySelector('#present').disabled);
+  await page.waitForFunction(()=>document.querySelector('#photo-list img')?.naturalWidth===480);
+  assert(await page.evaluate(()=>[...document.querySelectorAll('#photo-list img')].every(img=>img.naturalWidth<=480)));
 });
 
 test('project media can be reused across photo slides and slideshows without another stored copy', {timeout:25_000}, async t=>{

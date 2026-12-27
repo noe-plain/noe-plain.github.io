@@ -41,7 +41,7 @@ function addAsset(id,record) {
   assets.set(id,{name:typeof record.name==='string'?record.name:'Bild', blob:record.blob,
     thumbBlob:record.thumb, src:URL.createObjectURL(record.blob), thumb:record.thumb instanceof Blob?URL.createObjectURL(record.thumb):null});
 }
-function releaseAsset(asset){URL.revokeObjectURL(asset.src);if(asset.thumb)URL.revokeObjectURL(asset.thumb);}
+function releaseAsset(asset){asset.released=true;URL.revokeObjectURL(asset.src);if(asset.thumb)URL.revokeObjectURL(asset.thumb);}
 
 // History contains slide data and IDs, never copies of the images.
 function capture() { return structuredClone({project,selected,previewPhoto,removed,removedPhoto}); }
@@ -142,10 +142,77 @@ function theme() {
   $('theme-code').textContent = project.colour.toUpperCase();
   transitionInput.value=project.transition;
 }
+// A portable .pre stores the full images, not thumbnails. Generate the
+// missing previews only near the visible grid, one decode at a time.
+const thumbRecords=new WeakMap(), thumbQueue=new Set();
+let generatingThumbnail=false;
+const thumbObserver=new IntersectionObserver(entries=>{
+  for(const entry of entries){
+    if(entry.isIntersecting&&entry.target.isConnected)thumbQueue.add(entry.target);
+    else thumbQueue.delete(entry.target);
+  }
+  void drainThumbnails();
+},{rootMargin:'80px'});
+function forgetThumbnails(host){
+  for(const pic of host.querySelectorAll('img')){
+    thumbObserver.unobserve(pic);thumbQueue.delete(pic);
+  }
+}
+async function createThumbnail(record){
+  const source=new Image(),canvas=document.createElement('canvas');let timer;
+  try{
+    source.src=record.src;
+    await Promise.race([source.decode(),new Promise((_,reject)=>{
+      timer=setTimeout(()=>reject(Error('Vorschaubild konnte nicht geladen werden.')),12000);
+    })]);
+    if(record.released||!source.naturalWidth||!source.naturalHeight||
+      source.naturalWidth*source.naturalHeight>MAX_PIXELS)return null;
+    const scale=Math.min(1,480/source.naturalWidth,270/source.naturalHeight);
+    canvas.width=Math.max(1,Math.round(source.naturalWidth*scale));
+    canvas.height=Math.max(1,Math.round(source.naturalHeight*scale));
+    canvas.getContext('2d').drawImage(source,0,0,canvas.width,canvas.height);
+    return await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.80));
+  }finally{
+    clearTimeout(timer);source.removeAttribute('src');canvas.width=canvas.height=1;
+  }
+}
+async function drainThumbnails(){
+  if(generatingThumbnail)return;
+  generatingThumbnail=true;
+  try{
+    while(thumbQueue.size){
+      const pic=thumbQueue.values().next().value;
+      thumbQueue.delete(pic);
+      const record=thumbRecords.get(pic);
+      if(!pic.isConnected||!record||record.released){thumbObserver.unobserve(pic);continue;}
+      if(!record.thumb&&!record.thumbFailed){
+        let blob;
+        try{blob=await createThumbnail(record);}catch{}
+        if(!record.released){
+          if(blob){record.thumbBlob=blob;record.thumb=URL.createObjectURL(blob);}
+          else record.thumbFailed=true;
+        }
+      }
+      // The grid might have been replaced or the project closed during decoding.
+      // Only the still-visible targets are populated; future requests reuse the cache.
+      for(const target of [pic,...thumbQueue]){
+        if(thumbRecords.get(target)!==record)continue;
+        if(target.isConnected&&!record.released&&record.thumb)target.src=record.thumb;
+        thumbObserver.unobserve(target);thumbQueue.delete(target);
+      }
+    }
+  }finally{generatingThumbnail=false;}
+}
 function image(id,thumbnail=false) {
   const record = assets.get(id);
   if (!record) return null;
-  const pic = make('img'); pic.src=(thumbnail&&record.thumb)||record.src; pic.alt=record.name; pic.decoding='async'; pic.draggable=false;
+  const pic = make('img'); pic.alt=record.name; pic.decoding='async'; pic.draggable=false;
+  if(!thumbnail)pic.src=record.src;
+  else{
+    pic.loading='lazy';
+    if(record.thumb)pic.src=record.thumb;
+    else if(!record.thumbFailed){thumbRecords.set(pic,record);thumbObserver.observe(pic);}
+  }
   return pic;
 }
 const frames=createFrameRenderer(), motion=createStageTransition($('projection'));
@@ -181,6 +248,7 @@ function renderFilmstrip() {
 }
 function renderPhotos(){
   const slide=current(),show=slide.type==='show';
+  forgetThumbnails($('photo-list'));
   $('photo-list').replaceChildren(...slide.photos.map((photoId,index)=>{
     const pic=image(photoId,true),tile=action('',()=>{
       const previouslySelected=$('photo-list').children[previewPhoto];
@@ -401,6 +469,7 @@ function renderMedia(){
   const ids=availableMedia(slide).filter(id=>assets.get(id).name.toLocaleLowerCase('de-CH').includes(query));
   const list=$('media-results');
   $('media-shortcuts').hidden=!multi;
+  forgetThumbnails(list);
   list.replaceChildren(...ids.map((id,index)=>{
     const name=assets.get(id).name;
     const tile=action('',event=>{
