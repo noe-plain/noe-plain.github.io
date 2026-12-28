@@ -179,47 +179,52 @@
     }
     return lineIndex === layout.lines.length ? paragraphs : null;
   }
-  // Canvas advances from the top of the previous line. InDesign's leading
-  // belongs to the line being placed and advances from the previous baseline.
-  // For one-line paragraphs without paragraph spacing we can convert exactly,
-  // without introducing line breaks, extra frames or per-character offsets.
+  // InDesign adds paragraph spacing to the incoming baseline distance.
+  // The mapped runs already follow the measured wraps, with spaces intact.
   function alignBaselines(paragraphs, layout, baselineForSize) {
-    if (
-      paragraphs.length !== layout.lines.length ||
-      paragraphs.some(
-        (paragraph, index) =>
-          paragraph.blank ||
-          paragraph.spaceBefore ||
-          paragraph.spaceAfter ||
-          layout.lines[index].paragraph !== index ||
-          layout.lines[index].index !== 0,
-      )
-    )
-      return null;
     const baselines = layout.lines.map((line) =>
       pt(line.y + baselineForSize(line.size)),
     );
     const firstBaseline = baselines[0];
     if (!finite(firstBaseline, 0.5, pt(layout.height))) return null;
-    const leading = baselines.map((baseline, index) =>
-      index ? Number((baseline - baselines[index - 1]).toFixed(3)) : null,
-    );
-    if (leading.slice(1).some((value) => !finite(value, 0.5, 3000)))
-      return null;
-    return {
-      firstBaseline,
-      paragraphs: paragraphs.map((paragraph, index) =>
-        index
-          ? {
-              ...paragraph,
-              runs: paragraph.runs.map((run) => ({
-                ...run,
-                leading: leading[index],
-              })),
-            }
-          : paragraph,
-      ),
-    };
+    let lineIndex = 0;
+    const adjusted = [];
+    for (const [index, paragraph] of paragraphs.entries()) {
+      const runs = [];
+      let consumed = 0;
+      let line = layout.lines[lineIndex];
+      if (line?.paragraph !== index || line.index !== 0) return null;
+      for (const run of paragraph.runs) {
+        if (consumed === line.raw.length && !paragraph.blank) {
+          line = layout.lines[++lineIndex];
+          consumed = 0;
+          if (line?.paragraph !== index) return null;
+        }
+        consumed += run.text.length;
+        if (consumed > line.raw.length) return null;
+        const spacing =
+          line.index === 0 && index > 0
+            ? paragraphs[index - 1].spaceAfter + paragraph.spaceBefore
+            : 0;
+        const leading = lineIndex
+          ? Number(
+              (
+                baselines[lineIndex] -
+                baselines[lineIndex - 1] -
+                spacing
+              ).toFixed(3),
+            )
+          : run.leading;
+        if (!finite(leading, 0.5, 3000)) return null;
+        runs.push({ ...run, leading });
+      }
+      if (consumed !== line.raw.length) return null;
+      adjusted.push({ ...paragraph, runs });
+      lineIndex++;
+    }
+    return lineIndex === layout.lines.length
+      ? { firstBaseline, paragraphs: adjusted }
+      : null;
   }
   const api = Object.freeze({ map, alignBaselines });
   if (typeof module !== "undefined") module.exports = api;

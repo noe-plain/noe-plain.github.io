@@ -47,6 +47,8 @@ with zipfile.ZipFile(source) as z:
   'black':e.fromstring(z.read('Resources/Graphic.xml')).find("Color[@Self='Color/RGB000000']") is not None,
   'glow':sum(len(s.findall('.//OuterGlowSetting')) for s in spreads),
   'photoTransforms':[[im.get('ItemTransform') for im in s.findall('.//Polygon/Image')] for s in spreads],
+  'paragraphStyles': [n.attrib for n in e.fromstring(z.read('Resources/Styles.xml')).iter('ParagraphStyle')],
+  'paragraphRefs': [[n.get('AppliedParagraphStyle') for n in s.iter('ParagraphStyleRange')] for s in stories],
   'firstBaselines':[[float(t.get('MinimumFirstBaselineOffset')) for t in s.findall('TextFrame/TextFramePreference') if t.get('FirstBaselineOffset')=='FixedHeight'] for s in spreads],
   'leadings':[[[float(v.text) for v in p.findall('CharacterStyleRange/Properties/Leading')] for p in s.findall('ParagraphStyleRange')] for s in stories],
   'positions':[[p.get('ItemTransform') for p in s.findall('TextFrame')] for s in spreads]
@@ -261,6 +263,14 @@ async function save(page, name, join = false) {
     ];
     assert.deepEqual(objects.feathers, [[feather], [feather]]);
     assert.equal(objects.texts.length, 2);
+    assert.equal(objects.paragraphStyles.length, 1);
+    const [style] = objects.paragraphStyles;
+    assert.equal(style.Composer, "HL Single");
+    assert.equal(style.Hyphenation, "false");
+    assert.deepEqual(
+      objects.paragraphRefs,
+      Array.from({ length: 2 }, () => Array(3).fill(style.Self)),
+    );
     const expected = await separate.evaluate(() => {
       const pt = (value) => Math.round(value * 750) / 1000;
       return p.carousel.objects

@@ -287,6 +287,10 @@
       .join("");
     return `<${element} Self="uPath${suffix}" ItemLayer="uLayer" ContentType="Unassigned" ItemTransform="1 0 0 1 ${item.x} ${item.y}" FillColor="${item.color ? fillReference(item.color) : "Swatch/None"}" StrokeColor="${item.stroke ? fillReference(item.stroke.color) : "Swatch/None"}" StrokeWeight="${item.stroke?.weight ?? 0}"${item.stroke ? ` EndCap="${item.stroke.cap}" EndJoin="${item.stroke.join}" MiterLimit="4"` : ""}><Properties><PathGeometry>${geometry}</PathGeometry></Properties>${transparency(null, item.blend)}</${element}>`;
   }
+  // Local composer overrides can be lost on later paragraphs. Use one
+  // native paragraph style for measured stories so the text can still reflow.
+  const measuredStyle = "ParagraphStyle/MKWText";
+  const measuredParagraphStyle = `<RootParagraphStyleGroup Self="uParagraphStyles"><ParagraphStyle Self="${measuredStyle}" Name="MKW Text" Composer="HL Single" Hyphenation="false"/></RootParagraphStyleGroup>`;
   function studioPage(page, index, fontStyleId, dx, dy) {
     const { width, height, items } = page,
       number = index + 1,
@@ -300,6 +304,10 @@
       const storyId = "uStory" + suffix,
         storyPath = "Stories/Story_" + storyId + ".xml",
         fill = fillReference(item.color),
+        paragraphStyle =
+          item.firstBaseline !== undefined
+            ? ` AppliedParagraphStyle="${measuredStyle}"`
+            : "",
         formatted = item.paragraphs
           ?.map((paragraph, j) => {
             const runs = paragraph.runs
@@ -312,7 +320,7 @@
                 return `<CharacterStyleRange AppliedCharacterStyle="${fontStyleId(run)}" PointSize="${run.size}" Tracking="${run.tracking}" BaselineShift="${run.baselineShift}" Underline="${run.underline}" StrikeThru="${run.strike}"${run.capitalization === "AllCaps" ? ' Capitalization="AllCaps"' : ""} FillColor="${fillReference(run.color)}"><Properties><Leading type="unit">${run.leading}</Leading></Properties><Content>${xml(run.text)}</Content>${end}</CharacterStyleRange>`;
               })
               .join("");
-            return `<ParagraphStyleRange Justification="${paragraph.justification}" SpaceBefore="${paragraph.spaceBefore}" SpaceAfter="${paragraph.spaceAfter}">${runs}</ParagraphStyleRange>`;
+            return `<ParagraphStyleRange${paragraphStyle} Justification="${paragraph.justification}" SpaceBefore="${paragraph.spaceBefore}" SpaceAfter="${paragraph.spaceAfter}">${runs}</ParagraphStyleRange>`;
           })
           .join(""),
         story = part(
@@ -493,7 +501,20 @@
       ],
       ["Resources/Graphic.xml", part("Graphic", colorXML + gradientXML)],
       ["Resources/Fonts.xml", part("Fonts", "")],
-      ["Resources/Styles.xml", part("Styles", characterStyles)],
+      [
+        "Resources/Styles.xml",
+        part(
+          "Styles",
+          characterStyles +
+            (pages.some((page) =>
+              page.items?.some(
+                (item) => item.paragraphs && item.firstBaseline !== undefined,
+              ),
+            )
+              ? measuredParagraphStyle
+              : ""),
+        ),
+      ],
       [
         "Resources/Preferences.xml",
         part(

@@ -214,15 +214,12 @@ test("fixed first baseline and incoming leading preserve one-line paragraphs", (
   assert.deepEqual(aligned.paragraphs[0], paragraphs[0]);
   assert.deepEqual(paragraphs, before);
 
-  // Incompatible flow retains the existing free-composition export.
-  assert.equal(
-    idml.alignBaselines(
-      [{ ...paragraphs[0], spaceAfter: 3 }, paragraphs[1]],
-      layout,
-      () => 15,
-    ),
-    null,
+  const spaced = idml.alignBaselines(
+    [{ ...paragraphs[0], spaceAfter: 3 }, paragraphs[1]],
+    layout,
+    (size) => size * 0.8,
   );
+  assert.equal(spaced.paragraphs[1].runs[0].leading, 16.65);
   assert.equal(
     idml.alignBaselines(
       paragraphs,
@@ -234,5 +231,73 @@ test("fixed first baseline and incoming leading preserve one-line paragraphs", (
   assert.equal(
     idml.alignBaselines(paragraphs, layout, () => NaN),
     null,
+  );
+});
+
+test("keeps soft wraps editable and counts paragraph gaps and a blank line once", () => {
+  const object = {
+    text: "Klang und Raum\n\nAbends",
+    font: "Replica LL",
+    color: "#000000",
+    w: 160,
+    h: 200,
+    textStyles: [{ spaceBefore: 8, spaceAfter: 12 }, {}, { spaceBefore: 6 }],
+  };
+  const layout = {
+    height: 160,
+    lines: [
+      {
+        paragraph: 0,
+        index: 0,
+        raw: "Klang ",
+        y: 8,
+        size: 30,
+        leading: 32,
+        runs: [run("Klang", 0, object.font)],
+      },
+      {
+        paragraph: 0,
+        index: 1,
+        raw: "und Raum",
+        y: 40,
+        size: 30,
+        leading: 32,
+        runs: [run("und Raum", 6, object.font)],
+      },
+      {
+        paragraph: 1,
+        index: 0,
+        raw: "",
+        y: 84,
+        size: 20,
+        leading: 24,
+        runs: [],
+      },
+      {
+        paragraph: 2,
+        index: 0,
+        raw: "Abends",
+        y: 114,
+        size: 40,
+        leading: 44,
+        runs: [run("Abends", 16, object.font)],
+      },
+    ].map((line) => ({ ...line, align: "left", width: 90 })),
+  };
+  const paragraphs = idml.map(object, layout, (raw, start) => [
+    run(raw, start, object.font),
+  ]);
+  const aligned = idml.alignBaselines(paragraphs, layout, (size) => size * 0.8);
+  assert.equal(aligned.firstBaseline, 24);
+  assert.deepEqual(
+    aligned.paragraphs.map((p) => p.runs.map((r) => r.leading)),
+    [[24, 24], [18], [30]],
+  );
+  assert.equal(aligned.paragraphs[1].blank, true);
+  assert.equal(
+    aligned.paragraphs
+      .map((p) => p.runs.map((r) => r.text).join(""))
+      .join("\n"),
+    object.text,
   );
 });
