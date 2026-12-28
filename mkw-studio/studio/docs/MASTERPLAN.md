@@ -7,6 +7,7 @@ Stand: **28. Dezember 2026**. Dies ist die einzige aktive Aufgaben- und Priorit�
 ## F03 · IDML-Textfluss vom 28. Dezember 2026
 
 - Der Objektexport berechnet Grundlinien über Absatzgrenzen und automatische Umbrüche hinweg. Das native Absatzformat «MKW Text» verwendet den Adobe Ein-Zeilen-Setzer ohne Silbentrennung. Der [Prüfbericht](IDML-FLOW-REVIEW-2026-12-28.md) belegt die Übereinstimmung der sechs Grundlinien und Umbrüche, die Leerzeile sowie die Bearbeitung und Wiederöffnung in InDesign 2026.
+- **Veröffentlicht und live geprüft:** `1e1da74` auf main. [Alle sechs GitHub-Jobs](https://github.com/noe-plain/noe-plain.github.io/actions/runs/52267416629) und [Pages](https://github.com/noe-plain/noe-plain.github.io/actions/runs/52269635183) erfolgreich. Acht Live-Dateien und die über die Live-Seite exportierte IDML stimmen bytegenau mit der geprüften Fassung überein.
 - **Nächster F03-Schritt:** Gemischte Schriftschnitte, Zeichenstile und mehrzeilige FD-Titel im nativen Rundlauf prüfen. Danach Formatfamilien und weitere Verlaufstypen abnehmen. F04 bleibt ein separater Schritt mit eigener Freigabe.
 
 ## Arbeitsstand vom 22. Dezember · Native IDML-Grundlinien
