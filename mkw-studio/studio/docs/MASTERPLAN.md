@@ -7,6 +7,7 @@ Stand: **2. Januar 2027**. Dies ist die einzige aktive Aufgaben- und Prioritäte
 ## F03 · Mehrzeilige FD-Titel vom 2. Januar 2027
 
 - Der native IDML-Objektexport übernimmt für ungedrehte, linksbündige Texte mit optischem Randausgleich den Einzug der ersten und der folgenden Zeilen. Die FD-Probe in 9:16 und 1:1 bewahrt den zweizeiligen Titel, gemischte Schriftschnitte, Hervorhebungen und die bearbeitbare Typografie. [Prüfbericht](IDML-FD-TYPE-REVIEW-2027-01-02.md).
+- **Veröffentlicht und live geprüft:** `5215be7` auf main. [GitHub-Prüfungen](https://github.com/noe-plain/noe-plain.github.io/actions/runs/53312539175) und [Pages](https://github.com/noe-plain/noe-plain.github.io/actions/runs/53314062025) erfolgreich. Acht Studio-Dateien und die über die Live-Seite exportierte FD-IDML stimmten bytegenau mit der geprüften Fassung überein.
 - **Nächster F03-Schritt:** Formatfamilien anhand eines repräsentativen FD-Projekts und danach weitere Verlaufstypen prüfen. F04 bleibt ein separater Schritt mit eigener Freigabe.
 
 ## F03 · IDML-Textfluss vom 28. Dezember 2026

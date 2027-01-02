@@ -4,6 +4,10 @@ Ausgangspunkt war `455bea1`. [Studio-Prüfungen](https://github.com/noe-plain/no
 
 Das [Textmodell](../static/idml-text-model.js) übernimmt die gemessenen Zeilenanfänge. Die [Objektzuordnung](../static/studio-idml-objects.mjs) erweitert den Rahmen bei Bedarf in den verfügbaren linken Rand. Die rechte Kante bleibt fest. Der [Paketschreiber](../static/idml-package.js) schreibt den Einzug für die erste und die folgenden Zeilen als native Absatzwerte und prüft die Rahmenbreite. Der Text bleibt ein zusammenhängender Textrahmen. Bei einem gedrehten Rahmen oder fehlendem Platz am linken Rand gilt die bisherige Positionierung. Ab der zweiten Zeile eines Absatzes teilt InDesign den linken Einzug.
 
+## Veröffentlichung
+
+Der [Code](https://github.com/noe-plain/noe-plain.github.io/commit/5215be7fcb45f837ee814e56ad7824db50573c8d) liegt auf main. [Chromium, Firefox, Windows-ZIP und Studio](https://github.com/noe-plain/noe-plain.github.io/actions/runs/53312539175) und [GitHub Pages](https://github.com/noe-plain/noe-plain.github.io/actions/runs/53314062025) waren erfolgreich. Die acht Live-Dateien stimmen mit dem Commit überein. Die FD-IDML aus dem Live-Download ist bytegleich mit dem in InDesign geprüften Paket.
+
 ## Native Prüfung
 
 InDesign 2026 (21.6.0.57) öffnete den Browserexport der FD-Vorlage mit 810 × 1440 pt und 810 × 810 pt. Je Seite drei Absätze, vier Zeilen, kein Übersatz. «Konzert im» und «grossen Saal» stehen jeweils auf einer eigenen Zeile. Geprüft wurden Replica LL Light mit Laufweite 30, Replica LL Bold mit Versalien und Unterstreichung sowie Harriet v2 Text Regular mit Durchstreichung und 1,5 pt Grundlinienversatz. Die acht Grundlinien stimmen einschliesslich des Versatzes bis auf 0,001 pt mit dem Studio überein.
