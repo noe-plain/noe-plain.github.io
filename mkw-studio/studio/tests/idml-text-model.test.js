@@ -301,3 +301,27 @@ test("keeps soft wraps editable and counts paragraph gaps and a blank line once"
     object.text,
   );
 });
+
+test("optical left edges keep the frame end, hanging first line and plain paragraphs", () => {
+  const paragraphs = [{ runs: [] }, { runs: [] }, { runs: [] }];
+  const layout = {
+    lines: [
+      { paragraph: 0, align: "left", opticalAlign: true, x: -5.6 },
+      { paragraph: 1, align: "left", opticalAlign: true, x: -9.6 },
+      { paragraph: 1, align: "left", opticalAlign: true, x: -3.6 },
+      { paragraph: 2, align: "left", opticalAlign: false, x: 0 },
+    ],
+  };
+  const result = idml.opticalMargins(paragraphs, layout, 100, 880);
+  assert.equal(result.shift, -9.6);
+  assert.deepEqual(
+    result.paragraphs.map((p) => [p.leftIndent, p.firstLineIndent]),
+    [
+      [3, 0],
+      [4.5, -4.5],
+      [7.2, 0],
+    ],
+  );
+  assert.equal(idml.opticalMargins(paragraphs, layout, 0, 880), null);
+  assert.equal(paragraphs[0].leftIndent, undefined);
+});

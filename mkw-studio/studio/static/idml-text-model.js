@@ -226,7 +226,34 @@
       ? { firstBaseline, paragraphs: adjusted }
       : null;
   }
-  const api = Object.freeze({ map, alignBaselines });
+  // InDesign allows a hanging first line only inside the left indent.
+  // Extend the frame into the available margin, keeping its right edge fixed.
+  function opticalMargins(paragraphs, layout, availableLeft, width) {
+    if (
+      !layout.lines.some((line) => line.opticalAlign && line.align === "left")
+    )
+      return null;
+    const offsets = paragraphs.map(() => []);
+    let shift = 0;
+    for (const line of layout.lines) {
+      const x = line.opticalAlign && line.align === "left" ? line.x : 0;
+      if (!finite(x, -availableLeft, width - 1)) return null;
+      shift = Math.min(shift, x);
+      offsets[line.paragraph].push(x);
+    }
+    const adjusted = paragraphs.map((paragraph, index) => {
+      const [first, rest = first] = offsets[index];
+      const leftIndent = pt(rest - shift);
+      const firstLineIndent = pt(first - shift) - leftIndent;
+      return {
+        ...paragraph,
+        leftIndent,
+        firstLineIndent: Number(firstLineIndent.toFixed(3)),
+      };
+    });
+    return { shift, paragraphs: adjusted };
+  }
+  const api = Object.freeze({ map, alignBaselines, opticalMargins });
   if (typeof module !== "undefined") module.exports = api;
   else root.MKWIDMLTextModel = api;
 })(globalThis);

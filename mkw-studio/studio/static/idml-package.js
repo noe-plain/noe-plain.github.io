@@ -320,7 +320,11 @@
                 return `<CharacterStyleRange AppliedCharacterStyle="${fontStyleId(run)}" PointSize="${run.size}" Tracking="${run.tracking}" BaselineShift="${run.baselineShift}" Underline="${run.underline}" StrikeThru="${run.strike}"${run.capitalization === "AllCaps" ? ' Capitalization="AllCaps"' : ""} FillColor="${fillReference(run.color)}"><Properties><Leading type="unit">${run.leading}</Leading></Properties><Content>${xml(run.text)}</Content>${end}</CharacterStyleRange>`;
               })
               .join("");
-            return `<ParagraphStyleRange${paragraphStyle} Justification="${paragraph.justification}" SpaceBefore="${paragraph.spaceBefore}" SpaceAfter="${paragraph.spaceAfter}">${runs}</ParagraphStyleRange>`;
+            const indents =
+              paragraph.leftIndent === undefined
+                ? ""
+                : ` LeftIndent="${paragraph.leftIndent}" FirstLineIndent="${paragraph.firstLineIndent}"`;
+            return `<ParagraphStyleRange${paragraphStyle}${indents} Justification="${paragraph.justification}" SpaceBefore="${paragraph.spaceBefore}" SpaceAfter="${paragraph.spaceAfter}">${runs}</ParagraphStyleRange>`;
           })
           .join(""),
         story = part(
@@ -730,6 +734,15 @@
                 paragraph.runs.length > 100
               )
                 throw Error("Ungültiger IDML-Absatz.");
+              const { leftIndent = 0, firstLineIndent = 0 } = paragraph;
+              if (
+                ![leftIndent, firstLineIndent].every(Number.isFinite) ||
+                leftIndent < 0 ||
+                leftIndent >= w ||
+                leftIndent + firstLineIndent < -0.001 ||
+                leftIndent + firstLineIndent >= w
+              )
+                throw Error("Ungültiger IDML-Absatzeinzug.");
               const blank = paragraph.blank === true;
               if (
                 (paragraph.blank !== undefined &&

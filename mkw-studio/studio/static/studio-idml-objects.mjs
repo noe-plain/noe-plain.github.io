@@ -184,17 +184,30 @@ function editableText(o, origin) {
   );
   if (!paragraphs) return null;
   const first = paragraphs[0].runs[0];
+  const aligned = MKWIDMLTextModel.alignBaselines(
+    paragraphs,
+    layout,
+    (size) => carouselTextAnchorMetrics(o.font, size).baseline,
+  );
+  const margins =
+    !o.angle &&
+    MKWIDMLTextModel.opticalMargins(
+      aligned?.paragraphs ?? paragraphs,
+      layout,
+      o.x - origin.x,
+      o.w,
+    );
+  if (margins) {
+    textBox.x += margins.shift;
+    textBox.w -= margins.shift;
+  }
   return {
     kind: "text",
     ...box(textBox, origin, o.angle),
     size: first.size,
     color: first.color,
-    paragraphs,
-    ...MKWIDMLTextModel.alignBaselines(
-      paragraphs,
-      layout,
-      (size) => carouselTextAnchorMetrics(o.font, size).baseline,
-    ),
+    ...aligned,
+    paragraphs: margins?.paragraphs ?? aligned?.paragraphs ?? paragraphs,
   };
 }
 

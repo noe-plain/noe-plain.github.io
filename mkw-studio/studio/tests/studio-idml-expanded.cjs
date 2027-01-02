@@ -37,6 +37,7 @@ with zipfile.ZipFile(source) as z:
  print(json.dumps({
   'spreads':[[s.get('PageCount'),[p.get('ItemTransform') for p in s.findall('Page')]] for s in spreads],
   'fonts':[fonts(s) for s in stories],
+  'runs':[[n.attrib for n in s.iter('CharacterStyleRange')] for s in stories],
   'texts':[[''.join(v.itertext()) for v in s.findall('.//Content')] for s in stories],
   'images':[[n.get('LinkResourceURI') for n in s.findall('.//Link')] for s in spreads],
   'feathers':[[[n.get('FillColor'), n.find('TransparencySetting/BlendingSetting').attrib,
@@ -49,6 +50,7 @@ with zipfile.ZipFile(source) as z:
   'photoTransforms':[[im.get('ItemTransform') for im in s.findall('.//Polygon/Image')] for s in spreads],
   'paragraphStyles': [n.attrib for n in e.fromstring(z.read('Resources/Styles.xml')).iter('ParagraphStyle')],
   'paragraphRefs': [[n.get('AppliedParagraphStyle') for n in s.iter('ParagraphStyleRange')] for s in stories],
+  'indents':[[[float(n.get('LeftIndent',0)),float(n.get('FirstLineIndent',0))] for n in s.findall('ParagraphStyleRange')] for s in stories],
   'firstBaselines':[[float(t.get('MinimumFirstBaselineOffset')) for t in s.findall('TextFrame/TextFramePreference') if t.get('FirstBaselineOffset')=='FixedHeight'] for s in spreads],
   'leadings':[[[float(v.text) for v in p.findall('CharacterStyleRange/Properties/Leading')] for p in s.findall('ParagraphStyleRange')] for s in stories],
   'positions':[[p.get('ItemTransform') for p in s.findall('TextFrame')] for s in spreads]
@@ -56,7 +58,7 @@ with zipfile.ZipFile(source) as z:
 `,
       path,
       String(archive),
-      archive ? artifact("IDML-FD-Objekte.idml") : "",
+      archive ? path.replace(/\.zip$/, ".idml") : "",
     ]).toString(),
   );
 }
@@ -263,6 +265,18 @@ async function save(page, name, join = false) {
     ];
     assert.deepEqual(objects.feathers, [[feather], [feather]]);
     assert.equal(objects.texts.length, 2);
+    const margins = await separate.evaluate(() => {
+      const pt = (px) => Math.round(px * 750) / 1000;
+      return p.carousel.objects
+        .filter((o) => o.campaignRole === "titles")
+        .map((o) => {
+          const lines = carouselTextLayout(o).lines;
+          const shift = Math.min(0, ...lines.map((l) => l.x));
+          return lines.map((line) => [pt(line.x - shift), 0]);
+        });
+    });
+    assert.deepEqual(objects.indents, margins);
+
     assert.equal(objects.paragraphStyles.length, 1);
     const [style] = objects.paragraphStyles;
     assert.equal(style.Composer, "HL Single");
@@ -309,6 +323,46 @@ async function save(page, name, join = false) {
     for (const links of objects.images) {
       assert.equal(links.length, 2, JSON.stringify(links));
       assert(links.every((link) => !/Studio-Seite/i.test(link)));
+    }
+    await separate.evaluate(() => {
+      for (const o of p.carousel.objects.filter(
+        (item) => item.campaignRole === "titles",
+      )) {
+        o.text = "MUSIK\nKonzert im grossen Saal\nAbends";
+        const end = o.text.indexOf("Abends");
+        o.characterStyles = [
+          { start: 0, end: 5, font: "Replica LL Light", tracking: 30 },
+          { start: 6, end: 13, uppercase: true, underline: true },
+          {
+            start: end,
+            end: end + 6,
+            font: "Harriet Regular",
+            strike: true,
+            baselineShift: 2,
+          },
+        ];
+        if (carouselTextLayout(o).lines.length !== 4)
+          throw Error("FD-Titel muss automatisch umbrechen.");
+      }
+    });
+    const mixedDownload = separate.waitForEvent("download", { timeout: 14000 });
+    await separate.locator("#saveIDMLObjects").click();
+    const mixedArchive = artifact("IDML-FD-Gemischt.zip");
+    await (await mixedDownload).saveAs(mixedArchive);
+    const mixed = readPackage(mixedArchive, true);
+    for (const [index, runs] of mixed.runs.entries()) {
+      assert.equal(
+        mixed.texts[index].join(""),
+        "MUSIKKonzert im grossen SaalAbends",
+      );
+      assert.equal(mixed.leadings[index].length, 3);
+      assert.equal(runs[0].Tracking, "30");
+      assert.equal(runs[1].Capitalization, "AllCaps");
+      assert.equal(runs[1].Underline, "true");
+      assert.equal(runs.at(-1).StrikeThru, "true");
+      assert.equal(runs.at(-1).BaselineShift, "1.5");
+      assert.equal(mixed.fonts[index].at(-1), "Harriet v2 Text");
+      assert.ok(mixed.indents[index][1][1] < 0);
     }
     console.log(
       "PASS optional island spread, MKW font runs, named sponsor items, native glow/mirror matrix and FD template export",

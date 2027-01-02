@@ -1,14 +1,19 @@
 # MKW Studio – verbindlicher Masterplan
 
-Stand: **28. Dezember 2026**. Dies ist die einzige aktive Aufgaben- und Prioritätenliste. Sie vereinigt die lokalen Pläne, die bestätigten Präzisierungen dieses Chats und die Planungsdateien des aktuellen öffentlichen GitHub-Stands. Bisherige Plandateien dienen nur noch als Verweise oder gekennzeichnete historische Nachweise.
+Stand: **2. Januar 2027**. Dies ist die einzige aktive Aufgaben- und Prioritätenliste. Sie vereinigt die lokalen Pläne, die bestätigten Präzisierungen dieses Chats und die Planungsdateien des aktuellen öffentlichen GitHub-Stands. Bisherige Plandateien dienen nur noch als Verweise oder gekennzeichnete historische Nachweise.
 
 **Historischer Konsolidierungsauftrag vom 17. November:** nur planen. **Ausdrücklicher Umsetzungsauftrag vom 18. November:** Bildkommentare abschliessen, Winkel-Plan umsetzen und bei verfügbarem Guthaben die durchgehenden Artboards prüfen/herstellen. Die tatsächlichen Ergebnisse stehen unter D29–D31; offene Aufgaben bleiben davon getrennt.
+
+## F03 · Mehrzeilige FD-Titel vom 2. Januar 2027
+
+- Der native IDML-Objektexport übernimmt für ungedrehte, linksbündige Texte mit optischem Randausgleich den Einzug der ersten und der folgenden Zeilen. Die FD-Probe in 9:16 und 1:1 bewahrt den zweizeiligen Titel, gemischte Schriftschnitte, Hervorhebungen und die bearbeitbare Typografie. [Prüfbericht](IDML-FD-TYPE-REVIEW-2027-01-02.md).
+- **Nächster F03-Schritt:** Formatfamilien anhand eines repräsentativen FD-Projekts und danach weitere Verlaufstypen prüfen. F04 bleibt ein separater Schritt mit eigener Freigabe.
 
 ## F03 · IDML-Textfluss vom 28. Dezember 2026
 
 - Der Objektexport berechnet Grundlinien über Absatzgrenzen und automatische Umbrüche hinweg. Das native Absatzformat «MKW Text» verwendet den Adobe Ein-Zeilen-Setzer ohne Silbentrennung. Der [Prüfbericht](IDML-FLOW-REVIEW-2026-12-28.md) belegt die Übereinstimmung der sechs Grundlinien und Umbrüche, die Leerzeile sowie die Bearbeitung und Wiederöffnung in InDesign 2026.
 - **Veröffentlicht und live geprüft:** `1e1da74` auf main. [Alle sechs GitHub-Jobs](https://github.com/noe-plain/noe-plain.github.io/actions/runs/52267416629) und [Pages](https://github.com/noe-plain/noe-plain.github.io/actions/runs/52269635183) erfolgreich. Acht Live-Dateien und die über die Live-Seite exportierte IDML stimmen bytegenau mit der geprüften Fassung überein.
-- **Nächster F03-Schritt:** Gemischte Schriftschnitte, Zeichenstile und mehrzeilige FD-Titel im nativen Rundlauf prüfen. Danach Formatfamilien und weitere Verlaufstypen abnehmen. F04 bleibt ein separater Schritt mit eigener Freigabe.
+- **Prüfauftrag vom 28. Dezember:** Gemischte Schriftschnitte, Zeichenstile und mehrzeilige FD-Titel im nativen Rundlauf prüfen. Danach Formatfamilien und weitere Verlaufstypen abnehmen. F04 bleibt ein separater Schritt mit eigener Freigabe.
 
 ## Arbeitsstand vom 22. Dezember · Native IDML-Grundlinien
 
@@ -324,7 +329,7 @@ Zentrale neue Defaults **200 px / 50 px / 0,8**, bestehende Werte bleiben erhalt
 | Vor F01 / C03 | Umgesetzt | Hinweise zu Browser und Fenstergrösse | Chromium und Firefox auf Desktop; vollflächiger MKW-Hinweis bei nicht unterstütztem Browser oder zu kleiner Arbeitsfläche. «Auf eigenes Risiko fortfahren» gilt bis zum Neuladen; keine Geräte- oder Exportgarantie für mobile Browser. |
 | 12 / F01 | Technisch und manuell abgenommen | IDML: erster bearbeitbarer Textrahmen | Eine Seite, ein einfacher Arial-Text. In InDesign geöffnet und bearbeitet; die Änderung bleibt nach dem Speichern als INDD erhalten. Leere Referenz bleibt byteidentisch. Kein Exportknopf. [Abnahme und Grenzen](IDML-F01-PROTOTYPE.md) |
 | 13 / F02 | Veröffentlicht und live geprüft | SVG als reguläres Bild | Einfache SVGs lassen sich in Designer und FD verwenden und im Designer ersetzen. Sie werden lokal in PNG mit Transparenz umgewandelt; keine bearbeitbaren Pfade. MKW-Rundlauf und PNG-Export geprüft. Externe Inhalte und nicht unterstützte Merkmale werden abgewiesen. |
-| 14 / F03 | Öffentliche Beta; native FD-Grundlinien geprüft | Weiterer IDML-Inhaltsausbau | Mehrseitiger Objektexport mit separaten Objekten und vollständiger MKW-Datei. Zwei FD-Standardformate mit nativem Text, Bildrahmen, Transparenzverlauf und korrigierten Grundlinien sind geprüft ([22. Dezember](IDML-BASELINE-REVIEW-2026-12-22.md)). Auto-Umbruch, Absatzabstände und Leerabsatz im [nativen Test vom 28. Dezember](IDML-FLOW-REVIEW-2026-12-28.md) geprüft. Komplexere Texte, Alt-/Familienlayouts und weitere Verlaufstypen stehen zur Abnahme aus. |
+| 14 / F03 | Öffentliche Beta; native FD-Grundlinien geprüft | Weiterer IDML-Inhaltsausbau | Mehrseitiger Objektexport mit separaten Objekten und vollständiger MKW-Datei. Zwei FD-Standardformate mit nativem Text, Bildrahmen, Transparenzverlauf und korrigierten Grundlinien sind geprüft ([22. Dezember](IDML-BASELINE-REVIEW-2026-12-22.md)). Auto-Umbruch, Absatzabstände und Leerabsatz im [nativen Test vom 28. Dezember](IDML-FLOW-REVIEW-2026-12-28.md) geprüft. Gemischte Schnitte und mehrzeilige FD-Titel sind im [Test vom 2. Januar](IDML-FD-TYPE-REVIEW-2027-01-02.md) geprüft. Alt-/Familienlayouts und weitere Verlaufstypen stehen zur Abnahme aus. |
 | 15 / F04 | Wartet auf InDesign-Abnahme und Live-Freigabe | PSD-Export durch InDesign-IDML ersetzen | Der [Ersatz im Testzweig](https://github.com/noe-plain/noe-plain.github.io/actions/runs/47365498987) hat alle vier automatischen Prüfungen bestanden. Im normalen Studio bleibt PSD verfügbar. Keine separate native Photoshop-Prüfung oder PSD-Neuentwicklung. |
 
 F01 bleibt ein begrenzter Exportmeilenstein und überholt die bestätigte Folge bestehender Editoraufgaben nicht. Der leere Test und der einzelne Textrahmen sind kein vollständiger Studio-Projektexport.
